@@ -1,0 +1,887 @@
+# 击杀只统计接取之后的。交任务时背包放不下奖励则整单不结算。
+# 奖励是经验、金币和一件装备，不把商店武器塞进怪物掉落。
+# G13 新手引导（id 100–108）：顺序解锁（requires），新号 autoStart，达成后 autoComplete。
+# 加点/进活动的玩家侧 UI 走 P0（G3/G1）；服务端跟踪挂 1043/1052，验收可直接发协议。
+# target 是客户端追踪条寻路点（X7）；击杀任务可省略，客户端用 catalog 的刷怪点/NPC 坐标。
+quests:
+  - id: 1
+    name: 南门的蜘蛛
+    npcId: 3
+    minLevel: 1
+    objectives:
+      - {type: kill, tplId: 1, count: 10}
+    rewards:
+      exp: 2
+      gold: 50
+      items:
+        - {tplId: 2, count: 1}
+  - id: 2
+    name: 牛怪之患
+    npcId: 3
+    minLevel: 1
+    objectives:
+      - {type: kill, tplId: 3, count: 4}
+    rewards:
+      exp: 220
+      gold: 600
+      items:
+        - {tplId: 7, count: 1}
+  - id: 3
+    name: 毒牛的威胁
+    npcId: 3
+    minLevel: 5
+    objectives:
+      - {type: kill, tplId: 5, count: 3}
+    rewards:
+      exp: 420
+      gold: 1000
+      items:
+        - {tplId: 6, count: 1}
+  - id: 100
+    name: 迈出第一步
+    npcId: 3
+    minLevel: 1
+    autoStart: true
+    autoComplete: true
+    target: {map: lorencia, x: 50, y: 60}
+    objectives:
+      - {type: move, count: 1}
+    rewards:
+      exp: 0
+      gold: 100
+      items:
+        - {tplId: 101, count: 3}
+  - id: 101
+    name: 初试锋芒
+    npcId: 3
+    minLevel: 1
+    requires: 100
+    autoComplete: true
+    target: {map: lorencia, x: 50, y: 68}
+    objectives:
+      - {type: attack, count: 1}
+    rewards:
+      exp: 0
+      gold: 150
+      items:
+        - {tplId: 101, count: 3}
+  - id: 102
+    name: 技能初体验
+    npcId: 3
+    minLevel: 1
+    requires: 101
+    autoComplete: true
+    target: {map: lorencia, x: 50, y: 68}
+    objectives:
+      - {type: skill, count: 1}
+    rewards:
+      exp: 50
+      gold: 150
+      items:
+        - {tplId: 101, count: 3}
+  - id: 103
+    name: 战利品
+    npcId: 3
+    minLevel: 1
+    requires: 102
+    autoComplete: true
+    target: {map: lorencia, x: 50, y: 68}
+    objectives:
+      - {type: pickup, count: 1}
+    rewards:
+      exp: 40
+      gold: 200
+      items:
+        - {tplId: 101, count: 5}
+  - id: 104
+    name: 披挂上阵
+    npcId: 3
+    minLevel: 1
+    requires: 103
+    autoComplete: true
+    target: {map: lorencia, x: 56, y: 48}
+    objectives:
+      - {type: equip, count: 1}
+    rewards:
+      exp: 60
+      gold: 250
+      items:
+        - {tplId: 101, count: 5}
+  - id: 105
+    name: 力量的分配
+    npcId: 3
+    minLevel: 1
+    requires: 104
+    autoComplete: true
+    target: {map: lorencia, x: 50, y: 53}
+    objectives:
+      - {type: add_stat, count: 1}
+    rewards:
+      exp: 80
+      gold: 300
+      items:
+        - {tplId: 101, count: 5}
+        - {tplId: 201, count: 2}
+  - id: 106
+    name: 宝石强化
+    npcId: 3
+    minLevel: 1
+    requires: 105
+    autoComplete: true
+    target: {map: lorencia, x: 56, y: 48}
+    objectives:
+      - {type: enhance, count: 1}
+    rewards:
+      exp: 120
+      gold: 350
+      items:
+        - {tplId: 101, count: 5}
+  - id: 107
+    name: 远行传送
+    npcId: 3
+    minLevel: 1
+    requires: 106
+    autoComplete: true
+    target: {map: lorencia, x: 53, y: 63}
+    objectives:
+      - {type: teleport, count: 1}
+    rewards:
+      exp: 150
+      gold: 400
+      items:
+        - {tplId: 101, count: 5}
+  - id: 108
+    name: 挑战活动
+    npcId: 3
+    minLevel: 1
+    requires: 107
+    autoComplete: true
+    target: {map: lorencia, x: 57, y: 54}
+    objectives:
+      - {type: event, count: 1}
+    rewards:
+      exp: 200
+      gold: 500
+      items:
+        - {tplId: 101, count: 10}
+
+# 区域狩猎（200+）：每图按怪物等级串联，普通怪取低/中/高档，首领最后。
+# 无 level 时等效等级 = round_half_up(damageMax / 2.497)；minLevel = max(1, 等级 - 5, 该图传送入口等级)（2026-11-26：防任务比地图入口还低）。
+# 普通数量 = clamp(2 × 同图同模板 spawns.count 总和, 10, 20)；活动波次密集取 20。
+# 普通奖励：exp = round_half_up(0.5 × count × monster.exp)，
+# gold = round_half_up(0.5 × count × (goldMin + goldMax) / 2)，治疗药水 101 × 5。
+# 首领奖励：count=1，exp=2 × monster.exp，gold=goldMax；按首领任务 id 顺序循环宝石 201→205 × 1。
+# 活动怪未配置 goldMin/goldMax，按服务端默认值 0 计算。
+# 无本图 NPC 时回勇者大陆找酒吧老板（3）；不新增 NPC。击杀目标用 catalog 刷怪点寻路。
+# 血色城堡/恶魔广场使用 events.go 的实际波次/首领；勇者大陆首领来自 events.yaml worldBosses。
+
+  # 勇者大陆
+  - id: 200
+    name: 勇者大陆的幼龙兽
+    npcId: 3
+    minLevel: 1
+    objectives:
+      - {type: kill, tplId: 2, count: 14}
+    rewards:
+      exp: 42
+      gold: 77
+      items:
+        - {tplId: 101, count: 5}
+  - id: 201
+    name: 勇者大陆的毒牛怪
+    npcId: 3
+    minLevel: 6
+    requires: 200
+    objectives:
+      - {type: kill, tplId: 5, count: 16}
+    rewards:
+      exp: 416
+      gold: 464
+      items:
+        - {tplId: 101, count: 5}
+  - id: 202
+    name: 勇者大陆的骷髅战士
+    npcId: 3
+    minLevel: 25
+    requires: 201
+    objectives:
+      - {type: kill, tplId: 8, count: 14}
+    rewards:
+      exp: 595
+      gold: 595
+      items:
+        - {tplId: 101, count: 5}
+  - id: 203
+    name: 勇者大陆的暗黑魔王
+    npcId: 3
+    minLevel: 83
+    requires: 202
+    objectives:
+      - {type: kill, tplId: 60, count: 1}
+    rewards:
+      exp: 24000
+      gold: 8000
+      items:
+        - {tplId: 201, count: 1}
+
+  # 仙踪林
+  - id: 204
+    name: 仙踪林的哥布林
+    npcId: 8
+    minLevel: 10
+    objectives:
+      - {type: kill, tplId: 9, count: 20}
+    rewards:
+      exp: 650
+      gold: 650
+      items:
+        - {tplId: 101, count: 5}
+  - id: 205
+    name: 仙踪林的黑熊
+    npcId: 8
+    minLevel: 13
+    requires: 204
+    objectives:
+      - {type: kill, tplId: 11, count: 16}
+    rewards:
+      exp: 880
+      gold: 680
+      items:
+        - {tplId: 101, count: 5}
+  - id: 206
+    name: 仙踪林的食人花
+    npcId: 8
+    minLevel: 17
+    requires: 205
+    objectives:
+      - {type: kill, tplId: 12, count: 18}
+    rewards:
+      exp: 1260
+      gold: 900
+      items:
+        - {tplId: 101, count: 5}
+  - id: 207
+    name: 仙踪林的哥布林王
+    npcId: 8
+    minLevel: 25
+    requires: 206
+    objectives:
+      - {type: kill, tplId: 13, count: 1}
+    rewards:
+      exp: 2400
+      gold: 1200
+      items:
+        - {tplId: 202, count: 1}
+
+  # 冰风谷
+  - id: 208
+    name: 冰风谷的雪虫
+    npcId: 9
+    minLevel: 20
+    objectives:
+      - {type: kill, tplId: 14, count: 10}
+    rewards:
+      exp: 1800
+      gold: 225
+      items:
+        - {tplId: 101, count: 5}
+  - id: 209
+    name: 冰风谷的暗杀者
+    npcId: 9
+    minLevel: 24
+    requires: 208
+    objectives:
+      - {type: kill, tplId: 17, count: 10}
+    rewards:
+      exp: 2610
+      gold: 338
+      items:
+        - {tplId: 101, count: 5}
+  - id: 210
+    name: 冰风谷的雪人王
+    npcId: 9
+    minLevel: 31
+    requires: 209
+    objectives:
+      - {type: kill, tplId: 40, count: 10}
+    rewards:
+      exp: 3240
+      gold: 750
+      items:
+        - {tplId: 101, count: 5}
+  - id: 211
+    name: 冰风谷的冰后
+    npcId: 9
+    minLevel: 35
+    requires: 210
+    objectives:
+      - {type: kill, tplId: 18, count: 1}
+    rewards:
+      exp: 1440
+      gold: 1200
+      items:
+        - {tplId: 203, count: 1}
+
+  # 地下城
+  - id: 212
+    name: 地下城的幽灵
+    npcId: 10
+    minLevel: 30
+    objectives:
+      - {type: kill, tplId: 19, count: 18}
+    rewards:
+      exp: 1305
+      gold: 540
+      items:
+        - {tplId: 101, count: 5}
+  - id: 213
+    name: 地下城的巨鼠
+    npcId: 10
+    minLevel: 33
+    requires: 212
+    objectives:
+      - {type: kill, tplId: 21, count: 20}
+    rewards:
+      exp: 2150
+      gold: 750
+      items:
+        - {tplId: 101, count: 5}
+  - id: 214
+    name: 地下城的地下城守卫
+    npcId: 10
+    minLevel: 39
+    requires: 213
+    objectives:
+      - {type: kill, tplId: 22, count: 20}
+    rewards:
+      exp: 2700
+      gold: 900
+      items:
+        - {tplId: 101, count: 5}
+  - id: 215
+    name: 地下城的骷髅王
+    npcId: 10
+    minLevel: 53
+    requires: 214
+    objectives:
+      - {type: kill, tplId: 23, count: 1}
+    rewards:
+      exp: 8000
+      gold: 2000
+      items:
+        - {tplId: 204, count: 1}
+
+  # 冰霜之城
+  - id: 216
+    name: 冰霜之城的冰之魔犬
+    npcId: 3
+    minLevel: 100
+    objectives:
+      - {type: kill, tplId: 33, count: 16}
+    rewards:
+      exp: 4896
+      gold: 1632
+      items:
+        - {tplId: 101, count: 5}
+  - id: 217
+    name: 冰霜之城的冰之巨魔
+    npcId: 3
+    minLevel: 117
+    requires: 216
+    objectives:
+      - {type: kill, tplId: 35, count: 16}
+    rewards:
+      exp: 5856
+      gold: 1952
+      items:
+        - {tplId: 101, count: 5}
+  - id: 218
+    name: 冰霜之城的冰铁剑魂
+    npcId: 3
+    minLevel: 137
+    requires: 217
+    objectives:
+      - {type: kill, tplId: 37, count: 14}
+    rewards:
+      exp: 5964
+      gold: 1988
+      items:
+        - {tplId: 101, count: 5}
+  - id: 219
+    name: 冰霜之城的冰霜巨蛛
+    npcId: 3
+    minLevel: 145
+    requires: 218
+    objectives:
+      - {type: kill, tplId: 38, count: 1}
+    rewards:
+      exp: 24000
+      gold: 6000
+      items:
+        - {tplId: 205, count: 1}
+
+  # 安宁池
+  - id: 220
+    name: 安宁池的树妖
+    npcId: 3
+    minLevel: 150
+    objectives:
+      - {type: kill, tplId: 41, count: 10}
+    rewards:
+      exp: 2850
+      gold: 950
+      items:
+        - {tplId: 101, count: 5}
+  - id: 221
+    name: 安宁池的暗影武士
+    npcId: 3
+    minLevel: 150
+    requires: 220
+    objectives:
+      - {type: kill, tplId: 46, count: 10}
+    rewards:
+      exp: 3120
+      gold: 1040
+      items:
+        - {tplId: 101, count: 5}
+  - id: 222
+    name: 安宁池的寒冰巨人
+    npcId: 3
+    minLevel: 150
+    requires: 221
+    objectives:
+      - {type: kill, tplId: 49, count: 10}
+    rewards:
+      exp: 3210
+      gold: 1070
+      items:
+        - {tplId: 101, count: 5}
+  - id: 223
+    name: 安宁池的美杜莎
+    npcId: 3
+    minLevel: 170
+    requires: 222
+    objectives:
+      - {type: kill, tplId: 50, count: 1}
+    rewards:
+      exp: 28000
+      gold: 7000
+      items:
+        - {tplId: 201, count: 1}
+
+  # 幻术园
+  - id: 224
+    name: 幻术园的蜘蛛
+    npcId: 3
+    minLevel: 110
+    objectives:
+      - {type: kill, tplId: 51, count: 10}
+    rewards:
+      exp: 3300
+      gold: 1100
+      items:
+        - {tplId: 101, count: 5}
+  - id: 225
+    name: 幻术园的狼人
+    npcId: 3
+    minLevel: 124
+    requires: 224
+    objectives:
+      - {type: kill, tplId: 55, count: 10}
+    rewards:
+      exp: 3870
+      gold: 1290
+      items:
+        - {tplId: 101, count: 5}
+  - id: 226
+    name: 幻术园的灰熊队长
+    npcId: 3
+    minLevel: 145
+    requires: 225
+    objectives:
+      - {type: kill, tplId: 59, count: 10}
+    rewards:
+      exp: 4500
+      gold: 1500
+      items:
+        - {tplId: 101, count: 5}
+
+  # 幽暗森林
+  - id: 227
+    name: 幽暗森林的丛林树精灵
+    npcId: 3
+    minLevel: 110
+    objectives:
+      - {type: kill, tplId: 61, count: 10}
+    rewards:
+      exp: 3300
+      gold: 1100
+      items:
+        - {tplId: 101, count: 5}
+  - id: 228
+    name: 幽暗森林的丛林暗杀者
+    npcId: 3
+    minLevel: 121
+    requires: 227
+    objectives:
+      - {type: kill, tplId: 63, count: 10}
+    rewards:
+      exp: 3780
+      gold: 1260
+      items:
+        - {tplId: 101, count: 5}
+  - id: 229
+    name: 幽暗森林的丛林召唤者
+    npcId: 3
+    minLevel: 145
+    requires: 228
+    objectives:
+      - {type: kill, tplId: 66, count: 10}
+    rewards:
+      exp: 4500
+      gold: 1500
+      items:
+        - {tplId: 101, count: 5}
+  - id: 230
+    name: 幽暗森林的丛林召唤者
+    npcId: 3
+    minLevel: 145
+    requires: 229
+    objectives:
+      - {type: kill, tplId: 67, count: 1}
+    rewards:
+      exp: 24000
+      gold: 6000
+      items:
+        - {tplId: 202, count: 1}
+
+  # 狼魂要塞
+  - id: 231
+    name: 狼魂要塞的刺锤侦察兵
+    npcId: 3
+    minLevel: 97
+    objectives:
+      - {type: kill, tplId: 68, count: 10}
+    rewards:
+      exp: 2910
+      gold: 970
+      items:
+        - {tplId: 101, count: 5}
+  - id: 232
+    name: 狼魂要塞的英雄侦察兵
+    npcId: 3
+    minLevel: 118
+    requires: 231
+    objectives:
+      - {type: kill, tplId: 74, count: 10}
+    rewards:
+      exp: 3690
+      gold: 1230
+      items:
+        - {tplId: 101, count: 5}
+  - id: 233
+    name: 狼魂要塞的暗黑咒术师
+    npcId: 3
+    minLevel: 129
+    requires: 232
+    objectives:
+      - {type: kill, tplId: 76, count: 10}
+    rewards:
+      exp: 4020
+      gold: 1340
+      items:
+        - {tplId: 101, count: 5}
+  - id: 234
+    name: 狼魂要塞的巴卡斯司令官
+    npcId: 3
+    minLevel: 130
+    requires: 233
+    objectives:
+      - {type: kill, tplId: 78, count: 1}
+    rewards:
+      exp: 21600
+      gold: 5400
+      items:
+        - {tplId: 203, count: 1}
+
+  # 坎特鲁
+  - id: 235
+    name: 坎特鲁的分裂之狼
+    npcId: 3
+    minLevel: 135
+    objectives:
+      - {type: kill, tplId: 79, count: 10}
+    rewards:
+      exp: 4050
+      gold: 1350
+      items:
+        - {tplId: 101, count: 5}
+  - id: 236
+    name: 坎特鲁的肯塔罗斯
+    npcId: 3
+    minLevel: 153
+    requires: 235
+    objectives:
+      - {type: kill, tplId: 83, count: 10}
+    rewards:
+      exp: 4740
+      gold: 1580
+      items:
+        - {tplId: 101, count: 5}
+  - id: 237
+    name: 坎特鲁的屠杀者
+    npcId: 3
+    minLevel: 170
+    requires: 236
+    objectives:
+      - {type: kill, tplId: 86, count: 10}
+    rewards:
+      exp: 5250
+      gold: 1750
+      items:
+        - {tplId: 101, count: 5}
+  - id: 238
+    name: 坎特鲁的咒怨魔王
+    npcId: 3
+    minLevel: 170
+    requires: 237
+    objectives:
+      - {type: kill, tplId: 87, count: 1}
+    rewards:
+      exp: 28000
+      gold: 7000
+      items:
+        - {tplId: 204, count: 1}
+
+  # 卡利马
+  - id: 239
+    name: 卡利马的守护者
+    npcId: 3
+    minLevel: 175
+    objectives:
+      - {type: kill, tplId: 88, count: 10}
+    rewards:
+      exp: 5250
+      gold: 1750
+      items:
+        - {tplId: 101, count: 5}
+  - id: 240
+    name: 卡利马的死亡天使
+    npcId: 3
+    minLevel: 190
+    requires: 239
+    objectives:
+      - {type: kill, tplId: 91, count: 10}
+    rewards:
+      exp: 5850
+      gold: 1950
+      items:
+        - {tplId: 101, count: 5}
+  - id: 241
+    name: 卡利马的尖啸者
+    npcId: 3
+    minLevel: 210
+    requires: 240
+    objectives:
+      - {type: kill, tplId: 94, count: 10}
+    rewards:
+      exp: 6450
+      gold: 2150
+      items:
+        - {tplId: 101, count: 5}
+  - id: 242
+    name: 卡利马的昆顿幻影
+    npcId: 3
+    minLevel: 210
+    requires: 241
+    objectives:
+      - {type: kill, tplId: 95, count: 1}
+    rewards:
+      exp: 34400
+      gold: 8600
+      items:
+        - {tplId: 205, count: 1}
+
+  # 卡伦特
+  - id: 243
+    name: 卡伦特的剧毒勾尾蝎
+    npcId: 3
+    minLevel: 170
+    objectives:
+      - {type: kill, tplId: 96, count: 10}
+    rewards:
+      exp: 5100
+      gold: 1700
+      items:
+        - {tplId: 101, count: 5}
+  - id: 244
+    name: 卡伦特的金甲勇士
+    npcId: 3
+    minLevel: 191
+    requires: 243
+    objectives:
+      - {type: kill, tplId: 100, count: 10}
+    rewards:
+      exp: 5880
+      gold: 1960
+      items:
+        - {tplId: 101, count: 5}
+  - id: 245
+    name: 卡伦特的邪灵石巨人
+    npcId: 3
+    minLevel: 210
+    requires: 244
+    objectives:
+      - {type: kill, tplId: 103, count: 10}
+    rewards:
+      exp: 6450
+      gold: 2150
+      items:
+        - {tplId: 101, count: 5}
+
+  # 血色城堡
+  - id: 246
+    name: 血色城堡的血色骷髅兵
+    npcId: 3
+    minLevel: 13
+    objectives:
+      - {type: kill, tplId: 24, count: 20}
+    rewards:
+      exp: 700
+      gold: 0
+      items:
+        - {tplId: 101, count: 5}
+  - id: 247
+    name: 血色城堡的血色弓箭手
+    npcId: 3
+    minLevel: 14
+    requires: 246
+    objectives:
+      - {type: kill, tplId: 25, count: 20}
+    rewards:
+      exp: 750
+      gold: 0
+      items:
+        - {tplId: 101, count: 5}
+  - id: 248
+    name: 血色城堡的血色巫师长
+    npcId: 3
+    minLevel: 29
+    requires: 247
+    objectives:
+      - {type: kill, tplId: 28, count: 1}
+    rewards:
+      exp: 2400
+      gold: 0
+      items:
+        - {tplId: 201, count: 1}
+
+  # 恶魔广场
+  - id: 249
+    name: 恶魔广场的地狱猎犬
+    npcId: 3
+    minLevel: 9
+    objectives:
+      - {type: kill, tplId: 29, count: 20}
+    rewards:
+      exp: 450
+      gold: 0
+      items:
+        - {tplId: 101, count: 5}
+  - id: 250
+    name: 恶魔广场的恶魔骑士
+    npcId: 3
+    minLevel: 13
+    requires: 249
+    objectives:
+      - {type: kill, tplId: 30, count: 20}
+    rewards:
+      exp: 700
+      gold: 0
+      items:
+        - {tplId: 101, count: 5}
+  - id: 251
+    name: 恶魔广场的恶魔法师
+    npcId: 3
+    minLevel: 14
+    requires: 250
+    objectives:
+      - {type: kill, tplId: 31, count: 20}
+    rewards:
+      exp: 750
+      gold: 0
+      items:
+        - {tplId: 101, count: 5}
+  - id: 252
+    name: 恶魔广场的恶魔之王
+    npcId: 3
+    minLevel: 24
+    requires: 251
+    objectives:
+      - {type: kill, tplId: 32, count: 1}
+    rewards:
+      exp: 1800
+      gold: 0
+      items:
+        - {tplId: 202, count: 1}
+
+  # 罗兰峡谷（魔炼之地）：无本图 NPC，回勇者大陆酒吧老板接取。
+  - id: 253
+    name: 罗兰峡谷的巨斧战士
+    npcId: 3
+    minLevel: 70
+    objectives:
+    - type: kill
+      tplId: 104
+      count: 10
+    rewards:
+      exp: 2250
+      gold: 750
+      items:
+      - tplId: 101
+        count: 5
+  - id: 254
+    name: 罗兰峡谷的毒巨魔
+    npcId: 3
+    minLevel: 79
+    requires: 253
+    objectives:
+    - type: kill
+      tplId: 106
+      count: 10
+    rewards:
+      exp: 2520
+      gold: 840
+      items:
+      - tplId: 101
+        count: 5
+  - id: 255
+    name: 罗兰峡谷的熔岩巨魔
+    npcId: 3
+    minLevel: 97
+    requires: 254
+    objectives:
+    - type: kill
+      tplId: 108
+      count: 10
+    rewards:
+      exp: 3060
+      gold: 1020
+      items:
+      - tplId: 101
+        count: 5
+  - id: 256
+    name: 罗兰峡谷的炼狱魔王
+    npcId: 3
+    minLevel: 123
+    requires: 255
+    objectives:
+    - type: kill
+      tplId: 109
+      count: 1
+    rewards:
+      exp: 20480
+      gold: 5120
+      items:
+      - tplId: 203
+        count: 1

@@ -1,0 +1,652 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+const (
+	guildInviteTTL   = 30 * time.Second
+	guildNameMinRune = 2
+	guildNameMaxRune = 12
+
+	msgGuildCreated   = "guild created"
+	msgGuildInvited   = "invited"
+	msgGuildDeclined  = "declined"
+	msgGuildNameTaken = "guild name taken"
+	msgGuildNameBad   = "bad guild name"
+	msgInGuild        = "already in guild"
+	msgNotInGuild     = "not in guild"
+	msgGuildFull      = "guild full"
+	msgNoGuildInvite  = "no invite"
+	msgGuildLevel     = "level too low"
+	msgGuildLeaderOut = "leader must transfer or disband"
+	msgNotGuildLeader = "not guild leader"
+	msgGuildNoStore   = "guild service unavailable"
+	msgGuildGone      = "guild not found"
+)
+
+// GuildConfig is configs/guilds.yaml.
+type GuildConfig struct {
+	MaxMembers  int `yaml:"maxMembers"`
+	CreateGold  int `yaml:"createGold"`
+	CreateLevel int `yaml:"createLevel"`
+}
+
+// LoadGuildConfig reads configs/guilds.yaml.
+func LoadGuildConfig(path string) (GuildConfig, error) {
+	var cfg GuildConfig
+	if err := readYAML(path, &cfg); err != nil {
+		return GuildConfig{}, err
+	}
+	if cfg.MaxMembers <= 0 || cfg.CreateGold < 0 || cfg.CreateLevel <= 0 {
+		return GuildConfig{}, fmt.Errorf("guilds config incomplete: %+v", cfg)
+	}
+	return cfg, nil
+}
+
+func defaultGuildConfig() GuildConfig {
+	return GuildConfig{MaxMembers: 50, CreateGold: 1_000_000, CreateLevel: 100}
+}
+
+type guildDB interface {
+	CreateGuild(ctx context.Context, in store.GuildCreate) (store.Guild, error)
+	GetGuild(ctx context.Context, guildID int64) (store.Guild, error)
+	GetGuildByName(ctx context.Context, name string) (store.Guild, error)
+	GetMember(ctx context.Context, accountID int64) (store.GuildMember, error)
+	ListMembers(ctx context.Context, guildID int64) ([]store.GuildMember, error)
+	CountMembers(ctx context.Context, guildID int64) (int, error)
+	AddMember(ctx context.Context, in store.GuildAddMember) (store.GuildMember, error)
+	RemoveMember(ctx context.Context, accountID, guildID int64) error
+	TransferLeader(ctx context.Context, guildID, fromAccount, toAccount int64) error
+	DisbandGuild(ctx context.Context, guildID, leaderAccount int64) error
+	TouchMember(ctx context.Context, accountID int64, name string, class, level int) error
+}
+
+type guildInvite struct {
+	fromAccount int64
+	guildID     int64
+	at          time.Time
+}
+
+// guildBook tracks online sessions for guild chat / sync. Membership lives in
+// sqlite; logging out only clears the session pointer.
+type guildBook struct {
+	mu      sync.Mutex
+	cfg     GuildConfig
+	db      guildDB
+	online  map[int64]*net.Session // account -> session
+	invites map[int64]guildInvite  // invitee account -> invite
+}
+
+func newGuildBook(cfg GuildConfig, db guildDB) *guildBook {
+	if cfg.MaxMembers <= 0 {
+		cfg = defaultGuildConfig()
+	}
+	return &guildBook{
+		cfg:     cfg,
+		db:      db,
+		online:  map[int64]*net.Session{},
+		invites: map[int64]guildInvite{},
+	}
+}
+
+func (r *Realm) guildStore() guildDB {
+	if r == nil || r.guilds == nil {
+		return nil
+	}
+	return r.guilds.db
+}
+
+func (b *guildBook) config() GuildConfig {
+	if b == nil {
+		return defaultGuildConfig()
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.cfg
+}
+
+func normalizeGuildName(name string) string {
+	return strings.TrimSpace(name)
+}
+
+func validGuildName(name string) bool {
+	n := utf8.RuneCountInString(name)
+	return n >= guildNameMinRune && n <= guildNameMaxRune
+}
+
+// bind marks an account online for guild delivery and refreshes member info.
+func (b *guildBook) bind(e *Entity) {
+	if b == nil || b.db == nil || e == nil || e.AccountID == 0 || e.sess == nil {
+		return
+	}
+	b.mu.Lock()
+	b.online[e.AccountID] = e.sess
+	b.mu.Unlock()
+	_ = b.db.TouchMember(context.Background(), e.AccountID, e.Name, e.Class, e.Level)
+	b.pushAccount(e.AccountID)
+}
+
+// unbind clears the live session but keeps the membership row.
+func (b *guildBook) unbind(accountID int64) {
+	if b == nil || accountID == 0 {
+		return
+	}
+	b.mu.Lock()
+	delete(b.online, accountID)
+	b.mu.Unlock()
+	if b.db == nil {
+		return
+	}
+	m, err := b.db.GetMember(context.Background(), accountID)
+	if err != nil {
+		return
+	}
+	_ = b.db.TouchMember(context.Background(), accountID, m.Name, m.Class, m.Level)
+	b.pushGuild(m.GuildID)
+}
+
+func (b *guildBook) isOnline(accountID int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.online[accountID] != nil
+}
+
+func (b *guildBook) sessionOf(accountID int64) *net.Session {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.online[accountID]
+}
+
+func (b *guildBook) emptySync() proto.GuildSync {
+	return proto.GuildSync{Members: []proto.GuildMemberRow{}}
+}
+
+func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
+	if b == nil || b.db == nil || guildID == 0 {
+		return b.emptySync(), nil
+	}
+	g, err := b.db.GetGuild(context.Background(), guildID)
+	if err != nil {
+		return proto.GuildSync{}, err
+	}
+	members, err := b.db.ListMembers(context.Background(), guildID)
+	if err != nil {
+		return proto.GuildSync{}, err
+	}
+	out := proto.GuildSync{
+		GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderAccountID,
+		Members: make([]proto.GuildMemberRow, 0, len(members)),
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, m := range members {
+		out.Members = append(out.Members, proto.GuildMemberRow{
+			AccountID: m.AccountID, Name: m.Name, Class: m.Class, Level: m.Level,
+			Role: m.Role, Online: b.online[m.AccountID] != nil,
+		})
+	}
+	return out, nil
+}
+
+func (b *guildBook) pushGuild(guildID int64) {
+	if b == nil || guildID == 0 {
+		return
+	}
+	msg, err := b.syncOf(guildID)
+	if err != nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, m := range msg.Members {
+		if sess := b.online[m.AccountID]; sess != nil {
+			_ = sess.Send(proto.CmdS2CGuildSync, 0, msg)
+		}
+	}
+}
+
+func (b *guildBook) pushAccount(accountID int64) {
+	if b == nil || b.db == nil || accountID == 0 {
+		return
+	}
+	m, err := b.db.GetMember(context.Background(), accountID)
+	if errors.Is(err, store.ErrGuildMemberNotFound) {
+		if sess := b.sessionOf(accountID); sess != nil {
+			_ = sess.Send(proto.CmdS2CGuildSync, 0, b.emptySync())
+		}
+		return
+	}
+	if err != nil {
+		return
+	}
+	b.pushGuild(m.GuildID)
+}
+
+func (b *guildBook) sendEmpty(accountID int64) {
+	if sess := b.sessionOf(accountID); sess != nil {
+		_ = sess.Send(proto.CmdS2CGuildSync, 0, b.emptySync())
+	}
+}
+
+func (b *guildBook) broadcastChat(guildID int64, msg proto.ChatMsg) {
+	if b == nil || guildID == 0 {
+		return
+	}
+	members, err := b.db.ListMembers(context.Background(), guildID)
+	if err != nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, m := range members {
+		if sess := b.online[m.AccountID]; sess != nil {
+			_ = sess.Send(proto.CmdS2CChat, 0, msg)
+		}
+	}
+}
+
+func (b *guildBook) setInvite(toAccount, fromAccount, guildID int64, now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.invites[toAccount] = guildInvite{fromAccount: fromAccount, guildID: guildID, at: now}
+}
+
+func (b *guildBook) takeInvite(toAccount, fromAccount int64, now time.Time) (guildInvite, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	inv, ok := b.invites[toAccount]
+	if !ok || inv.fromAccount != fromAccount || now.Sub(inv.at) > guildInviteTTL {
+		return guildInvite{}, false
+	}
+	delete(b.invites, toAccount)
+	return inv, true
+}
+
+func (b *guildBook) dropInvite(toAccount, fromAccount int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	inv, ok := b.invites[toAccount]
+	if !ok || inv.fromAccount != fromAccount {
+		return false
+	}
+	delete(b.invites, toAccount)
+	return true
+}
+
+// ---------------------------------------------------------------- world side
+
+func (w *World) onGuildCreate(sess *net.Session, f proto.Frame) {
+	var req proto.GuildCreateReq
+	if err := json.Unmarshal(f.Payload, &req); err != nil {
+		_ = sess.Send(proto.CmdS2CGuildResult, f.Seq, proto.GuildResult{Msg: msgBadPayload})
+		return
+	}
+	seq := f.Seq
+	name := normalizeGuildName(req.Name)
+	w.post(func(w *World) {
+		ok, msg, gold := w.guildCreate(w.playerOf(sess), name)
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: ok, Msg: msg, Gold: gold})
+	})
+}
+
+func (w *World) guildCreate(e *Entity, name string) (bool, string, int) {
+	if e == nil {
+		return false, msgNotInGame, 0
+	}
+	if w.realm == nil || w.realm.guilds == nil || w.realm.guilds.db == nil {
+		return false, msgGuildNoStore, e.Gold
+	}
+	b := w.realm.guilds
+	cfg := b.config()
+	if !validGuildName(name) {
+		return false, msgGuildNameBad, e.Gold
+	}
+	if e.Level < cfg.CreateLevel {
+		return false, msgGuildLevel, e.Gold
+	}
+	if e.Gold < cfg.CreateGold {
+		return false, msgNotEnoughGold, e.Gold
+	}
+	if _, err := b.db.GetMember(context.Background(), e.AccountID); err == nil {
+		return false, msgInGuild, e.Gold
+	} else if !errors.Is(err, store.ErrGuildMemberNotFound) {
+		return false, err.Error(), e.Gold
+	}
+	if _, err := b.db.GetGuildByName(context.Background(), name); err == nil {
+		return false, msgGuildNameTaken, e.Gold
+	} else if !errors.Is(err, store.ErrGuildNotFound) {
+		return false, err.Error(), e.Gold
+	}
+	e.Gold -= cfg.CreateGold
+	w.savePlayer(e)
+	g, err := b.db.CreateGuild(context.Background(), store.GuildCreate{
+		Name: name, LeaderAccountID: e.AccountID,
+		LeaderName: e.Name, LeaderClass: e.Class, LeaderLevel: e.Level,
+	})
+	if err != nil {
+		e.Gold += cfg.CreateGold
+		w.savePlayer(e)
+		switch {
+		case errors.Is(err, store.ErrGuildExists):
+			return false, msgGuildNameTaken, e.Gold
+		case errors.Is(err, store.ErrAlreadyInGuild):
+			return false, msgInGuild, e.Gold
+		default:
+			return false, err.Error(), e.Gold
+		}
+	}
+	b.mu.Lock()
+	if e.sess != nil {
+		b.online[e.AccountID] = e.sess
+	}
+	b.mu.Unlock()
+	b.pushGuild(g.ID)
+	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
+	return true, msgGuildCreated, e.Gold
+}
+
+func (w *World) onGuildInvite(sess *net.Session, f proto.Frame) {
+	var req proto.GuildInviteReq
+	if err := json.Unmarshal(f.Payload, &req); err != nil {
+		_ = sess.Send(proto.CmdS2CGuildResult, f.Seq, proto.GuildResult{Msg: msgBadPayload})
+		return
+	}
+	seq := f.Seq
+	w.post(func(w *World) {
+		msg := w.guildInvite(w.playerOf(sess), req.TargetID, time.Now())
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: msg == msgGuildInvited, Msg: msg})
+	})
+}
+
+func (w *World) guildInvite(e *Entity, targetID int64, now time.Time) string {
+	if e == nil {
+		return msgNotInGame
+	}
+	if w.realm == nil || w.realm.guilds == nil || w.realm.guilds.db == nil {
+		return msgGuildNoStore
+	}
+	t := w.entities[targetID]
+	if t == nil || t.Kind != "player" || t.ID == e.ID || !w.inView(e.X, e.Y, t.ID) {
+		return msgInvalidTarget
+	}
+	b := w.realm.guilds
+	from, err := b.db.GetMember(context.Background(), e.AccountID)
+	if errors.Is(err, store.ErrGuildMemberNotFound) {
+		return msgNotInGuild
+	}
+	if err != nil {
+		return err.Error()
+	}
+	if _, err := b.db.GetMember(context.Background(), t.AccountID); err == nil {
+		return msgInGuild
+	} else if !errors.Is(err, store.ErrGuildMemberNotFound) {
+		return err.Error()
+	}
+	n, err := b.db.CountMembers(context.Background(), from.GuildID)
+	if err != nil {
+		return err.Error()
+	}
+	if n >= b.config().MaxMembers {
+		return msgGuildFull
+	}
+	g, err := b.db.GetGuild(context.Background(), from.GuildID)
+	if err != nil {
+		return err.Error()
+	}
+	b.setInvite(t.AccountID, e.AccountID, from.GuildID, now)
+	w.send(t, proto.CmdS2CGuildInvite, 0, proto.GuildInvite{
+		FromID: e.ID, FromName: e.Name, GuildID: g.ID, GuildName: g.Name,
+	})
+	return msgGuildInvited
+}
+
+func (w *World) onGuildReply(sess *net.Session, f proto.Frame) {
+	var req proto.GuildReplyReq
+	if err := json.Unmarshal(f.Payload, &req); err != nil {
+		_ = sess.Send(proto.CmdS2CGuildResult, f.Seq, proto.GuildResult{Msg: msgBadPayload})
+		return
+	}
+	seq := f.Seq
+	w.post(func(w *World) {
+		msg := w.guildReply(w.playerOf(sess), req.FromID, req.Accept, time.Now())
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: msg == msgOK, Msg: msg})
+	})
+}
+
+func (w *World) guildReply(e *Entity, fromID int64, accept bool, now time.Time) string {
+	if e == nil || w.realm == nil || w.realm.guilds == nil || w.realm.guilds.db == nil {
+		return msgNotInGame
+	}
+	from := w.entities[fromID]
+	if from == nil || from.Kind != "player" {
+		return msgNoGuildInvite
+	}
+	b := w.realm.guilds
+	if !accept {
+		if b.dropInvite(e.AccountID, from.AccountID) {
+			w.send(from, proto.CmdS2CGuildResult, 0, proto.GuildResult{Msg: msgGuildDeclined})
+		}
+		return msgOK
+	}
+	inv, ok := b.takeInvite(e.AccountID, from.AccountID, now)
+	if !ok {
+		return msgNoGuildInvite
+	}
+	_, err := b.db.AddMember(context.Background(), store.GuildAddMember{
+		AccountID: e.AccountID, GuildID: inv.guildID,
+		Name: e.Name, Class: e.Class, Level: e.Level,
+		MaxMembers: b.config().MaxMembers,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrGuildFull):
+			return msgGuildFull
+		case errors.Is(err, store.ErrAlreadyInGuild):
+			return msgInGuild
+		case errors.Is(err, store.ErrGuildNotFound):
+			return msgGuildGone
+		default:
+			return err.Error()
+		}
+	}
+	b.mu.Lock()
+	if e.sess != nil {
+		b.online[e.AccountID] = e.sess
+	}
+	b.mu.Unlock()
+	b.pushGuild(inv.guildID)
+	return msgOK
+}
+
+func (w *World) onGuildLeave(sess *net.Session, f proto.Frame) {
+	seq := f.Seq
+	w.post(func(w *World) {
+		msg := w.guildLeave(w.playerOf(sess))
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: msg == msgOK, Msg: msg})
+	})
+}
+
+func (w *World) guildLeave(e *Entity) string {
+	if e == nil {
+		return msgNotInGame
+	}
+	if w.realm == nil || w.realm.guilds == nil || w.realm.guilds.db == nil {
+		return msgGuildNoStore
+	}
+	b := w.realm.guilds
+	m, err := b.db.GetMember(context.Background(), e.AccountID)
+	if errors.Is(err, store.ErrGuildMemberNotFound) {
+		return msgNotInGuild
+	}
+	if err != nil {
+		return err.Error()
+	}
+	g, err := b.db.GetGuild(context.Background(), m.GuildID)
+	if err != nil {
+		return err.Error()
+	}
+	n, err := b.db.CountMembers(context.Background(), m.GuildID)
+	if err != nil {
+		return err.Error()
+	}
+	if g.LeaderAccountID == e.AccountID {
+		if n > 1 {
+			// MU 惯例：盟主不能直接退，须先转让或解散。
+			return msgGuildLeaderOut
+		}
+		if err := b.db.DisbandGuild(context.Background(), m.GuildID, e.AccountID); err != nil {
+			return err.Error()
+		}
+		b.sendEmpty(e.AccountID)
+		return msgOK
+	}
+	if err := b.db.RemoveMember(context.Background(), e.AccountID, m.GuildID); err != nil {
+		return err.Error()
+	}
+	b.sendEmpty(e.AccountID)
+	b.pushGuild(m.GuildID)
+	return msgOK
+}
+
+func (w *World) onGuildTransfer(sess *net.Session, f proto.Frame) {
+	var req proto.GuildTransferReq
+	if err := json.Unmarshal(f.Payload, &req); err != nil {
+		_ = sess.Send(proto.CmdS2CGuildResult, f.Seq, proto.GuildResult{Msg: msgBadPayload})
+		return
+	}
+	seq := f.Seq
+	w.post(func(w *World) {
+		msg := w.guildTransfer(w.playerOf(sess), req.TargetAccountID)
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: msg == msgOK, Msg: msg})
+	})
+}
+
+func (w *World) guildTransfer(e *Entity, targetAccount int64) string {
+	if e == nil {
+		return msgNotInGame
+	}
+	if w.realm == nil || w.realm.guilds == nil || w.realm.guilds.db == nil {
+		return msgGuildNoStore
+	}
+	if targetAccount == 0 || targetAccount == e.AccountID {
+		return msgInvalidTarget
+	}
+	b := w.realm.guilds
+	m, err := b.db.GetMember(context.Background(), e.AccountID)
+	if errors.Is(err, store.ErrGuildMemberNotFound) {
+		return msgNotInGuild
+	}
+	if err != nil {
+		return err.Error()
+	}
+	g, err := b.db.GetGuild(context.Background(), m.GuildID)
+	if err != nil {
+		return err.Error()
+	}
+	if g.LeaderAccountID != e.AccountID {
+		return msgNotGuildLeader
+	}
+	if err := b.db.TransferLeader(context.Background(), m.GuildID, e.AccountID, targetAccount); err != nil {
+		switch {
+		case errors.Is(err, store.ErrGuildMemberNotFound):
+			return msgInvalidTarget
+		default:
+			if err.Error() == "not guild leader" {
+				return msgNotGuildLeader
+			}
+			return err.Error()
+		}
+	}
+	b.pushGuild(m.GuildID)
+	return msgOK
+}
+
+func (w *World) onGuildDisband(sess *net.Session, f proto.Frame) {
+	seq := f.Seq
+	w.post(func(w *World) {
+		msg := w.guildDisband(w.playerOf(sess))
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: msg == msgOK, Msg: msg})
+	})
+}
+
+func (w *World) guildDisband(e *Entity) string {
+	if e == nil {
+		return msgNotInGame
+	}
+	if w.realm == nil || w.realm.guilds == nil || w.realm.guilds.db == nil {
+		return msgGuildNoStore
+	}
+	b := w.realm.guilds
+	m, err := b.db.GetMember(context.Background(), e.AccountID)
+	if errors.Is(err, store.ErrGuildMemberNotFound) {
+		return msgNotInGuild
+	}
+	if err != nil {
+		return err.Error()
+	}
+	members, err := b.db.ListMembers(context.Background(), m.GuildID)
+	if err != nil {
+		return err.Error()
+	}
+	if err := b.db.DisbandGuild(context.Background(), m.GuildID, e.AccountID); err != nil {
+		if err.Error() == "not guild leader" {
+			return msgNotGuildLeader
+		}
+		return err.Error()
+	}
+	for _, mem := range members {
+		b.sendEmpty(mem.AccountID)
+	}
+	return msgOK
+}
+
+func (w *World) onGuildQuery(sess *net.Session, f proto.Frame) {
+	seq := f.Seq
+	w.post(func(w *World) {
+		e := w.playerOf(sess)
+		if e == nil {
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: msgNotInGame})
+			return
+		}
+		if w.realm == nil || w.realm.guilds == nil {
+			_ = sess.Send(proto.CmdS2CGuildSync, seq, proto.GuildSync{Members: []proto.GuildMemberRow{}})
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
+			return
+		}
+		b := w.realm.guilds
+		if b.db == nil {
+			_ = sess.Send(proto.CmdS2CGuildSync, seq, b.emptySync())
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
+			return
+		}
+		m, err := b.db.GetMember(context.Background(), e.AccountID)
+		if errors.Is(err, store.ErrGuildMemberNotFound) {
+			_ = sess.Send(proto.CmdS2CGuildSync, seq, b.emptySync())
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
+			return
+		}
+		if err != nil {
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: err.Error()})
+			return
+		}
+		msg, err := b.syncOf(m.GuildID)
+		if err != nil {
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: err.Error()})
+			return
+		}
+		_ = sess.Send(proto.CmdS2CGuildSync, seq, msg)
+		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
+	})
+}

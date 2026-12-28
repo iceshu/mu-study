@@ -1,0 +1,118 @@
+extends Control
+
+const MuTheme = preload("res://scripts/ui/mu_theme.gd")
+const DESIGN := Vector2(800, 368)
+const GOLD := MuTheme.TEXT_GOLD
+const SOFT := MuTheme.TEXT_SUB
+const MUTED := MuTheme.TEXT_MUTED
+var panel := Control.new()
+
+func _ready() -> void:
+	name = "DailyUI"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = MuTheme.PANEL_SHADE
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			queue_free())
+	panel.mouse_filter = MOUSE_FILTER_STOP
+	panel.size = DESIGN
+	panel.draw.connect(_draw_panel)
+	add_child(panel)
+	resized.connect(_fit)
+	GameApp.daily_changed.connect(refresh)
+	_fit()
+	refresh()
+
+func _fit() -> void:
+	var factor := minf(1.38, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))
+	panel.scale = Vector2.ONE * factor
+	panel.position = (size - DESIGN * factor) * 0.5
+
+func _draw_panel() -> void:
+	MuTheme.draw_panel(panel, Rect2(Vector2.ZERO, DESIGN))
+	if GameApp.daily_state.is_empty():
+		return
+	for i in range(5):
+		panel.draw_rect(Rect2(18, 50 + i * 46, 442, 44), Color(0.05, 0.09, 0.16, 0.65 if i % 2 == 0 else 0.32))
+	panel.draw_line(Vector2(469, 55), Vector2(469, 275), Color(SOFT, 0.4))
+	panel.draw_line(Vector2(20, 282), Vector2(780, 282), Color(SOFT, 0.4))
+	MuTheme.draw_bar(panel, Rect2(482, 80, 296, 13), minf(1.0, float(GameApp.daily_state.points) / 100.0), "xp")
+
+func _label(text: String, rect: Rect2, color: Color, px: int = 15) -> void:
+	var label := Label.new()
+	label.text = text
+	label.position = rect.position
+	label.size = rect.size
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	panel.add_child(label)
+
+func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, done: bool) -> void:
+	var b := Button.new()
+	b.name = "%s_%d" % [kind, id]
+	b.text = text
+	b.disabled = not ready_now
+	b.focus_mode = FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_disabled_color", MuTheme.TEXT_OK if done else MUTED)
+	b.add_theme_color_override("font_color", GOLD)
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(5)
+	box.set_border_width_all(1)
+	box.bg_color = Color("713722") if ready_now else Color("172239")
+	box.border_color = Color("e2b262") if ready_now else Color("496561" if done else "414967")
+	for state in ["disabled", "normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, box)
+	b.position = rect.position
+	b.size = rect.size
+	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
+	panel.add_child(b)
+
+func refresh() -> void:
+	for child in panel.get_children():
+		panel.remove_child(child)
+		child.queue_free()
+	panel.queue_redraw()
+	_label("日常任务", Rect2(26, 7, 160, 38), GOLD, 21)
+	var close := Button.new()
+	close.text = "✕"
+	MuTheme.apply_close_button(close)
+	close.position = Vector2(744, 5)
+	close.size = Vector2(44, 44)
+	close.pressed.connect(queue_free)
+	panel.add_child(close)
+	var s: Dictionary = GameApp.daily_state
+	if s.is_empty():
+		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)
+		return
+	_label("%s   ·   北京时间 00:00 刷新" % s.date, Rect2(488, 7, 250, 38), MuTheme.TEXT_MAIN, 14)
+	for i in range(s.tasks.size()):
+		var t: Dictionary = s.tasks[i]
+		var y := 50 + i * 46
+		var complete: bool = t.count >= t.target
+		_label(t.name, Rect2(26, y, 202, 23), MuTheme.TEXT_MAIN, 16)
+		_label("金币 +%d    经验 +%d" % [t.gold, t.exp], Rect2(26, y + 22, 205, 20), MUTED, 13)
+		_label("%d / %d" % [t.count, t.target], Rect2(232, y, 70, 44), MuTheme.TEXT_OK if complete else MUTED)
+		_label("+%d 活跃" % t.points, Rect2(299, y, 78, 44), SOFT, 14)
+		_button("task", t.id, "已领取" if t.claimed else ("领取" if complete else "进行中"), Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
+	_label("活跃宝箱     %d / 100" % s.points, Rect2(483, 49, 290, 30), GOLD, 18)
+	for i in range(s.chests.size()):
+		var c: Dictionary = s.chests[i]
+		var y := 106 + i * 58
+		var unlocked: bool = s.points >= c.points
+		_label("%d 活跃   ·   金币 +%d" % [c.points, c.gold], Rect2(483, y, 212, 22), MuTheme.TEXT_MAIN)
+		_label("%d%% 概率获得祝福宝石" % c.chance, Rect2(483, y + 22, 208, 22), SOFT, 13)
+		_button("chest", c.points, "已领取" if c.claimed else ("开宝箱" if unlocked else "未解锁"), Rect2(696, y, 82, 44), unlocked and not c.claimed, c.claimed)
+	_label("七日签到", Rect2(22, 283, 100, 25), GOLD, 16)
+	_label("连续签到领取金币，断签或满七天后从第一天重新开始", Rect2(115, 283, 500, 25), MUTED, 13)
+	for i in range(7):
+		var day := i + 1
+		var done: bool = day < s.day or (day == s.day and s.signed)
+		var today: bool = day == s.day and not s.signed
+		var title := "已签到" if done else ("今日签到" if today else "第 %d 天" % day)
+		_button("signin", day, "%s\n+%d" % [title, s.signin[i]], Rect2(22 + i * 109, 308, 102, 44), today, done)

@@ -1,0 +1,44 @@
+# Go
+server/mirserver
+server/mirserver-*
+# 本机存档（SQLite）
+server/data/
+*.exe
+*.test
+*.out
+
+# Node
+client/net/node_modules/
+client/net/dist/
+client/web/node_modules/
+client/web/dist/
+client/tools/node_modules/
+# 别人家的构建产物，只在本地放，不入库
+client/web/internal/
+
+# Godot 4
+client/godot/.godot/
+client/godot/*.translation
+
+# local
+.env
+*.pem
+all_code_plain.txt
+godot_code_only.zip
+.agent-gemini-status.txt
+*.log
+.DS_Store
+.pi/
+
+# Python（client/tools/art 的素材脚本）
+__pycache__/
+
+_ref/
+# Do not commit reference artifacts or proprietary MU assets
+_ref/
+client/godot/_ref/
+**/_ref/
+**/*.bmd
+**/*.att
+**/*.map
+

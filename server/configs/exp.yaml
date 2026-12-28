@@ -1,0 +1,6 @@
+# 升级所需经验 = max(1, floor(12*level^2.2 + 8*level) / rate)。
+# rate 10 是相对 docs/mu-data/exp.yaml 原表的手游节奏，不把怪物经验再乘 10。
+coeff: 12
+power: 2.2
+linear: 8
+rate: 10

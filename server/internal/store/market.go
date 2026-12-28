@@ -1,0 +1,160 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+)
+
+var ErrGone = errors.New("商品已售出、下架或到期")
+var ErrLimit = errors.New("上架数量已达上限")
+
+type Listing struct {
+	ID       int64          `json:"id"`
+	Owner    int64          `json:"-"`
+	Seller   string         `json:"seller"`
+	Name     string         `json:"name"`
+	Category string         `json:"category"`
+	Item     MailAttachment `json:"item"`
+	Price    int            `json:"price"`
+	Expires  int64          `json:"expires"`
+	Mine     bool           `json:"mine"`
+}
+
+const MarketPageSize = 10
+
+func (s *SQLiteStore) Browse(ctx context.Context, owner int64, category, search, sort string, page int) ([]Listing, error) {
+	order := map[string]string{"price": "price", "expensive": "price DESC", "level": "coalesce(json_extract(item,'$.level'),0) DESC"}[sort]
+	if order == "" {
+		order = "id DESC"
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id,seller,seller_name,name,category,item,price,expires FROM market
+ WHERE expires>unixepoch() AND (?=0 OR seller=?) AND (?='' OR category=?) AND instr(lower(name),lower(?))>0
+ ORDER BY `+order+`,id DESC LIMIT ? OFFSET ?`, owner, owner, category, category, search, MarketPageSize+1, page*MarketPageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Listing{}
+	for rows.Next() {
+		l, err := scanListing(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+func scanListing(row interface{ Scan(...any) error }) (Listing, error) {
+	var l Listing
+	var raw string
+	err := row.Scan(&l.ID, &l.Owner, &l.Seller, &l.Name, &l.Category, &raw, &l.Price, &l.Expires)
+	if err == nil {
+		err = json.Unmarshal([]byte(raw), &l.Item)
+	}
+	return l, err
+}
+
+func saveMarketPlayer(ctx context.Context, tx *sql.Tx, p PlayerData) error {
+	b, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, saveCharacter, p.AccountID, string(b), p.LastSeen)
+	return err
+}
+
+func (s *SQLiteStore) ListMarket(ctx context.Context, l Listing, limit int, p PlayerData) error {
+	raw, err := json.Marshal(l.Item)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO market(seller,seller_name,name,category,item,price,expires)
+ SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM market WHERE seller=? AND expires>unixepoch())<?`, p.AccountID, p.Name, l.Name, l.Category, string(raw), l.Price, l.Expires, p.AccountID, limit)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrLimit
+	}
+	if err = saveMarketPlayer(ctx, tx, p); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+type Settlement struct {
+	Player *PlayerData
+	Mail   []MailDraft
+}
+
+// Settle consumes immutable escrow exactly once across all world goroutines.
+// prepare must only stage changes (no DB calls); publish them after commit.
+func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepare func(Listing) (Settlement, error)) ([]Mail, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	l, err := scanListing(tx.QueryRowContext(ctx, `DELETE FROM market WHERE id=? AND (expires<=unixepoch())=? RETURNING id,seller,seller_name,name,category,item,price,expires`, id, expired))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrGone
+	}
+	if err != nil {
+		return nil, err
+	}
+	st, err := prepare(l)
+	if err != nil {
+		return nil, err
+	}
+	if st.Player != nil {
+		if err = saveMarketPlayer(ctx, tx, *st.Player); err != nil {
+			return nil, err
+		}
+	}
+	var sent []Mail
+	for _, m := range st.Mail {
+		raw, err := json.Marshal(m.Attachments)
+		if err != nil {
+			return nil, err
+		}
+		var mid int64
+		err = tx.QueryRowContext(ctx, `INSERT INTO mails(account_id,title,body,attachments) VALUES(?,?,?,?) RETURNING id`, m.AccountID, m.Title, m.Body, string(raw)).Scan(&mid)
+		if err != nil {
+			return nil, err
+		}
+		sent = append(sent, Mail{ID: mid, AccountID: m.AccountID, Title: m.Title})
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return sent, nil
+}
+
+func (s *SQLiteStore) ExpiredMarket(ctx context.Context) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM market WHERE expires<=unixepoch() ORDER BY expires LIMIT 32`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

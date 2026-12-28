@@ -1,0 +1,9 @@
+# 命中 / 暴击可调参数（对齐 OpenMU GetHitChanceTo + 原版幸运暴击）。
+# hitChanceFloor：当 defenseRate >= attackRate 时的保底命中率（OpenMU 为 0.03）。
+# critRatePct：只有穿戴幸运装备的玩家才按此率掷暴击；怪物永不暴击。
+# luckDropPct / luckDropPctBoss：装备掉落时掷幸运的概率（普通 10% / Boss 20%）。
+# 伤害取本次上限（物理用 Atk/damageMax；魔法无区间则数值不变），与卓越一击（exc）独立。
+hitChanceFloor: 0.03
+critRatePct: 5
+luckDropPct: 10
+luckDropPctBoss: 20

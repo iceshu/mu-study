@@ -1,0 +1,292 @@
+{
+  "heights": {
+    "hedge-large.glb": {
+      "height": 0.6000000238418579,
+      "min_z": 0.0,
+      "width": 0.3999999985098839,
+      "collision_nodes": []
+    },
+    "hedge.glb": {
+      "height": 0.25,
+      "min_z": 0.0,
+      "width": 0.25,
+      "collision_nodes": []
+    },
+    "log_large.glb": {
+      "height": 0.4167194254696369,
+      "min_z": -0.05000000074505806,
+      "width": 1.0,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_deadtree.glb": {
+      "height": 0.9763911962509155,
+      "min_z": 0.0,
+      "width": 0.7891380786895752,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_hedge.glb": {
+      "height": 0.23530040681362152,
+      "min_z": 0.0,
+      "width": 0.9622446298599243,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_landmark_tree.glb": {
+      "height": 0.9804421663284302,
+      "min_z": 0.0,
+      "width": 0.9650927186012268,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_stone_a.glb": {
+      "height": 0.977030873298645,
+      "min_z": 0.0,
+      "width": 0.7781830430030823,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_stone_b.glb": {
+      "height": 0.9215918183326721,
+      "min_z": 0.0,
+      "width": 0.9790715575218201,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_tree.glb": {
+      "height": 0.9789193272590637,
+      "min_z": 0.0,
+      "width": 0.9214485287666321,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_tree_blossom.glb": {
+      "height": 0.9789497256278992,
+      "min_z": 0.0,
+      "width": 0.9023196697235107,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_tree_pine.glb": {
+      "height": 0.9781273007392883,
+      "min_z": 0.0,
+      "width": 0.6910057663917542,
+      "collision_nodes": []
+    },
+    "mu_gen/mu_tree_round.glb": {
+      "height": 0.9794979095458984,
+      "min_z": 0.0,
+      "width": 0.9219931364059448,
+      "collision_nodes": []
+    },
+    "rock_largeA.glb": {
+      "height": 0.25977597013115883,
+      "min_z": -0.05000000074505806,
+      "width": 0.7849066853523254,
+      "collision_nodes": []
+    },
+    "rock_largeB.glb": {
+      "height": 0.4302540011703968,
+      "min_z": -0.05000000074505806,
+      "width": 0.7667151093482971,
+      "collision_nodes": []
+    },
+    "rock_largeC.glb": {
+      "height": 0.3211119957268238,
+      "min_z": -0.05000000074505806,
+      "width": 1.064409852027893,
+      "collision_nodes": []
+    },
+    "rock_smallA.glb": {
+      "height": 0.19122401252388954,
+      "min_z": -0.05000000074505806,
+      "width": 0.36079999804496765,
+      "collision_nodes": []
+    },
+    "rock_smallB.glb": {
+      "height": 0.17679201439023018,
+      "min_z": -0.05000000074505806,
+      "width": 0.36079999804496765,
+      "collision_nodes": []
+    },
+    "rock_tallA.glb": {
+      "height": 0.9959258921444416,
+      "min_z": -0.05000000074505806,
+      "width": 0.9830688834190369,
+      "collision_nodes": []
+    },
+    "stone_largeA.glb": {
+      "height": 0.25977597013115883,
+      "min_z": -0.05000000074505806,
+      "width": 0.7849066853523254,
+      "collision_nodes": []
+    },
+    "stone_tallA.glb": {
+      "height": 0.9959258921444416,
+      "min_z": -0.05000000074505806,
+      "width": 0.9830688834190369,
+      "collision_nodes": []
+    },
+    "stump_old.glb": {
+      "height": 0.26649997010827065,
+      "min_z": -0.05000000074505806,
+      "width": 0.3565270006656647,
+      "collision_nodes": []
+    },
+    "tree-crooked.glb": {
+      "height": 2.4125797748565674,
+      "min_z": -2.255973158774445e-17,
+      "width": 1.0230000019073486,
+      "collision_nodes": []
+    },
+    "tree-high.glb": {
+      "height": 2.9727606773376465,
+      "min_z": 0.0,
+      "width": 1.0230000019073486,
+      "collision_nodes": []
+    },
+    "tree_cone.glb": {
+      "height": 1.4303328283131123,
+      "min_z": -0.05000000074505806,
+      "width": 0.5296636819839478,
+      "collision_nodes": []
+    },
+    "tree_detailed.glb": {
+      "height": 1.3324170596897602,
+      "min_z": -0.05000000074505806,
+      "width": 0.8471150398254395,
+      "collision_nodes": []
+    },
+    "tree_fat.glb": {
+      "height": 1.150387454777956,
+      "min_z": -0.05000000074505806,
+      "width": 0.7550000548362732,
+      "collision_nodes": []
+    },
+    "tree_oak.glb": {
+      "height": 1.2262399680912495,
+      "min_z": -0.05000000074505806,
+      "width": 0.6405540108680725,
+      "collision_nodes": []
+    },
+    "tree_pineDefaultA.glb": {
+      "height": 1.5458356626331806,
+      "min_z": -0.05000000074505806,
+      "width": 0.5319600105285645,
+      "collision_nodes": []
+    },
+    "tree_pineDefaultB.glb": {
+      "height": 1.5457414872944355,
+      "min_z": -0.05000000074505806,
+      "width": 0.5319600105285645,
+      "collision_nodes": []
+    },
+    "tree_pineRoundA.glb": {
+      "height": 1.3664372451603413,
+      "min_z": -0.05000000074505806,
+      "width": 0.6170188188552856,
+      "collision_nodes": []
+    },
+    "tree_pineRoundB.glb": {
+      "height": 1.1959165818989277,
+      "min_z": -0.05000000074505806,
+      "width": 0.532210648059845,
+      "collision_nodes": []
+    },
+    "tree_pineRoundC.glb": {
+      "height": 1.2528530843555927,
+      "min_z": -0.05000000074505806,
+      "width": 0.48038429021835327,
+      "collision_nodes": []
+    },
+    "tree_pineRoundD.glb": {
+      "height": 1.0817167051136494,
+      "min_z": -0.05000000074505806,
+      "width": 0.48038429021835327,
+      "collision_nodes": []
+    }
+  },
+  "mapping": {
+    "hedge-large.glb": {
+      "model": "mu_gen/mu_hedge.glb",
+      "factor": 2.5499319443043307
+    },
+    "hedge.glb": {
+      "model": "mu_gen/mu_hedge.glb",
+      "factor": 1.0624716012413096
+    },
+    "rock_largeA.glb": {
+      "model": "mu_gen/mu_stone_b.glb",
+      "factor": 0.281877470007428
+    },
+    "rock_largeB.glb": {
+      "model": "mu_gen/mu_stone_b.glb",
+      "factor": 0.4668596146489287
+    },
+    "rock_largeC.glb": {
+      "model": "mu_gen/mu_stone_b.glb",
+      "factor": 0.3484319080737653
+    },
+    "rock_smallA.glb": {
+      "model": "mu_gen/mu_stone_b.glb",
+      "factor": 0.20749317509116855
+    },
+    "rock_smallB.glb": {
+      "model": "mu_gen/mu_stone_b.glb",
+      "factor": 0.19183331587088004
+    },
+    "rock_tallA.glb": {
+      "model": "mu_gen/mu_stone_a.glb",
+      "factor": 1.0193392239305636
+    },
+    "stone_largeA.glb": {
+      "model": "mu_gen/mu_stone_b.glb",
+      "factor": 0.281877470007428
+    },
+    "stone_tallA.glb": {
+      "model": "mu_gen/mu_stone_a.glb",
+      "factor": 1.0193392239305636
+    },
+    "tree-crooked.glb": {
+      "model": "mu_gen/mu_tree.glb",
+      "factor": 2.464533805468626
+    },
+    "tree-high.glb": {
+      "model": "mu_gen/mu_tree.glb",
+      "factor": 3.0367780005542047
+    },
+    "tree_cone.glb": {
+      "model": "mu_gen/mu_tree_pine.glb",
+      "factor": 1.462317662774608
+    },
+    "tree_detailed.glb": {
+      "model": "mu_gen/mu_tree.glb",
+      "factor": 1.3611101779147383
+    },
+    "tree_fat.glb": {
+      "model": "mu_gen/mu_tree.glb",
+      "factor": 1.1751606314679641
+    },
+    "tree_oak.glb": {
+      "model": "mu_gen/mu_tree.glb",
+      "factor": 1.2526466011501418
+    },
+    "tree_pineDefaultA.glb": {
+      "model": "mu_gen/mu_tree_pine.glb",
+      "factor": 1.58040334981429
+    },
+    "tree_pineDefaultB.glb": {
+      "model": "mu_gen/mu_tree_pine.glb",
+      "factor": 1.5803070685442815
+    },
+    "tree_pineRoundA.glb": {
+      "model": "mu_gen/mu_tree_round.glb",
+      "factor": 1.395038449641848
+    },
+    "tree_pineRoundB.glb": {
+      "model": "mu_gen/mu_tree_round.glb",
+      "factor": 1.2209485801285296
+    },
+    "tree_pineRoundC.glb": {
+      "model": "mu_gen/mu_tree_round.glb",
+      "factor": 1.2790768332894387
+    },
+    "tree_pineRoundD.glb": {
+      "model": "mu_gen/mu_tree_round.glb",
+      "factor": 1.1043583601062918
+    }
+  }
+}

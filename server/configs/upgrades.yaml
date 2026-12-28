@@ -1,0 +1,74 @@
+# Target levels; accepted failures consume one jewel and gold.
+# +1..6 guaranteed; +7..9 floor +6; +10..15 failure resets to +0.
+# add:N is one additional flat option (targets 1/2/3 = +4/+8/+12; higher keep +4*N);
+#   applied via enhance with jewel 204 or chaos machine with the same jewel.
+# socket:N is one filled seed socket (+5 each, up to 5).
+# Flat stacking in gear.go: base → enhance → add → socket → set → atkLvl → percents.
+upgrades:
+  - {id: 1, kind: enhance, target: 1, jewel: 201, rate: 100, failLevel: 0, gold: 0, bonus: 3}
+  - {id: 2, kind: enhance, target: 2, jewel: 201, rate: 100, failLevel: 0, gold: 0, bonus: 3}
+  - {id: 3, kind: enhance, target: 3, jewel: 201, rate: 100, failLevel: 0, gold: 0, bonus: 3}
+  - {id: 4, kind: enhance, target: 4, jewel: 201, rate: 100, failLevel: 0, gold: 0, bonus: 3}
+  - {id: 5, kind: enhance, target: 5, jewel: 201, rate: 100, failLevel: 0, gold: 0, bonus: 3}
+  - {id: 6, kind: enhance, target: 6, jewel: 201, rate: 100, failLevel: 0, gold: 0, bonus: 3}
+  - {id: 7, kind: enhance, target: 7, jewel: 202, rate: 50, failLevel: 6, gold: 0, bonus: 3}
+  - {id: 8, kind: enhance, target: 8, jewel: 202, rate: 50, failLevel: 6, gold: 0, bonus: 3}
+  - {id: 9, kind: enhance, target: 9, jewel: 202, rate: 50, failLevel: 7, gold: 0, bonus: 3}
+  - {id: 10, kind: enhance, target: 10, jewel: 202, rate: 45, failLevel: 0, gold: 10000, bonus: 3}
+  - {id: 11, kind: enhance, target: 11, jewel: 202, rate: 40, failLevel: 0, gold: 20000, bonus: 3}
+  - {id: 12, kind: enhance, target: 12, jewel: 202, rate: 35, failLevel: 0, gold: 30000, bonus: 3}
+  - {id: 13, kind: enhance, target: 13, jewel: 202, rate: 30, failLevel: 0, gold: 40000, bonus: 3}
+  - {id: 14, kind: enhance, target: 14, jewel: 202, rate: 25, failLevel: 0, gold: 50000, bonus: 3}
+  - {id: 15, kind: enhance, target: 15, jewel: 202, rate: 20, failLevel: 0, gold: 60000, bonus: 3}
+  - {id: 101, kind: add, target: 1, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 4}
+  - {id: 102, kind: add, target: 2, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 8}
+  - {id: 103, kind: add, target: 3, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 12}
+  - {id: 104, kind: add, target: 4, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 16}
+  - {id: 105, kind: add, target: 5, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 20}
+  - {id: 106, kind: add, target: 6, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 24}
+  - {id: 107, kind: add, target: 7, jewel: 204, rate: 50, failLevel: 0, gold: 5000, bonus: 28}
+  - {id: 201, kind: socket, target: 1, jewel: 205, rate: 70, failLevel: 0, gold: 10000, bonus: 5}
+  - {id: 202, kind: socket, target: 2, jewel: 205, rate: 70, failLevel: 0, gold: 10000, bonus: 5}
+  - {id: 203, kind: socket, target: 3, jewel: 205, rate: 70, failLevel: 0, gold: 10000, bonus: 5}
+  - {id: 204, kind: socket, target: 4, jewel: 205, rate: 70, failLevel: 0, gold: 10000, bonus: 5}
+  - {id: 205, kind: socket, target: 5, jewel: 205, rate: 70, failLevel: 0, gold: 10000, bonus: 5}
+  # unsocket: clear socket:N (1..5). C2S socket=0 means highest filled.
+  # Consumes gold + seed gem 205; rate 100 always clears (materials spent even on fail if rate lowered).
+  - {id: 210, kind: unsocket, target: 1, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
+  - {id: 211, kind: unsocket, target: 2, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
+  - {id: 212, kind: unsocket, target: 3, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
+  - {id: 213, kind: unsocket, target: 4, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
+  - {id: 214, kind: unsocket, target: 5, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
+
+# Set bonuses are cumulative: wearing 4 pieces grants both the 2-piece and
+# 4-piece tiers. Items declare setId; unknown setId fails LoadContent.
+sets:
+  - id: 1
+    name: 青铜套装
+    bonuses:
+      - {count: 2, atk: 4, def: 4}
+      - {count: 4, atk: 12, def: 12}
+  - id: 2
+    name: 秘银套装
+    bonuses:
+      - {count: 2, matk: 6, def: 4}
+      - {count: 4, matk: 14, def: 12}
+  - id: 3
+    name: 风行套装
+    bonuses:
+      - {count: 2, atk: 6, def: 5}
+      - {count: 4, atk: 15, def: 12}
+
+# 二代翅膀混沌配方。材料：本职业一代翅膀 + 一件卓越装 + jewel。
+# 成功：全部材料与 gold 扣除，产出 classes.yaml 的 wings2。
+# 失败：按 failConsume* 决定扣什么（true=扣，false=保留）。
+recipes:
+  - id: 301
+    kind: wings2
+    jewel: 203
+    rate: 40
+    gold: 100000
+    failConsumeJewel: true
+    failConsumeExcellent: true
+    failConsumeWing: false
+    failConsumeGold: true

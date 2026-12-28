@@ -1,0 +1,18 @@
+[Unit]
+Description=Mir MU-like Game Server (Go)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/mirserver
+ExecStart=%h/mirserver/mirserver
+# SIGTERM makes the server close sessions, save every online character and
+# close the SQLite file before exiting; give it time instead of SIGKILL.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

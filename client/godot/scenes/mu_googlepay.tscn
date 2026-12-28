@@ -1,0 +1,71 @@
+[gd_scene load_steps=2 format=3 uid="uid://mu_googlepay_001"]
+
+[ext_resource type="Script" path="res://scripts/ui/mu_googlepay.gd" id="1_script"]
+
+[node name="MuGooglePay" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_script")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.53)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Bar" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(320, 96)
+layout_mode = 2
+mouse_filter = 0
+
+[node name="Margin" type="MarginContainer" parent="Center/Bar"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 14
+
+[node name="HBox" type="HBoxContainer" parent="Center/Bar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Spinner" type="ProgressBar" parent="Center/Bar/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 14)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 100.0
+value = 40.0
+show_percentage = false
+
+[node name="PayInfo" type="Label" parent="Center/Bar/Margin/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "請稍後..."
+vertical_alignment = 1
+
+[node name="CancelBtn" type="Button" parent="Center/Bar/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 36)
+layout_mode = 2
+text = "取消"

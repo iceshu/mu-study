@@ -1,0 +1,1035 @@
+## Autoload: connection, login/enter, cmd bus, player state.
+extends Node
+
+signal login_ok(token: String, account_id: int, class_id: int)
+signal enter_ok(entity_id: int, map_id: String, x: int, y: int, player_name: String)
+signal aoi_spawn(entities: Array)
+signal aoi_despawn(ids: Array)
+signal entity_move(entity_id: int, path: Array, speed: float)
+signal toast(msg: String)
+signal status(msg: String)
+signal ping_updated(rtt_ms: int)  ## -1 means unavailable (`PING: --`)
+
+## —— 战斗/背包推送（G-02）——
+signal damage_event(payload: Dictionary)      ## S2C_Damage 1016
+signal entity_die(entity_id: int, killer_id: int)  ## S2C_EntityDie 1017
+signal exp_gain(payload: Dictionary)         ## S2C_ExpGain 1018
+signal drop_spawn(drops: Array)               ## S2C_DropSpawn 1019
+signal drop_despawn(ids: Array)               ## S2C_DropDespawn 1020
+var latest_attrs: Dictionary = {} # Last authoritative 1024; retained across HUD recreation.
+signal monster_gaze(payload: Dictionary)
+
+func is_petrified() -> bool:
+	for buff in latest_attrs.get("buffs", []):
+		if int(buff.get("skillId", 0)) == ServerRules.PETRIFY_SKILL_ID and int(buff.get("remainMs", 0)) > 0:
+			return true
+	return false
+
+signal attr_sync(payload: Dictionary)         ## S2C_AttrSync 1024
+signal stat_points_changed                     ## free_points / str/agi/vit/ene updated
+signal dash_move(entity_id: int, path: Array, speed: float)
+signal skill_sync(skills: Array)
+signal skill_level_up(skill_id: int, level: int) ## S2C_SkillLevelUp 1041
+signal learn_skill_result(payload: Dictionary) ## S2C_LearnSkillResult 1101
+## skillId → level（可学技能默认 0=未学习；普攻/突进默认 1）。
+var skill_levels: Dictionary = {}
+var skill_exps: Dictionary = {}
+var skill_levels_version: int = 0
+signal attack_result(ok: bool, msg: String)   ## S2C_AttackResult 1025
+signal enhance_result(payload: Dictionary)
+signal unsocket_result(payload: Dictionary)
+signal chaos_result(payload: Dictionary)
+signal dye_result(payload: Dictionary)   ## S2C_DyeResult 1033
+signal shop_result(payload: Dictionary)
+signal vault_sync(payload: Dictionary)       ## S2C_VaultSync 1076
+signal quest_result(payload: Dictionary)
+signal rank_result(payload: Dictionary)       ## S2C_RankResult 1081
+signal daily_changed
+var daily_state := {}
+signal offline_rewards_changed
+signal market_reply(seq: int, payload: Dictionary)
+signal mail_list(payload: Dictionary)         ## S2C_MailList 1083
+signal mail_claim(payload: Dictionary)        ## S2C_MailClaim 1085
+signal mail_notify(payload: Dictionary)       ## S2C_MailNotify 1086 (X10 red-dot)
+signal guild_sync(payload: Dictionary)        ## S2C_GuildSync 1095
+signal guild_result(payload: Dictionary)      ## S2C_GuildResult 1096
+signal guild_invite(payload: Dictionary)      ## S2C_GuildInvite 1089
+signal chat_msg(payload: Dictionary)          ## S2C_Chat 1014 (guild tab listens)
+var quest_state = preload("res://scripts/game/quest_state.gd").new()
+signal pick_up_result(payload: Dictionary)    ## S2C_PickUpResult 1022
+var vault_slots: Dictionary = {} ## vault index -> item (occupied only)
+var vault_npc_id: int = 0
+var vault_send_count: int = 0
+
+# Server requires npcId, not shopId; preserve the NPC selected by the dialog.
+var shop_npc_id: int = 0
+var shop_send_count: int = 0
+
+var trade_state = preload("res://scripts/game/trade_state.gd").new()
+var trade_ui: Control
+var party_ui: Control
+signal trade_command_requested(cmd: int, payload: Dictionary)
+signal inventory_command_requested(cmd: int, payload: Dictionary) # Diagnostic, before connection guard.
+signal party_changed
+signal party_invite_changed
+signal pk_changed
+signal chat_changed  ## chat_messages updated (1014 / 1051)
+
+var inventory = preload("res://scripts/game/inventory.gd").new()
+var client: MirClient = MirClient.new()
+var static_data := StaticGameData.new()
+var _settings
+var _combat_handler
+var _inventory_handler
+var _social_handler
+var _world_handler
+var _frame_handlers: Dictionary = {}  ## cmd -> Callable
+
+func static_data_available() -> bool:
+	if StaticGameData.is_ready:
+		return true
+	status.emit("请等待游戏数据加载完成；失败时请重试")
+	return false
+var token: String = ""
+var my_entity_id: int = 0
+var my_account_id: int = 0
+var my_name: String = ""
+var my_class: int = 1
+var my_pos := Vector2i.ZERO
+var map_id: String = ""
+signal auto_pickup_changed(enabled: bool)
+const SETTINGS_PATH := "user://settings.cfg"
+var auto_pickup_enabled: bool = true
+var offline_rewards := {}
+var offline_popup_pending := false
+var recycle_include_blue := false
+signal attack_priority_changed(players_first: bool)
+var attack_players_first := false
+## G8: optional auto-target rule; default false keeps "nearest first".
+var target_lowest_hp_first := false
+var tip_intro_seen := false
+var tip_dialog_seen := false
+var show_fps := false
+## X1 settings panel. New keys live in [graphics] / [audio] of settings.cfg.
+signal graphics_quality_changed(quality: String)
+const MAX_FPS_CHOICES := [30, 60]
+const QUALITY_LEVELS := ["low", "medium", "high"]
+const MUSIC_BUS := "Music"
+const SFX_BUS := "SFX"
+var haptics_enabled := true
+var max_fps: int = 60
+var graphics_quality: String = "high"
+var music_volume: float = 1.0 ## linear 0..1, applied to the Music bus
+var sfx_volume: float = 1.0   ## linear 0..1, applied to the SFX bus
+## X11 auto-battle params in settings.cfg [auto]. Defaults match pre-X11 hardcodes.
+const AUTO_RADIUS_CHOICES := [5, 6, 7, 8, 9, 10, 11, 12]
+signal auto_params_changed()
+var auto_radius: int = 8
+var auto_hp_pct: float = 0.4 ## drink red when HP < this fraction of max
+var auto_mp_pct: float = 0.4 ## drink blue when MP < this fraction of max
+var auto_use_skills: bool = true
+## X13 skill-pad layout in settings.cfg [control]. Whole-pad scale + horizontal offset only.
+const SKILL_PAD_SCALE_CHOICES := [0.9, 1.0, 1.15]
+const SKILL_PAD_OFFSET_CHOICES := [-1, 0, 1] ## left / center / right
+signal skill_pad_layout_changed()
+var skill_pad_scale: float = 1.0
+var skill_pad_offset: int = 0
+var pk_mode := false
+var pk_count: int = 0
+var pk_level: int = 0 # 0 normal / 1 warn orange / 2 murderer red (1072).
+var party_members: Array = [] # Authoritative 1061 rows (name/mapId; protocol has no entity id).
+var party_leader_id: int = 0 # Account id of current party leader from 1061.
+var guild_id: int = 0  # 0 = 未入盟，>0 = 当前战盟 ID，由 S2C_GuildSync 1095 维护。
+var party_incoming: Dictionary = {} # Pending 1058 {fromId, fromName}.
+var guild_incoming: Dictionary = {} # Pending 1089 {fromId, fromName, guildId, guildName}.
+## G5 聊天：权威最近 30 条（channel/fromName/text[/kind]）；仅 world 可发 1013。
+const CHAT_MAX_MESSAGES := 30
+const CHAT_MAX_RUNES := 140
+const CHAT_MIN_INTERVAL_MS := 1000
+var chat_messages: Array = []
+var _chat_last_sent_ms: int = 0
+## G1 活动：1055 日程（服务端 unix ms），1054 副本内状态（离开副本即清空）。
+signal boss_schedule_changed
+var boss_schedule: Array = []
+var boss_clock_offset_ms := 0
+var boss_reminders := true
+
+signal event_schedule_changed(events: Array)
+signal tower_changed(state: Dictionary)
+var tower_state: Dictionary = {}
+signal event_state_changed(state: Dictionary)
+var event_schedule: Array = []
+var event_state: Dictionary = {}
+var event_schedule_recv_ms: int = 0 # Local unix ms when 1055 arrived (countdown is local-clock based).
+
+func _init() -> void:
+	_settings = preload("res://scripts/game/game_app_settings.gd").new(self)  # needed before _ready (.new() in tests)
+
+func set_attack_priority(players_first: bool) -> void:
+	_settings.set_attack_priority(players_first)
+
+func set_target_lowest_hp_first(enabled: bool) -> void:
+	_settings.set_target_lowest_hp_first(enabled)
+
+func load_pickup_settings() -> void:
+	_settings.load_pickup_settings()
+
+func save_setting(section: String, key: String, value: Variant) -> bool:
+	return _settings.save_setting(section, key, value)
+
+func apply_runtime_settings() -> void:
+	_settings.apply_runtime_settings()
+
+func set_haptics_enabled(enabled: bool) -> void:
+	_settings.set_haptics_enabled(enabled)
+
+func set_max_fps(fps: int) -> void:
+	_settings.set_max_fps(fps)
+
+func set_graphics_quality(quality: String) -> void:
+	_settings.set_graphics_quality(quality)
+
+func set_music_volume(linear: float) -> void:
+	_settings.set_music_volume(linear)
+
+func set_sfx_volume(linear: float) -> void:
+	_settings.set_sfx_volume(linear)
+
+func set_auto_radius(radius: int) -> void:
+	_settings.set_auto_radius(radius)
+
+func set_auto_hp_pct(pct: float) -> void:
+	_settings.set_auto_hp_pct(pct)
+
+func set_auto_mp_pct(pct: float) -> void:
+	_settings.set_auto_mp_pct(pct)
+
+func set_auto_use_skills(enabled: bool) -> void:
+	_settings.set_auto_use_skills(enabled)
+
+func set_skill_pad_scale(scale: float) -> void:
+	_settings.set_skill_pad_scale(scale)
+
+func set_skill_pad_offset(offset: int) -> void:
+	_settings.set_skill_pad_offset(offset)
+
+func set_show_fps(enabled: bool) -> void:
+	_settings.set_show_fps(enabled)
+
+func mark_tip_intro_seen() -> void:
+	_settings.mark_tip_intro_seen()
+
+func mark_tip_dialog_seen() -> void:
+	_settings.mark_tip_dialog_seen()
+
+func set_boss_reminders(enabled: bool) -> void:
+	boss_reminders = enabled
+	save_setting("gameplay", "boss_reminders", enabled)
+
+func set_recycle_include_blue(enabled: bool) -> void:
+	recycle_include_blue = enabled
+	save_setting("gameplay", "recycle_include_blue", enabled)
+
+func set_auto_pickup(enabled: bool) -> void:
+	_settings.set_auto_pickup(enabled)
+
+var offline: bool = false
+
+var ws_url: String = GameConfig.get_default_ws_url()
+
+## 服务端同步过来的自身状态（AttrSync / ExpGain）。
+var hp: int = 100
+var max_hp: int = 100
+var mp: int = 100
+var max_mp: int = 100
+var level: int = 1
+var exp: int = 0
+## 基础属性与可分配点数（只信 AttrSync / ExpGain / 1044，客户端不自行推算）。
+var free_points: int = 0
+var stat_str: int = 0
+var stat_agi: int = 0
+var stat_vit: int = 0
+var stat_ene: int = 0
+
+var _pending: Dictionary = {}  ## seq -> {cb, expect_cmd, generation}
+var _session_generation: int = 0
+
+const _REQUEST_RESULT_CMD := {
+	Proto.C2S_REGISTER: Proto.S2C_REGISTER_RESULT,
+	Proto.C2S_LOGIN: Proto.S2C_LOGIN_RESULT,
+	Proto.C2S_ENTER_GAME: Proto.S2C_ENTER_GAME_RESULT,
+	Proto.C2S_TELEPORT: Proto.S2C_TELEPORT_RESULT,
+	Proto.C2S_EVENT_ENTER: Proto.S2C_EVENT_ENTER,
+}
+var _heartbeat_acc: float = 0.0
+var _ping_acc: float = 0.0
+var _was_open: bool = false
+enum SessionState { LOGGED_OUT, AUTHENTICATING, ENTERING, BOOTSTRAPPING, PLAYING, RECONNECTING }
+var session_state: SessionState = SessionState.LOGGED_OUT
+var _username := ""
+var _password := "" # Memory only; never persisted or logged.
+var _restoring := false
+var _session_deadline_ms := 0
+var _bootstrap_received := false
+
+var last_rtt_ms: int = -1
+var ping_send_count: int = 0  ## test-visible: increments only when a ping is actually sent
+
+func _ready() -> void:
+	var body := MuTheme.body_font()
+	if body != null:
+		ThemeDB.fallback_font = body
+	add_child(static_data)
+	load_pickup_settings()
+	apply_runtime_settings()
+	_combat_handler = preload("res://scripts/net/handlers/combat.gd").new(self)
+	_inventory_handler = preload("res://scripts/net/handlers/inventory.gd").new(self)
+	_social_handler = preload("res://scripts/net/handlers/social.gd").new(self)
+	_world_handler = preload("res://scripts/net/handlers/world.gd").new(self)
+	_frame_handlers = {}
+	_frame_handlers.merge(_combat_handler.routes())
+	_frame_handlers.merge(_inventory_handler.routes())
+	_frame_handlers.merge(_social_handler.routes())
+	_frame_handlers.merge(_world_handler.routes())
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	trade_ui = preload("res://scripts/ui/trade_ui.gd").new()
+	layer.add_child(trade_ui)
+	party_ui = preload("res://scripts/ui/party_ui.gd").new()
+	layer.add_child(party_ui)
+	client.frame_received.connect(_on_frame)
+	client.disconnected.connect(_on_disconnected)
+	client.error.connect(func(m: String): status.emit(m))
+
+func _process(delta: float) -> void:
+	_social_handler.tick_trade(delta)
+	client.poll()
+	var open := client.is_open()
+	if open and not _was_open:
+		_was_open = true
+		client.notify_connected()
+		status.emit("已连接")
+		if session_state == SessionState.RECONNECTING:
+			if _username.is_empty() or _password.is_empty():
+				_session_failed("会话无法恢复，请重新登录")
+			else:
+				_restoring = true
+				login(_username, _password)
+		_ping_acc = 0.0
+		send_ping()
+	elif not open and _was_open:
+		_was_open = false
+		_clear_ping()
+	var now := Time.get_ticks_msec()
+	if open and last_rtt_ms >= 0 and now - client.last_pong_ms >= MirClient.PONG_STALE_MS:
+		_clear_ping()
+	if _session_deadline_ms > 0 and now >= _session_deadline_ms:
+		_session_failed("恢复会话超时，请重新登录")
+	if session_state == SessionState.BOOTSTRAPPING and _bootstrap_received and not transitioning:
+		session_state = SessionState.PLAYING
+		_session_deadline_ms = 0
+		_restoring = false
+		client.game_commands_enabled = true
+		status.emit("已进入游戏")
+	if open:
+		_heartbeat_acc += delta
+		if _heartbeat_acc >= GameConfig.HEARTBEAT_SEC:
+			_heartbeat_acc = 0.0
+			client.send_cmd(Proto.HEARTBEAT, {})
+		_ping_acc += delta
+		if _ping_acc >= GameConfig.PING_SEC:
+			_ping_acc = 0.0
+			send_ping()
+	else:
+		_ping_acc = 0.0
+
+func connect_server(url: String = "") -> void:
+	if not static_data_available():
+		return
+	set_daily_state({})
+	set_offline_rewards({})
+	session_state = SessionState.LOGGED_OUT
+	_username = ""
+	_password = ""
+	_pending.clear()
+	_restoring = false
+	_session_deadline_ms = 0
+	my_entity_id = 0
+	token = ""
+	client.game_commands_enabled = false
+	_was_open = false
+	_clear_ping()
+	trade_state.reset()
+	quest_state.reset()
+	inventory.reset()
+	vault_slots.clear()
+	vault_npc_id = 0
+	latest_attrs.clear()
+	offline = false
+	if url != "":
+		ws_url = url
+	status.emit("连接中… %s" % ws_url)
+	client.connect_to(ws_url)
+
+func enter_offline() -> void:
+	set_daily_state({})
+	if not static_data_available():
+		return
+	trade_state.reset()
+	quest_state.reset()
+	inventory.reset()
+	vault_slots.clear()
+	vault_npc_id = 0
+	latest_attrs.clear()
+	end_session()
+	offline = true
+	_clear_ping()
+	token = ""
+	my_entity_id = 1
+	my_name = "预览"
+	my_class = 1
+	my_pos = Vector2i(16, 16)
+	map_id = "lorencia"
+	enter_ok.emit(my_entity_id, map_id, my_pos.x, my_pos.y, my_name)
+
+func register_account(username: String, password: String, class_id: int = 1) -> void:
+	if not static_data_available():
+		return
+	_request(Proto.C2S_REGISTER, {"username": username, "password": password, "classId": class_id},
+		func(payload: Variant) -> void:
+			var p: Dictionary = payload if payload is Dictionary else {}
+			if bool(p.get("ok", false)):
+				toast.emit("注册成功，正在登录…")
+				login(username, password)
+			else:
+				toast.emit(str(p.get("msg", "注册失败")))
+	)
+
+func login(username: String, password: String) -> void:
+	if not static_data_available():
+		return
+	_username = username
+	_password = password
+	session_state = SessionState.AUTHENTICATING
+	_session_deadline_ms = Time.get_ticks_msec() + 8000
+	_request(Proto.C2S_LOGIN, {"username": username, "password": password},
+		func(payload: Variant) -> void:
+			var p: Dictionary = payload if payload is Dictionary else {}
+			if not bool(p.get("ok", false)):
+				_session_failed(str(p.get("msg", "登录失败")))
+				return
+			token = str(p.get("token", ""))
+			my_account_id = int(p.get("accountId", 0))
+			my_class = int(p.get("class", 1))
+			login_ok.emit(token, my_account_id, my_class)
+			_enter_game()
+	)
+
+func _enter_game() -> void:
+	if not static_data_available():
+		return
+	session_state = SessionState.ENTERING
+	_session_deadline_ms = Time.get_ticks_msec() + 8000
+	_request(Proto.C2S_ENTER_GAME, {"token": token},
+		func(payload: Variant) -> void:
+			var p: Dictionary = payload if payload is Dictionary else {}
+			if not bool(p.get("ok", false)):
+				_session_failed(str(p.get("msg", "进图失败")))
+				return
+			my_entity_id = int(p.get("entityId", 0))
+			my_name = str(p.get("name", ""))
+			my_pos = Vector2i(int(p.get("x", 0)), int(p.get("y", 0)))
+			map_id = str(p.get("mapId", ""))
+			if p.has("class"):
+				my_class = int(p["class"])
+			var remote_version := str(p.get("catalogVersion", ""))
+			if not remote_version.is_empty() and remote_version != ServerRules.version:
+				refresh_catalog(remote_version)
+			session_state = SessionState.BOOTSTRAPPING
+			_bootstrap_received = false
+			_session_deadline_ms = Time.get_ticks_msec() + 30000
+			if _restoring:
+				# No LoginUI survives in the world. Rebuild it through the normal
+				# map loader; its existing frame queue preserves the AOI bootstrap.
+				_apply_map_change({"mapId": map_id, "entityId": my_entity_id, "x": my_pos.x, "y": my_pos.y})
+			else:
+				enter_ok.emit(my_entity_id, map_id, my_pos.x, my_pos.y, my_name)
+	)
+
+signal catalog_changed(version: String)
+var _catalog_http: HTTPRequest
+var _catalog_wanted := ""
+
+## ws://host:port/ws -> http://host:port/content/catalog.json
+static func catalog_url_for(ws: String) -> String:
+	var url := ws.strip_edges()
+	if url.begins_with("wss://"):
+		url = "https://" + url.substr(6)
+	elif url.begins_with("ws://"):
+		url = "http://" + url.substr(5)
+	var scheme_end := url.find("://")
+	var path_start := url.find("/", scheme_end + 3 if scheme_end >= 0 else 0)
+	if path_start >= 0:
+		url = url.substr(0, path_start)
+	return url + "/content/catalog.json"
+
+## Fetch the server catalog when EnterGameResult reports a version we lack.
+## Gameplay keeps the previous tables until the new body validates.
+func refresh_catalog(expected_version: String = "") -> void:
+	_catalog_wanted = expected_version
+	if _catalog_http == null:
+		_catalog_http = HTTPRequest.new()
+		_catalog_http.timeout = 10.0
+		add_child(_catalog_http)
+		_catalog_http.request_completed.connect(_on_catalog_response)
+	else:
+		_catalog_http.cancel_request()
+	var err := _catalog_http.request(catalog_url_for(ws_url))
+	if err != OK:
+		push_warning("catalog request failed: %s" % error_string(err))
+
+func _on_catalog_response(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		push_warning("catalog fetch failed: result=%d http=%d" % [result, code])
+		return
+	var text := body.get_string_from_utf8()
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary) or not ServerRules.apply(parsed):
+		push_warning("catalog body rejected")
+		return
+	if not _catalog_wanted.is_empty() and ServerRules.version != _catalog_wanted:
+		push_warning("catalog version %s, expected %s" % [ServerRules.version, _catalog_wanted])
+	var file := FileAccess.open(ServerRules.CACHE_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(text)
+		file.close()
+	catalog_changed.emit(ServerRules.version)
+
+## 同一地图场景 + map_data.json；联网以 1050 为准，不在客户端绕过等级/费用检查。
+func request_teleport(destination: String) -> void:
+	if offline:
+		var preview := {"mapId": destination, "entityId": my_entity_id}
+		var arrival := _offline_teleport_spawn(destination)
+		preview["x"] = arrival.x
+		preview["y"] = arrival.y
+		_apply_map_change(preview)
+		return
+	_request(Proto.C2S_TELEPORT, {"mapId": destination}, func(payload: Variant) -> void:
+		var p: Dictionary = payload if payload is Dictionary else {}
+		if not bool(p.get("ok", false)):
+			toast.emit("传送失败：%s" % str(p.get("msg", "未知错误")))
+	)
+
+## Offline arrival tile: region JSON array spawn, else map_data.json {x,y}; missing → (0,0).
+func _offline_teleport_spawn(destination: String) -> Vector2i:
+	match destination:
+		"calmness":
+			var s: Array = preload("res://scripts/game/calmness_region.gd").read_data().spawn
+			return Vector2i(int(s[0]), int(s[1]))
+		"elbeland":
+			var el: Array = preload("res://scripts/game/elbeland_region.gd").read_data().spawn
+			return Vector2i(int(el[0]), int(el[1]))
+		"darkforest":
+			var df: Array = preload("res://scripts/game/darkforest_region.gd").read_data().spawn
+			return Vector2i(int(df[0]), int(df[1]))
+		"crywolf":
+			var cw: Array = preload("res://scripts/game/crywolf_region.gd").read_data().spawn
+			return Vector2i(int(cw[0]), int(cw[1]))
+		"kanturu":
+			var kt: Array = preload("res://scripts/game/kanturu_region.gd").read_data().spawn
+			return Vector2i(int(kt[0]), int(kt[1]))
+		"kalima":
+			var km: Array = preload("res://scripts/game/kalima_region.gd").read_data().spawn
+			return Vector2i(int(km[0]), int(km[1]))
+		"loren":
+			var lr: Array = preload("res://scripts/game/loren_region.gd").read_data().spawn
+			return Vector2i(int(lr[0]), int(lr[1]))
+		"karutan":
+			var kr: Array = preload("res://scripts/game/karutan_region.gd").read_data().spawn
+			return Vector2i(int(kr[0]), int(kr[1]))
+	var maps: Dictionary = {}
+	if StaticGameData.is_ready:
+		maps = StaticGameData.table("res://assets/map_data.json").get("maps", {})
+	else:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map_data.json"))
+		if parsed is Dictionary:
+			maps = parsed.get("maps", {})
+	var m: Dictionary = maps.get(destination, {})
+	var sp: Variant = m.get("spawn", {})
+	if sp is Dictionary:
+		return Vector2i(int(sp.get("x", 0)), int(sp.get("y", 0)))
+	if sp is Array and sp.size() >= 2:
+		return Vector2i(int(sp[0]), int(sp[1]))
+	return Vector2i(0, 0)
+
+## G1: 发 1052；成功时服务端随后推 1050 换图，这里只处理失败提示。
+
+var transitioning: bool = false
+var _transition_frames: Array = []
+var _transition_generation: int = 0
+const _WorldHandlerScript = preload("res://scripts/net/handlers/world.gd")
+
+func event_enter_payload(event_id: String, npc_id: int) -> Dictionary:
+	return _world_handler.event_enter_payload(event_id, npc_id)
+
+func request_event_enter(event_id: String, npc_id: int) -> void:
+	_world_handler.request_event_enter(event_id, npc_id)
+
+func apply_event_enter_result(payload: Variant) -> void:
+	_world_handler.apply_event_enter_result(payload)
+
+func apply_event_schedule(p: Dictionary) -> void:
+	_world_handler.apply_event_schedule(p)
+
+func apply_event_state(p: Dictionary) -> void:
+	_world_handler.apply_event_state(p)
+
+func event_name(event_id: String) -> String:
+	return _world_handler.event_name(event_id)
+
+## 一行日程文本：开放中/进行中/下次开门倒计时。now_ms 便于测试注入。
+static func event_slot_text(row: Dictionary, now_ms: int) -> String:
+	return _WorldHandlerScript.event_slot_text(row, now_ms)
+
+static func format_countdown(ms: int) -> String:
+	return _WorldHandlerScript.format_countdown(ms)
+
+## HUD 顶部的活动横幅文本；不在副本内为空。
+static func event_banner_text(state: Dictionary, now_ms: int) -> String:
+	return _WorldHandlerScript.event_banner_text(state, now_ms)
+
+func _apply_map_change(p: Dictionary) -> void:
+	await _world_handler.apply_map_change(p)
+
+func _tick_trade(delta: float) -> void:
+	_social_handler.tick_trade(delta)
+
+func send_trade_request(target_id: int) -> bool:
+	return _social_handler.send_trade_request(target_id)
+
+func send_trade_reply(accept: bool) -> bool:
+	return _social_handler.send_trade_reply(accept)
+
+func trade_offer_payload(slots: Array, gold: int) -> Dictionary:
+	return _social_handler.trade_offer_payload(slots, gold)
+
+func send_trade_offer(slots: Array, gold: int) -> bool:
+	return _social_handler.send_trade_offer(slots, gold)
+
+func send_trade_lock() -> bool:
+	return _social_handler.send_trade_lock()
+
+func send_trade_cancel() -> bool:
+	return _social_handler.send_trade_cancel()
+
+func quest_id_payload(quest_id: int) -> Dictionary:
+	return _social_handler.quest_id_payload(quest_id)
+
+func tower_action(action: String) -> void:
+	if offline or not client.is_open():
+		if action != "info":
+			toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_TOWER, {"action": action, "fee": int(tower_state.get("fee", 0))})
+
+func send_rank_query() -> bool:
+	return _social_handler.send_rank_query()
+
+func send_market(request: Dictionary) -> int:
+	if offline or not client.is_open():
+		return -1
+	return client.send_cmd(Proto.C2S_MARKET, request)
+
+func send_mail_list() -> bool:
+	return _social_handler.send_mail_list()
+
+func send_mail_claim(mail_id: int) -> bool:
+	return _social_handler.send_mail_claim(mail_id)
+
+func send_guild_query() -> bool:
+	return _social_handler.send_guild_query()
+
+func send_guild_create(guild_name: String) -> bool:
+	return _social_handler.send_guild_create(guild_name)
+
+func send_guild_invite(target_id: int) -> bool:
+	return _social_handler.send_guild_invite(target_id)
+
+func send_guild_reply(from_id: int, accept: bool) -> bool:
+	return _social_handler.send_guild_reply(from_id, accept)
+
+func send_guild_leave() -> bool:
+	return _social_handler.send_guild_leave()
+
+func send_guild_transfer(target_account_id: int) -> bool:
+	return _social_handler.send_guild_transfer(target_account_id)
+
+func send_guild_disband() -> bool:
+	return _social_handler.send_guild_disband()
+
+func send_chat(channel: String, text: String) -> bool:
+	return _social_handler.send_chat(channel, text)
+
+func send_quest_accept(quest_id: int) -> bool:
+	return _social_handler.send_quest_accept(quest_id)
+
+func send_quest_complete(quest_id: int) -> bool:
+	return _social_handler.send_quest_complete(quest_id)
+
+func send_move(path: Array) -> void:
+	_combat_handler.send_move(path)
+
+func send_attack(target_id: int, skill_id: int) -> bool:
+	return _combat_handler.send_attack(target_id, skill_id)
+
+func send_pick_up(drop_id: int) -> bool:
+	return _combat_handler.send_pick_up(drop_id)
+
+func activate_bag_slot(slot: int) -> void:
+	_inventory_handler.activate_bag_slot(slot)
+
+func send_use_item(tpl_id: int) -> void:
+	if is_petrified():
+		return
+	_inventory_handler.send_use_item(tpl_id)
+
+func send_discard(slot: int, count: int) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_DISCARD_ITEM, {"slot": slot, "count": count})
+
+func set_daily_state(state: Dictionary) -> void:
+	daily_state = state
+	daily_changed.emit()
+
+func claim_daily(kind: String, id: int) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_DAILY_CLAIM, {"date": daily_state.get("date", ""), "kind": kind, "id": id})
+
+func set_offline_rewards(summary: Dictionary) -> void:
+	offline_popup_pending = int(summary.get("minutes", 0)) > 0
+	offline_rewards = summary if offline_popup_pending else {}
+	offline_rewards_changed.emit()
+
+func claim_offline_rewards() -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_OFFLINE_CLAIM, {})
+
+func send_recycle(include_blue: bool) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_RECYCLE, {"quality": "white_blue" if include_blue else "white"})
+
+func send_expand_bag() -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_EXPAND_BAG, {})
+
+func send_unequip(slot: String) -> void:
+	_inventory_handler.send_unequip(slot)
+
+func shop_buy_payload(shop_id: int, tpl_id: int, count: int) -> Dictionary:
+	return _inventory_handler.shop_buy_payload(shop_id, tpl_id, count)
+
+func shop_sell_payload(bag_slot: int, count: int) -> Dictionary:
+	return _inventory_handler.shop_sell_payload(bag_slot, count)
+
+func send_shop_buy(shop_id: int, tpl_id: int, count: int) -> bool:
+	return _inventory_handler.send_shop_buy(shop_id, tpl_id, count)
+
+func send_shop_sell(bag_slot: int, count: int) -> bool:
+	return _inventory_handler.send_shop_sell(bag_slot, count)
+
+func add_stat_payload(stat: String) -> Dictionary:
+	return _inventory_handler.add_stat_payload(stat)
+
+func request_add_stat(stat: String) -> bool:
+	return _inventory_handler.request_add_stat(stat)
+
+func apply_add_stat_result(payload: Dictionary) -> void:
+	_inventory_handler.apply_add_stat_result(payload)
+
+func vault_req_payload(npc_id: int, slot: int = 0) -> Dictionary:
+	return _inventory_handler.vault_req_payload(npc_id, slot)
+
+func request_vault_open(npc_id: int) -> bool:
+	return _inventory_handler.request_vault_open(npc_id)
+
+func request_vault_put(slot: int) -> bool:
+	return _inventory_handler.request_vault_put(slot)
+
+func request_vault_take(slot: int) -> bool:
+	return _inventory_handler.request_vault_take(slot)
+
+func apply_vault_sync(payload: Dictionary) -> void:
+	_inventory_handler.apply_vault_sync(payload)
+
+func party_invite_payload(target_id: int) -> Dictionary:
+	return _social_handler.party_invite_payload(target_id)
+
+func party_reply_payload(from_id: int, accept: bool) -> Dictionary:
+	return _social_handler.party_reply_payload(from_id, accept)
+
+func party_kick_payload(target_account_id: int) -> Dictionary:
+	return _social_handler.party_kick_payload(target_account_id)
+
+func pk_mode_payload(on: bool) -> Dictionary:
+	return _social_handler.pk_mode_payload(on)
+
+func request_party_invite(target_id: int) -> bool:
+	return _social_handler.request_party_invite(target_id)
+
+func request_party_reply(accept: bool) -> bool:
+	return _social_handler.request_party_reply(accept)
+
+func request_party_leave() -> bool:
+	return _social_handler.request_party_leave()
+
+func request_party_kick(target_account_id: int) -> bool:
+	return _social_handler.request_party_kick(target_account_id)
+
+func request_pk_mode(on: bool) -> bool:
+	return _social_handler.request_pk_mode(on)
+
+func chat_payload(channel: String, text: String) -> Dictionary:
+	return _social_handler.chat_payload(channel, text)
+
+func chat_rune_count(text: String) -> int:
+	return _social_handler.chat_rune_count(text)
+
+func request_chat(channel: String, text: String) -> bool:
+	return _social_handler.request_chat(channel, text)
+
+func apply_chat_msg(payload: Dictionary) -> void:
+	_social_handler.apply_chat_msg(payload)
+
+func apply_sys_notice(payload: Dictionary) -> void:
+	_social_handler.apply_sys_notice(payload)
+
+func push_system_chat(text: String, kind: String = "system") -> void:
+	_social_handler.push_system_chat(text, kind)
+
+func _clear_chat_state() -> void:
+	_social_handler.clear_chat_state()
+
+func apply_party_invite(payload: Dictionary) -> void:
+	_social_handler.apply_party_invite(payload)
+
+func apply_party_sync(payload: Dictionary) -> void:
+	_social_handler.apply_party_sync(payload)
+
+func apply_party_result(payload: Dictionary) -> void:
+	_social_handler.apply_party_result(payload)
+
+func apply_pk_state(payload: Dictionary) -> void:
+	_social_handler.apply_pk_state(payload)
+
+func skill_level(skill_id: int) -> int:
+	return _combat_handler.skill_level(skill_id)
+
+func skill_learned(skill_id: int) -> bool:
+	return _combat_handler.skill_learned(skill_id)
+
+func skill_exp(skill_id: int) -> int:
+	return _combat_handler.skill_exp(skill_id)
+
+func send_learn_skill(skill_id: int, level: int) -> bool:
+	return _combat_handler.send_learn_skill(skill_id, level)
+
+func apply_skill_level_up(payload: Dictionary) -> void:
+	_combat_handler.apply_skill_level_up(payload)
+
+func _clear_skill_levels() -> void:
+	_combat_handler.clear_skill_levels()
+
+func enhance_payload(item_slot: int, jewel_slot: int) -> Dictionary:
+	return _inventory_handler.enhance_payload(item_slot, jewel_slot)
+
+func unsocket_payload(item_slot: int, jewel_slot: int, socket: int = 0) -> Dictionary:
+	return _inventory_handler.unsocket_payload(item_slot, jewel_slot, socket)
+
+func chaos_payload(npc_id: int, slots: Array) -> Dictionary:
+	return _inventory_handler.chaos_payload(npc_id, slots)
+
+func send_enhance(item_slot: int, jewel_slot: int) -> bool:
+	return _inventory_handler.send_enhance(item_slot, jewel_slot)
+
+func send_unsocket(item_slot: int, jewel_slot: int, socket: int = 0) -> bool:
+	return _inventory_handler.send_unsocket(item_slot, jewel_slot, socket)
+
+func send_chaos(npc_id: int, slots: Array) -> bool:
+	return _inventory_handler.send_chaos(npc_id, slots)
+
+func send_dye(slot: String, color: Color) -> bool:
+	return _inventory_handler.send_dye(slot, color)
+
+func gear_result(cmd: int, payload: Dictionary) -> void:
+	_inventory_handler.gear_result(cmd, payload)
+
+func _request(cmd: int, payload: Dictionary, on_ok: Callable) -> void:
+	if cmd not in [Proto.C2S_LOGIN, Proto.C2S_REGISTER, Proto.C2S_ENTER_GAME] and not client.game_commands_enabled:
+		toast.emit("会话未就绪，正在恢复连接")
+		return
+	if not client.is_open():
+		toast.emit("未连接服务器")
+		return
+	var seq := client.send_cmd(cmd, payload)
+	if seq < 0:
+		return
+	var expect_cmd := int(_REQUEST_RESULT_CMD.get(cmd, 0))
+	var generation := _session_generation
+	var timer := get_tree().create_timer(8.0)
+	timer.timeout.connect(func() -> void:
+		if not _pending.has(seq):
+			return
+		var entry: Dictionary = _pending[seq]
+		if int(entry.get("generation", 0)) != generation:
+			_pending.erase(seq)
+			return
+		_pending.erase(seq)
+		toast.emit("请求超时")
+	)
+	_pending[seq] = {"cb": on_ok, "expect_cmd": expect_cmd, "generation": generation}
+
+func can_send_ping() -> bool:
+	if offline:
+		return false
+	if client == null:
+		return false
+	if not client.is_open():
+		return false
+	if client.is_reconnecting():
+		return false
+	return true
+
+## Send one C2S_PING with Time.get_ticks_msec(). Returns seq, or -1 if not sent.
+func send_ping() -> int:
+	if not can_send_ping():
+		return -1
+	ping_send_count += 1
+	return client.send_cmd(Proto.C2S_PING, Time.get_ticks_msec())
+
+func apply_pong(sent_ms: int) -> void:
+	var rtt := Time.get_ticks_msec() - sent_ms
+	if rtt < 0:
+		rtt = 0
+	client.last_pong_ms = Time.get_ticks_msec()
+	last_rtt_ms = rtt
+	ping_updated.emit(rtt)
+
+func _clear_ping() -> void:
+	last_rtt_ms = -1
+	ping_updated.emit(-1)
+
+func _on_frame(cmd: int, seq: int, payload: Variant) -> void:
+	if cmd == Proto.S2C_PONG:
+		apply_pong(int(payload))
+		return
+	if cmd == Proto.S2C_CONTENT_CHANGED:
+		if payload is Dictionary:
+			var v := str(payload.get("version", ""))
+			if not v.is_empty() and v != ServerRules.version:
+				refresh_catalog(v)
+		return
+	if cmd == Proto.S2C_AOI_SPAWN and session_state == SessionState.BOOTSTRAPPING:
+		_bootstrap_received = true
+	# Reply for our request: require matching expected cmd and live session generation.
+	if _pending.has(seq):
+		var entry: Dictionary = _pending[seq]
+		if int(entry.get("generation", 0)) != _session_generation:
+			_pending.erase(seq)
+		elif int(entry.get("expect_cmd", 0)) != 0 and cmd != int(entry.get("expect_cmd", 0)):
+			pass # keep pending; fall through so a same-seq push still dispatches
+		else:
+			_pending.erase(seq)
+			var cb: Callable = entry.get("cb", Callable())
+			if cb.is_valid():
+				cb.call(payload)
+			return
+	if transitioning:
+		_transition_frames.append([cmd, seq, payload.duplicate(true) if payload is Dictionary or payload is Array else payload])
+		return
+	_dispatch_frame(cmd, seq, payload)
+
+func _dispatch_frame(cmd: int, _seq: int, payload: Variant) -> void:
+	var handler: Callable = _frame_handlers.get(cmd, Callable())
+	if handler.is_valid():
+		handler.call(cmd, _seq, payload)
+
+func _apply_vitals(p: Dictionary) -> void:
+	_combat_handler.apply_vitals(p)
+
+func end_session() -> void:
+	tower_state = {}
+	tower_changed.emit(tower_state)
+	set_daily_state({})
+	set_offline_rewards({})
+	client.close()
+	_pending.clear()
+	my_entity_id = 0
+	token = ""
+	_username = ""
+	_password = ""
+	_restoring = false
+	_session_deadline_ms = 0
+	session_state = SessionState.LOGGED_OUT
+	_clear_ping()
+	trade_state.reset()
+	quest_state.reset()
+	inventory.reset()
+	vault_slots.clear()
+	vault_npc_id = 0
+	latest_attrs.clear()
+	boss_schedule.clear()
+	event_schedule.clear()
+	event_state.clear()
+	_clear_party_pk_state()
+	_clear_chat_state()
+	_clear_skill_levels()
+	_session_generation += 1
+	hp = 100
+	max_hp = 100
+	mp = 100
+	max_mp = 100
+	level = 1
+	exp = 0
+	free_points = 0
+	stat_str = 0
+	stat_agi = 0
+	stat_vit = 0
+	stat_ene = 0
+	stat_points_changed.emit()
+	# Invalidate any in-flight map transition so its awaits cannot overwrite boot.
+	_transition_generation += 1
+	transitioning = false
+	_transition_frames.clear()
+
+func _session_failed(message: String) -> void:
+	end_session()
+	get_tree().change_scene_to_file("res://scenes/boot.tscn")
+	# Deliver after the new LoginUI has subscribed.
+	get_tree().process_frame.connect(func() -> void: toast.emit(message), CONNECT_ONE_SHOT)
+
+func _clear_party_pk_state() -> void:
+	_social_handler.clear_party_pk_state()
+
+func _on_disconnected() -> void:
+	tower_state = {}
+	tower_changed.emit(tower_state)
+	set_daily_state({})
+	set_offline_rewards({})
+	_clear_party_pk_state()
+	event_state.clear()
+	var had_session := session_state != SessionState.LOGGED_OUT
+	my_entity_id = 0
+	token = ""
+	_pending.clear()
+	_bootstrap_received = false
+	client.game_commands_enabled = false
+	if had_session and StaticGameData.is_ready:
+		session_state = SessionState.RECONNECTING
+		if _session_deadline_ms == 0:
+			_session_deadline_ms = Time.get_ticks_msec() + 45000
+	trade_state.reset()
+	trade_state.apply_result({"msg": "连接断开；交易已关闭，请重连核对服务器背包"})
+	inventory.reset()
+	vault_slots.clear()
+	quest_state.reset()
+	latest_attrs.clear()
+	status.emit("连接已断开")
+	toast.emit("连接已断开，正在恢复会话，请稍候…")
+	_was_open = false
+	_clear_ping()

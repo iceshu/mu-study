@@ -1,0 +1,64 @@
+{
+  "blender_version": "5.4.0",
+  "bpy_app_version": [
+    5,
+    4,
+    0
+  ],
+  "assets": {
+    "longsword": {
+      "name": "Longsword",
+      "tris": 478,
+      "objects": [
+        "Longsword"
+      ]
+    },
+    "swordman": {
+      "name": "Swordman",
+      "tris": 552,
+      "height_m": 1.8,
+      "bbox": {
+        "x": [
+          -1.027,
+          1.027
+        ],
+        "y": [
+          -0.138,
+          0.138
+        ],
+        "z": [
+          0.0,
+          1.8
+        ]
+      },
+      "objects": [
+        "Swordman"
+      ]
+    },
+    "shield": {
+      "name": "Shield",
+      "tris": 88,
+      "objects": [
+        "Shield"
+      ]
+    },
+    "helmet": {
+      "name": "Helmet",
+      "tris": 264,
+      "objects": [
+        "Helmet"
+      ]
+    },
+    "hp_potion": {
+      "name": "HP_Potion",
+      "tris": 396,
+      "objects": [
+        "HP_Potion",
+        "PotionBottle",
+        "PotionLiquid",
+        "PotionCork"
+      ],
+      "note": "Bottle and liquid are separate meshes; liquid uses opaque material (no complex transparency)."
+    }
+  }
+}

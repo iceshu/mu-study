@@ -1,0 +1,80 @@
+package game
+
+import (
+	"context"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+// Model an active minute as 10 normal kills (6s each), averaging 6L-4
+// XP and 5L+5 gold per kill (L1 spider: 2/10; L10: 56/55, close to
+// Lorencia's 52/58). Offline earns 40%: 24L-16 XP and 20L+20 gold/min.
+// This is a tuning baseline, not a simulation of map, gear or streaks.
+func offlineEarnings(lastSeen int64, now time.Time, level int) store.OfflineEarnings {
+	minutes := (now.Unix() - lastSeen) / 60
+	if lastSeen <= 0 || minutes < 10 {
+		return store.OfflineEarnings{}
+	}
+	n := int(min(minutes, 12*60))
+	l := max(level, 1)
+	return store.OfflineEarnings{Minutes: n, Exp: n * (24*l - 16), Gold: n * (20*l + 20), Capped: minutes >= 720}
+}
+
+// Only real logins bank time, never map arrivals. Checkpoint the new
+// last_seen and balance together before exposing either to the session.
+func (w *World) bankOffline(e *Entity, now time.Time) error {
+	gain := offlineEarnings(e.lastSeen, now, e.Level)
+	p := e.pendingOffline
+	p.Minutes += gain.Minutes
+	p.Exp += gain.Exp
+	p.Gold += gain.Gold
+	p.Capped = p.Capped || gain.Capped
+	data := w.snapshotPlayer(e)
+	data.Pending, data.LastSeen = p, now.Unix()
+	if err := w.players.SavePlayer(context.Background(), data); err != nil {
+		return err
+	}
+	e.pendingOffline, e.lastSeen = p, data.LastSeen
+	return nil
+}
+
+func (w *World) onOfflineClaim(sess *net.Session, f proto.Frame) {
+	w.post(func(w *World) {
+		e := w.playerBySession(sess.ID())
+		res := w.claimOffline(e)
+		_ = sess.Send(proto.CmdS2COfflineClaimResult, f.Seq, res)
+		if res.OK {
+			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+		}
+	})
+}
+
+func (w *World) claimOffline(e *Entity) proto.OfflineClaimResult {
+	switch {
+	case e == nil || e.Kind != "player":
+		return proto.OfflineClaimResult{Msg: msgNotInGame}
+	case e.pendingOffline.Minutes == 0:
+		return proto.OfflineClaimResult{Msg: "没有可领取的离线收益"}
+	case e.Dead || w.trades[e.ID] != nil:
+		return proto.OfflineClaimResult{Msg: "请复活或结束交易后再领取"}
+	}
+	// The world serializes requests; one SQLite upsert commits the grant
+	// and consumed balance. Don't publish changed stats on a failed write.
+	next := *e
+	gold, ok := addGold(next.Gold, next.pendingOffline.Gold)
+	if !ok {
+		return proto.OfflineClaimResult{Msg: "金币已达上限"}
+	}
+	next.Gold = gold
+	leveled := w.applyExp(&next, next.pendingOffline.Exp)
+	next.pendingOffline = store.OfflineEarnings{}
+	if err := w.persistBag(&next); err != nil {
+		return proto.OfflineClaimResult{Msg: "保存失败，请重试"}
+	}
+	*e = next
+	w.sendExpGain(e, leveled)
+	return proto.OfflineClaimResult{OK: true, Msg: msgOK}
+}

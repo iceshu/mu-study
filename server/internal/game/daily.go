@@ -1,0 +1,249 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+	_ "time/tzdata"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+// Persisted slots: never renumber when reordering the YAML.
+var dailySlots = map[string]int{"kill": 0, "event": 1, "enhance": 2, "recycle": 3, "guild": 4}
+var shanghai = func() *time.Location {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}()
+
+type DailyConfig struct {
+	Tasks []struct {
+		Kind, Name                string
+		Target, Points, Gold, Exp int
+	}
+	Chests []struct{ Points, Gold, Chance int }
+	Signin []int
+}
+
+func (c *Content) loadDaily(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	} // legacy content packs
+	d := &c.Daily
+	if err := readYAML(path, d); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	total := 0
+	for _, t := range d.Tasks {
+		if _, ok := dailySlots[t.Kind]; !ok || seen[t.Kind] || t.Name == "" || t.Target < 1 || t.Points < 1 || t.Gold < 1 || t.Exp < 1 {
+			return fmt.Errorf("daily.yaml: invalid task %q", t.Kind)
+		}
+		seen[t.Kind] = true
+		total += t.Points
+	}
+	if total < 100 || len(d.Chests) != 3 || len(d.Signin) != 7 || c.Items[tplBless].Name == "" {
+		return fmt.Errorf("daily.yaml: incomplete rewards or insufficient points")
+	}
+	for i, ch := range d.Chests {
+		if ch.Points != [3]int{30, 60, 100}[i] || ch.Gold < 1 || ch.Chance < 0 || ch.Chance > 100 {
+			return fmt.Errorf("daily.yaml: invalid chest %d", i)
+		}
+	}
+	for _, gold := range d.Signin {
+		if gold < 1 {
+			return fmt.Errorf("daily.yaml: invalid sign-in gold")
+		}
+	}
+	return nil
+}
+
+func (w *World) dailyEnabled() bool { return w.content != nil && len(w.content.Daily.Signin) == 7 }
+
+func dailyDate(now time.Time) string { return now.In(shanghai).Format(time.DateOnly) }
+
+func (e *Entity) resetDaily(now time.Time) bool {
+	date := dailyDate(now)
+	if e.daily.Date == date {
+		return false
+	}
+	old := e.daily
+	e.daily = store.DailyProgress{Date: date}
+	if old.LastSign == dailyDate(now.In(shanghai).AddDate(0, 0, -1)) && old.Streak > 0 && old.Streak < 7 {
+		e.daily.Streak = old.Streak
+		e.daily.LastSign = old.LastSign
+	}
+	return true
+}
+
+// Push midnight changes to idle clients too.
+func (w *World) tickDaily(now time.Time) {
+	if !w.dailyEnabled() {
+		return
+	}
+	date := dailyDate(now)
+	if date == w.dailyDate {
+		return
+	}
+	w.dailyDate = date
+	for _, e := range w.entities {
+		if e.Kind == "player" && e.daily.Date != date {
+			w.send(e, proto.CmdS2CDailyState, 0, w.dailyState(e, now))
+		}
+	}
+}
+
+func (w *World) advanceDaily(e *Entity, kind string) bool {
+	if !w.dailyEnabled() || e == nil || e.Kind != "player" {
+		return false
+	}
+	changed := e.resetDaily(time.Now())
+	for _, t := range w.content.Daily.Tasks {
+		if t.Kind != kind {
+			continue
+		}
+		i := dailySlots[kind]
+		if e.daily.Counts[i] < t.Target {
+			e.daily.Counts[i]++
+			e.dirty = true
+			return true
+		}
+	}
+	return changed
+}
+
+func (w *World) dailyAction(e *Entity, kind string) {
+	if w.advanceDaily(e, kind) {
+		w.sendDaily(e)
+	}
+}
+
+func (w *World) dailyState(e *Entity, now time.Time) proto.DailyState {
+	e.resetDaily(now)
+	d := e.daily
+	cfg := w.content.Daily
+	s := proto.DailyState{Date: d.Date, Points: d.Points, Day: d.Streak, Signed: d.LastSign == d.Date, Signin: cfg.Signin}
+	if !s.Signed {
+		s.Day++
+		s.Claimable = true
+	}
+	for _, t := range cfg.Tasks {
+		i := dailySlots[t.Kind]
+		row := proto.DailyTask{ID: i + 1, Name: t.Name, Count: d.Counts[i], Target: t.Target, Points: t.Points, Gold: t.Gold, Exp: t.Exp, Claimed: d.Claimed[i]}
+		s.Tasks = append(s.Tasks, row)
+		if !row.Claimed && row.Count >= row.Target {
+			s.Claimable = true
+		}
+	}
+	for i, ch := range cfg.Chests {
+		s.Chests = append(s.Chests, proto.DailyChest{Points: ch.Points, Gold: ch.Gold, Chance: ch.Chance, Claimed: d.Chests[i]})
+		if !d.Chests[i] && d.Points >= ch.Points {
+			s.Claimable = true
+		}
+	}
+	return s
+}
+
+func (w *World) sendDaily(e *Entity) {
+	if w.dailyEnabled() && e != nil {
+		w.send(e, proto.CmdS2CDailyState, 0, w.dailyState(e, time.Now()))
+	}
+}
+
+func (w *World) onDailyClaim(sess *net.Session, f proto.Frame) {
+	var req proto.DailyClaim
+	if json.Unmarshal(f.Payload, &req) != nil {
+		_ = sess.Send(proto.CmdS2CDailyResult, f.Seq, proto.DailyResult{Msg: msgBadPayload})
+		return
+	}
+	w.post(func(w *World) {
+		e := w.playerBySession(sess.ID())
+		res := w.claimDaily(e, req, time.Now())
+		_ = sess.Send(proto.CmdS2CDailyResult, f.Seq, res)
+		w.sendDaily(e)
+		if res.OK {
+			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+		}
+	})
+}
+
+func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto.DailyResult {
+	if e == nil || e.Kind != "player" || !w.dailyEnabled() {
+		return proto.DailyResult{Msg: msgNotInGame}
+	}
+	if e.Dead || w.trades[e.ID] != nil {
+		return proto.DailyResult{Msg: "请复活或结束交易后再领取"}
+	}
+	s := w.dailyState(e, now)
+	if req.Date != s.Date {
+		return proto.DailyResult{Msg: "日常已刷新"}
+	}
+	next := *e
+	d := &next.daily
+	gold, exp, chance := 0, 0, 0
+	switch req.Kind {
+	case "task":
+		for _, t := range s.Tasks {
+			if req.ID == t.ID && !t.Claimed && t.Count >= t.Target {
+				d.Claimed[t.ID-1] = true
+				d.Points += t.Points
+				gold, exp = t.Gold, t.Exp
+				break
+			}
+		}
+	case "chest":
+		for i, ch := range s.Chests {
+			if req.ID == ch.Points && !ch.Claimed && s.Points >= ch.Points {
+				d.Chests[i] = true
+				gold, chance = ch.Gold, ch.Chance
+				break
+			}
+		}
+	case "signin":
+		if !s.Signed && req.ID == s.Day {
+			d.LastSign = s.Date
+			d.Streak = s.Day
+			gold = s.Signin[s.Day-1]
+		}
+	}
+	if gold == 0 {
+		return proto.DailyResult{Msg: "未达成或已领取"}
+	}
+	balance, ok := addGold(next.Gold, gold)
+	if !ok {
+		return proto.DailyResult{Msg: "金币已达上限"}
+	}
+	next.Gold = balance
+	msg := fmt.Sprintf("金币 +%d", gold)
+	if chance > 0 {
+		// Check space before rolling so a full bag never changes the odds.
+		if !w.fitsIn(bagItems(&next), tplBless, 1) {
+			return proto.DailyResult{Msg: "请先为祝福宝石腾出空间"}
+		}
+		if w.rollIntn(100) < chance {
+			if !w.addItem(&next, Item{TplID: tplBless, Count: 1}) {
+				return proto.DailyResult{Msg: msgBagFull}
+			}
+			msg += " · 祝福宝石 +1"
+		}
+	}
+	leveled := false
+	if exp > 0 {
+		leveled = w.applyExp(&next, exp)
+		msg += fmt.Sprintf(" · 经验 +%d", exp)
+	}
+	if err := w.persistBag(&next); err != nil {
+		return proto.DailyResult{Msg: "保存失败，请重试"}
+	}
+	*e = next
+	if exp > 0 {
+		w.sendExpGain(e, leveled)
+	}
+	return proto.DailyResult{OK: true, Msg: msg}
+}

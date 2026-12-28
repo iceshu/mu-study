@@ -1,0 +1,50 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/mu_welcome_dialog.gd" id="1_welcome"]
+
+[node name="MuWelcomeDialog" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_welcome")
+
+[node name="Strip" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -175.0
+offset_top = 48.0
+offset_right = 175.0
+offset_bottom = 108.0
+grow_horizontal = 2
+mouse_filter = 0
+
+[node name="HBox" type="HBoxContainer" parent="Strip"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Icon" type="ColorRect" parent="Strip/HBox"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.16, 0.24, 0.5, 1)
+
+[node name="Welcome" type="Label" parent="Strip/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "欢迎回来,"
+
+[node name="Account" type="Label" parent="Strip/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "游客"
+clip_text = true
+text_overrun_behavior = 3

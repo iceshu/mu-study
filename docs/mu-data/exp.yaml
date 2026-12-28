@@ -1,0 +1,70 @@
+# 经验曲线:1~60 级每级所需经验(exp_to_next = 从该级升到下一级需要的经验)
+# MU 官服经验表未在公开 wiki 找到精确值,本曲线为按 MU 风格设计的估算:
+#   exp(n) = floor(12 * n^2.2 + 8*n), 全部 estimated: true。
+# 设计依据:怪物经验(蜘蛛 2 / 小龙 4 / 牛怪 5 / 猎犬 7 / 毒牛怪 9 / 巫师 11 / 巨人 14 / 骷髅 16)。
+# 节奏目标:1->2 约杀 10 只蜘蛛;10->11 约杀 280 只猎犬(1x)。
+# 手游节奏建议:服务端经验倍率设为 10x(上线前可调),此时 1->2 一只蜘蛛,10->11 约 28 只猎犬。
+estimated: true
+formula: "floor(12 * level^2.2 + 8 * level)"
+recommended_exp_rate: 10
+curve:
+  - { level: 1, exp_to_next: 20 }
+  - { level: 2, exp_to_next: 71 }
+  - { level: 3, exp_to_next: 158 }
+  - { level: 4, exp_to_next: 285 }
+  - { level: 5, exp_to_next: 453 }
+  - { level: 6, exp_to_next: 666 }
+  - { level: 7, exp_to_next: 923 }
+  - { level: 8, exp_to_next: 1228 }
+  - { level: 9, exp_to_next: 1580 }
+  - { level: 10, exp_to_next: 1981 }
+  - { level: 11, exp_to_next: 2433 }
+  - { level: 12, exp_to_next: 2936 }
+  - { level: 13, exp_to_next: 3491 }
+  - { level: 14, exp_to_next: 4099 }
+  - { level: 15, exp_to_next: 4760 }
+  - { level: 16, exp_to_next: 5476 }
+  - { level: 17, exp_to_next: 6247 }
+  - { level: 18, exp_to_next: 7074 }
+  - { level: 19, exp_to_next: 7958 }
+  - { level: 20, exp_to_next: 8898 }
+  - { level: 21, exp_to_next: 9896 }
+  - { level: 22, exp_to_next: 10953 }
+  - { level: 23, exp_to_next: 12068 }
+  - { level: 24, exp_to_next: 13243 }
+  - { level: 25, exp_to_next: 14477 }
+  - { level: 26, exp_to_next: 15772 }
+  - { level: 27, exp_to_next: 17127 }
+  - { level: 28, exp_to_next: 18544 }
+  - { level: 29, exp_to_next: 20022 }
+  - { level: 30, exp_to_next: 21562 }
+  - { level: 31, exp_to_next: 23166 }
+  - { level: 32, exp_to_next: 24832 }
+  - { level: 33, exp_to_next: 26561 }
+  - { level: 34, exp_to_next: 28354 }
+  - { level: 35, exp_to_next: 30211 }
+  - { level: 36, exp_to_next: 32133 }
+  - { level: 37, exp_to_next: 34120 }
+  - { level: 38, exp_to_next: 36171 }
+  - { level: 39, exp_to_next: 38289 }
+  - { level: 40, exp_to_next: 40472 }
+  - { level: 41, exp_to_next: 42722 }
+  - { level: 42, exp_to_next: 45038 }
+  - { level: 43, exp_to_next: 47421 }
+  - { level: 44, exp_to_next: 49871 }
+  - { level: 45, exp_to_next: 52389 }
+  - { level: 46, exp_to_next: 54975 }
+  - { level: 47, exp_to_next: 57628 }
+  - { level: 48, exp_to_next: 60350 }
+  - { level: 49, exp_to_next: 63141 }
+  - { level: 50, exp_to_next: 66001 }
+  - { level: 51, exp_to_next: 68930 }
+  - { level: 52, exp_to_next: 71929 }
+  - { level: 53, exp_to_next: 74998 }
+  - { level: 54, exp_to_next: 78136 }
+  - { level: 55, exp_to_next: 81345 }
+  - { level: 56, exp_to_next: 84625 }
+  - { level: 57, exp_to_next: 87975 }
+  - { level: 58, exp_to_next: 91397 }
+  - { level: 59, exp_to_next: 94890 }
+  - { level: 60, exp_to_next: 98454 }

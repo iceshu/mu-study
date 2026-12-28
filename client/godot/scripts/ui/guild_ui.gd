@@ -1,0 +1,299 @@
+extends Control
+class_name GuildUI
+
+## Guild panel (G11): create / members / invite / leave / transfer / guild chat.
+## Chat uses the same 1013/1014 protocol with channel="guild".
+const MuTheme = preload("res://scripts/ui/mu_theme.gd")
+
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const Row = preload("res://scripts/ui/social_row.gd")
+
+var panel: Control
+var status: Label
+var tabs: HBoxContainer
+var body: Control
+var create_box: VBoxContainer
+var members_box: VBoxContainer
+var chat_box: VBoxContainer
+var name_edit: LineEdit
+var invite_edit: LineEdit
+var chat_log: VBoxContainer
+var chat_input: LineEdit
+var member_rows: VBoxContainer
+var pending: bool = false
+var guild_id: int = 0
+var guild_name: String = ""
+var leader_id: int = 0
+var members: Array = []
+var _tab: String = "members"
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	z_index = 22
+	var ui_theme := Theme.new()
+	MuTheme.apply_widget_theme(ui_theme)
+	ui_theme.set_stylebox("normal", "LineEdit", PanelSkin.face(false))
+	ui_theme.set_stylebox("focus", "LineEdit", PanelSkin.face(true))
+	theme = ui_theme
+	var shade := ColorRect.new()
+	shade.color = MuTheme.PANEL_SHADE
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			queue_free()
+	)
+	panel = Control.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(panel)
+	panel.draw.connect(func() -> void: PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size)))
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 6)
+	margin.add_child(layout)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	layout.add_child(header)
+	var title := _label("战盟")
+	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
+	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.add_child(title)
+	status = _label("加载中…")
+	status.autowrap_mode = TextServer.AUTOWRAP_OFF
+	status.clip_text = true
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status.size_flags_horizontal = SIZE_EXPAND_FILL
+	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+	header.add_child(status)
+	var ref_btn := _button(header, "刷新", _request)
+	ref_btn.custom_minimum_size.x = 76
+	var close_btn := _button(header, "✕", queue_free)
+	MuTheme.apply_close_button(close_btn)
+	tabs = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	layout.add_child(tabs)
+	for pair in [["成员", "members"], ["聊天", "chat"], ["建盟", "create"]]:
+		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
+		tb.custom_minimum_size.x = 80
+		tb.name = pair[1]
+		tb.size_flags_horizontal = SIZE_EXPAND_FILL
+	body = Control.new()
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	layout.add_child(body)
+	_build_create()
+	_build_members()
+	_build_chat()
+	GameApp.guild_sync.connect(_on_guild_sync)
+	GameApp.guild_result.connect(_on_guild_result)
+	GameApp.chat_msg.connect(_on_chat_msg)
+	resized.connect(_fit)
+	_fit()
+	_show_tab("members")
+	_request()
+
+func _label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _button(parent: Node, text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(48, 44)
+	PanelSkin.chip(button, text in ["邀请", "创建", "发送"], text in ["退出", "解散"])
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
+
+func _fit() -> void:
+	# Leave the short landscape HUD's right-hand skill fan unobstructed.
+	var available := size.x
+	if size.y < 520 and size.x >= 800:
+		available -= 252
+	panel.size = Vector2(minf(available - 24, 720), minf(size.y - 24, 560))
+	panel.position = (Vector2(available, size.y) - panel.size) / 2
+	panel.queue_redraw()
+
+func _build_create() -> void:
+	create_box = VBoxContainer.new()
+	create_box.visible = false
+	create_box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	body.add_child(create_box)
+	create_box.add_child(_label("创建战盟（需达到配置等级并支付建盟金币）"))
+	name_edit = LineEdit.new()
+	name_edit.placeholder_text = "战盟名称（2–12 字）"
+	name_edit.custom_minimum_size.y = 40
+	create_box.add_child(name_edit)
+	_button(create_box, "创建", _create)
+
+func _build_members() -> void:
+	members_box = VBoxContainer.new()
+	members_box.visible = false
+	members_box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	body.add_child(members_box)
+	var actions := HBoxContainer.new()
+	members_box.add_child(actions)
+	invite_edit = LineEdit.new()
+	invite_edit.placeholder_text = "附近玩家实体 ID"
+	invite_edit.size_flags_horizontal = SIZE_EXPAND_FILL
+	actions.add_child(invite_edit)
+	_button(actions, "邀请", _invite).custom_minimum_size.x = 72
+	_button(actions, "退出", _leave).custom_minimum_size.x = 72
+	_button(actions, "解散", _disband).custom_minimum_size.x = 72
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	members_box.add_child(scroll)
+	member_rows = VBoxContainer.new()
+	member_rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(member_rows)
+
+func _build_chat() -> void:
+	chat_box = VBoxContainer.new()
+	chat_box.visible = false
+	chat_box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	body.add_child(chat_box)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	chat_box.add_child(scroll)
+	chat_log = VBoxContainer.new()
+	chat_log.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(chat_log)
+	var row := HBoxContainer.new()
+	chat_box.add_child(row)
+	chat_input = LineEdit.new()
+	chat_input.placeholder_text = "战盟频道消息"
+	chat_input.size_flags_horizontal = SIZE_EXPAND_FILL
+	chat_input.text_submitted.connect(func(_t: String) -> void: _send_chat())
+	row.add_child(chat_input)
+	_button(row, "发送", _send_chat).custom_minimum_size.x = 72
+
+func _show_tab(name_: String) -> void:
+	_tab = name_
+	for tab in tabs.get_children():
+		PanelSkin.chip(tab, tab.name == name_)
+	create_box.visible = name_ == "create"
+	members_box.visible = name_ == "members"
+	chat_box.visible = name_ == "chat"
+	_fit()
+
+func _request() -> void:
+	if pending:
+		return
+	pending = true
+	status.text = "加载中…"
+	if not GameApp.send_guild_query():
+		pending = false
+		status.text = "未连接服务器"
+
+func _create() -> void:
+	var n := name_edit.text.strip_edges()
+	if n.is_empty():
+		status.text = "请输入战盟名称"
+		return
+	if not GameApp.send_guild_create(n):
+		status.text = "未连接服务器"
+
+func _invite() -> void:
+	var tid := int(invite_edit.text.strip_edges())
+	if tid <= 0:
+		status.text = "请输入附近玩家实体 ID"
+		return
+	if not GameApp.send_guild_invite(tid):
+		status.text = "未连接服务器"
+
+func _leave() -> void:
+	if not GameApp.send_guild_leave():
+		status.text = "未连接服务器"
+
+func _disband() -> void:
+	if not GameApp.send_guild_disband():
+		status.text = "未连接服务器"
+
+func _transfer(account_id: int) -> void:
+	if not GameApp.send_guild_transfer(account_id):
+		status.text = "未连接服务器"
+
+func _send_chat() -> void:
+	var text := chat_input.text
+	if text.strip_edges().is_empty():
+		return
+	if GameApp.send_chat("guild", text):
+		chat_input.text = ""
+	else:
+		status.text = "未连接服务器"
+
+func _on_guild_sync(payload: Dictionary) -> void:
+	pending = false
+	guild_id = int(payload.get("guildId", 0))
+	guild_name = str(payload.get("name", ""))
+	leader_id = int(payload.get("leaderId", 0))
+	members = payload.get("members", [])
+	_render_members()
+	if guild_id <= 0:
+		status.text = "未加入战盟"
+	else:
+		status.text = "%s · %d 人" % [guild_name, members.size()]
+
+func _render_members() -> void:
+	for child in member_rows.get_children():
+		member_rows.remove_child(child)
+		child.queue_free()
+	if guild_id <= 0:
+		member_rows.add_child(_label("暂无战盟，可切换到「建盟」页签创建"))
+		return
+	for raw in members:
+		if not (raw is Dictionary):
+			continue
+		var entry: Dictionary = raw
+		var account_id := int(entry.get("accountId", 0))
+		var name := str(entry.get("name", ""))
+		var level := int(entry.get("level", 0))
+		var role := str(entry.get("role", ""))
+		var online := bool(entry.get("online", false))
+		var line := HBoxContainer.new()
+		line.custom_minimum_size.y = 44
+		var leader := role == "leader"
+		Row.band(line, leader)
+		member_rows.add_child(line)
+		var rank := HBoxContainer.new()
+		rank.custom_minimum_size.x = 76
+		line.add_child(rank)
+		rank.add_spacer(false).size_flags_horizontal = SIZE_SHRINK_BEGIN
+		if leader:
+			Row.crown(rank)
+		Row.cell(rank, "盟主" if leader else "成员", MuTheme.TEXT_GOLD if leader else MuTheme.TEXT_SUB)
+		var ink := MuTheme.TEXT_MAIN if online else MuTheme.TEXT_MUTED
+		Row.cell(line, name, ink)
+		Row.cell(line, "Lv%d" % level, ink, 64)
+		Row.cell(line, ServerRules.class_name_of(int(entry.get("class", 0))), ink, 76)
+		Row.cell(line, "在线" if online else "离线", MuTheme.TEXT_OK if online else ink, 58)
+		if leader:
+			var spacer := Control.new()
+			spacer.custom_minimum_size.x = 72
+			line.add_child(spacer)
+		# Transfer is server-enforced (leader only); hide on the leader row.
+		if role != "leader":
+			_button(line, "转让", _transfer.bind(account_id)).custom_minimum_size.x = 72
+
+func _on_guild_result(payload: Dictionary) -> void:
+	pending = false
+	if bool(payload.get("ok", false)):
+		_request()
+	else:
+		status.text = str(payload.get("msg", "操作失败"))
+
+func _on_chat_msg(payload: Dictionary) -> void:
+	if str(payload.get("channel", "")) != "guild":
+		return
+	var line := _label("[%s] %s" % [str(payload.get("fromName", "")), str(payload.get("text", ""))])
+	chat_log.add_child(line)

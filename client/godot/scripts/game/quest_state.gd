@@ -1,0 +1,124 @@
+extends RefCounted
+class_name QuestState
+
+signal changed
+## Quest definitions come from the runtime catalog (ServerRules.QUESTS).
+var quests: Dictionary = {}
+var npc_quest_ids: Array = []
+
+const GUIDE_VERBS := {
+	"move": "移动",
+	"attack": "攻击",
+	"skill": "释放技能",
+	"pickup": "拾取物品",
+	"equip": "穿戴装备",
+	"addstat": "分配属性点",
+	"enhance": "强化装备",
+	"teleport": "传送",
+	"event": "参加活动",
+}
+
+func reset() -> void:
+	quests.clear()
+	npc_quest_ids.clear()
+	changed.emit()
+
+func apply_sync(payload: Dictionary) -> void:
+	quests.clear() # Full authoritative list, not a delta. done means turned in.
+	for entry in payload.get("quests", []):
+		quests[int(entry.get("id", 0))] = entry.duplicate(true)
+	changed.emit()
+
+func set_npc_quests(ids: Array) -> void:
+	npc_quest_ids.clear()
+	for v in ids:
+		npc_quest_ids.append(int(v))
+	changed.emit()
+
+func definition(id: int) -> Dictionary:
+	return ServerRules.QUESTS.get(str(id), {})
+
+func progress(id: int, tpl_id: int) -> int:
+	for kill in quests.get(id, {}).get("kills", []):
+		if int(kill.get("tplId", 0)) == tpl_id:
+			return int(kill.get("count", 0))
+	return 0
+
+func guide_progress(id: int, type: String) -> int:
+	for entry in quests.get(id, {}).get("prog", []):
+		if str(entry.get("type", "")) == type:
+			return int(entry.get("count", 0))
+	return 0
+
+func total(id: int) -> Vector2i:
+	var value := Vector2i.ZERO
+	for objective in definition(id).get("objectives", []):
+		var needed := int(objective.count)
+		value.y += needed
+		var obj_type := str(objective.get("type", "kill"))
+		if obj_type == "kill":
+			value.x += mini(progress(id, int(objective.tplId)), needed)
+		else:
+			value.x += mini(guide_progress(id, obj_type), needed)
+	return value
+
+func is_finished(id: int) -> bool:
+	return bool(quests.get(id, {}).get("done", false))
+
+func _has_kill_objective(id: int) -> bool:
+	for objective in definition(id).get("objectives", []):
+		if str(objective.get("type", "kill")) == "kill":
+			return true
+	return false
+
+func complete_reason(id: int) -> String:
+	if not quests.has(id): return "尚未接受任务"
+	if is_finished(id): return "已完成"
+	var value := total(id)
+	if value.y == 0 or value.x < value.y:
+		if _has_kill_objective(id):
+			return "击杀目标尚未达成"
+		return "目标尚未达成"
+	return ""
+
+func status_text(id: int) -> String:
+	if is_finished(id): return "已完成"
+	if not quests.has(id): return "可接"
+	if complete_reason(id).is_empty(): return "可交"
+	var value := total(id)
+	return "进行中 %d/%d" % [value.x, value.y]
+
+func tracker_text() -> String:
+	for id in quests:
+		if not is_finished(id):
+			var value := total(id)
+			return "%s  %d/%d" % [definition(id).get("name", str(id)), value.x, value.y]
+	return ""
+
+func objectives_text(id: int) -> String:
+	var lines := PackedStringArray()
+	for objective in definition(id).get("objectives", []):
+		var obj_type := str(objective.get("type", "kill"))
+		var needed := int(objective.count)
+		if obj_type == "kill":
+			lines.append("击杀 %s ×%d (%d/%d)" % [objective.name, needed, progress(id, int(objective.tplId)), needed])
+		else:
+			var verb := str(GUIDE_VERBS.get(obj_type, obj_type))
+			var cur := guide_progress(id, obj_type)
+			lines.append("%s %d 次 (%d/%d)" % [verb, needed, cur, needed])
+	return "\n".join(lines)
+
+func rewards_text(id: int) -> String:
+	var rewards: Dictionary = definition(id).get("rewards", {})
+	var parts: Array[String] = []
+	var exp_n := int(rewards.get("exp", 0))
+	var gold_n := int(rewards.get("gold", 0))
+	if exp_n > 0:
+		parts.append("经验 %d" % exp_n)
+	if gold_n > 0:
+		parts.append("金币 %d" % gold_n)
+	var text := " · ".join(parts)
+	for item in rewards.get("items", []):
+		var line := "%s ×%d" % [ServerRules.item_name(int(item.tplId)), int(item.count)]
+		text = line if text.is_empty() else text + "\n" + line
+	return text

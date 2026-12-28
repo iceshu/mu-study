@@ -1,0 +1,4 @@
+The Miracle MU collage PNG was provided in chat (virtual attachment path).
+It could be opened by the agent Read tool but was not present as a normal file under attachments/ for CopyFromBox.
+Place the collage here as mu_collage_ref.png when available for side-by-side art direction.
+Modeling used the collage description: dark-red plate, dark-gold trim, spiked pauldrons, multi-horn helm, greatsword with red fuller.

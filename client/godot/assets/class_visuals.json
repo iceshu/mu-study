@@ -1,0 +1,80 @@
+{
+  "_doc": "Client-only presentation per class key (server classes.yaml `key`). Gameplay numbers never live here. Unknown keys use `default`.",
+  "default": {
+    "model": "warrior.glb",
+    "portrait": "res://assets/ui/portraits/player_1.png",
+    "trimColor": [0.95, 0.55, 0.12],
+    "wingColor": [1.0, 0.48, 0.10],
+    "skillSfx": "",
+    "vfx": {"ring": "cyclone", "blade": "twisting"},
+    "attack": {"clip": "SwordSlash", "from": 1.25, "to": 2.75, "duration": 0.6},
+    "idle": {"from": 4.5},
+    "walkStride": 3.7
+  },
+  "knight": {
+    "model": "warrior.glb",
+    "portrait": "res://assets/ui/portraits/player_1.png",
+    "trimColor": [0.95, 0.55, 0.12],
+    "wingColor": [1.0, 0.48, 0.10],
+    "skillSfx": "",
+    "vfx": {"ring": "cyclone", "blade": "twisting"},
+    "attack": {"clip": "SwordSlash", "from": 1.25, "to": 2.75, "duration": 0.6},
+    "idle": {"from": 4.5},
+    "walkStride": 3.7
+  },
+  "mage": {
+    "model": "mage.glb",
+    "portrait": "res://assets/ui/portraits/player_2.png",
+    "trimColor": [0.25, 0.55, 1.0],
+    "wingColor": [0.25, 0.65, 1.0],
+    "skillSfx": "magic_zap",
+    "vfx": {"ring": "lightning", "blade": "ice"},
+    "attack": {"clip": "SwordSlash", "from": 0.0, "to": 1.04, "duration": 0.6},
+    "idle": {},
+    "walkStride": 3.2
+  },
+  "elf": {
+    "model": "elf.glb",
+    "portrait": "res://assets/ui/portraits/player_3.png",
+    "trimColor": [0.25, 0.9, 0.5],
+    "wingColor": [0.3, 0.95, 0.55],
+    "skillSfx": "",
+    "vfx": {"ring": "cyclone", "blade": "twisting"},
+    "attack": {"clip": "Shoot_OneHanded", "from": 0.25, "to": 1.25, "duration": 0.6},
+    "idle": {"from": 4.5},
+    "walkStride": 3.8
+  },
+  "blade_master": {
+    "model": "warrior.glb",
+    "portrait": "res://assets/ui/portraits/player_1.png",
+    "trimColor": [0.95, 0.55, 0.12],
+    "wingColor": [1.0, 0.48, 0.10],
+    "skillSfx": "",
+    "vfx": {"ring": "cyclone", "blade": "twisting"},
+    "attack": {"clip": "SwordSlash", "from": 1.25, "to": 2.75, "duration": 0.6},
+    "idle": {"from": 4.5},
+    "walkStride": 3.7
+  },
+  "grand_master": {
+    "model": "mage.glb",
+    "portrait": "res://assets/ui/portraits/player_2.png",
+    "trimColor": [0.25, 0.55, 1.0],
+    "wingColor": [0.25, 0.65, 1.0],
+    "skillSfx": "magic_zap",
+    "vfx": {"ring": "lightning", "blade": "ice"},
+    "attack": {"clip": "SwordSlash", "from": 0.0, "to": 1.04, "duration": 0.6},
+    "idle": {},
+    "walkStride": 3.2
+  },
+  "high_elf": {
+    "model": "elf.glb",
+    "portrait": "res://assets/ui/portraits/player_3.png",
+    "trimColor": [0.25, 0.9, 0.5],
+    "wingColor": [0.3, 0.95, 0.55],
+    "skillSfx": "",
+    "vfx": {"ring": "cyclone", "blade": "twisting"},
+    "attack": {"clip": "Shoot_OneHanded", "from": 0.25, "to": 1.25, "duration": 0.6},
+    "idle": {"from": 4.5},
+    "walkStride": 3.8
+  }
+}

@@ -1,0 +1,85 @@
+[gd_scene load_steps=2 format=3 uid="uid://mu_webview_toolbar_001"]
+
+[ext_resource type="Script" path="res://scripts/ui/mu_webview_toolbar.gd" id="1_script"]
+
+[node name="MuWebviewToolbar" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_script")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="Bottom" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -72.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Bar" type="PanelContainer" parent="Bottom"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+mouse_filter = 0
+
+[node name="Margin" type="MarginContainer" parent="Bottom/Bar"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="HBox" type="HBoxContainer" parent="Bottom/Bar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 0
+
+[node name="BackBtn" type="Button" parent="Bottom/Bar/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 40)
+layout_mode = 2
+text = "上一頁"
+
+[node name="ForwardBtn" type="Button" parent="Bottom/Bar/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 40)
+layout_mode = 2
+text = "下一頁"
+
+[node name="ReloadBtn" type="Button" parent="Bottom/Bar/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 40)
+layout_mode = 2
+text = "重新整理"
+
+[node name="BarTitle" type="Label" parent="Bottom/Bar/Margin/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "頁面工具列"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="CloseBtn" type="Button" parent="Bottom/Bar/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 40)
+layout_mode = 2
+text = "關閉"

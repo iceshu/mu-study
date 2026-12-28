@@ -1,0 +1,20 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@cocos/ccbuild": "^2.3.23",
+    "esbuild": "^0.28.2",
+    "tslib": "^2.8.1",
+    "typescript": "^5.4.5"
+  }
+}

@@ -1,0 +1,424 @@
+extends Control
+## Collapsible HUD chat. World also displays system notices.
+const MuTheme = preload("res://scripts/ui/mu_theme.gd")
+
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const MAX_VISIBLE := 30
+const SEND_BTN_H := 44.0
+
+const ACCENTS := {
+	"world": Color("87d4ff"), "party": Color("81ebae"),
+	"guild": Color("dbafff"), "system": Color("ffcf69"),
+}
+
+var _expanded := false
+var _channel := "world"
+var _unread := 0
+# Local receipt times parallel the capped history. Never stamp older rows on open.
+var _times: Array[String] = []
+
+var _panel: PanelContainer
+var _collapsed_btn: Button
+var _badge: Label
+var _tab_world: Button
+var _tab_party: Button
+var _tab_guild: Button
+var _tab_system: Button
+var _list: VBoxContainer
+var _scroll: ScrollContainer
+var _input: LineEdit
+var _send: Button
+var _body: VBoxContainer
+
+func _ready() -> void:
+	name = "ChatBox"
+	# Root ignores empty space; panel/input STOP so hits land above VirtualStick.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 12
+	_build()
+	_times.resize(GameApp.chat_messages.size())
+	GameApp.chat_changed.connect(_on_chat_changed)
+	GameApp.guild_sync.connect(_on_guild_sync)
+	_apply_expanded()
+	set_channel(_channel)
+
+func _exit_tree() -> void:
+	if GameApp.chat_changed.is_connected(_on_chat_changed):
+		GameApp.chat_changed.disconnect(_on_chat_changed)
+	if GameApp.guild_sync.is_connected(_on_guild_sync):
+		GameApp.guild_sync.disconnect(_on_guild_sync)
+
+func _process(_delta: float) -> void:
+	_layout()
+
+func _build() -> void:
+	var ui_theme := Theme.new()
+	MuTheme.apply_widget_theme(ui_theme)
+	self.theme = ui_theme
+
+	var box := PanelSkin.frame(6)
+	box.bg_color = Color("111419f7")
+
+	_panel = PanelContainer.new()
+	_panel.name = "ChatBoxPanel"
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel.add_theme_stylebox_override("panel", box)
+	add_child(_panel)
+
+	_body = VBoxContainer.new()
+	_body.name = "ChatBody"
+	_body.add_theme_constant_override("separation", 4)
+	_panel.add_child(_body)
+
+	var collapse := Button.new()
+	collapse.name = "ChatCollapseBtn"
+	collapse.text = "✕"
+	collapse.focus_mode = Control.FOCUS_NONE
+	collapse.custom_minimum_size = Vector2(48, 44)
+	PanelSkin.chip(collapse, false, true)
+	collapse.add_theme_font_size_override("font_size", MuTheme.FS_H2)
+	collapse.pressed.connect(func() -> void: set_expanded(false))
+
+	var tabs := HBoxContainer.new()
+	tabs.name = "ChatTabs"
+	tabs.add_theme_constant_override("separation", 4)
+	_body.add_child(tabs)
+	_tab_world = _make_tab("ChatTabWorld", "世界", "world")
+	_tab_party = _make_tab("ChatTabParty", "队伍", "party")
+	_tab_guild = _make_tab("ChatTabGuild", "战盟", "guild")
+	_tab_system = _make_tab("ChatTabSystem", "系统", "system")
+	tabs.add_child(_tab_world)
+	tabs.add_child(_tab_party)
+	tabs.add_child(_tab_guild)
+	tabs.add_child(_tab_system)
+	tabs.add_child(collapse)
+
+	_scroll = ScrollContainer.new()
+	_scroll.name = "ChatScroll"
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(_scroll)
+	_list = VBoxContainer.new()
+	_list.name = "ChatMessageList"
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 1)
+	# Wrapping can change the bar range after the list has already resized.
+	_scroll.get_v_scroll_bar().changed.connect(_scroll_to_bottom, CONNECT_DEFERRED)
+	_scroll.add_child(_list)
+
+	var row := HBoxContainer.new()
+	row.name = "ChatInputRow"
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.add_theme_constant_override("separation", 6)
+	_body.add_child(row)
+	_input = LineEdit.new()
+	_input.name = "ChatInput"
+	_input.placeholder_text = "输入消息…"
+	_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_input.custom_minimum_size = Vector2(0, SEND_BTN_H)
+	_input.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	var inset := MuTheme._flat_box(Color("0b0e13"), Color("564934"), 1, 5, 10, 3)
+	_input.add_theme_stylebox_override("normal", inset)
+	_input.add_theme_stylebox_override("read_only", inset)
+	_input.add_theme_stylebox_override("focus", MuTheme._flat_box(Color("101722"), MuTheme.GOLD))
+	_input.add_theme_color_override("font_placeholder_color", MuTheme.TEXT_MUTED)
+	_input.max_length = 200
+	_input.mouse_filter = Control.MOUSE_FILTER_STOP
+	_input.focus_mode = Control.FOCUS_CLICK
+	_input.text_submitted.connect(func(_t: String) -> void: _try_send())
+	row.add_child(_input)
+	_send = Button.new()
+	_send.name = "ChatSendBtn"
+	_send.text = "发送"
+	_send.focus_mode = Control.FOCUS_NONE
+	_send.mouse_filter = Control.MOUSE_FILTER_STOP
+	_send.custom_minimum_size = Vector2(72, SEND_BTN_H)
+	PanelSkin.chip(_send, true)
+	_send.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_send.pressed.connect(_try_send)
+	row.add_child(_send)
+
+	_collapsed_btn = Button.new()
+	_collapsed_btn.name = "ChatExpandBtn"
+	_collapsed_btn.text = "聊天"
+	_collapsed_btn.draw.connect(_draw_bubble)
+	_collapsed_btn.focus_mode = Control.FOCUS_NONE
+	_collapsed_btn.custom_minimum_size = Vector2(88, 44)
+	_collapsed_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_collapsed_btn.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_collapsed_btn.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	for state in ["normal", "hover", "pressed"]:
+		var face := _pill_style(state != "normal")
+		face.expand_margin_top = -4
+		face.expand_margin_bottom = -4
+		face.content_margin_left = 22
+		_collapsed_btn.add_theme_stylebox_override(state, face)
+	_collapsed_btn.pressed.connect(func() -> void: set_expanded(true))
+	add_child(_collapsed_btn)
+
+	_badge = Label.new()
+	_badge.name = "ChatUnreadBadge"
+	_badge.visible = false
+	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	MuTheme.apply_tiny_outlined(_badge)
+	_badge.add_theme_color_override("font_color", Color(1, 0.96, 0.9))
+	var badge_bg := StyleBoxFlat.new()
+	badge_bg.bg_color = Color(0.86, 0.16, 0.14, 0.95)
+	badge_bg.border_color = MuTheme.GOLD_HI
+	badge_bg.set_border_width_all(1)
+	badge_bg.set_corner_radius_all(9)
+	_badge.add_theme_stylebox_override("normal", badge_bg)
+	_collapsed_btn.add_child(_badge)
+
+func _draw_bubble() -> void:
+	var ink := MuTheme.GOLD_HI
+	_collapsed_btn.draw_polyline(PackedVector2Array([
+		Vector2(13, 15), Vector2(29, 15), Vector2(29, 26), Vector2(21, 26),
+		Vector2(16, 30), Vector2(16, 26), Vector2(13, 26), Vector2(13, 15)
+	]), ink, 1.5, true)
+	for x in [17, 21, 25]:
+		_collapsed_btn.draw_circle(Vector2(x, 20.5), 1, ink)
+
+func _pill_style(active: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.24, 0.16, 0.09, 0.95) if active else Color("111419ef")
+	s.border_color = MuTheme.GOLD if active else Color("ba904a")
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(4)
+	s.content_margin_left = 6
+	s.content_margin_right = 6
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
+	return s
+
+func _make_tab(node_name: String, label: String, channel: String) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = label
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(48, 44)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	var accent: Color = ACCENTS[channel]
+	var base := Color("20252d")
+	var idle := MuTheme._flat_box(base, Color("373c45"), 1, 4, 4, 2)
+	var selected := MuTheme._flat_box(base.lerp(accent, 0.16), accent, 1, 4, 4, 2)
+	selected.border_width_bottom = 3
+	b.add_theme_stylebox_override("normal", idle)
+	b.add_theme_stylebox_override("hover", idle)
+	b.add_theme_stylebox_override("pressed", selected)
+	b.add_theme_stylebox_override("hover_pressed", selected)
+	b.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.25))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", accent)
+	b.add_theme_color_override("font_hover_pressed_color", accent)
+	b.pressed.connect(func() -> void: set_channel(channel))
+	return b
+
+func set_expanded(on: bool) -> void:
+	_expanded = on
+	if on:
+		_unread = 0
+		_refresh_badge()
+	_apply_expanded()
+	_layout()
+
+func handle_outside(event: InputEvent) -> void:
+	if _expanded and PanelSkin.outside_press(self, event):
+		# Keep both HUD panels open regardless of which one was opened first.
+		for path in ["../PartyRoster", "../TrackerPartyTab"]:
+			var sibling := get_node_or_null(path) as Control
+			if sibling and sibling.visible and sibling.get_global_rect().has_point(event.position): return
+		set_expanded(false)
+
+func is_expanded() -> bool:
+	return _expanded
+
+func set_channel(channel: String) -> void:
+	if channel != "world" and channel != "party" and channel != "guild" and channel != "system":
+		return
+	_channel = channel
+	_refresh_tabs()
+	_rebuild_list()
+	_refresh_send_state()
+
+func _refresh_send_state() -> void:
+	var can_send: bool = false
+	if _channel == "world" or _channel == "party":
+		can_send = true
+	elif _channel == "guild":
+		can_send = GameApp.guild_id > 0
+	if _input:
+		_input.editable = can_send
+		_input.placeholder_text = "输入消息…" if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
+	if _send:
+		_send.disabled = not can_send
+
+func _on_guild_sync(_payload: Dictionary) -> void:
+	# 入盟/离盟会推 1095：人在战盟 tab 上时即时刷新发送状态，不用重选 tab。
+	if _channel == "guild":
+		_refresh_send_state()
+
+func current_channel() -> String:
+	return _channel
+
+func unread_count() -> int:
+	return _unread
+
+func _apply_expanded() -> void:
+	if _panel:
+		_panel.visible = _expanded
+	if _collapsed_btn:
+		_collapsed_btn.visible = not _expanded
+
+func _refresh_tabs() -> void:
+	for pair in [[_tab_world, "world"], [_tab_party, "party"], [_tab_guild, "guild"], [_tab_system, "system"]]:
+		var btn: Button = pair[0]
+		if btn == null:
+			continue
+		var active: bool = (_channel == str(pair[1]))
+		btn.button_pressed = active
+
+func _refresh_badge() -> void:
+	if _badge == null:
+		return
+	var show_badge: bool = (not _expanded) and _unread > 0
+	_badge.visible = show_badge
+	if show_badge:
+		_badge.text = str(mini(_unread, 99))
+		_badge.position = Vector2(_collapsed_btn.size.x - 18, 0)
+		_badge.size = Vector2(22, 18)
+
+func _layout() -> void:
+	var hud := get_parent()
+	var safe := Rect2(Vector2.ZERO, get_viewport_rect().size)
+	if hud != null and hud.has_method("_safe_rect"):
+		safe = hud._safe_rect()
+	var short_screen := safe.size.y < 520.0
+	var bottom_gap := 120.0 if short_screen else 150.0
+	if _expanded:
+		# On phones use the gap between tracker and skills, above the dock.
+		# 108px chrome + three/six 23px rows, so the oldest visible line isn't clipped.
+		size = Vector2(316, 177) if short_screen else Vector2(384, 246)
+		position = safe.position + Vector2(260, 174) if short_screen else Vector2(safe.position.x + 272, safe.end.y - size.y - bottom_gap)
+		if _panel:
+			_panel.position = Vector2.ZERO
+			_panel.size = size
+		move_to_front()
+	else:
+		size = _collapsed_btn.custom_minimum_size
+		position = safe.position + Vector2(390, 130) if short_screen else Vector2(safe.position.x + 272, safe.end.y - bottom_gap - size.y)
+		if _collapsed_btn:
+			_collapsed_btn.position = Vector2.ZERO
+			_collapsed_btn.size = size
+		move_to_front()
+	_refresh_badge()
+
+func _on_chat_changed() -> void:
+	# Size may stay at CHAT_MAX_MESSAGES after overflow; each signal is one new row.
+	if not _expanded:
+		_unread = mini(_unread + 1, 99)
+		_refresh_badge()
+	if GameApp.chat_messages.is_empty():
+		_times.clear()
+	else:
+		_times.append(Time.get_time_string_from_system().left(5))
+		if _times.size() > GameApp.chat_messages.size():
+			_times.pop_front()
+	_rebuild_list()
+
+func _rebuild_list() -> void:
+	if _list == null:
+		return
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	var msgs: Array = GameApp.chat_messages
+	var matched: Array = []
+	for i in range(msgs.size()):
+		var row = msgs[i]
+		if not (row is Dictionary):
+			continue
+		var m: Dictionary = row
+		var ch: String = str(m.get("channel", "world"))
+		if _channel == "world" and ch != "world" and ch != "system":
+			continue
+		if _channel == "party" and ch != "party":
+			continue
+		if _channel == "guild" and ch != "guild":
+			continue
+		if _channel == "system" and ch != "system":
+			continue
+		matched.append(i)
+	# Newest last in the scroll list; keep only the tail.
+	if matched.size() > MAX_VISIBLE:
+		matched = matched.slice(matched.size() - MAX_VISIBLE, matched.size())
+	for index in matched:
+		_list.add_child(_message_line(msgs[index], _times[index]))
+	call_deferred("_scroll_to_bottom")
+
+func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:
+	var line := RichTextLabel.new()
+	line.fit_content = true
+	line.scroll_active = false
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_font_override("normal_font", MuTheme.body_font())
+	line.add_theme_font_size_override("normal_font_size", MuTheme.FS_SMALL)
+	line.add_theme_constant_override("line_separation", 0)
+	var channel := str(msg.get("channel", "world"))
+	var kind := str(msg.get("kind", "system"))
+	var banner := channel == "system" and kind in ["event", "drop"]
+	var style := MuTheme._flat_box(Color.TRANSPARENT, ACCENTS.system, 0, 2, 6, 0)
+	if banner:
+		style.bg_color = Color("3b2d19")
+		style.border_width_left = 2
+	line.add_theme_stylebox_override("normal", style)
+	if not stamp.is_empty():
+		line.push_font_size(MuTheme.FS_TINY)
+		line.push_color(Color("abb1bc"))
+		line.add_text(stamp + "  ")
+		line.pop()
+		line.pop()
+	# Only use literal text, never parse markup from a sender or a notice.
+	line.push_color(ACCENTS[channel])
+	if channel == "system":
+		line.add_text({"event": "公告", "drop": "掉落"}.get(kind, "系统") + "  ")
+	else:
+		line.add_text(str(msg.get("fromName", "?")) + "：")
+	line.pop()
+	line.push_color(_system_color(kind) if channel == "system" else MuTheme.TEXT_MAIN)
+	line.add_text(str(msg.get("text", "")))
+	line.pop()
+	return line
+
+func _scroll_to_bottom() -> void:
+	if _scroll == null:
+		return
+	var bar := _scroll.get_v_scroll_bar()
+	if bar:
+		_scroll.scroll_vertical = int(bar.max_value)
+
+func _system_color(kind: String) -> Color:
+	match kind:
+		"event":
+			return MuTheme.TEXT_GOLD
+		"drop":
+			return MuTheme.EXCELLENT
+		_:
+			return MuTheme.TEXT_SUB
+
+func _try_send() -> void:
+	if _channel != "world" and _channel != "party" and _channel != "guild":
+		return
+	if _input == null:
+		return
+	var text: String = _input.text
+	var prev_ms: int = GameApp._chat_last_sent_ms
+	GameApp.request_chat(_channel, text)
+	# Local accept advances throttle even when offline returns false; clear then.
+	if GameApp._chat_last_sent_ms != prev_ms:
+		_input.text = ""

@@ -1,0 +1,305 @@
+package game
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+const (
+	rankBoardLimit    = 50
+	rankSnapshotEvery = 5 * time.Minute
+)
+
+// rankCandidate is one character considered for the level board. AccountID
+// dedupes online overlays against the persisted row.
+type rankCandidate struct {
+	Best      int
+	Power     int
+	AccountID int64
+	Name      string
+	Level     int
+	Exp       int
+	Class     int
+}
+
+// rankBoard holds the latest level-board snapshot. The snapshot is read-only
+// for clients; refreshing never writes player_data.
+type rankBoard struct {
+	mu      sync.RWMutex
+	updated time.Time
+	entries []proto.RankEntry
+	tower   []proto.RankEntry
+
+	stop     chan struct{}
+	stopOnce sync.Once
+	done     chan struct{}
+}
+
+func newRankBoard() *rankBoard {
+	return &rankBoard{
+		entries: []proto.RankEntry{},
+		stop:    make(chan struct{}),
+		done:    make(chan struct{}),
+	}
+}
+
+// buildLevelBoard sorts by level↓, exp↓, name↑ and assigns competition ranks
+// (ties on level+exp share a rank; the next distinct score skips). At most
+// limit rows are returned.
+func buildLevelBoard(cands []rankCandidate, limit int) []proto.RankEntry {
+	if limit <= 0 {
+		return []proto.RankEntry{}
+	}
+	sorted := slices.Clone(cands)
+	slices.SortStableFunc(sorted, func(a, b rankCandidate) int {
+		if a.Level != b.Level {
+			return b.Level - a.Level
+		}
+		if a.Exp != b.Exp {
+			return b.Exp - a.Exp
+		}
+		if a.Name != b.Name {
+			if a.Name < b.Name {
+				return -1
+			}
+			return 1
+		}
+		if a.AccountID < b.AccountID {
+			return -1
+		}
+		if a.AccountID > b.AccountID {
+			return 1
+		}
+		return 0
+	})
+	if len(sorted) > limit {
+		sorted = sorted[:limit]
+	}
+	out := make([]proto.RankEntry, 0, len(sorted))
+	for i, c := range sorted {
+		rank := i + 1
+		if i > 0 {
+			prev := sorted[i-1]
+			if c.Level == prev.Level && c.Exp == prev.Exp {
+				rank = out[i-1].Rank
+			}
+		}
+		out = append(out, proto.RankEntry{
+			Rank:  rank,
+			Name:  c.Name,
+			Level: c.Level,
+			Exp:   c.Exp,
+			Class: c.Class,
+			Power: c.Power,
+		})
+	}
+	return out
+}
+
+func buildTowerBoard(cands []rankCandidate) []proto.RankEntry {
+	sorted := slices.Clone(cands)
+	slices.SortFunc(sorted, func(a, b rankCandidate) int {
+		if a.Best != b.Best {
+			return b.Best - a.Best
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	var rows []proto.RankEntry
+	for i, c := range sorted {
+		if i >= rankBoardLimit || c.Best <= 0 {
+			break
+		}
+		rank := i + 1
+		if i > 0 && rows[i-1].Best == c.Best {
+			rank = rows[i-1].Rank
+		}
+		rows = append(rows, proto.RankEntry{Rank: rank, Name: c.Name, Best: c.Best, Level: c.Level, Class: c.Class, Power: c.Power})
+	}
+	return rows
+}
+
+func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
+	out := make([]rankCandidate, 0, len(rows))
+	for _, p := range rows {
+		if p.AccountID == 0 || p.Name == "" {
+			continue
+		}
+		out = append(out, rankCandidate{
+			AccountID: p.AccountID,
+			Name:      p.Name,
+			Level:     p.Level,
+			Exp:       p.Exp,
+			Class:     p.Class,
+			Best:      p.Tower.Best,
+			Power:     p.Power,
+		})
+	}
+	return out
+}
+
+// mergeOnline overlays live in-memory level/exp/class/name onto the persisted
+// set without writing anything back. Online rows win for the same AccountID.
+func mergeOnline(base []rankCandidate, online []rankCandidate) []rankCandidate {
+	byID := make(map[int64]rankCandidate, len(base)+len(online))
+	for _, c := range base {
+		byID[c.AccountID] = c
+	}
+	for _, c := range online {
+		if c.AccountID == 0 || c.Name == "" {
+			continue
+		}
+		byID[c.AccountID] = c
+	}
+	out := make([]rankCandidate, 0, len(byID))
+	for _, c := range byID {
+		out = append(out, c)
+	}
+	return out
+}
+
+func (r *Realm) startRankBoard() {
+	if r == nil {
+		return
+	}
+	r.ranks = newRankBoard()
+	r.refreshRankSnapshot()
+	go r.ranks.loop(r)
+}
+
+func (b *rankBoard) loop(r *Realm) {
+	defer close(b.done)
+	t := time.NewTicker(rankSnapshotEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-b.stop:
+			return
+		case <-t.C:
+			r.refreshRankSnapshot()
+		}
+	}
+}
+
+func (b *rankBoard) stopBoard() {
+	if b == nil {
+		return
+	}
+	b.stopOnce.Do(func() { close(b.stop) })
+	<-b.done
+}
+
+// refreshRankSnapshot rebuilds the cached top-50 from player_data, overlaying
+// online memory state when available. It never persists.
+func (r *Realm) refreshRankSnapshot() {
+	if r == nil || r.ranks == nil {
+		return
+	}
+	var base []rankCandidate
+	if r.players != nil {
+		rows, err := r.players.ListPlayers(context.Background())
+		if err == nil {
+			base = candidatesFromPlayers(rows)
+		}
+	}
+	cands := mergeOnline(base, r.onlineRankCandidates())
+	entries := buildLevelBoard(cands, rankBoardLimit)
+	tower := buildTowerBoard(cands)
+	now := time.Now()
+	r.ranks.mu.Lock()
+	r.ranks.entries = entries
+	r.ranks.tower = tower
+	r.ranks.updated = now
+	r.ranks.mu.Unlock()
+}
+
+func (r *Realm) onlineRankCandidates() []rankCandidate {
+	if r == nil {
+		return nil
+	}
+	worlds := r.allWorlds()
+	if len(worlds) == 0 {
+		return nil
+	}
+	type batch struct{ rows []rankCandidate }
+	ch := make(chan batch, len(worlds))
+	for _, w := range worlds {
+		w.post(func(w *World) {
+			rows := make([]rankCandidate, 0)
+			for _, e := range w.playerEntities() {
+				if e == nil || e.AccountID == 0 || e.Name == "" {
+					continue
+				}
+				rows = append(rows, rankCandidate{
+					AccountID: e.AccountID,
+					Name:      e.Name,
+					Level:     e.Level,
+					Exp:       e.Exp,
+					Class:     e.Class,
+					Best:      e.tower.Best,
+					Power:     w.combatPower(e),
+				})
+			}
+			ch <- batch{rows: rows}
+		})
+	}
+	out := []rankCandidate{}
+	timeout := time.After(2 * time.Second)
+	for range worlds {
+		select {
+		case b := <-ch:
+			out = append(out, b.rows...)
+		case <-timeout:
+			return out
+		}
+	}
+	return out
+}
+
+func (r *Realm) rankResult() proto.RankResult {
+	if r == nil || r.ranks == nil {
+		return proto.RankResult{OK: true, Entries: []proto.RankEntry{}}
+	}
+	r.ranks.mu.RLock()
+	defer r.ranks.mu.RUnlock()
+	entries := slices.Clone(r.ranks.entries)
+	if entries == nil {
+		entries = []proto.RankEntry{}
+	}
+	var updated int64
+	if !r.ranks.updated.IsZero() {
+		updated = r.ranks.updated.UnixMilli()
+	}
+	return proto.RankResult{OK: true, Msg: msgOK, Updated: updated, Entries: entries, Tower: slices.Clone(r.ranks.tower)}
+}
+
+func (w *World) onRankQuery(sess *net.Session, f proto.Frame) {
+	seq := f.Seq
+	w.post(func(w *World) {
+		e := w.playerOf(sess)
+		if e == nil {
+			_ = sess.Send(proto.CmdS2CRankResult, seq, proto.RankResult{Msg: msgNotInGame, Entries: []proto.RankEntry{}})
+			return
+		}
+		if w.realm == nil {
+			_ = sess.Send(proto.CmdS2CRankResult, seq, proto.RankResult{OK: true, Msg: msgOK, Entries: []proto.RankEntry{}})
+			return
+		}
+		// Serve the cached snapshot; a cold board refreshes once on demand.
+		if w.realm.ranks != nil {
+			w.realm.ranks.mu.RLock()
+			cold := w.realm.ranks.updated.IsZero()
+			w.realm.ranks.mu.RUnlock()
+			if cold {
+				w.realm.refreshRankSnapshot()
+			}
+		}
+		_ = sess.Send(proto.CmdS2CRankResult, seq, w.realm.rankResult())
+	})
+}

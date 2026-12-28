@@ -1,0 +1,724 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" driver
+)
+
+// migrations[i] moves the schema from user_version i to i+1. Append only:
+// a database that already ran a step never runs it again.
+var migrations = []string{
+	`CREATE TABLE accounts (
+		id            INTEGER PRIMARY KEY AUTOINCREMENT,
+		username      TEXT    NOT NULL UNIQUE,
+		password_hash TEXT    NOT NULL,
+		class_id      INTEGER NOT NULL DEFAULT 1,
+		created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE TABLE player_data (
+		account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+		data       TEXT    NOT NULL,
+		updated_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);`,
+	// version 2: system mail inbox (G12). Claim uses conditional UPDATE on
+	// is_claimed so a second take is rejected inside the same transaction
+	// that writes the player's new inventory.
+	`CREATE TABLE mails (
+		id           INTEGER PRIMARY KEY AUTOINCREMENT,
+		account_id   INTEGER NOT NULL REFERENCES accounts(id),
+		sender       TEXT    NOT NULL DEFAULT '系统',
+		title        TEXT    NOT NULL,
+		body         TEXT    NOT NULL DEFAULT '',
+		attachments  TEXT    NOT NULL DEFAULT '[]',
+		is_read      INTEGER NOT NULL DEFAULT 0,
+		is_claimed   INTEGER NOT NULL DEFAULT 0,
+		created_at   TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX idx_mails_account ON mails(account_id, created_at DESC);`,
+	// version 3: guilds + members (G11). Offline members stay in guild_members;
+	// online state is derived at runtime from the live session book.
+	`CREATE TABLE guilds (
+		id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+		name               TEXT    NOT NULL UNIQUE,
+		leader_account_id  INTEGER NOT NULL,
+		created_at         TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE TABLE guild_members (
+		account_id  INTEGER PRIMARY KEY,
+		guild_id    INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+		role        TEXT    NOT NULL DEFAULT 'member',
+		name        TEXT    NOT NULL DEFAULT '',
+		class       INTEGER NOT NULL DEFAULT 1,
+		level       INTEGER NOT NULL DEFAULT 1,
+		joined_at   TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		last_online TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX idx_guild_members_guild ON guild_members(guild_id);`,
+	// version 4: don't award time predating the rollout.
+	`ALTER TABLE player_data ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0;`,
+	// Backfill only missing daily state; grants and claims share one document.
+	`UPDATE player_data SET data = json_insert(data, '$.daily', json('{}')) WHERE json_type(data, '$.daily') IS NULL;`,
+	`UPDATE player_data SET data = json_insert(data, '$.tower', json('{}')) WHERE json_type(data, '$.tower') IS NULL;`,
+	// v7: live escrow only. Never reuse an id after settlement.
+	`CREATE TABLE market (
+		id INTEGER PRIMARY KEY AUTOINCREMENT, seller INTEGER NOT NULL REFERENCES accounts(id),
+		seller_name TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL,
+		item TEXT NOT NULL, price INTEGER NOT NULL CHECK(price > 0), expires INTEGER NOT NULL
+	);
+	CREATE INDEX market_owner ON market(seller,expires);
+	CREATE INDEX market_expiry ON market(expires);`,
+}
+
+// SQLiteStore keeps accounts and characters in one SQLite file. A character
+// is one JSON document (PlayerData), so new fields need no migration.
+type SQLiteStore struct {
+	db *sql.DB
+}
+
+// OpenSQLite opens (creating if needed) the database at path and brings the
+// schema up to date. The parent directory is created too.
+func OpenSQLite(ctx context.Context, path string) (*SQLiteStore, error) {
+	if path == "" {
+		return nil, errors.New("sqlite path is empty")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, fmt.Errorf("sqlite dir: %w", err)
+	}
+	// WAL lets the autosave of one map not block reads; busy_timeout covers
+	// the moment a checkpoint holds the lock. Pragmas apply per connection.
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	// One writer at a time is all SQLite allows anyway; a single connection
+	// queues the worlds' saves instead of failing them with SQLITE_BUSY.
+	db.SetMaxOpenConns(1)
+	s := &SQLiteStore{db: db}
+	if err := s.migrate(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *SQLiteStore) migrate(ctx context.Context) error {
+	var version int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
+		return fmt.Errorf("schema version: %w", err)
+	}
+	if version > len(migrations) {
+		return fmt.Errorf("database schema %d is newer than this server (%d)", version, len(migrations))
+	}
+	for v := version; v < len(migrations); v++ {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("migrate %d: %w", v+1, err)
+		}
+		if _, err := tx.ExecContext(ctx, migrations[v]); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("migrate %d: %w", v+1, err)
+		}
+		// PRAGMA takes no bind parameters; v is our own integer.
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, v+1)); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("migrate %d: %w", v+1, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("migrate %d: %w", v+1, err)
+		}
+	}
+	return nil
+}
+
+// Close closes the database. Call it after every world has saved.
+func (s *SQLiteStore) Close() error {
+	return s.db.Close()
+}
+
+// Create inserts an account. Duplicate usernames return ErrExists.
+func (s *SQLiteStore) Create(ctx context.Context, username, passwordHash string, classID int) (Account, error) {
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO accounts (username, password_hash, class_id) VALUES (?, ?, ?) ON CONFLICT(username) DO NOTHING`,
+		username, passwordHash, classID)
+	if err != nil {
+		return Account{}, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return Account{}, err
+	} else if n == 0 {
+		return Account{}, ErrExists
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return Account{}, err
+	}
+	return Account{ID: id, Username: username, PasswordHash: passwordHash, ClassID: classID}, nil
+}
+
+// GetByUsername loads one account or returns ErrNotFound.
+func (s *SQLiteStore) GetByUsername(ctx context.Context, username string) (Account, error) {
+	var acc Account
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, username, password_hash, class_id FROM accounts WHERE username = ?`,
+		username).Scan(&acc.ID, &acc.Username, &acc.PasswordHash, &acc.ClassID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Account{}, ErrNotFound
+	}
+	if err != nil {
+		return Account{}, err
+	}
+	return acc, nil
+}
+
+const saveCharacter = `INSERT INTO player_data (account_id, data, last_seen) VALUES (?, ?, ?)
+ON CONFLICT(account_id) DO UPDATE SET data = excluded.data, last_seen = excluded.last_seen, updated_at = CURRENT_TIMESTAMP`
+
+// SavePlayer upserts the character document.
+func (s *SQLiteStore) SavePlayer(ctx context.Context, data PlayerData) error {
+	if data.AccountID == 0 {
+		return errors.New("player account id is 0")
+	}
+	blob, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, saveCharacter, data.AccountID, string(blob), data.LastSeen)
+	return err
+}
+
+// LoadPlayer reads one character document, or ErrNotFound when it is missing.
+func (s *SQLiteStore) LoadPlayer(ctx context.Context, accountID int64) (PlayerData, error) {
+	var blob string
+	var data PlayerData
+	err := s.db.QueryRowContext(ctx,
+		`SELECT data, last_seen FROM player_data WHERE account_id = ?`, accountID).Scan(&blob, &data.LastSeen)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PlayerData{}, ErrNotFound
+	}
+	if err != nil {
+		return PlayerData{}, err
+	}
+	if err := json.Unmarshal([]byte(blob), &data); err != nil {
+		return PlayerData{}, fmt.Errorf("player %d: %w", accountID, err)
+	}
+	return data, nil
+}
+
+// ListPlayers reads every character document. Broken rows are skipped with a
+// soft error so one corrupt JSON cannot blank the whole board.
+func (s *SQLiteStore) ListPlayers(ctx context.Context) ([]PlayerData, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT account_id, data, last_seen FROM player_data`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PlayerData{}
+	for rows.Next() {
+		var accountID int64
+		var blob string
+		var data PlayerData
+		if err := rows.Scan(&accountID, &blob, &data.LastSeen); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(blob), &data); err != nil {
+			continue
+		}
+		if data.AccountID == 0 {
+			data.AccountID = accountID
+		}
+		out = append(out, data)
+	}
+	return out, rows.Err()
+}
+
+// InsertMail writes one system mail and returns the stored row (with id).
+func (s *SQLiteStore) InsertMail(ctx context.Context, draft MailDraft) (Mail, error) {
+	if draft.AccountID == 0 {
+		return Mail{}, errors.New("mail account id is 0")
+	}
+	if draft.Title == "" {
+		return Mail{}, errors.New("mail title is empty")
+	}
+	sender := draft.Sender
+	if sender == "" {
+		sender = "系统"
+	}
+	atts := draft.Attachments
+	if atts == nil {
+		atts = []MailAttachment{}
+	}
+	blob, err := json.Marshal(atts)
+	if err != nil {
+		return Mail{}, err
+	}
+	res, err := s.db.ExecContext(ctx, `
+INSERT INTO mails (account_id, sender, title, body, attachments)
+VALUES (?, ?, ?, ?, ?)`,
+		draft.AccountID, sender, draft.Title, draft.Body, string(blob))
+	if err != nil {
+		return Mail{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return Mail{}, err
+	}
+	var created string
+	_ = s.db.QueryRowContext(ctx, `SELECT created_at FROM mails WHERE id = ?`, id).Scan(&created)
+	return Mail{
+		ID: id, AccountID: draft.AccountID, Sender: sender,
+		Title: draft.Title, Body: draft.Body, Attachments: atts,
+		CreatedAt: created,
+	}, nil
+}
+
+// ListMails puts pending attachments first, then history (newest first in
+// each group), so older escrow returns remain reachable through a capped inbox.
+func (s *SQLiteStore) ListMails(ctx context.Context, accountID int64, limit int) ([]Mail, error) {
+	if accountID == 0 {
+		return nil, errors.New("mail account id is 0")
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.QueryContext(ctx, `
+SELECT id, account_id, sender, title, body, attachments, is_read, is_claimed, created_at
+FROM mails WHERE account_id = ? ORDER BY (is_claimed=0 AND attachments!='[]') DESC, id DESC LIMIT ?`, accountID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Mail{}
+	for rows.Next() {
+		m, err := scanMail(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+type mailScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanMail(row mailScanner) (Mail, error) {
+	var m Mail
+	var blob string
+	var read, claimed int
+	if err := row.Scan(&m.ID, &m.AccountID, &m.Sender, &m.Title, &m.Body, &blob, &read, &claimed, &m.CreatedAt); err != nil {
+		return Mail{}, err
+	}
+	m.IsRead = read != 0
+	m.IsClaimed = claimed != 0
+	m.Attachments = []MailAttachment{}
+	if blob != "" {
+		if err := json.Unmarshal([]byte(blob), &m.Attachments); err != nil {
+			return Mail{}, fmt.Errorf("mail %d attachments: %w", m.ID, err)
+		}
+	}
+	if m.Attachments == nil {
+		m.Attachments = []MailAttachment{}
+	}
+	return m, nil
+}
+
+// GetMail loads one mail owned by accountID, or ErrMailNotFound.
+func (s *SQLiteStore) GetMail(ctx context.Context, mailID, accountID int64) (Mail, error) {
+	if mailID == 0 || accountID == 0 {
+		return Mail{}, ErrMailNotFound
+	}
+	row := s.db.QueryRowContext(ctx, `
+SELECT id, account_id, sender, title, body, attachments, is_read, is_claimed, created_at
+FROM mails WHERE id = ? AND account_id = ?`, mailID, accountID)
+	m, err := scanMail(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Mail{}, ErrMailNotFound
+	}
+	return m, err
+}
+
+// ClaimWithPlayer marks the mail claimed and saves the player document in
+// one transaction. The conditional UPDATE is what blocks a double claim.
+func (s *SQLiteStore) ClaimWithPlayer(ctx context.Context, mailID, accountID int64, data PlayerData) error {
+	if mailID == 0 || accountID == 0 {
+		return ErrMailNotFound
+	}
+	if data.AccountID != accountID {
+		return errors.New("claim player account mismatch")
+	}
+	blob, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var exists int
+	err = tx.QueryRowContext(ctx,
+		`SELECT 1 FROM mails WHERE id = ? AND account_id = ?`, mailID, accountID).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrMailNotFound
+	}
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
+UPDATE mails SET is_claimed = 1, is_read = 1
+WHERE id = ? AND account_id = ? AND is_claimed = 0`, mailID, accountID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrAlreadyClaimed
+	}
+	_, err = tx.ExecContext(ctx, saveCharacter, accountID, string(blob), data.LastSeen)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// CountUnclaimed returns how many mails still have unclaimed attachments
+// (including text-only rows that were never "claimed"; callers that only
+// care about loot should filter attachments client-side).
+func (s *SQLiteStore) CountUnclaimed(ctx context.Context, accountID int64) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM mails WHERE account_id = ? AND is_claimed = 0 AND attachments != '[]'`,
+		accountID).Scan(&n)
+	return n, err
+}
+
+// CreateGuild inserts a guild and its founding leader in one transaction.
+func (s *SQLiteStore) CreateGuild(ctx context.Context, in GuildCreate) (Guild, error) {
+	if in.Name == "" || in.LeaderAccountID == 0 {
+		return Guild{}, errors.New("guild create incomplete")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Guild{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var existing int64
+	err = tx.QueryRowContext(ctx, `SELECT guild_id FROM guild_members WHERE account_id = ?`, in.LeaderAccountID).Scan(&existing)
+	if err == nil {
+		return Guild{}, ErrAlreadyInGuild
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Guild{}, err
+	}
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO guilds (name, leader_account_id) VALUES (?, ?)`,
+		in.Name, in.LeaderAccountID)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return Guild{}, ErrGuildExists
+		}
+		return Guild{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return Guild{}, err
+	}
+	_, err = tx.ExecContext(ctx, `
+INSERT INTO guild_members (account_id, guild_id, role, name, class, level)
+VALUES (?, ?, ?, ?, ?, ?)`,
+		in.LeaderAccountID, id, GuildRoleLeader, in.LeaderName, in.LeaderClass, in.LeaderLevel)
+	if err != nil {
+		return Guild{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Guild{}, err
+	}
+	var created string
+	_ = s.db.QueryRowContext(ctx, `SELECT created_at FROM guilds WHERE id = ?`, id).Scan(&created)
+	return Guild{ID: id, Name: in.Name, LeaderAccountID: in.LeaderAccountID, CreatedAt: created}, nil
+}
+
+func isUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := err.Error()
+	return strings.Contains(s, "UNIQUE") || strings.Contains(s, "unique")
+}
+
+// GetGuild loads one guild by id.
+func (s *SQLiteStore) GetGuild(ctx context.Context, guildID int64) (Guild, error) {
+	if guildID == 0 {
+		return Guild{}, ErrGuildNotFound
+	}
+	var g Guild
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, name, leader_account_id, created_at FROM guilds WHERE id = ?`, guildID).
+		Scan(&g.ID, &g.Name, &g.LeaderAccountID, &g.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Guild{}, ErrGuildNotFound
+	}
+	return g, err
+}
+
+// GetGuildByName loads one guild by exact name.
+func (s *SQLiteStore) GetGuildByName(ctx context.Context, name string) (Guild, error) {
+	if name == "" {
+		return Guild{}, ErrGuildNotFound
+	}
+	var g Guild
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, name, leader_account_id, created_at FROM guilds WHERE name = ?`, name).
+		Scan(&g.ID, &g.Name, &g.LeaderAccountID, &g.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Guild{}, ErrGuildNotFound
+	}
+	return g, err
+}
+
+// GetMember loads the guild membership of an account, or ErrGuildMemberNotFound.
+func (s *SQLiteStore) GetMember(ctx context.Context, accountID int64) (GuildMember, error) {
+	if accountID == 0 {
+		return GuildMember{}, ErrGuildMemberNotFound
+	}
+	m, err := scanGuildMember(s.db.QueryRowContext(ctx, `
+SELECT account_id, guild_id, role, name, class, level, joined_at, last_online
+FROM guild_members WHERE account_id = ?`, accountID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return GuildMember{}, ErrGuildMemberNotFound
+	}
+	return m, err
+}
+
+// ListMembers returns every member of a guild (online and offline).
+func (s *SQLiteStore) ListMembers(ctx context.Context, guildID int64) ([]GuildMember, error) {
+	if guildID == 0 {
+		return nil, ErrGuildNotFound
+	}
+	rows, err := s.db.QueryContext(ctx, `
+SELECT account_id, guild_id, role, name, class, level, joined_at, last_online
+FROM guild_members WHERE guild_id = ? ORDER BY joined_at ASC, account_id ASC`, guildID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []GuildMember{}
+	for rows.Next() {
+		m, err := scanGuildMember(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// CountMembers returns how many accounts belong to the guild.
+func (s *SQLiteStore) CountMembers(ctx context.Context, guildID int64) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, guildID).Scan(&n)
+	return n, err
+}
+
+type guildMemberScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanGuildMember(row guildMemberScanner) (GuildMember, error) {
+	var m GuildMember
+	err := row.Scan(&m.AccountID, &m.GuildID, &m.Role, &m.Name, &m.Class, &m.Level, &m.JoinedAt, &m.LastOnline)
+	return m, err
+}
+
+// AddMember inserts a member if the guild is under MaxMembers.
+func (s *SQLiteStore) AddMember(ctx context.Context, in GuildAddMember) (GuildMember, error) {
+	if in.AccountID == 0 || in.GuildID == 0 {
+		return GuildMember{}, errors.New("guild add incomplete")
+	}
+	if in.MaxMembers <= 0 {
+		return GuildMember{}, errors.New("guild max members unset")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return GuildMember{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var existing int64
+	err = tx.QueryRowContext(ctx, `SELECT guild_id FROM guild_members WHERE account_id = ?`, in.AccountID).Scan(&existing)
+	if err == nil {
+		return GuildMember{}, ErrAlreadyInGuild
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return GuildMember{}, err
+	}
+	var gID int64
+	err = tx.QueryRowContext(ctx, `SELECT id FROM guilds WHERE id = ?`, in.GuildID).Scan(&gID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return GuildMember{}, ErrGuildNotFound
+	}
+	if err != nil {
+		return GuildMember{}, err
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, in.GuildID).Scan(&n); err != nil {
+		return GuildMember{}, err
+	}
+	if n >= in.MaxMembers {
+		return GuildMember{}, ErrGuildFull
+	}
+	_, err = tx.ExecContext(ctx, `
+INSERT INTO guild_members (account_id, guild_id, role, name, class, level)
+VALUES (?, ?, ?, ?, ?, ?)`,
+		in.AccountID, in.GuildID, GuildRoleMember, in.Name, in.Class, in.Level)
+	if err != nil {
+		return GuildMember{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return GuildMember{}, err
+	}
+	return s.GetMember(ctx, in.AccountID)
+}
+
+// RemoveMember deletes one membership row.
+func (s *SQLiteStore) RemoveMember(ctx context.Context, accountID, guildID int64) error {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM guild_members WHERE account_id = ? AND guild_id = ?`, accountID, guildID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrGuildMemberNotFound
+	}
+	return nil
+}
+
+// TransferLeader moves leadership to another member of the same guild.
+func (s *SQLiteStore) TransferLeader(ctx context.Context, guildID, fromAccount, toAccount int64) error {
+	if guildID == 0 || fromAccount == 0 || toAccount == 0 || fromAccount == toAccount {
+		return errors.New("guild transfer incomplete")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var leader int64
+	err = tx.QueryRowContext(ctx, `SELECT leader_account_id FROM guilds WHERE id = ?`, guildID).Scan(&leader)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrGuildNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if leader != fromAccount {
+		return errors.New("not guild leader")
+	}
+	var toGuild int64
+	var toRole string
+	err = tx.QueryRowContext(ctx,
+		`SELECT guild_id, role FROM guild_members WHERE account_id = ?`, toAccount).
+		Scan(&toGuild, &toRole)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrGuildMemberNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if toGuild != guildID {
+		return ErrGuildMemberNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE guilds SET leader_account_id = ? WHERE id = ?`, toAccount, guildID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE guild_members SET role = ? WHERE account_id = ? AND guild_id = ?`,
+		GuildRoleMember, fromAccount, guildID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE guild_members SET role = ? WHERE account_id = ? AND guild_id = ?`,
+		GuildRoleLeader, toAccount, guildID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DisbandGuild removes the guild and every member. Only the current leader may.
+func (s *SQLiteStore) DisbandGuild(ctx context.Context, guildID, leaderAccount int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var leader int64
+	err = tx.QueryRowContext(ctx, `SELECT leader_account_id FROM guilds WHERE id = ?`, guildID).Scan(&leader)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrGuildNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if leader != leaderAccount {
+		return errors.New("not guild leader")
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM guild_members WHERE guild_id = ?`, guildID); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM guilds WHERE id = ?`, guildID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n != 1 {
+		return ErrGuildNotFound
+	}
+	return tx.Commit()
+}
+
+// TouchMember refreshes cached name/level/class and last_online for a member.
+func (s *SQLiteStore) TouchMember(ctx context.Context, accountID int64, name string, class, level int) error {
+	res, err := s.db.ExecContext(ctx, `
+UPDATE guild_members
+SET name = ?, class = ?, level = ?, last_online = CURRENT_TIMESTAMP
+WHERE account_id = ?`, name, class, level, accountID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrGuildMemberNotFound
+	}
+	return nil
+}
+
+var (
+	_ AccountStore = (*SQLiteStore)(nil)
+	_ MailStore    = (*SQLiteStore)(nil)
+	_ GuildStore   = (*SQLiteStore)(nil)
+)

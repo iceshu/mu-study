@@ -1,0 +1,22 @@
+# Deploy with server configs; missing file disables tower in legacy packs.
+free: 2
+fee: 5000
+wave: 4
+# Additional percent of base stats per floor above 1.
+hpStep: 5
+attackStep: 2
+goldPerFloor: 30
+expPerFloor: 15
+firstBonus: 2000 # extra gold on each new multiple of 10
+gemPercent: 35
+sweepPercent: 50
+# Inclusive band ceiling, normal and boss template IDs.
+bands:
+  - {end: 10, mob: 1, boss: 13}
+  - {end: 20, mob: 3, boss: 13}
+  - {end: 30, mob: 9, boss: 32}
+  - {end: 40, mob: 11, boss: 28}
+  - {end: 50, mob: 19, boss: 18}
+  - {end: 60, mob: 22, boss: 23}
+  - {end: 80, mob: 33, boss: 38}
+  - {end: 100, mob: 36, boss: 38}

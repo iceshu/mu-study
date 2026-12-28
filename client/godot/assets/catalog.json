@@ -1,0 +1,4348 @@
+{
+  "upgrades": [
+    {
+      "id": 1,
+      "kind": "enhance",
+      "target": 1,
+      "jewel": 201,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 2,
+      "kind": "enhance",
+      "target": 2,
+      "jewel": 201,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 3,
+      "kind": "enhance",
+      "target": 3,
+      "jewel": 201,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 4,
+      "kind": "enhance",
+      "target": 4,
+      "jewel": 201,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 5,
+      "kind": "enhance",
+      "target": 5,
+      "jewel": 201,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 6,
+      "kind": "enhance",
+      "target": 6,
+      "jewel": 201,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 7,
+      "kind": "enhance",
+      "target": 7,
+      "jewel": 202,
+      "rate": 50,
+      "failLevel": 6,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 8,
+      "kind": "enhance",
+      "target": 8,
+      "jewel": 202,
+      "rate": 50,
+      "failLevel": 6,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 9,
+      "kind": "enhance",
+      "target": 9,
+      "jewel": 202,
+      "rate": 50,
+      "failLevel": 7,
+      "gold": 0,
+      "bonus": 3
+    },
+    {
+      "id": 10,
+      "kind": "enhance",
+      "target": 10,
+      "jewel": 202,
+      "rate": 45,
+      "failLevel": 0,
+      "gold": 10000,
+      "bonus": 3
+    },
+    {
+      "id": 11,
+      "kind": "enhance",
+      "target": 11,
+      "jewel": 202,
+      "rate": 40,
+      "failLevel": 0,
+      "gold": 20000,
+      "bonus": 3
+    },
+    {
+      "id": 12,
+      "kind": "enhance",
+      "target": 12,
+      "jewel": 202,
+      "rate": 35,
+      "failLevel": 0,
+      "gold": 30000,
+      "bonus": 3
+    },
+    {
+      "id": 13,
+      "kind": "enhance",
+      "target": 13,
+      "jewel": 202,
+      "rate": 30,
+      "failLevel": 0,
+      "gold": 40000,
+      "bonus": 3
+    },
+    {
+      "id": 14,
+      "kind": "enhance",
+      "target": 14,
+      "jewel": 202,
+      "rate": 25,
+      "failLevel": 0,
+      "gold": 50000,
+      "bonus": 3
+    },
+    {
+      "id": 15,
+      "kind": "enhance",
+      "target": 15,
+      "jewel": 202,
+      "rate": 20,
+      "failLevel": 0,
+      "gold": 60000,
+      "bonus": 3
+    },
+    {
+      "id": 101,
+      "kind": "add",
+      "target": 1,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 4
+    },
+    {
+      "id": 102,
+      "kind": "add",
+      "target": 2,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 8
+    },
+    {
+      "id": 103,
+      "kind": "add",
+      "target": 3,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 12
+    },
+    {
+      "id": 104,
+      "kind": "add",
+      "target": 4,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 16
+    },
+    {
+      "id": 105,
+      "kind": "add",
+      "target": 5,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 20
+    },
+    {
+      "id": 106,
+      "kind": "add",
+      "target": 6,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 24
+    },
+    {
+      "id": 107,
+      "kind": "add",
+      "target": 7,
+      "jewel": 204,
+      "rate": 50,
+      "failLevel": 0,
+      "gold": 5000,
+      "bonus": 28
+    },
+    {
+      "id": 201,
+      "kind": "socket",
+      "target": 1,
+      "jewel": 205,
+      "rate": 70,
+      "failLevel": 0,
+      "gold": 10000,
+      "bonus": 5
+    },
+    {
+      "id": 202,
+      "kind": "socket",
+      "target": 2,
+      "jewel": 205,
+      "rate": 70,
+      "failLevel": 0,
+      "gold": 10000,
+      "bonus": 5
+    },
+    {
+      "id": 203,
+      "kind": "socket",
+      "target": 3,
+      "jewel": 205,
+      "rate": 70,
+      "failLevel": 0,
+      "gold": 10000,
+      "bonus": 5
+    },
+    {
+      "id": 204,
+      "kind": "socket",
+      "target": 4,
+      "jewel": 205,
+      "rate": 70,
+      "failLevel": 0,
+      "gold": 10000,
+      "bonus": 5
+    },
+    {
+      "id": 205,
+      "kind": "socket",
+      "target": 5,
+      "jewel": 205,
+      "rate": 70,
+      "failLevel": 0,
+      "gold": 10000,
+      "bonus": 5
+    },
+    {
+      "id": 210,
+      "kind": "unsocket",
+      "target": 1,
+      "jewel": 205,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 20000,
+      "bonus": 0
+    },
+    {
+      "id": 211,
+      "kind": "unsocket",
+      "target": 2,
+      "jewel": 205,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 20000,
+      "bonus": 0
+    },
+    {
+      "id": 212,
+      "kind": "unsocket",
+      "target": 3,
+      "jewel": 205,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 20000,
+      "bonus": 0
+    },
+    {
+      "id": 213,
+      "kind": "unsocket",
+      "target": 4,
+      "jewel": 205,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 20000,
+      "bonus": 0
+    },
+    {
+      "id": 214,
+      "kind": "unsocket",
+      "target": 5,
+      "jewel": 205,
+      "rate": 100,
+      "failLevel": 0,
+      "gold": 20000,
+      "bonus": 0
+    }
+  ],
+  "sets": [
+    {
+      "id": 1,
+      "name": "青铜套装",
+      "bonuses": [
+        {
+          "count": 2,
+          "atk": 4,
+          "def": 4
+        },
+        {
+          "count": 4,
+          "atk": 12,
+          "def": 12
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "秘银套装",
+      "bonuses": [
+        {
+          "count": 2,
+          "atk": 0,
+          "matk": 6,
+          "def": 4
+        },
+        {
+          "count": 4,
+          "atk": 0,
+          "matk": 14,
+          "def": 12
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "风行套装",
+      "bonuses": [
+        {
+          "count": 2,
+          "atk": 6,
+          "def": 5
+        },
+        {
+          "count": 4,
+          "atk": 15,
+          "def": 12
+        }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": 301,
+      "kind": "wings2",
+      "jewel": 203,
+      "rate": 40,
+      "gold": 100000,
+      "failConsumeJewel": true,
+      "failConsumeExcellent": true,
+      "failConsumeWing": false,
+      "failConsumeGold": true
+    }
+  ],
+  "version": "8349d24a6734eaf5",
+  "classes": [
+    {
+      "advanceFrom": 0,
+      "advanceLevel": 0,
+      "advanceQuestId": 0,
+      "id": 1,
+      "key": "knight",
+      "name": "剑士",
+      "str": 28,
+      "agi": 20,
+      "vit": 25,
+      "ene": 10,
+      "baseHp": 110,
+      "hpPerVit": 3,
+      "baseMp": 20,
+      "mpPerEne": 1.1,
+      "matkFromEne": false,
+      "skills": [
+        101,
+        102
+      ],
+      "wings": 403,
+      "wings2": 413
+    },
+    {
+      "advanceFrom": 0,
+      "advanceLevel": 0,
+      "advanceQuestId": 0,
+      "id": 2,
+      "key": "mage",
+      "name": "魔法师",
+      "str": 18,
+      "agi": 18,
+      "vit": 15,
+      "ene": 30,
+      "baseHp": 60,
+      "hpPerVit": 2,
+      "baseMp": 60,
+      "mpPerEne": 2,
+      "matkFromEne": true,
+      "skills": [
+        201,
+        202,
+        203
+      ],
+      "wings": 402,
+      "wings2": 412
+    },
+    {
+      "advanceFrom": 0,
+      "advanceLevel": 0,
+      "advanceQuestId": 0,
+      "id": 3,
+      "key": "elf",
+      "name": "妖精",
+      "str": 22,
+      "agi": 25,
+      "vit": 20,
+      "ene": 15,
+      "baseHp": 80,
+      "hpPerVit": 2,
+      "baseMp": 30,
+      "mpPerEne": 1.1,
+      "matkFromEne": true,
+      "skills": [
+        301,
+        302,
+        303
+      ],
+      "wings": 401,
+      "wings2": 411
+    },
+    {
+      "advanceFrom": 1,
+      "advanceLevel": 150,
+      "advanceQuestId": 3,
+      "id": 4,
+      "key": "blade_master",
+      "name": "剑圣",
+      "str": 28,
+      "agi": 20,
+      "vit": 25,
+      "ene": 10,
+      "baseHp": 160,
+      "hpPerVit": 4,
+      "baseMp": 20,
+      "mpPerEne": 1.1,
+      "matkFromEne": false,
+      "skills": [
+        101,
+        102
+      ],
+      "wings": 403,
+      "wings2": 413
+    },
+    {
+      "advanceFrom": 2,
+      "advanceLevel": 150,
+      "advanceQuestId": 3,
+      "id": 5,
+      "key": "grand_master",
+      "name": "魔导师",
+      "str": 18,
+      "agi": 18,
+      "vit": 15,
+      "ene": 30,
+      "baseHp": 100,
+      "hpPerVit": 3,
+      "baseMp": 60,
+      "mpPerEne": 2,
+      "matkFromEne": true,
+      "skills": [
+        201,
+        202,
+        203
+      ],
+      "wings": 402,
+      "wings2": 412
+    },
+    {
+      "advanceFrom": 3,
+      "advanceLevel": 150,
+      "advanceQuestId": 3,
+      "id": 6,
+      "key": "high_elf",
+      "name": "圣射手",
+      "str": 22,
+      "agi": 25,
+      "vit": 20,
+      "ene": 15,
+      "baseHp": 120,
+      "hpPerVit": 3,
+      "baseMp": 30,
+      "mpPerEne": 1.1,
+      "matkFromEne": true,
+      "skills": [
+        301,
+        302,
+        303
+      ],
+      "wings": 401,
+      "wings2": 411
+    }
+  ],
+  "skills": [
+    {
+      "id": 0,
+      "name": "普攻",
+      "range": 1,
+      "cdMs": 600,
+      "mp": 0,
+      "mult": 1,
+      "aoe": false,
+      "kind": "phys",
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 1,
+      "name": "突进",
+      "range": 3,
+      "cdMs": 3000,
+      "mp": 0,
+      "mult": 0,
+      "aoe": false,
+      "kind": "dash",
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 101,
+      "name": "烈火剑法",
+      "range": 1,
+      "cdMs": 8000,
+      "mp": 10,
+      "mult": 2,
+      "aoe": false,
+      "classes": [
+        1
+      ],
+      "kind": "phys",
+      "reqLevel": 10,
+      "learnGold": 1000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 102,
+      "name": "半月弯刀",
+      "range": 2,
+      "cdMs": 5000,
+      "mp": 8,
+      "mult": 1.2,
+      "aoe": true,
+      "classes": [
+        1
+      ],
+      "kind": "phys",
+      "reqLevel": 15,
+      "learnGold": 3000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 201,
+      "name": "雷电术",
+      "range": 6,
+      "cdMs": 1500,
+      "mp": 12,
+      "mult": 1.8,
+      "aoe": false,
+      "classes": [
+        2
+      ],
+      "kind": "magic",
+      "reqLevel": 10,
+      "learnGold": 1000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 202,
+      "name": "冰咆哮",
+      "range": 3,
+      "cdMs": 6000,
+      "mp": 20,
+      "mult": 1.2,
+      "aoe": true,
+      "classes": [
+        2
+      ],
+      "kind": "magic",
+      "reqLevel": 15,
+      "learnGold": 3000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 203,
+      "name": "魔法盾",
+      "range": 0,
+      "cdMs": 30000,
+      "mp": 25,
+      "mult": 1,
+      "aoe": false,
+      "classes": [
+        2
+      ],
+      "kind": "buff",
+      "durationMs": 30000,
+      "shieldPct": 35,
+      "reqLevel": 20,
+      "learnGold": 5000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 301,
+      "name": "穿透箭",
+      "range": 6,
+      "cdMs": 800,
+      "mp": 6,
+      "mult": 1.1,
+      "aoe": false,
+      "classes": [
+        3
+      ],
+      "kind": "phys",
+      "reqLevel": 10,
+      "learnGold": 1000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 302,
+      "name": "多重箭",
+      "range": 3,
+      "cdMs": 2000,
+      "mp": 10,
+      "mult": 0.8,
+      "aoe": true,
+      "classes": [
+        3
+      ],
+      "kind": "phys",
+      "reqLevel": 15,
+      "learnGold": 3000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 303,
+      "name": "治疗术",
+      "range": 3,
+      "cdMs": 3000,
+      "mp": 15,
+      "mult": 2,
+      "aoe": false,
+      "classes": [
+        3
+      ],
+      "kind": "heal",
+      "healFlat": 20,
+      "reqLevel": 20,
+      "learnGold": 5000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    }
+  ],
+  "items": [
+    {
+      "tplId": 1,
+      "name": "小型斧",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 1,
+      "atkMax": 6,
+      "price": 80,
+      "classes": [
+        1
+      ],
+      "reqStr": 21,
+      "starter": true
+    },
+    {
+      "tplId": 2,
+      "name": "短剑",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 3,
+      "atkMax": 7,
+      "price": 150,
+      "classes": [
+        1
+      ],
+      "reqStr": 25,
+      "speed": 20
+    },
+    {
+      "tplId": 3,
+      "name": "短刀",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 6,
+      "atkMax": 11,
+      "price": 600,
+      "classes": [
+        1
+      ],
+      "reqStr": 27,
+      "reqAgi": 27,
+      "speed": 30
+    },
+    {
+      "tplId": 4,
+      "name": "细剑",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 9,
+      "atkMax": 15,
+      "price": 1200,
+      "classes": [
+        1
+      ],
+      "reqStr": 33,
+      "reqAgi": 30,
+      "speed": 40
+    },
+    {
+      "tplId": 5,
+      "name": "罗马短剑",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 12,
+      "atkMax": 18,
+      "price": 2400,
+      "classes": [
+        1
+      ],
+      "reqStr": 41,
+      "reqAgi": 34,
+      "speed": 45
+    },
+    {
+      "tplId": 6,
+      "name": "手斧",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 7,
+      "atkMax": 12,
+      "price": 280,
+      "classes": [
+        1
+      ],
+      "reqStr": 30
+    },
+    {
+      "tplId": 7,
+      "name": "钉锤",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 5,
+      "atkMax": 10,
+      "price": 240,
+      "classes": [
+        1
+      ],
+      "reqStr": 28
+    },
+    {
+      "tplId": 8,
+      "name": "扁平短剑",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 4,
+      "atkMax": 8,
+      "price": 180,
+      "classes": [
+        1
+      ],
+      "reqStr": 26
+    },
+    {
+      "tplId": 9,
+      "name": "骷髅杖",
+      "type": "equip",
+      "slot": "weapon",
+      "matk": 12,
+      "price": 400,
+      "classes": [
+        2
+      ],
+      "reqEne": 18,
+      "starter": true
+    },
+    {
+      "tplId": 10,
+      "name": "短弓",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 3,
+      "atkMax": 5,
+      "price": 180,
+      "classes": [
+        3
+      ],
+      "reqAgi": 18,
+      "starter": true,
+      "speed": 20
+    },
+    {
+      "tplId": 11,
+      "name": "弓",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 6,
+      "atkMax": 10,
+      "price": 500,
+      "classes": [
+        3
+      ],
+      "reqAgi": 27,
+      "speed": 30
+    },
+    {
+      "tplId": 12,
+      "name": "十字弩",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 4,
+      "atkMax": 8,
+      "price": 360,
+      "classes": [
+        3
+      ],
+      "reqAgi": 22,
+      "speed": 15
+    },
+    {
+      "tplId": 13,
+      "name": "皮盔",
+      "type": "equip",
+      "slot": "helmet",
+      "def": 2,
+      "price": 40,
+      "classes": [
+        2
+      ],
+      "reqEne": 10,
+      "starter": true
+    },
+    {
+      "tplId": 14,
+      "name": "皮甲",
+      "type": "equip",
+      "slot": "armor",
+      "def": 4,
+      "price": 80,
+      "classes": [
+        2
+      ],
+      "reqEne": 12,
+      "starter": true
+    },
+    {
+      "tplId": 15,
+      "name": "皮裤",
+      "type": "equip",
+      "slot": "pants",
+      "def": 3,
+      "price": 60,
+      "classes": [
+        2
+      ],
+      "reqEne": 10,
+      "starter": true
+    },
+    {
+      "tplId": 16,
+      "name": "皮手套",
+      "type": "equip",
+      "slot": "gloves",
+      "def": 2,
+      "price": 30,
+      "classes": [
+        2
+      ],
+      "starter": true
+    },
+    {
+      "tplId": 17,
+      "name": "皮靴",
+      "type": "equip",
+      "slot": "boots",
+      "def": 2,
+      "price": 30,
+      "classes": [
+        2
+      ],
+      "starter": true
+    },
+    {
+      "tplId": 18,
+      "name": "革盔",
+      "type": "equip",
+      "slot": "helmet",
+      "def": 4,
+      "price": 50,
+      "classes": [
+        1
+      ],
+      "reqStr": 20,
+      "starter": true
+    },
+    {
+      "tplId": 19,
+      "name": "革甲",
+      "type": "equip",
+      "slot": "armor",
+      "def": 9,
+      "price": 120,
+      "classes": [
+        1
+      ],
+      "reqStr": 24,
+      "starter": true
+    },
+    {
+      "tplId": 20,
+      "name": "革裤",
+      "type": "equip",
+      "slot": "pants",
+      "def": 6,
+      "price": 80,
+      "classes": [
+        1
+      ],
+      "reqStr": 22,
+      "starter": true
+    },
+    {
+      "tplId": 21,
+      "name": "革手套",
+      "type": "equip",
+      "slot": "gloves",
+      "def": 3,
+      "price": 40,
+      "classes": [
+        1
+      ],
+      "starter": true
+    },
+    {
+      "tplId": 22,
+      "name": "革靴",
+      "type": "equip",
+      "slot": "boots",
+      "def": 3,
+      "price": 40,
+      "classes": [
+        1
+      ],
+      "starter": true
+    },
+    {
+      "tplId": 23,
+      "name": "藤盔",
+      "type": "equip",
+      "slot": "helmet",
+      "def": 3,
+      "price": 45,
+      "classes": [
+        3
+      ],
+      "reqAgi": 20,
+      "starter": true
+    },
+    {
+      "tplId": 24,
+      "name": "藤甲",
+      "type": "equip",
+      "slot": "armor",
+      "def": 6,
+      "price": 100,
+      "classes": [
+        3
+      ],
+      "reqAgi": 24,
+      "starter": true
+    },
+    {
+      "tplId": 25,
+      "name": "藤裤",
+      "type": "equip",
+      "slot": "pants",
+      "def": 4,
+      "price": 70,
+      "classes": [
+        3
+      ],
+      "reqAgi": 22,
+      "starter": true
+    },
+    {
+      "tplId": 26,
+      "name": "藤手套",
+      "type": "equip",
+      "slot": "gloves",
+      "def": 2,
+      "price": 35,
+      "classes": [
+        3
+      ],
+      "starter": true
+    },
+    {
+      "tplId": 27,
+      "name": "藤靴",
+      "type": "equip",
+      "slot": "boots",
+      "def": 2,
+      "price": 35,
+      "classes": [
+        3
+      ],
+      "starter": true
+    },
+    {
+      "tplId": 28,
+      "name": "圆盾",
+      "type": "equip",
+      "slot": "shield",
+      "def": 4,
+      "price": 200,
+      "classes": [
+        1
+      ],
+      "reqStr": 25
+    },
+    {
+      "tplId": 30,
+      "name": "青铜盔",
+      "type": "equip",
+      "slot": "helmet",
+      "def": 8,
+      "price": 2000,
+      "classes": [
+        1
+      ],
+      "reqStr": 50,
+      "setId": 1
+    },
+    {
+      "tplId": 31,
+      "name": "青铜甲",
+      "type": "equip",
+      "slot": "armor",
+      "def": 16,
+      "price": 4000,
+      "classes": [
+        1
+      ],
+      "reqStr": 55,
+      "setId": 1
+    },
+    {
+      "tplId": 32,
+      "name": "青铜裤",
+      "type": "equip",
+      "slot": "pants",
+      "def": 12,
+      "price": 3000,
+      "classes": [
+        1
+      ],
+      "reqStr": 52,
+      "setId": 1
+    },
+    {
+      "tplId": 33,
+      "name": "青铜手套",
+      "type": "equip",
+      "slot": "gloves",
+      "def": 6,
+      "price": 1500,
+      "classes": [
+        1
+      ],
+      "reqStr": 48,
+      "setId": 1
+    },
+    {
+      "tplId": 34,
+      "name": "青铜靴",
+      "type": "equip",
+      "slot": "boots",
+      "def": 6,
+      "price": 1500,
+      "classes": [
+        1
+      ],
+      "reqStr": 48,
+      "setId": 1
+    },
+    {
+      "tplId": 35,
+      "name": "铜戒指",
+      "type": "equip",
+      "slot": "ring",
+      "def": 2,
+      "price": 150,
+      "classes": [
+        1,
+        2,
+        3
+      ],
+      "reqStr": 15
+    },
+    {
+      "tplId": 36,
+      "name": "银戒指",
+      "type": "equip",
+      "slot": "ring",
+      "def": 4,
+      "price": 800,
+      "classes": [
+        1,
+        2,
+        3
+      ],
+      "reqStr": 45
+    },
+    {
+      "tplId": 40,
+      "name": "秘银法帽",
+      "type": "equip",
+      "slot": "helmet",
+      "def": 6,
+      "matk": 3,
+      "price": 2000,
+      "classes": [
+        2
+      ],
+      "reqEne": 42,
+      "setId": 2
+    },
+    {
+      "tplId": 41,
+      "name": "秘银法袍",
+      "type": "equip",
+      "slot": "armor",
+      "def": 11,
+      "matk": 5,
+      "price": 4000,
+      "classes": [
+        2
+      ],
+      "reqEne": 48,
+      "setId": 2
+    },
+    {
+      "tplId": 42,
+      "name": "秘银护腿",
+      "type": "equip",
+      "slot": "pants",
+      "def": 8,
+      "matk": 4,
+      "price": 3000,
+      "classes": [
+        2
+      ],
+      "reqEne": 45,
+      "setId": 2
+    },
+    {
+      "tplId": 43,
+      "name": "秘银护手",
+      "type": "equip",
+      "slot": "gloves",
+      "def": 5,
+      "matk": 2,
+      "price": 1500,
+      "classes": [
+        2
+      ],
+      "reqEne": 40,
+      "setId": 2
+    },
+    {
+      "tplId": 44,
+      "name": "秘银法靴",
+      "type": "equip",
+      "slot": "boots",
+      "def": 5,
+      "matk": 2,
+      "price": 1500,
+      "classes": [
+        2
+      ],
+      "reqEne": 40,
+      "setId": 2
+    },
+    {
+      "tplId": 45,
+      "name": "风行头盔",
+      "type": "equip",
+      "slot": "helmet",
+      "atk": 2,
+      "def": 7,
+      "price": 2000,
+      "classes": [
+        3
+      ],
+      "reqAgi": 42,
+      "setId": 3
+    },
+    {
+      "tplId": 46,
+      "name": "风行胸甲",
+      "type": "equip",
+      "slot": "armor",
+      "atk": 4,
+      "def": 13,
+      "price": 4000,
+      "classes": [
+        3
+      ],
+      "reqAgi": 48,
+      "setId": 3
+    },
+    {
+      "tplId": 47,
+      "name": "风行护腿",
+      "type": "equip",
+      "slot": "pants",
+      "atk": 3,
+      "def": 10,
+      "price": 3000,
+      "classes": [
+        3
+      ],
+      "reqAgi": 45,
+      "setId": 3
+    },
+    {
+      "tplId": 48,
+      "name": "风行护手",
+      "type": "equip",
+      "slot": "gloves",
+      "atk": 2,
+      "def": 5,
+      "price": 1500,
+      "classes": [
+        3
+      ],
+      "reqAgi": 40,
+      "setId": 3
+    },
+    {
+      "tplId": 49,
+      "name": "风行长靴",
+      "type": "equip",
+      "slot": "boots",
+      "atk": 2,
+      "def": 5,
+      "price": 1500,
+      "classes": [
+        3
+      ],
+      "reqAgi": 40,
+      "setId": 3
+    },
+    {
+      "tplId": 101,
+      "name": "治疗药水",
+      "type": "hp",
+      "amount": 50,
+      "price": 10,
+      "stack": 99
+    },
+    {
+      "tplId": 102,
+      "name": "魔法药水",
+      "type": "mp",
+      "amount": 50,
+      "price": 10,
+      "stack": 99
+    },
+    {
+      "tplId": 201,
+      "name": "祝福宝石",
+      "type": "jewel",
+      "price": 50000,
+      "stack": 99
+    },
+    {
+      "tplId": 202,
+      "name": "灵魂宝石",
+      "type": "jewel",
+      "price": 60000,
+      "stack": 99
+    },
+    {
+      "tplId": 203,
+      "name": "玛雅之石",
+      "type": "jewel",
+      "price": 80000,
+      "stack": 99
+    },
+    {
+      "tplId": 204,
+      "name": "生命宝石",
+      "type": "jewel",
+      "price": 50000,
+      "stack": 99
+    },
+    {
+      "tplId": 205,
+      "name": "攻防种子宝石",
+      "type": "jewel",
+      "price": 50000,
+      "stack": 99
+    },
+    {
+      "tplId": 401,
+      "name": "精灵之翼",
+      "type": "equip",
+      "slot": "wings",
+      "def": 10,
+      "classes": [
+        3
+      ],
+      "dmgUp": 12,
+      "absorb": 12
+    },
+    {
+      "tplId": 402,
+      "name": "天使之翼",
+      "type": "equip",
+      "slot": "wings",
+      "def": 10,
+      "classes": [
+        2
+      ],
+      "dmgUp": 12,
+      "absorb": 12
+    },
+    {
+      "tplId": 403,
+      "name": "恶魔之翼",
+      "type": "equip",
+      "slot": "wings",
+      "def": 10,
+      "classes": [
+        1
+      ],
+      "dmgUp": 12,
+      "absorb": 12
+    },
+    {
+      "tplId": 411,
+      "name": "精灵之翼Ⅱ",
+      "type": "equip",
+      "slot": "wings",
+      "def": 18,
+      "classes": [
+        3
+      ],
+      "dmgUp": 25,
+      "absorb": 25
+    },
+    {
+      "tplId": 412,
+      "name": "天使之翼Ⅱ",
+      "type": "equip",
+      "slot": "wings",
+      "def": 18,
+      "classes": [
+        2
+      ],
+      "dmgUp": 25,
+      "absorb": 25
+    },
+    {
+      "tplId": 413,
+      "name": "恶魔之翼Ⅱ",
+      "type": "equip",
+      "slot": "wings",
+      "def": 18,
+      "classes": [
+        1
+      ],
+      "dmgUp": 25,
+      "absorb": 25
+    }
+  ],
+  "shops": [
+    {
+      "id": 1,
+      "items": [
+        {
+          "tplId": 1,
+          "price": 100
+        },
+        {
+          "tplId": 2,
+          "price": 200
+        },
+        {
+          "tplId": 6,
+          "price": 350
+        },
+        {
+          "tplId": 7,
+          "price": 300
+        },
+        {
+          "tplId": 8,
+          "price": 220
+        },
+        {
+          "tplId": 9,
+          "price": 500
+        },
+        {
+          "tplId": 10,
+          "price": 250
+        },
+        {
+          "tplId": 11,
+          "price": 700
+        },
+        {
+          "tplId": 12,
+          "price": 500
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "items": [
+        {
+          "tplId": 101,
+          "price": 20
+        },
+        {
+          "tplId": 102,
+          "price": 20
+        },
+        {
+          "tplId": 201,
+          "price": 50000
+        },
+        {
+          "tplId": 202,
+          "price": 60000
+        },
+        {
+          "tplId": 203,
+          "price": 80000
+        },
+        {
+          "tplId": 204,
+          "price": 50000
+        },
+        {
+          "tplId": 205,
+          "price": 50000
+        }
+      ]
+    }
+  ],
+  "quests": [
+    {
+      "id": 1,
+      "name": "南门的蜘蛛",
+      "npcId": 3,
+      "minLevel": 1,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 1,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 2,
+        "gold": 50,
+        "items": [
+          {
+            "tplId": 2,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "牛怪之患",
+      "npcId": 3,
+      "minLevel": 1,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 3,
+          "count": 4
+        }
+      ],
+      "rewards": {
+        "exp": 220,
+        "gold": 600,
+        "items": [
+          {
+            "tplId": 7,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "毒牛的威胁",
+      "npcId": 3,
+      "minLevel": 5,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 5,
+          "count": 3
+        }
+      ],
+      "rewards": {
+        "exp": 420,
+        "gold": 1000,
+        "items": [
+          {
+            "tplId": 6,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 100,
+      "name": "迈出第一步",
+      "npcId": 3,
+      "minLevel": 1,
+      "autoStart": true,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 50,
+        "y": 60
+      },
+      "objectives": [
+        {
+          "type": "move",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 0,
+        "gold": 100,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 101,
+      "name": "初试锋芒",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 100,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 50,
+        "y": 68
+      },
+      "objectives": [
+        {
+          "type": "attack",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 0,
+        "gold": 150,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 102,
+      "name": "技能初体验",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 101,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 50,
+        "y": 68
+      },
+      "objectives": [
+        {
+          "type": "skill",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 50,
+        "gold": 150,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 103,
+      "name": "战利品",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 102,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 50,
+        "y": 68
+      },
+      "objectives": [
+        {
+          "type": "pickup",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 40,
+        "gold": 200,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 104,
+      "name": "披挂上阵",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 103,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 56,
+        "y": 48
+      },
+      "objectives": [
+        {
+          "type": "equip",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 60,
+        "gold": 250,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 105,
+      "name": "力量的分配",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 104,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 50,
+        "y": 53
+      },
+      "objectives": [
+        {
+          "type": "add_stat",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 80,
+        "gold": 300,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          },
+          {
+            "tplId": 201,
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 106,
+      "name": "宝石强化",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 105,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 56,
+        "y": 48
+      },
+      "objectives": [
+        {
+          "type": "enhance",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 120,
+        "gold": 350,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 107,
+      "name": "远行传送",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 106,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 53,
+        "y": 63
+      },
+      "objectives": [
+        {
+          "type": "teleport",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 150,
+        "gold": 400,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 108,
+      "name": "挑战活动",
+      "npcId": 3,
+      "minLevel": 1,
+      "requires": 107,
+      "autoComplete": true,
+      "target": {
+        "map": "lorencia",
+        "x": 57,
+        "y": 54
+      },
+      "objectives": [
+        {
+          "type": "event",
+          "tplId": 0,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 200,
+        "gold": 500,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": 200,
+      "name": "勇者大陆的幼龙兽",
+      "npcId": 3,
+      "minLevel": 1,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 2,
+          "count": 14
+        }
+      ],
+      "rewards": {
+        "exp": 42,
+        "gold": 77,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 201,
+      "name": "勇者大陆的毒牛怪",
+      "npcId": 3,
+      "minLevel": 6,
+      "requires": 200,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 5,
+          "count": 16
+        }
+      ],
+      "rewards": {
+        "exp": 416,
+        "gold": 464,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 202,
+      "name": "勇者大陆的骷髅战士",
+      "npcId": 3,
+      "minLevel": 25,
+      "requires": 201,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 8,
+          "count": 14
+        }
+      ],
+      "rewards": {
+        "exp": 595,
+        "gold": 595,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 203,
+      "name": "勇者大陆的暗黑魔王",
+      "npcId": 3,
+      "minLevel": 83,
+      "requires": 202,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 60,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 24000,
+        "gold": 8000,
+        "items": [
+          {
+            "tplId": 201,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 204,
+      "name": "仙踪林的哥布林",
+      "npcId": 8,
+      "minLevel": 10,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 9,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 650,
+        "gold": 650,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 205,
+      "name": "仙踪林的黑熊",
+      "npcId": 8,
+      "minLevel": 13,
+      "requires": 204,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 11,
+          "count": 16
+        }
+      ],
+      "rewards": {
+        "exp": 880,
+        "gold": 680,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 206,
+      "name": "仙踪林的食人花",
+      "npcId": 8,
+      "minLevel": 17,
+      "requires": 205,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 12,
+          "count": 18
+        }
+      ],
+      "rewards": {
+        "exp": 1260,
+        "gold": 900,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 207,
+      "name": "仙踪林的哥布林王",
+      "npcId": 8,
+      "minLevel": 25,
+      "requires": 206,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 13,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 2400,
+        "gold": 1200,
+        "items": [
+          {
+            "tplId": 202,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 208,
+      "name": "冰风谷的雪虫",
+      "npcId": 9,
+      "minLevel": 20,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 14,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 1800,
+        "gold": 225,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 209,
+      "name": "冰风谷的暗杀者",
+      "npcId": 9,
+      "minLevel": 24,
+      "requires": 208,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 17,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 2610,
+        "gold": 338,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 210,
+      "name": "冰风谷的雪人王",
+      "npcId": 9,
+      "minLevel": 31,
+      "requires": 209,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 40,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3240,
+        "gold": 750,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 211,
+      "name": "冰风谷的冰后",
+      "npcId": 9,
+      "minLevel": 35,
+      "requires": 210,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 18,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 1440,
+        "gold": 1200,
+        "items": [
+          {
+            "tplId": 203,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 212,
+      "name": "地下城的幽灵",
+      "npcId": 10,
+      "minLevel": 30,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 19,
+          "count": 18
+        }
+      ],
+      "rewards": {
+        "exp": 1305,
+        "gold": 540,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 213,
+      "name": "地下城的巨鼠",
+      "npcId": 10,
+      "minLevel": 33,
+      "requires": 212,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 21,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 2150,
+        "gold": 750,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 214,
+      "name": "地下城的地下城守卫",
+      "npcId": 10,
+      "minLevel": 39,
+      "requires": 213,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 22,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 2700,
+        "gold": 900,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 215,
+      "name": "地下城的骷髅王",
+      "npcId": 10,
+      "minLevel": 53,
+      "requires": 214,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 23,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 8000,
+        "gold": 2000,
+        "items": [
+          {
+            "tplId": 204,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 216,
+      "name": "冰霜之城的冰之魔犬",
+      "npcId": 3,
+      "minLevel": 100,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 33,
+          "count": 16
+        }
+      ],
+      "rewards": {
+        "exp": 4896,
+        "gold": 1632,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 217,
+      "name": "冰霜之城的冰之巨魔",
+      "npcId": 3,
+      "minLevel": 117,
+      "requires": 216,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 35,
+          "count": 16
+        }
+      ],
+      "rewards": {
+        "exp": 5856,
+        "gold": 1952,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 218,
+      "name": "冰霜之城的冰铁剑魂",
+      "npcId": 3,
+      "minLevel": 137,
+      "requires": 217,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 37,
+          "count": 14
+        }
+      ],
+      "rewards": {
+        "exp": 5964,
+        "gold": 1988,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 219,
+      "name": "冰霜之城的冰霜巨蛛",
+      "npcId": 3,
+      "minLevel": 145,
+      "requires": 218,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 38,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 24000,
+        "gold": 6000,
+        "items": [
+          {
+            "tplId": 205,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 220,
+      "name": "安宁池的树妖",
+      "npcId": 3,
+      "minLevel": 150,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 41,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 2850,
+        "gold": 950,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 221,
+      "name": "安宁池的暗影武士",
+      "npcId": 3,
+      "minLevel": 150,
+      "requires": 220,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 46,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3120,
+        "gold": 1040,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 222,
+      "name": "安宁池的寒冰巨人",
+      "npcId": 3,
+      "minLevel": 150,
+      "requires": 221,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 49,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3210,
+        "gold": 1070,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 223,
+      "name": "安宁池的美杜莎",
+      "npcId": 3,
+      "minLevel": 170,
+      "requires": 222,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 50,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 28000,
+        "gold": 7000,
+        "items": [
+          {
+            "tplId": 201,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 224,
+      "name": "幻术园的蜘蛛",
+      "npcId": 3,
+      "minLevel": 110,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 51,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3300,
+        "gold": 1100,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 225,
+      "name": "幻术园的狼人",
+      "npcId": 3,
+      "minLevel": 124,
+      "requires": 224,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 55,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3870,
+        "gold": 1290,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 226,
+      "name": "幻术园的灰熊队长",
+      "npcId": 3,
+      "minLevel": 145,
+      "requires": 225,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 59,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 4500,
+        "gold": 1500,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 227,
+      "name": "幽暗森林的丛林树精灵",
+      "npcId": 3,
+      "minLevel": 110,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 61,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3300,
+        "gold": 1100,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 228,
+      "name": "幽暗森林的丛林暗杀者",
+      "npcId": 3,
+      "minLevel": 121,
+      "requires": 227,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 63,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3780,
+        "gold": 1260,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 229,
+      "name": "幽暗森林的丛林召唤者",
+      "npcId": 3,
+      "minLevel": 145,
+      "requires": 228,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 66,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 4500,
+        "gold": 1500,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 230,
+      "name": "幽暗森林的丛林召唤者",
+      "npcId": 3,
+      "minLevel": 145,
+      "requires": 229,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 67,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 24000,
+        "gold": 6000,
+        "items": [
+          {
+            "tplId": 202,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 231,
+      "name": "狼魂要塞的刺锤侦察兵",
+      "npcId": 3,
+      "minLevel": 97,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 68,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 2910,
+        "gold": 970,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 232,
+      "name": "狼魂要塞的英雄侦察兵",
+      "npcId": 3,
+      "minLevel": 118,
+      "requires": 231,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 74,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3690,
+        "gold": 1230,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 233,
+      "name": "狼魂要塞的暗黑咒术师",
+      "npcId": 3,
+      "minLevel": 129,
+      "requires": 232,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 76,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 4020,
+        "gold": 1340,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 234,
+      "name": "狼魂要塞的巴卡斯司令官",
+      "npcId": 3,
+      "minLevel": 130,
+      "requires": 233,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 78,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 21600,
+        "gold": 5400,
+        "items": [
+          {
+            "tplId": 203,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 235,
+      "name": "坎特鲁的分裂之狼",
+      "npcId": 3,
+      "minLevel": 135,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 79,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 4050,
+        "gold": 1350,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 236,
+      "name": "坎特鲁的肯塔罗斯",
+      "npcId": 3,
+      "minLevel": 153,
+      "requires": 235,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 83,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 4740,
+        "gold": 1580,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 237,
+      "name": "坎特鲁的屠杀者",
+      "npcId": 3,
+      "minLevel": 170,
+      "requires": 236,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 86,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 5250,
+        "gold": 1750,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 238,
+      "name": "坎特鲁的咒怨魔王",
+      "npcId": 3,
+      "minLevel": 170,
+      "requires": 237,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 87,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 28000,
+        "gold": 7000,
+        "items": [
+          {
+            "tplId": 204,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 239,
+      "name": "卡利马的守护者",
+      "npcId": 3,
+      "minLevel": 175,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 88,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 5250,
+        "gold": 1750,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 240,
+      "name": "卡利马的死亡天使",
+      "npcId": 3,
+      "minLevel": 190,
+      "requires": 239,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 91,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 5850,
+        "gold": 1950,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 241,
+      "name": "卡利马的尖啸者",
+      "npcId": 3,
+      "minLevel": 210,
+      "requires": 240,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 94,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 6450,
+        "gold": 2150,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 242,
+      "name": "卡利马的昆顿幻影",
+      "npcId": 3,
+      "minLevel": 210,
+      "requires": 241,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 95,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 34400,
+        "gold": 8600,
+        "items": [
+          {
+            "tplId": 205,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 243,
+      "name": "卡伦特的剧毒勾尾蝎",
+      "npcId": 3,
+      "minLevel": 170,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 96,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 5100,
+        "gold": 1700,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 244,
+      "name": "卡伦特的金甲勇士",
+      "npcId": 3,
+      "minLevel": 191,
+      "requires": 243,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 100,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 5880,
+        "gold": 1960,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 245,
+      "name": "卡伦特的邪灵石巨人",
+      "npcId": 3,
+      "minLevel": 210,
+      "requires": 244,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 103,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 6450,
+        "gold": 2150,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 246,
+      "name": "血色城堡的血色骷髅兵",
+      "npcId": 3,
+      "minLevel": 13,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 24,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 700,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 247,
+      "name": "血色城堡的血色弓箭手",
+      "npcId": 3,
+      "minLevel": 14,
+      "requires": 246,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 25,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 750,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 248,
+      "name": "血色城堡的血色巫师长",
+      "npcId": 3,
+      "minLevel": 29,
+      "requires": 247,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 28,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 2400,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 201,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 249,
+      "name": "恶魔广场的地狱猎犬",
+      "npcId": 3,
+      "minLevel": 9,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 29,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 450,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 250,
+      "name": "恶魔广场的恶魔骑士",
+      "npcId": 3,
+      "minLevel": 13,
+      "requires": 249,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 30,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 700,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 251,
+      "name": "恶魔广场的恶魔法师",
+      "npcId": 3,
+      "minLevel": 14,
+      "requires": 250,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 31,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 750,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 252,
+      "name": "恶魔广场的恶魔之王",
+      "npcId": 3,
+      "minLevel": 24,
+      "requires": 251,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 32,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 1800,
+        "gold": 0,
+        "items": [
+          {
+            "tplId": 202,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 253,
+      "name": "罗兰峡谷的巨斧战士",
+      "npcId": 3,
+      "minLevel": 70,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 104,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 2250,
+        "gold": 750,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 254,
+      "name": "罗兰峡谷的毒巨魔",
+      "npcId": 3,
+      "minLevel": 79,
+      "requires": 253,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 106,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 2520,
+        "gold": 840,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 255,
+      "name": "罗兰峡谷的熔岩巨魔",
+      "npcId": 3,
+      "minLevel": 97,
+      "requires": 254,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 108,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3060,
+        "gold": 1020,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 256,
+      "name": "罗兰峡谷的炼狱魔王",
+      "npcId": 3,
+      "minLevel": 123,
+      "requires": 255,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 109,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 20480,
+        "gold": 5120,
+        "items": [
+          {
+            "tplId": 203,
+            "count": 1
+          }
+        ]
+      }
+    }
+  ],
+  "exp": {
+    "coeff": 12,
+    "power": 2.2,
+    "linear": 8,
+    "rate": 10
+  },
+  "npcShops": {
+    "1": 1,
+    "2": 2,
+    "9201": 1,
+    "9202": 2
+  },
+  "npcGreetings": {
+    "9201": "来挑件趁手的家伙吧，勇士。冰风谷的风雪再冷，也冻不住一把好剑的锋芒。\n我是随远征军留守的铁匠安菲，商店已经为你敞开。",
+    "9202": "旅人，冰风谷的夜又冷又长，寒冰魔随时都在雪雾里窥伺。\n我是这里的补给掌柜莉娜，出门前点下方商店备好药水吧。",
+    "9203": "大魔法师的星象指引着我们守住北境防线。\n我是传送魔导士露茜，告诉我你要前往哪片战场，我立刻开启传送。"
+  },
+  "monsterNames": {
+    "1": "蜘蛛",
+    "10": "蘑菇怪",
+    "100": "金甲勇士",
+    "101": "黄蜂女王",
+    "102": "幽灵石巨人",
+    "103": "邪灵石巨人",
+    "104": "巨斧战士",
+    "105": "冷血变异者",
+    "106": "毒巨魔",
+    "107": "嗜血蜂后",
+    "108": "熔岩巨魔",
+    "109": "炼狱魔王",
+    "11": "黑熊",
+    "12": "食人花",
+    "13": "哥布林王",
+    "14": "雪虫",
+    "15": "寒冰魔",
+    "16": "蓝魔枪",
+    "17": "暗杀者",
+    "18": "冰后",
+    "19": "幽灵",
+    "2": "幼龙兽",
+    "20": "骷髅弓手",
+    "21": "巨鼠",
+    "22": "地下城守卫",
+    "23": "骷髅王",
+    "24": "血色骷髅兵",
+    "25": "血色弓箭手",
+    "26": "城门",
+    "27": "大天使水晶",
+    "28": "血色巫师长",
+    "29": "地狱猎犬",
+    "3": "牛怪",
+    "30": "恶魔骑士",
+    "31": "恶魔法师",
+    "32": "恶魔之王",
+    "33": "冰之魔犬",
+    "34": "冰之魔象",
+    "35": "冰之巨魔",
+    "36": "冰之魔蛛",
+    "37": "冰铁剑魂",
+    "38": "冰霜巨蛛",
+    "39": "雪人",
+    "4": "猎犬怪",
+    "40": "雪人王",
+    "41": "树妖",
+    "42": "毒树妖",
+    "43": "残忍的树妖",
+    "44": "暗影爪牙",
+    "45": "暗影骑士",
+    "46": "暗影武士",
+    "47": "闪电巨人",
+    "48": "幽灵巨人",
+    "49": "寒冰巨人",
+    "5": "毒牛怪",
+    "50": "美杜莎",
+    "51": "蜘蛛",
+    "52": "奇怪的兔子",
+    "53": "污染蝴蝶",
+    "54": "丑陋的兔子",
+    "55": "狼人",
+    "56": "诅咒巫妖",
+    "57": "图腾魔像",
+    "58": "灰熊",
+    "59": "灰熊队长",
+    "6": "巫师",
+    "60": "暗黑魔王",
+    "61": "丛林树精灵",
+    "62": "丛林残暴者",
+    "63": "丛林暗杀者",
+    "64": "丛林生命体",
+    "65": "丛林女巫师",
+    "66": "丛林召唤者",
+    "67": "丛林召唤者（首领）",
+    "68": "刺锤侦察兵",
+    "69": "长矛侦察兵",
+    "7": "巨人",
+    "70": "魔弓侦察兵",
+    "71": "暗黑血狼人",
+    "72": "暗黑防御者",
+    "73": "暗黑扫荡者",
+    "74": "英雄侦察兵",
+    "75": "英雄血狼人",
+    "76": "暗黑咒术师",
+    "77": "暗黑指挥官",
+    "78": "巴卡斯司令官",
+    "79": "分裂之狼",
+    "8": "骷髅战士",
+    "80": "萨蒂罗斯",
+    "81": "铁骑士",
+    "82": "刀锋猎手",
+    "83": "肯塔罗斯",
+    "84": "狂战士",
+    "85": "巨人",
+    "86": "屠杀者",
+    "87": "咒怨魔王",
+    "88": "守护者",
+    "89": "流浪百夫长",
+    "9": "哥布林",
+    "90": "血士兵",
+    "91": "死亡天使",
+    "92": "亡灵法师",
+    "93": "死亡百夫长",
+    "94": "尖啸者",
+    "95": "昆顿幻影",
+    "96": "剧毒勾尾蝎",
+    "97": "白骨勾尾蝎",
+    "98": "黑暗独角猿",
+    "99": "黑暗四臂猿"
+  },
+  "monsterRates": {
+    "1": {
+      "attackRate": 8,
+      "defenseRate": 1
+    },
+    "10": {
+      "attackRate": 69,
+      "defenseRate": 16
+    },
+    "100": {
+      "attackRate": 906,
+      "defenseRate": 208
+    },
+    "101": {
+      "attackRate": 933,
+      "defenseRate": 214
+    },
+    "102": {
+      "attackRate": 966,
+      "defenseRate": 222
+    },
+    "103": {
+      "attackRate": 993,
+      "defenseRate": 228
+    },
+    "104": {
+      "attackRate": 347,
+      "defenseRate": 80
+    },
+    "105": {
+      "attackRate": 360,
+      "defenseRate": 83
+    },
+    "106": {
+      "attackRate": 388,
+      "defenseRate": 89
+    },
+    "107": {
+      "attackRate": 425,
+      "defenseRate": 98
+    },
+    "108": {
+      "attackRate": 471,
+      "defenseRate": 108
+    },
+    "109": {
+      "attackRate": 591,
+      "defenseRate": 136
+    },
+    "11": {
+      "attackRate": 83,
+      "defenseRate": 19
+    },
+    "12": {
+      "attackRate": 102,
+      "defenseRate": 23
+    },
+    "13": {
+      "attackRate": 139,
+      "defenseRate": 32
+    },
+    "14": {
+      "attackRate": 92,
+      "defenseRate": 21
+    },
+    "15": {
+      "attackRate": 106,
+      "defenseRate": 24
+    },
+    "16": {
+      "attackRate": 120,
+      "defenseRate": 28
+    },
+    "17": {
+      "attackRate": 134,
+      "defenseRate": 31
+    },
+    "18": {
+      "attackRate": 185,
+      "defenseRate": 42
+    },
+    "19": {
+      "attackRate": 139,
+      "defenseRate": 32
+    },
+    "2": {
+      "attackRate": 18,
+      "defenseRate": 3
+    },
+    "20": {
+      "attackRate": 157,
+      "defenseRate": 36
+    },
+    "21": {
+      "attackRate": 176,
+      "defenseRate": 40
+    },
+    "22": {
+      "attackRate": 203,
+      "defenseRate": 47
+    },
+    "23": {
+      "attackRate": 268,
+      "defenseRate": 61
+    },
+    "24": {
+      "attackRate": 83,
+      "defenseRate": 19
+    },
+    "25": {
+      "attackRate": 88,
+      "defenseRate": 20
+    },
+    "28": {
+      "attackRate": 157,
+      "defenseRate": 36
+    },
+    "29": {
+      "attackRate": 65,
+      "defenseRate": 15
+    },
+    "3": {
+      "attackRate": 28,
+      "defenseRate": 6
+    },
+    "30": {
+      "attackRate": 83,
+      "defenseRate": 19
+    },
+    "31": {
+      "attackRate": 88,
+      "defenseRate": 20
+    },
+    "32": {
+      "attackRate": 134,
+      "defenseRate": 31
+    },
+    "33": {
+      "attackRate": 471,
+      "defenseRate": 108
+    },
+    "34": {
+      "attackRate": 517,
+      "defenseRate": 119
+    },
+    "35": {
+      "attackRate": 564,
+      "defenseRate": 129
+    },
+    "36": {
+      "attackRate": 610,
+      "defenseRate": 140
+    },
+    "37": {
+      "attackRate": 656,
+      "defenseRate": 151
+    },
+    "38": {
+      "attackRate": 693,
+      "defenseRate": 159
+    },
+    "39": {
+      "attackRate": 148,
+      "defenseRate": 34
+    },
+    "4": {
+      "attackRate": 39,
+      "defenseRate": 9
+    },
+    "40": {
+      "attackRate": 166,
+      "defenseRate": 38
+    },
+    "41": {
+      "attackRate": 439,
+      "defenseRate": 101
+    },
+    "42": {
+      "attackRate": 444,
+      "defenseRate": 102
+    },
+    "43": {
+      "attackRate": 471,
+      "defenseRate": 108
+    },
+    "44": {
+      "attackRate": 453,
+      "defenseRate": 104
+    },
+    "45": {
+      "attackRate": 462,
+      "defenseRate": 106
+    },
+    "46": {
+      "attackRate": 480,
+      "defenseRate": 110
+    },
+    "47": {
+      "attackRate": 448,
+      "defenseRate": 103
+    },
+    "48": {
+      "attackRate": 490,
+      "defenseRate": 112
+    },
+    "49": {
+      "attackRate": 494,
+      "defenseRate": 113
+    },
+    "5": {
+      "attackRate": 50,
+      "defenseRate": 12
+    },
+    "50": {
+      "attackRate": 809,
+      "defenseRate": 186
+    },
+    "51": {
+      "attackRate": 508,
+      "defenseRate": 117
+    },
+    "52": {
+      "attackRate": 517,
+      "defenseRate": 119
+    },
+    "53": {
+      "attackRate": 554,
+      "defenseRate": 127
+    },
+    "54": {
+      "attackRate": 578,
+      "defenseRate": 133
+    },
+    "55": {
+      "attackRate": 596,
+      "defenseRate": 137
+    },
+    "56": {
+      "attackRate": 619,
+      "defenseRate": 142
+    },
+    "57": {
+      "attackRate": 647,
+      "defenseRate": 148
+    },
+    "58": {
+      "attackRate": 675,
+      "defenseRate": 155
+    },
+    "59": {
+      "attackRate": 693,
+      "defenseRate": 159
+    },
+    "6": {
+      "attackRate": 62,
+      "defenseRate": 14
+    },
+    "60": {
+      "attackRate": 407,
+      "defenseRate": 93
+    },
+    "61": {
+      "attackRate": 508,
+      "defenseRate": 117
+    },
+    "62": {
+      "attackRate": 545,
+      "defenseRate": 125
+    },
+    "63": {
+      "attackRate": 582,
+      "defenseRate": 134
+    },
+    "64": {
+      "attackRate": 619,
+      "defenseRate": 142
+    },
+    "65": {
+      "attackRate": 656,
+      "defenseRate": 151
+    },
+    "66": {
+      "attackRate": 693,
+      "defenseRate": 159
+    },
+    "67": {
+      "attackRate": 693,
+      "defenseRate": 159
+    },
+    "68": {
+      "attackRate": 448,
+      "defenseRate": 103
+    },
+    "69": {
+      "attackRate": 448,
+      "defenseRate": 103
+    },
+    "7": {
+      "attackRate": 80,
+      "defenseRate": 18
+    },
+    "70": {
+      "attackRate": 448,
+      "defenseRate": 103
+    },
+    "71": {
+      "attackRate": 545,
+      "defenseRate": 125
+    },
+    "72": {
+      "attackRate": 610,
+      "defenseRate": 140
+    },
+    "73": {
+      "attackRate": 619,
+      "defenseRate": 142
+    },
+    "74": {
+      "attackRate": 568,
+      "defenseRate": 130
+    },
+    "75": {
+      "attackRate": 587,
+      "defenseRate": 135
+    },
+    "76": {
+      "attackRate": 619,
+      "defenseRate": 142
+    },
+    "77": {
+      "attackRate": 624,
+      "defenseRate": 143
+    },
+    "78": {
+      "attackRate": 624,
+      "defenseRate": 143
+    },
+    "79": {
+      "attackRate": 624,
+      "defenseRate": 143
+    },
+    "8": {
+      "attackRate": 93,
+      "defenseRate": 22
+    },
+    "80": {
+      "attackRate": 651,
+      "defenseRate": 149
+    },
+    "81": {
+      "attackRate": 675,
+      "defenseRate": 155
+    },
+    "82": {
+      "attackRate": 702,
+      "defenseRate": 161
+    },
+    "83": {
+      "attackRate": 730,
+      "defenseRate": 167
+    },
+    "84": {
+      "attackRate": 758,
+      "defenseRate": 174
+    },
+    "85": {
+      "attackRate": 781,
+      "defenseRate": 179
+    },
+    "86": {
+      "attackRate": 809,
+      "defenseRate": 186
+    },
+    "87": {
+      "attackRate": 809,
+      "defenseRate": 186
+    },
+    "88": {
+      "attackRate": 809,
+      "defenseRate": 186
+    },
+    "89": {
+      "attackRate": 841,
+      "defenseRate": 193
+    },
+    "9": {
+      "attackRate": 55,
+      "defenseRate": 13
+    },
+    "90": {
+      "attackRate": 869,
+      "defenseRate": 199
+    },
+    "91": {
+      "attackRate": 901,
+      "defenseRate": 207
+    },
+    "92": {
+      "attackRate": 933,
+      "defenseRate": 214
+    },
+    "93": {
+      "attackRate": 961,
+      "defenseRate": 220
+    },
+    "94": {
+      "attackRate": 993,
+      "defenseRate": 228
+    },
+    "95": {
+      "attackRate": 993,
+      "defenseRate": 228
+    },
+    "96": {
+      "attackRate": 785,
+      "defenseRate": 180
+    },
+    "97": {
+      "attackRate": 813,
+      "defenseRate": 187
+    },
+    "98": {
+      "attackRate": 845,
+      "defenseRate": 194
+    },
+    "99": {
+      "attackRate": 873,
+      "defenseRate": 200
+    }
+  },
+  "combat": {
+    "hitChanceFloor": 0.03,
+    "critRatePct": 5,
+    "luckDropPct": 10,
+    "luckDropPctBoss": 20
+  },
+  "npcLocations": {
+    "1": {
+      "map": "lorencia",
+      "x": 56,
+      "y": 48
+    },
+    "10": {
+      "map": "dungeon",
+      "x": 11,
+      "y": 8
+    },
+    "2": {
+      "map": "lorencia",
+      "x": 44,
+      "y": 62
+    },
+    "3": {
+      "map": "lorencia",
+      "x": 50,
+      "y": 53
+    },
+    "4": {
+      "map": "lorencia",
+      "x": 53,
+      "y": 63
+    },
+    "5": {
+      "map": "lorencia",
+      "x": 57,
+      "y": 58
+    },
+    "6": {
+      "map": "lorencia",
+      "x": 57,
+      "y": 54
+    },
+    "7": {
+      "map": "lorencia",
+      "x": 43,
+      "y": 56
+    },
+    "8": {
+      "map": "noria",
+      "x": 42,
+      "y": 13
+    },
+    "9": {
+      "map": "devias",
+      "x": 42,
+      "y": 11
+    },
+    "9201": {
+      "map": "devias",
+      "x": 30,
+      "y": 30
+    },
+    "9202": {
+      "map": "devias",
+      "x": 57,
+      "y": 46
+    },
+    "9203": {
+      "map": "devias",
+      "x": 37,
+      "y": 12
+    }
+  },
+  "monsterSpawns": {
+    "1": {
+      "map": "lorencia",
+      "x": 50,
+      "y": 68
+    },
+    "10": {
+      "map": "noria",
+      "x": 16,
+      "y": 40
+    },
+    "100": {
+      "map": "karutan",
+      "x": 16,
+      "y": 40
+    },
+    "101": {
+      "map": "karutan",
+      "x": 40,
+      "y": 40
+    },
+    "102": {
+      "map": "karutan",
+      "x": 64,
+      "y": 40
+    },
+    "103": {
+      "map": "karutan",
+      "x": 40,
+      "y": 62
+    },
+    "104": {
+      "map": "loren",
+      "x": 22,
+      "y": 24
+    },
+    "105": {
+      "map": "loren",
+      "x": 56,
+      "y": 28
+    },
+    "106": {
+      "map": "loren",
+      "x": 24,
+      "y": 38
+    },
+    "107": {
+      "map": "loren",
+      "x": 56,
+      "y": 44
+    },
+    "108": {
+      "map": "loren",
+      "x": 26,
+      "y": 54
+    },
+    "109": {
+      "map": "loren",
+      "x": 40,
+      "y": 66
+    },
+    "11": {
+      "map": "noria",
+      "x": 60,
+      "y": 42
+    },
+    "12": {
+      "map": "noria",
+      "x": 24,
+      "y": 66
+    },
+    "13": {
+      "map": "noria",
+      "x": 40,
+      "y": 72
+    },
+    "14": {
+      "map": "devias",
+      "x": 32,
+      "y": 35
+    },
+    "15": {
+      "map": "devias",
+      "x": 46,
+      "y": 30
+    },
+    "16": {
+      "map": "devias",
+      "x": 55,
+      "y": 48
+    },
+    "17": {
+      "map": "devias",
+      "x": 26,
+      "y": 44
+    },
+    "18": {
+      "map": "devias",
+      "x": 40,
+      "y": 72
+    },
+    "19": {
+      "map": "dungeon",
+      "x": 30,
+      "y": 10
+    },
+    "2": {
+      "map": "lorencia",
+      "x": 36,
+      "y": 84
+    },
+    "20": {
+      "map": "dungeon",
+      "x": 50,
+      "y": 10
+    },
+    "21": {
+      "map": "dungeon",
+      "x": 70,
+      "y": 10
+    },
+    "22": {
+      "map": "dungeon",
+      "x": 70,
+      "y": 50
+    },
+    "23": {
+      "map": "dungeon",
+      "x": 70,
+      "y": 70
+    },
+    "3": {
+      "map": "lorencia",
+      "x": 22,
+      "y": 70
+    },
+    "33": {
+      "map": "raklion",
+      "x": 22,
+      "y": 24
+    },
+    "34": {
+      "map": "raklion",
+      "x": 18,
+      "y": 38
+    },
+    "35": {
+      "map": "raklion",
+      "x": 18,
+      "y": 52
+    },
+    "36": {
+      "map": "raklion",
+      "x": 24,
+      "y": 64
+    },
+    "37": {
+      "map": "raklion",
+      "x": 18,
+      "y": 72
+    },
+    "38": {
+      "map": "raklion",
+      "x": 55,
+      "y": 48
+    },
+    "39": {
+      "map": "devias",
+      "x": 37,
+      "y": 52
+    },
+    "4": {
+      "map": "lorencia",
+      "x": 50,
+      "y": 30
+    },
+    "40": {
+      "map": "devias",
+      "x": 48,
+      "y": 59
+    },
+    "41": {
+      "map": "calmness",
+      "x": 18,
+      "y": 24
+    },
+    "42": {
+      "map": "calmness",
+      "x": 40,
+      "y": 24
+    },
+    "43": {
+      "map": "calmness",
+      "x": 62,
+      "y": 24
+    },
+    "44": {
+      "map": "calmness",
+      "x": 18,
+      "y": 40
+    },
+    "45": {
+      "map": "calmness",
+      "x": 40,
+      "y": 40
+    },
+    "46": {
+      "map": "calmness",
+      "x": 62,
+      "y": 40
+    },
+    "47": {
+      "map": "calmness",
+      "x": 18,
+      "y": 56
+    },
+    "48": {
+      "map": "calmness",
+      "x": 40,
+      "y": 56
+    },
+    "49": {
+      "map": "calmness",
+      "x": 62,
+      "y": 56
+    },
+    "5": {
+      "map": "lorencia",
+      "x": 18,
+      "y": 18
+    },
+    "50": {
+      "map": "calmness",
+      "x": 40,
+      "y": 70
+    },
+    "51": {
+      "map": "elbeland",
+      "x": 18,
+      "y": 24
+    },
+    "52": {
+      "map": "elbeland",
+      "x": 40,
+      "y": 24
+    },
+    "53": {
+      "map": "elbeland",
+      "x": 62,
+      "y": 24
+    },
+    "54": {
+      "map": "elbeland",
+      "x": 18,
+      "y": 40
+    },
+    "55": {
+      "map": "elbeland",
+      "x": 40,
+      "y": 40
+    },
+    "56": {
+      "map": "elbeland",
+      "x": 62,
+      "y": 40
+    },
+    "57": {
+      "map": "elbeland",
+      "x": 18,
+      "y": 56
+    },
+    "58": {
+      "map": "elbeland",
+      "x": 40,
+      "y": 56
+    },
+    "59": {
+      "map": "elbeland",
+      "x": 62,
+      "y": 56
+    },
+    "6": {
+      "map": "lorencia",
+      "x": 88,
+      "y": 40
+    },
+    "61": {
+      "map": "darkforest",
+      "x": 18,
+      "y": 24
+    },
+    "62": {
+      "map": "darkforest",
+      "x": 40,
+      "y": 24
+    },
+    "63": {
+      "map": "darkforest",
+      "x": 62,
+      "y": 24
+    },
+    "64": {
+      "map": "darkforest",
+      "x": 18,
+      "y": 40
+    },
+    "65": {
+      "map": "darkforest",
+      "x": 40,
+      "y": 40
+    },
+    "66": {
+      "map": "darkforest",
+      "x": 62,
+      "y": 40
+    },
+    "67": {
+      "map": "darkforest",
+      "x": 40,
+      "y": 62
+    },
+    "68": {
+      "map": "crywolf",
+      "x": 16,
+      "y": 24
+    },
+    "69": {
+      "map": "crywolf",
+      "x": 32,
+      "y": 24
+    },
+    "7": {
+      "map": "lorencia",
+      "x": 12,
+      "y": 12
+    },
+    "70": {
+      "map": "crywolf",
+      "x": 48,
+      "y": 24
+    },
+    "71": {
+      "map": "crywolf",
+      "x": 64,
+      "y": 24
+    },
+    "72": {
+      "map": "crywolf",
+      "x": 16,
+      "y": 40
+    },
+    "73": {
+      "map": "crywolf",
+      "x": 32,
+      "y": 40
+    },
+    "74": {
+      "map": "crywolf",
+      "x": 48,
+      "y": 40
+    },
+    "75": {
+      "map": "crywolf",
+      "x": 64,
+      "y": 40
+    },
+    "76": {
+      "map": "crywolf",
+      "x": 24,
+      "y": 56
+    },
+    "77": {
+      "map": "crywolf",
+      "x": 56,
+      "y": 56
+    },
+    "78": {
+      "map": "crywolf",
+      "x": 40,
+      "y": 66
+    },
+    "79": {
+      "map": "kanturu",
+      "x": 16,
+      "y": 24
+    },
+    "8": {
+      "map": "lorencia",
+      "x": 88,
+      "y": 12
+    },
+    "80": {
+      "map": "kanturu",
+      "x": 32,
+      "y": 24
+    },
+    "81": {
+      "map": "kanturu",
+      "x": 48,
+      "y": 24
+    },
+    "82": {
+      "map": "kanturu",
+      "x": 64,
+      "y": 24
+    },
+    "83": {
+      "map": "kanturu",
+      "x": 16,
+      "y": 40
+    },
+    "84": {
+      "map": "kanturu",
+      "x": 32,
+      "y": 40
+    },
+    "85": {
+      "map": "kanturu",
+      "x": 48,
+      "y": 40
+    },
+    "86": {
+      "map": "kanturu",
+      "x": 64,
+      "y": 40
+    },
+    "87": {
+      "map": "kanturu",
+      "x": 40,
+      "y": 62
+    },
+    "88": {
+      "map": "kalima",
+      "x": 16,
+      "y": 24
+    },
+    "89": {
+      "map": "kalima",
+      "x": 32,
+      "y": 24
+    },
+    "9": {
+      "map": "noria",
+      "x": 24,
+      "y": 26
+    },
+    "90": {
+      "map": "kalima",
+      "x": 48,
+      "y": 24
+    },
+    "91": {
+      "map": "kalima",
+      "x": 64,
+      "y": 24
+    },
+    "92": {
+      "map": "kalima",
+      "x": 16,
+      "y": 40
+    },
+    "93": {
+      "map": "kalima",
+      "x": 40,
+      "y": 40
+    },
+    "94": {
+      "map": "kalima",
+      "x": 64,
+      "y": 40
+    },
+    "95": {
+      "map": "kalima",
+      "x": 40,
+      "y": 62
+    },
+    "96": {
+      "map": "karutan",
+      "x": 16,
+      "y": 24
+    },
+    "97": {
+      "map": "karutan",
+      "x": 32,
+      "y": 24
+    },
+    "98": {
+      "map": "karutan",
+      "x": 48,
+      "y": 24
+    },
+    "99": {
+      "map": "karutan",
+      "x": 64,
+      "y": 24
+    }
+  }
+}

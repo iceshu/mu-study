@@ -1,0 +1,266 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+type MarketConfig struct {
+	Fee      int   `json:"fee"`
+	Tax      int   `json:"tax"`
+	Limit    int   `json:"limit"`
+	Hours    []int `json:"hours"`
+	MaxPrice int   `json:"maxPrice" yaml:"maxPrice"`
+}
+
+func LoadMarketConfig(path string) (MarketConfig, error) {
+	var c MarketConfig
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return c, err
+	}
+	if err = yaml.Unmarshal(b, &c); err != nil {
+		return c, err
+	}
+	if c.Fee < 0 || c.Fee > 100 || c.Tax < 0 || c.Tax >= 100 || c.Limit < 1 || c.MaxPrice < 1 || c.MaxPrice > 1e9 || len(c.Hours) == 0 || slices.Min(c.Hours) < 1 || slices.Max(c.Hours) > 8760 {
+		return c, errors.New("invalid market config")
+	}
+	return c, nil
+}
+
+type marketRequest struct {
+	Action   string               `json:"action"`
+	ID       int64                `json:"id"`
+	Slot     int                  `json:"slot"`
+	Item     store.MailAttachment `json:"item"` // stale selection guard, never trusted as escrow
+	Price    int                  `json:"price"`
+	Hours    int                  `json:"hours"`
+	Mine     bool                 `json:"mine"`
+	Category string               `json:"category"`
+	Search   string               `json:"search"`
+	Sort     string               `json:"sort"`
+	Page     int                  `json:"page"`
+}
+
+type marketReply struct {
+	Action string          `json:"action"`
+	OK     bool            `json:"ok"`
+	Msg    string          `json:"msg"`
+	Config MarketConfig    `json:"config"`
+	Rows   []store.Listing `json:"rows,omitempty"`
+	More   bool            `json:"more"`
+	Now    int64           `json:"now"`
+}
+
+func (w *World) onMarket(sess *net.Session, f proto.Frame) {
+	var q marketRequest
+	if json.Unmarshal(f.Payload, &q) != nil {
+		_ = sess.Send(proto.CmdS2CMarket, f.Seq, marketReply{Msg: msgBadPayload})
+		return
+	}
+	w.post(func(w *World) {
+		e := w.playerOf(sess)
+		out := w.market(e, q)
+		if out.OK && q.Action != "browse" {
+			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+		}
+		_ = sess.Send(proto.CmdS2CMarket, f.Seq, out)
+	})
+}
+
+func marketCategory(t ItemTpl) string {
+	switch t.Type {
+	case "hp", "mp":
+		return "消耗"
+	case "jewel":
+		return "宝石"
+	case "equip":
+		switch t.Slot {
+		case "weapon":
+			return "武器"
+		case "armor", "boots", "helmet", "gloves", "pants", "shield":
+			return "防具"
+		}
+	}
+	return "其他"
+}
+
+func (w *World) market(e *Entity, q marketRequest) marketReply {
+	now := time.Now().Unix()
+	out := marketReply{Action: q.Action, Now: now, Msg: "交易行不可用"}
+	if e == nil || e.AccountID <= 0 || w.realm == nil || w.realm.marketDB == nil {
+		return out
+	}
+	db, c := w.realm.marketDB, w.realm.market
+	out.Config = c
+	ctx := context.Background()
+	if q.Action == "browse" {
+		if q.Page < 0 || q.Page > 100000 || len(q.Search) > 128 || len(q.Category) > 16 {
+			out.Msg = msgBadPayload
+			return out
+		}
+		var owner int64
+		if q.Mine {
+			owner = e.AccountID
+		}
+		rows, err := db.Browse(ctx, owner, q.Category, strings.TrimSpace(q.Search), q.Sort, q.Page)
+		if err != nil {
+			w.log.Error("market browse", "err", err)
+			return out
+		}
+		if len(rows) > store.MarketPageSize {
+			out.More = true
+			rows = rows[:store.MarketPageSize]
+		}
+		for i := range rows {
+			rows[i].Mine = rows[i].Owner == e.AccountID
+		}
+		out.OK = true
+		out.Rows = rows
+		out.Msg = msgOK
+		return out
+	}
+	if e.Dead || w.trades[e.ID] != nil {
+		out.Msg = "当前状态无法交易"
+		return out
+	}
+	// Only the world owns this character. Stage inventory and gold on a copy;
+	// no observable changes until escrow, player and all mail commit together.
+	next := *e
+	var err error
+	var sent []store.Mail
+	switch q.Action {
+	case "list":
+		if q.Slot < 0 || q.Slot >= bagCapacity(e) || q.Price < 1 || q.Price > c.MaxPrice || !slices.Contains(c.Hours, q.Hours) {
+			out.Msg = "价格、时长或背包位置无效"
+			return out
+		}
+		it := e.Inv[q.Slot]
+		t, ok := w.itemTpl(it.TplID)
+		a := q.Item
+		if !ok || slotEmpty(it) || a.TplID != it.TplID || a.Count != it.Count || a.Level != it.Level || a.Luck != it.Luck || !slices.Equal(a.Exc, it.Exc) {
+			out.Msg = "物品已变动，请重新选择"
+			return out
+		}
+		fee := int((int64(q.Price)*int64(c.Fee) + 99) / 100)
+		if e.Gold < fee {
+			out.Msg = "上架费不足"
+			return out
+		}
+		next.Gold -= fee
+		next.Inv[q.Slot] = Item{}
+		l := store.Listing{
+			Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600,
+			Item: store.MailAttachment{TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc},
+		}
+		err = db.ListMarket(ctx, l, c.Limit, w.snapshotPlayer(&next))
+		out.Msg = "上架成功"
+	case "buy", "cancel":
+		sent, err = db.Settle(ctx, q.ID, false, func(l store.Listing) (store.Settlement, error) {
+			var st store.Settlement
+			if q.Action == "cancel" {
+				if l.Owner != e.AccountID {
+					return st, errMarketOwner
+				}
+				out.Msg = "已下架"
+			} else {
+				if l.Owner == e.AccountID {
+					return st, errMarketOwner
+				}
+				if next.Gold < l.Price {
+					return st, errMarketGold
+				}
+				next.Gold -= l.Price
+				tax := int(int64(l.Price) * int64(c.Tax) / 100)
+				st.Mail = append(st.Mail, store.MailDraft{
+					AccountID: l.Owner, Title: "交易行 · 出售成功",
+					Body:        fmt.Sprintf("%s 售出，成交 %d，税费 %d。", l.Name, l.Price, tax),
+					Attachments: []store.MailAttachment{{Gold: l.Price - tax}},
+				})
+				out.Msg = "购买成功"
+			}
+			it := l.Item
+			if !w.addItem(&next, Item{TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: it.Exc, Luck: it.Luck}) {
+				st.Mail = append(st.Mail, marketReturn(l, e.AccountID, out.Msg))
+				out.Msg += "，物品已寄至邮箱"
+			}
+			data := w.snapshotPlayer(&next)
+			st.Player = &data
+			return st, nil
+		})
+	default:
+		out.Msg = msgBadPayload
+		return out
+	}
+	if err != nil {
+		switch err {
+		case store.ErrGone, store.ErrLimit, errMarketOwner, errMarketGold:
+			out.Msg = err.Error()
+		default:
+			w.log.Error("market transaction", "err", err)
+			out.Msg = "交易失败，请重试"
+		}
+		return out
+	}
+	e.Gold, e.Inv = next.Gold, next.Inv
+	out.OK = true
+	w.realm.notifyMarket(sent)
+	return out
+}
+
+var errMarketOwner = errors.New("不能购买自己的物品或下架他人物品")
+var errMarketGold = errors.New("金币不足")
+
+func marketReturn(l store.Listing, owner int64, title string) store.MailDraft {
+	return store.MailDraft{AccountID: owner, Title: "交易行 · " + title, Body: l.Name, Attachments: []store.MailAttachment{l.Item}}
+}
+
+func (w *World) expireMarket() {
+	ctx := context.Background()
+	db := w.realm.marketDB
+	ids, err := db.ExpiredMarket(ctx)
+	if err != nil {
+		w.log.Error("market expiry", "err", err)
+		return
+	}
+	for _, id := range ids {
+		sent, err := db.Settle(ctx, id, true, func(l store.Listing) (store.Settlement, error) {
+			return store.Settlement{Mail: []store.MailDraft{marketReturn(l, l.Owner, "到期退回")}}, nil
+		})
+		if err != nil && err != store.ErrGone {
+			w.log.Error("market return", "err", err)
+			continue
+		}
+		w.realm.notifyMarket(sent)
+	}
+}
+
+func (r *Realm) notifyMarket(sent []store.Mail) {
+	for _, m := range sent {
+		sid, online := r.activeCharacters.Load(m.AccountID)
+		if !online {
+			continue
+		}
+		session := sid.(string)
+		r.mu.Lock()
+		dest := r.route[session]
+		r.mu.Unlock()
+		dest.post(func(w *World) {
+			if e := w.entities[w.bySession[session]]; e != nil && e.AccountID == m.AccountID {
+				w.send(e, proto.CmdS2CMailNotify, 0, proto.MailNotify{ID: m.ID, Title: m.Title, Msg: "新邮件：" + m.Title})
+			}
+		})
+	}
+}

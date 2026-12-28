@@ -1,0 +1,369 @@
+# res://scripts/ui/settings_ui.gd
+extends Control
+class_name SettingsUI
+
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+## Menu settings. Every control reads/writes
+## user://settings.cfg through GameApp (or CameraFollow for camera/height_preset).
+## Overlay rules follow U1: full-screen shade eats clicks and closes; real ✕ closes.
+const MuTheme = preload("res://scripts/ui/mu_theme.gd")
+const TABS := ["操作", "画面", "声音", "挂机"]
+const QUALITY_LABELS := {"low": "低", "medium": "中", "high": "高"}
+
+var panel: Control
+var shade: ColorRect
+var scroll: ScrollContainer
+var close_button: Button
+var tab_buttons: Array[Button] = []
+var pages: Array[VBoxContainer] = []
+var current_tab := 0
+var camera: CameraFollow
+## Test hooks: key → control (CheckButton / Button row / HSlider).
+var controls: Dictionary = {}
+
+func _init(p_camera: CameraFollow = null) -> void:
+	camera = p_camera
+
+func _ready() -> void:
+	name = "SettingsUI"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	z_index = 22
+	var ui_theme := Theme.new()
+	ui_theme.default_font = MuTheme.body_font()
+	ui_theme.default_font_size = MuTheme.FS_BODY
+	MuTheme.apply_widget_theme(ui_theme)
+	theme = ui_theme
+	shade = ColorRect.new()
+	shade.name = "Shade"
+	shade.color = MuTheme.PANEL_SHADE
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed):
+			close()
+	)
+	panel = Control.new()
+	panel.name = "Panel"
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(panel)
+	panel.draw.connect(func() -> void: PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size)))
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8 if side == "top" else 14)
+	panel.add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	margin.add_child(layout)
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+	var title := Label.new()
+	title.text = "设置"
+	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
+	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.add_child(title)
+	var save_note := Label.new()
+	save_note.text = "更改自动保存"
+	save_note.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	save_note.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+	header.add_child(save_note)
+	header.add_theme_constant_override("separation", 14)
+	close_button = Button.new()
+	close_button.name = "CloseButton"
+	close_button.text = "✕"
+	PanelSkin.chip(close_button, false, true)
+	close_button.pressed.connect(close)
+	header.add_child(close_button)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	layout.add_child(tabs)
+	for i in range(TABS.size()):
+		var tb := Button.new()
+		tb.name = "Tab_%d" % i
+		tb.text = TABS[i]
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.custom_minimum_size = Vector2(88, 44)
+		tb.size_flags_horizontal = SIZE_EXPAND_FILL
+		tb.pressed.connect(show_tab.bind(i))
+		tabs.add_child(tb)
+		tab_buttons.append(tb)
+	scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layout.add_child(scroll)
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(stack)
+	for i in range(TABS.size()):
+		var page := VBoxContainer.new()
+		page.name = "Page_%d" % i
+		page.size_flags_horizontal = SIZE_EXPAND_FILL
+		page.add_theme_constant_override("separation", 5)
+		stack.add_child(page)
+		pages.append(page)
+	_build_control_page(pages[0])
+	_build_graphics_page(pages[1])
+	_build_audio_page(pages[2])
+	_build_auto_page(pages[3])
+	show_tab(0)
+	resized.connect(_fit)
+	GameApp.skill_pad_layout_changed.connect(_fit)
+	stack.minimum_size_changed.connect(_fit)
+	_fit()
+
+func close() -> void:
+	if is_queued_for_deletion():
+		return
+	queue_free()
+
+func show_tab(index: int) -> void:
+	current_tab = clampi(index, 0, TABS.size() - 1)
+	for i in range(pages.size()):
+		pages[i].visible = (i == current_tab)
+		_style_option(tab_buttons[i], i == current_tab)
+	scroll.scroll_vertical = 0
+
+func _fit() -> void:
+	# Keep tabs stationary; let the lower edge follow the current page.
+	var available := minf(size.y - 16, 530)
+	var chrome := 8 + 44 + 8 + 44 + 8 + 14 # margins, header, tabs and gaps
+	var height := pages[current_tab].get_combined_minimum_size().y + chrome
+	var right := size.x - 12.0
+	var hud := get_parent()
+	if hud and hud.has_method("_skill_cluster_rect"):
+		var skills: Rect2 = hud._skill_cluster_rect(size)
+		right = minf(right, maxf(skills.position.x - 10, 424))
+	var width := minf(564, right - 12)
+	panel.size = Vector2(width, minf(height, available))
+	panel.position = Vector2(minf((size.x - width) / 2, right - width), (size.y - available) / 2).floor()
+	panel.queue_redraw()
+
+# ---------------------------------------------------------------- pages
+func _build_control_page(page: VBoxContainer) -> void:
+	_section(page, "战斗与拾取")
+	_toggle(page, "boss_reminders", "Boss 刷新提醒", GameApp.boss_reminders, GameApp.set_boss_reminders)
+	_toggle(page, "recycle_include_blue", "一键回收包含蓝装（+7 以上）", GameApp.recycle_include_blue, GameApp.set_recycle_include_blue)
+	_toggle(page, "auto_pickup", "自动拾取", GameApp.auto_pickup_enabled, GameApp.set_auto_pickup)
+	_choice(page, "attack_priority", "攻击优先", ["怪物优先", "玩家优先"], 1 if GameApp.attack_players_first else 0,
+		func(i: int) -> void: GameApp.set_attack_priority(i == 1))
+	_choice(page, "target_rule", "选敌规则", ["最近优先", "血量最低"], 1 if GameApp.target_lowest_hp_first else 0,
+		func(i: int) -> void: GameApp.set_target_lowest_hp_first(i == 1))
+	_toggle(page, "haptics", "受击震动", GameApp.haptics_enabled, _set_haptics)
+	_section(page, "镜头与技能盘")
+	var labels: Array = []
+	for preset in CameraFollow.HEIGHT_PRESETS:
+		labels.append(str(preset["label"]))
+	var cam_index := camera.height_preset_index if is_instance_valid(camera) else _saved_camera_preset()
+	var cam_row := _choice(page, "camera_height", "镜头高度", labels, cam_index, _set_camera_preset)
+	if is_instance_valid(camera):
+		camera.height_preset_changed.connect(func(i: int) -> void:
+			if is_instance_valid(cam_row):
+				_select_choice(cam_row, i))
+	var scales: Array = GameApp.SKILL_PAD_SCALE_CHOICES
+	_choice(page, "skill_pad_scale", "技能盘缩放",
+		scales.map(func(v: float) -> String: return "%d%%" % int(round(float(v) * 100.0))),
+		maxi(0, scales.find(GameApp.skill_pad_scale)),
+		func(i: int) -> void: GameApp.set_skill_pad_scale(float(scales[i])))
+	var offsets: Array = GameApp.SKILL_PAD_OFFSET_CHOICES
+	_choice(page, "skill_pad_offset", "技能盘偏移", ["左", "中", "右"],
+		maxi(0, offsets.find(GameApp.skill_pad_offset)),
+		func(i: int) -> void: GameApp.set_skill_pad_offset(int(offsets[i])))
+
+func _build_graphics_page(page: VBoxContainer) -> void:
+	_section(page, "性能监测")
+	_toggle(page, "show_fps", "FPS / PING", GameApp.show_fps, _set_show_fps)
+	var fps_choices: Array = GameApp.MAX_FPS_CHOICES
+	_choice(page, "max_fps", "帧率上限", fps_choices.map(func(v: int) -> String: return str(v)),
+		maxi(0, fps_choices.find(GameApp.max_fps)),
+		func(i: int) -> void: GameApp.set_max_fps(int(fps_choices[i])))
+	_section(page, "画面效果")
+	var levels: Array = GameApp.QUALITY_LEVELS
+	_choice(page, "quality", "画质", levels.map(func(q: String) -> String: return str(QUALITY_LABELS[q])),
+		maxi(0, levels.find(GameApp.graphics_quality)),
+		func(i: int) -> void: GameApp.set_graphics_quality(str(levels[i])))
+	_hint(page, "低：关闭阴影、辉光与环境光遮蔽。中：开启阴影与辉光。\n高：额外开启环境光遮蔽。实际效果取决于设备支持。")
+
+func _build_audio_page(page: VBoxContainer) -> void:
+	_section(page, "音量")
+	_slider(page, "music", "背景音乐", GameApp.music_volume, GameApp.set_music_volume)
+	_slider(page, "sfx", "音效", GameApp.sfx_volume, GameApp.set_sfx_volume)
+	_hint(page, "将音量调至 0% 即可单独静音。")
+
+func _build_auto_page(page: VBoxContainer) -> void:
+	_section(page, "自动战斗")
+	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
+	_value_slider(page, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")
+	_toggle(page, "auto_use_skills", "自动技能轮转", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
+	_section(page, "自动使用药水")
+	_pct_slider(page, "auto_hp_pct", "HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
+	_pct_slider(page, "auto_mp_pct", "MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
+
+# ---------------------------------------------------------------- actions
+func _set_camera_preset(index: int) -> void:
+	if is_instance_valid(camera):
+		camera.apply_height_preset(index)
+	else:
+		GameApp.save_setting("camera", "height_preset", index)
+
+func _saved_camera_preset() -> int:
+	var config := ConfigFile.new()
+	if config.load(GameApp.SETTINGS_PATH) != OK:
+		return 1
+	return clampi(int(config.get_value("camera", "height_preset", 1)), 0, CameraFollow.HEIGHT_PRESETS.size() - 1)
+
+func _set_haptics(enabled: bool) -> void:
+	GameApp.set_haptics_enabled(enabled)
+	var world := get_tree().get_first_node_in_group("movement_authority") if is_inside_tree() else null
+	if world != null and is_instance_valid(world.get("_game_feel")):
+		world._game_feel.haptics_enabled = enabled
+
+func _set_show_fps(enabled: bool) -> void:
+	GameApp.set_show_fps(enabled)
+	var hud := get_parent()
+	if hud != null and hud.has_method("_sync_panel_chrome_visibility"):
+		hud._sync_panel_chrome_visibility()
+
+# ---------------------------------------------------------------- widgets
+func _section(page: VBoxContainer, text: String) -> void:
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 10)
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	label.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+	heading.add_child(label)
+	var rule := ColorRect.new()
+	rule.color = Color("72552e")
+	rule.custom_minimum_size.y = 1
+	rule.size_flags_horizontal = SIZE_EXPAND_FILL
+	rule.size_flags_vertical = SIZE_SHRINK_CENTER
+	heading.add_child(rule)
+	page.add_child(heading)
+
+func _hint(page: VBoxContainer, text: String) -> void:
+	var hint := Label.new()
+	hint.text = text
+	hint.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	hint.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(hint)
+
+func _row(page: VBoxContainer, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 44
+	row.add_theme_constant_override("separation", 8)
+	page.add_child(row)
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size.x = 104
+	label.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(label)
+	return row
+
+func _toggle(page: VBoxContainer, key: String, text: String, value: bool, setter: Callable) -> CheckButton:
+	var row := _row(page, text)
+	var cb := CheckButton.new()
+	cb.name = "Toggle_" + key
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.button_pressed = value
+	cb.text = "开" if value else "关"
+	cb.custom_minimum_size = Vector2(96, 44)
+	cb.size_flags_horizontal = SIZE_EXPAND | SIZE_SHRINK_END
+	cb.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var on: bool = state.contains("pressed")
+		cb.add_theme_stylebox_override(state, PanelSkin.face(on))
+		var color := MuTheme.TEXT_GOLD if on else MuTheme.TEXT_MUTED
+		cb.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, color)
+	cb.toggled.connect(func(on: bool) -> void:
+		cb.text = "开" if on else "关"
+		setter.call(on))
+	row.add_child(cb)
+	controls[key] = cb
+	return cb
+
+## Segmented choice: one 44px button per option; the active one is highlighted.
+func _choice(page: VBoxContainer, key: String, text: String, options: Array, selected: int, setter: Callable) -> HBoxContainer:
+	var row := _row(page, text)
+	var group := HBoxContainer.new()
+	group.name = "Choice_" + key
+	group.size_flags_horizontal = SIZE_EXPAND_FILL
+	group.add_theme_constant_override("separation", 6)
+	row.add_child(group)
+	for i in range(options.size()):
+		var b := Button.new()
+		b.text = str(options[i])
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(64, 44)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			_select_choice(group, i)
+			setter.call(i))
+		group.add_child(b)
+	_select_choice(group, selected)
+	controls[key] = group
+	return group
+
+func _select_choice(group: HBoxContainer, index: int) -> void:
+	group.set_meta("selected", index)
+	var buttons := group.get_children()
+	for i in range(buttons.size()):
+		_style_option(buttons[i], i == index)
+
+func _style_option(button: Button, selected: bool) -> void:
+	PanelSkin.chip(button, selected)
+	if selected:
+		var brass := MuTheme._flat_box(Color("dbad59"), MuTheme.GOLD_HI, 1, 5, 6, 3)
+		for state in ["normal", "hover", "pressed"]:
+			button.add_theme_stylebox_override(state, brass)
+		button.add_theme_color_override("font_color", Color("21170c"))
+		button.add_theme_color_override("font_hover_color", Color("21170c"))
+		button.add_theme_color_override("font_pressed_color", Color("21170c"))
+
+func _slider(page: VBoxContainer, key: String, text: String, value: float, setter: Callable) -> HSlider:
+	return _pct_slider(page, key, text, value, setter, 0, 100)
+
+## Threshold percent (10–90) for auto potion triggers.
+func _pct_slider(page: VBoxContainer, key: String, text: String, value: float, setter: Callable, low := 10, high := 90) -> HSlider:
+	return _value_slider(page, key, text, roundi(value * 100), func(v: int) -> void: setter.call(v / 100.0), low, high, 5, "%")
+
+func _value_slider(page: VBoxContainer, key: String, text: String, value: int, setter: Callable, low: int, high: int, step: int, unit: String) -> HSlider:
+	var row := _row(page, text)
+	var slider := HSlider.new()
+	slider.name = "Slider_" + key
+	slider.min_value = low
+	slider.max_value = high
+	var track := MuTheme._flat_box(Color("100e0c"), Color("72552e"), 1, 5, 0, 5)
+	var fill := MuTheme._flat_box(Color("dca34a"), Color("ffe299"), 1, 5, 0, 5)
+	slider.self_modulate = Color("ffe3a2")
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	slider.step = step
+	slider.value = value
+	slider.custom_minimum_size = Vector2(160, 44)
+	slider.size_flags_horizontal = SIZE_EXPAND_FILL
+	slider.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(slider)
+	var pct := Label.new()
+	pct.add_theme_stylebox_override("normal", MuTheme._flat_box(Color("100e0c"), Color("72552e"), 1, 4, 4, 4))
+	pct.size_flags_vertical = SIZE_SHRINK_CENTER
+	pct.custom_minimum_size.x = 62
+	pct.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pct.text = str(int(slider.value)) + unit
+	row.add_child(pct)
+	slider.value_changed.connect(func(v: float) -> void:
+		pct.text = str(int(v)) + unit
+		setter.call(int(v)))
+	controls[key] = slider
+	return slider
+
+## Test helper: press option `index` of a choice row.
+func press_choice(key: String, index: int) -> void:
+	var group := controls.get(key) as HBoxContainer
+	if group != null and index >= 0 and index < group.get_child_count():
+		(group.get_child(index) as Button).pressed.emit()

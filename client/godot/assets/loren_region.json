@@ -1,0 +1,784 @@
+{
+  "id": "loren",
+  "name": "罗兰峡谷",
+  "englishName": "Loren Canyon / Land of Trials",
+  "s12MapId": null,
+  "s12MapIdNote": "Server slug loren; siege map repurposed with original Land of Trials monsters.",
+  "minLevel": 70,
+  "fee": 5000,
+  "entryConstantsNote": "Final: LorenMinLevel 70 / LorenFee 5000; teleport NPC, spawn (40,12), safe [34,4,46,16].",
+  "offlinePreviewMonstersOnly": true,
+  "bossNote": "炼狱魔王 Erohim Lv128 is the single boss.",
+  "layout": {
+    "width": 80,
+    "height": 80,
+    "coordinates": "整数格 x,y 各 0–79；Godot 映射至 X,Z；y 不是高度",
+    "note": "平地试炼场；赤金通道连接出生点与六组怪物，熔岩与装饰避让通道。",
+    "previewStagingArea": [
+      34,
+      4,
+      46,
+      16
+    ],
+    "previewCameraStart": [
+      40,
+      9
+    ]
+  },
+  "statsSource": {
+    "sources": [
+      "17173 魔炼之地页（名称/等级）",
+      "globalmuonline Land of Trials（名称/等级）"
+    ],
+    "formulas": "All rounding half-up floor(x+0.5). Normal HP=9375*Lv/150; def/damage/exp/gold=dungeon_guard tpl22*(Lv/45), atk=damageMax. Boss HP=Lv*1000, other stats=kanturu_curse_lord tpl87*(128/175). All attackRate=4.62*Lv, defenseRate=1.06*Lv.",
+    "finalStats": [
+      {
+        "id": "loren_axe_warrior",
+        "tplId": 104,
+        "name": "巨斧战士",
+        "level": 75,
+        "scale": 1,
+        "rank": "normal",
+        "hp": 4688,
+        "atk": 183,
+        "def": 57,
+        "damageMin": 153,
+        "damageMax": 183,
+        "exp": 450,
+        "goldMin": 100,
+        "goldMax": 200,
+        "attackRate": 347,
+        "defenseRate": 80,
+        "aggroRange": 8,
+        "speed": 4,
+        "respawnSec": 30,
+        "boss": false,
+        "drops": [
+          {
+            "tplId": 101,
+            "count": 3,
+            "chance": 0.5
+          },
+          {
+            "tplId": 5,
+            "count": 1,
+            "chance": 0.05
+          },
+          {
+            "tplId": 28,
+            "count": 1,
+            "chance": 0.05
+          }
+        ]
+      },
+      {
+        "id": "loren_lizard_warrior",
+        "tplId": 105,
+        "name": "冷血变异者",
+        "level": 78,
+        "scale": 1,
+        "rank": "normal",
+        "hp": 4875,
+        "atk": 191,
+        "def": 59,
+        "damageMin": 159,
+        "damageMax": 191,
+        "exp": 468,
+        "goldMin": 104,
+        "goldMax": 208,
+        "attackRate": 360,
+        "defenseRate": 83,
+        "aggroRange": 8,
+        "speed": 4,
+        "respawnSec": 30,
+        "boss": false,
+        "drops": [
+          {
+            "tplId": 101,
+            "count": 3,
+            "chance": 0.5
+          },
+          {
+            "tplId": 5,
+            "count": 1,
+            "chance": 0.05
+          },
+          {
+            "tplId": 28,
+            "count": 1,
+            "chance": 0.05
+          }
+        ]
+      },
+      {
+        "id": "loren_poison_golem",
+        "tplId": 106,
+        "name": "毒巨魔",
+        "level": 84,
+        "scale": 1,
+        "rank": "normal",
+        "hp": 5250,
+        "atk": 205,
+        "def": 63,
+        "damageMin": 172,
+        "damageMax": 205,
+        "exp": 504,
+        "goldMin": 112,
+        "goldMax": 224,
+        "attackRate": 388,
+        "defenseRate": 89,
+        "aggroRange": 8,
+        "speed": 4,
+        "respawnSec": 30,
+        "boss": false,
+        "drops": [
+          {
+            "tplId": 101,
+            "count": 3,
+            "chance": 0.5
+          },
+          {
+            "tplId": 5,
+            "count": 1,
+            "chance": 0.05
+          },
+          {
+            "tplId": 28,
+            "count": 1,
+            "chance": 0.05
+          }
+        ]
+      },
+      {
+        "id": "loren_queen_bee",
+        "tplId": 107,
+        "name": "嗜血蜂后",
+        "level": 92,
+        "scale": 1,
+        "rank": "normal",
+        "hp": 5750,
+        "atk": 225,
+        "def": 70,
+        "damageMin": 188,
+        "damageMax": 225,
+        "exp": 552,
+        "goldMin": 123,
+        "goldMax": 245,
+        "attackRate": 425,
+        "defenseRate": 98,
+        "aggroRange": 8,
+        "speed": 4,
+        "respawnSec": 30,
+        "boss": false,
+        "drops": [
+          {
+            "tplId": 101,
+            "count": 3,
+            "chance": 0.5
+          },
+          {
+            "tplId": 5,
+            "count": 1,
+            "chance": 0.05
+          },
+          {
+            "tplId": 28,
+            "count": 1,
+            "chance": 0.05
+          }
+        ]
+      },
+      {
+        "id": "loren_fire_golem",
+        "tplId": 108,
+        "name": "熔岩巨魔",
+        "level": 102,
+        "scale": 1,
+        "rank": "normal",
+        "hp": 6375,
+        "atk": 249,
+        "def": 77,
+        "damageMin": 209,
+        "damageMax": 249,
+        "exp": 612,
+        "goldMin": 136,
+        "goldMax": 272,
+        "attackRate": 471,
+        "defenseRate": 108,
+        "aggroRange": 8,
+        "speed": 4,
+        "respawnSec": 30,
+        "boss": false,
+        "drops": [
+          {
+            "tplId": 101,
+            "count": 3,
+            "chance": 0.5
+          },
+          {
+            "tplId": 5,
+            "count": 1,
+            "chance": 0.05
+          },
+          {
+            "tplId": 28,
+            "count": 1,
+            "chance": 0.05
+          }
+        ]
+      },
+      {
+        "id": "loren_erohim",
+        "tplId": 109,
+        "name": "炼狱魔王",
+        "level": 128,
+        "scale": 1,
+        "rank": "boss",
+        "hp": 128000,
+        "atk": 372,
+        "def": 108,
+        "damageMin": 307,
+        "damageMax": 372,
+        "exp": 10240,
+        "goldMin": 2560,
+        "goldMax": 5120,
+        "attackRate": 591,
+        "defenseRate": 136,
+        "aggroRange": 8,
+        "speed": 3,
+        "respawnSec": 600,
+        "boss": true,
+        "drops": [
+          {
+            "tplId": 101,
+            "count": 8,
+            "chance": 1
+          },
+          {
+            "tplId": 102,
+            "count": 8,
+            "chance": 1
+          },
+          {
+            "tplId": 5,
+            "count": 1,
+            "chance": 0.5
+          },
+          {
+            "tplId": 28,
+            "count": 1,
+            "chance": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "spawn": [
+    40,
+    12
+  ],
+  "walls": [],
+  "wallSource": {
+    "path": "server/configs/maps/loren.tmj",
+    "sha256": "6a1ca7b492cba45460f0d0e7748cb8572ed3c410ec3b6fb7511550bd1bc8b795",
+    "layer": "collision",
+    "blockedCells": 0,
+    "encoding": "inclusive rectangles [x0,y0,x1,y1], as map_data.json; nonzero collision GID blocks"
+  },
+  "monsters": [
+    {
+      "key": "axe_warrior",
+      "name": "巨斧战士",
+      "englishName": "Axe Warrior",
+      "level": 75,
+      "hp": 4688,
+      "x": 22,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
+      "scale": 2.4562686,
+      "yOffset": 0.0269003,
+      "previewId": 10401,
+      "tplId": 104,
+      "respawnSec": 30,
+      "atk": 183,
+      "defense": 57,
+      "radius": 2,
+      "previewPositions": [
+        [
+          22,
+          24
+        ],
+        [
+          20,
+          24
+        ]
+      ],
+      "modelNote": "Existing mu_gen rig reused; no new model generation.",
+      "attackClip": "Attack",
+      "attackRate": 347,
+      "defenseRate": 80,
+      "damageMin": 153,
+      "damageMax": 183,
+      "exp": 450,
+      "goldMin": 100,
+      "goldMax": 200
+    },
+    {
+      "key": "lizard_warrior",
+      "name": "冷血变异者",
+      "englishName": "Lizard Warrior",
+      "level": 78,
+      "hp": 4875,
+      "x": 56,
+      "y": 28,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_warrior.glb",
+      "scale": 2.45,
+      "yOffset": 0,
+      "previewId": 10402,
+      "tplId": 105,
+      "respawnSec": 30,
+      "atk": 191,
+      "defense": 59,
+      "radius": 2,
+      "previewPositions": [
+        [
+          56,
+          28
+        ],
+        [
+          54,
+          28
+        ]
+      ],
+      "modelNote": "Existing mu_gen rig reused; no new model generation.",
+      "attackClip": "Attack",
+      "attackRate": 360,
+      "defenseRate": 83,
+      "damageMin": 159,
+      "damageMax": 191,
+      "exp": 468,
+      "goldMin": 104,
+      "goldMax": 208
+    },
+    {
+      "key": "poison_golem",
+      "name": "毒巨魔",
+      "englishName": "Poison Golem",
+      "level": 84,
+      "hp": 5250,
+      "x": 24,
+      "y": 38,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_ghost_giant.glb",
+      "scale": 2.4557324,
+      "yOffset": 0.0596073,
+      "previewId": 10403,
+      "tplId": 106,
+      "respawnSec": 30,
+      "atk": 205,
+      "defense": 63,
+      "radius": 2,
+      "previewPositions": [
+        [
+          24,
+          38
+        ],
+        [
+          22,
+          38
+        ]
+      ],
+      "modelNote": "Existing mu_gen rig reused; no new model generation.",
+      "attackClip": "Attack",
+      "attackRate": 388,
+      "defenseRate": 89,
+      "damageMin": 172,
+      "damageMax": 205,
+      "exp": 504,
+      "goldMin": 112,
+      "goldMax": 224
+    },
+    {
+      "key": "queen_bee",
+      "name": "嗜血蜂后",
+      "englishName": "Queen Bee",
+      "level": 92,
+      "hp": 5750,
+      "x": 56,
+      "y": 44,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_raklion_queen.glb",
+      "scale": 2.3,
+      "yOffset": 0.162267,
+      "previewId": 10404,
+      "tplId": 107,
+      "respawnSec": 30,
+      "atk": 225,
+      "defense": 70,
+      "radius": 2,
+      "previewPositions": [
+        [
+          56,
+          44
+        ],
+        [
+          54,
+          44
+        ]
+      ],
+      "modelNote": "Existing mu_gen rig reused; no new model generation.",
+      "attackClip": "Attack",
+      "attackRate": 425,
+      "defenseRate": 98,
+      "damageMin": 188,
+      "damageMax": 225,
+      "exp": 552,
+      "goldMin": 123,
+      "goldMax": 245
+    },
+    {
+      "key": "fire_golem",
+      "name": "熔岩巨魔",
+      "englishName": "Fire Golem",
+      "level": 102,
+      "hp": 6375,
+      "x": 26,
+      "y": 54,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_lightning_giant.glb",
+      "scale": 2.45,
+      "yOffset": 0,
+      "previewId": 10405,
+      "tplId": 108,
+      "respawnSec": 30,
+      "atk": 249,
+      "defense": 77,
+      "radius": 2,
+      "previewPositions": [
+        [
+          26,
+          54
+        ],
+        [
+          24,
+          54
+        ]
+      ],
+      "modelNote": "Existing mu_gen rig reused; no new model generation.",
+      "attackClip": "Attack",
+      "attackRate": 471,
+      "defenseRate": 108,
+      "damageMin": 209,
+      "damageMax": 249,
+      "exp": 612,
+      "goldMin": 136,
+      "goldMax": 272
+    },
+    {
+      "key": "erohim",
+      "name": "炼狱魔王",
+      "englishName": "Erohim",
+      "level": 128,
+      "hp": 128000,
+      "x": 40,
+      "y": 66,
+      "count": 1,
+      "boss": true,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_medusa.glb",
+      "scale": 3.2,
+      "yOffset": 0,
+      "previewId": 10406,
+      "tplId": 109,
+      "respawnSec": 600,
+      "atk": 372,
+      "defense": 108,
+      "radius": 0,
+      "previewPositions": [
+        [
+          40,
+          66
+        ]
+      ],
+      "modelNote": "Existing mu_gen rig reused; no new model generation.",
+      "attackClip": "Attack",
+      "attackRate": 591,
+      "defenseRate": 136,
+      "damageMin": 307,
+      "damageMax": 372,
+      "exp": 10240,
+      "goldMin": 2560,
+      "goldMax": 5120
+    }
+  ],
+  "props": [
+    [
+      "mu_gen/mu_pillar.glb",
+      29,
+      24,
+      0,
+      1.5
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      29,
+      35,
+      0,
+      1.5
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      31,
+      48,
+      0,
+      1.5
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      50,
+      26,
+      0,
+      1.5
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      49,
+      36,
+      0,
+      1.5
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      50,
+      47,
+      0,
+      1.5
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      34,
+      66,
+      45,
+      1.8
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      46,
+      66,
+      45,
+      1.8
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      35,
+      71,
+      45,
+      1.8
+    ],
+    [
+      "mu_gen/mu_pillar.glb",
+      45,
+      71,
+      45,
+      1.8
+    ],
+    [
+      "mu_gen/mu_prop_lamp.glb",
+      28,
+      9,
+      0,
+      2.0
+    ],
+    [
+      "mu_gen/mu_prop_lamp.glb",
+      52,
+      9,
+      0,
+      2.0
+    ],
+    [
+      "mu_gen/mu_prop_lamp.glb",
+      25,
+      17,
+      0,
+      2.0
+    ],
+    [
+      "mu_gen/mu_prop_lamp.glb",
+      52,
+      18,
+      0,
+      2.0
+    ],
+    [
+      "mu_gen/mu_stone_a.glb",
+      9,
+      19,
+      0,
+      3
+    ],
+    [
+      "mu_gen/mu_stone_b.glb",
+      70,
+      21,
+      57,
+      3
+    ],
+    [
+      "mu_gen/mu_stone_a.glb",
+      9,
+      43,
+      114,
+      3
+    ],
+    [
+      "mu_gen/mu_stone_b.glb",
+      70,
+      52,
+      171,
+      3
+    ],
+    [
+      "mu_gen/mu_stone_a.glb",
+      13,
+      68,
+      228,
+      3
+    ],
+    [
+      "mu_gen/mu_stone_b.glb",
+      64,
+      69,
+      285,
+      3
+    ],
+    [
+      "mu_gen/mu_deadtree.glb",
+      12,
+      31,
+      35,
+      2.8
+    ],
+    [
+      "mu_gen/mu_deadtree.glb",
+      69,
+      36,
+      35,
+      2.8
+    ],
+    [
+      "mu_gen/mu_deadtree.glb",
+      15,
+      57,
+      35,
+      2.8
+    ],
+    [
+      "mu_gen/mu_deadtree.glb",
+      64,
+      59,
+      35,
+      2.8
+    ]
+  ],
+  "decor": {
+    "footprintRadii": {
+      "mu_gen/mu_pillar.glb": 0.4,
+      "mu_gen/mu_prop_lamp.glb": 0.7,
+      "mu_gen/mu_stone_a.glb": 0.65,
+      "mu_gen/mu_stone_b.glb": 0.75,
+      "mu_gen/mu_deadtree.glb": 0.6
+    },
+    "lavaPools": [
+      [52, 13, 1.4, 1.1],
+      [51, 8, 1.4, 1.1],
+      [
+        8,
+        9,
+        3,
+        2
+      ],
+      [
+        71,
+        11,
+        3,
+        2
+      ],
+      [
+        7,
+        53,
+        2.5,
+        5
+      ],
+      [
+        72,
+        63,
+        3,
+        6
+      ],
+      [
+        18,
+        73,
+        5,
+        2
+      ],
+      [
+        61,
+        74,
+        5,
+        2
+      ]
+    ],
+    "lights": [
+      [
+        28,
+        9,
+        2.5
+      ],
+      [
+        52,
+        9,
+        2.5
+      ],
+      [
+        25,
+        17,
+        2.5
+      ],
+      [
+        52,
+        18,
+        2.5
+      ],
+      [
+        7,
+        53,
+        2
+      ],
+      [
+        72,
+        63,
+        2
+      ]
+    ],
+    "boundary": {
+      "min": -4,
+      "max": 84,
+      "step": 6.285714285714286,
+      "radius": 3.3,
+      "height": 3.3
+    },
+    "altar": [
+      40,
+      66,
+      5.5
+    ],
+    "note": "All decorative meshes are visual only; lava plane y=0 with shader depth bias. Ground height stays zero. Conservative footprint radii include model extents."
+  }
+}

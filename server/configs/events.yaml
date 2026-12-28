@@ -1,0 +1,47 @@
+# 定时活动。时间单位是秒，从服务器启动时刻起算：
+# 每 everySec 一轮，第 offsetSec 秒开门（入口开放 openSec 秒），然后进行 durationSec 秒。
+# 开门时全服公告，玩家到勇者大陆找对应 NPC（大天使使者 / 卡隆）进入。
+# entryX/entryY 是进入后的落点，见 tools/mapgen 的 bloodcastle / devilsquare。
+# 血色城堡：杀够 kills 只怪 → 打破城门 → 击败血色巫师长 → 打碎大天使水晶。
+# 恶魔广场：限时刷怪，按杀怪分数（首领 10 分）排名发奖。
+events:
+  - id: bloodcastle
+    name: 血色城堡
+    kind: bloodcastle
+    map: bloodcastle
+    minLevel: 15
+    everySec: 1800
+    offsetSec: 120
+    openSec: 180
+    durationSec: 600
+    entryX: 15
+    entryY: 5
+    kills: 25
+  - id: devilsquare
+    name: 恶魔广场
+    kind: devilsquare
+    map: devilsquare
+    minLevel: 10
+    everySec: 1800
+    offsetSec: 1020
+    openSec: 180
+    durationSec: 480
+    entryX: 20
+    entryY: 7
+
+# 世界 Boss：在共享地图定时刷新，按造成伤害排名前 3 发奖（走 G12 邮件通道）。
+# everySec/offsetSec 与活动同一套时钟：从服务器启动起算。
+worldBosses:
+  - id: dark_overlord
+    name: 暗黑魔王
+    monsterTpl: 60
+    map: lorencia
+    x: 50
+    y: 35
+    everySec: 3600
+    offsetSec: 300
+    announceSec: 60
+    rewards:
+      - {rank: 1, items: [201, 202, 203], gold: 50000, exp: 8000}
+      - {rank: 2, items: [201, 202], gold: 30000, exp: 5000}
+      - {rank: 3, items: [201], gold: 15000, exp: 3000}

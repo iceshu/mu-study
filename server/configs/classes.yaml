@@ -1,0 +1,103 @@
+# 职业表。id 存在 accounts.class_id 里，上线后不要改；key 是客户端找模型/特效用的名字。
+# 裸体属性：HP = baseHp + vit*hpPerVit，MP = baseMp + floor(ene*mpPerEne)（按 0.1 精度）。
+# 物理伤害 str/8..str/5，防御 agi/4；matkFromEne 为 true 时魔攻 = ene/4。
+# skills 是 HUD 技能槽顺序（第 N 槽取第 N 个，不足循环），必须是该职业能用的技能。
+# wings 是一代翅膀混沌合成产物 tplId；wings2 是二代翅膀产物；0 表示不能合成。
+classes:
+  - id: 1
+    key: knight
+    name: 剑士
+    str: 28
+    agi: 20
+    vit: 25
+    ene: 10
+    baseHp: 110
+    hpPerVit: 3
+    baseMp: 20
+    mpPerEne: 1.1
+    skills: [101, 102]
+    wings: 403
+    wings2: 413
+  - id: 2
+    key: mage
+    name: 魔法师
+    str: 18
+    agi: 18
+    vit: 15
+    ene: 30
+    baseHp: 60
+    hpPerVit: 2
+    baseMp: 60
+    mpPerEne: 2
+    matkFromEne: true
+    skills: [201, 202, 203]
+    wings: 402
+    wings2: 412
+  - id: 3
+    key: elf
+    name: 妖精
+    str: 22
+    agi: 25
+    vit: 20
+    ene: 15
+    baseHp: 80
+    hpPerVit: 2
+    baseMp: 30
+    mpPerEne: 1.1
+    matkFromEne: true
+    skills: [301, 302, 303]
+    wings: 401
+    wings2: 411
+  - id: 4
+    key: blade_master
+    name: 剑圣
+    advanceFrom: 1
+    advanceLevel: 150
+    advanceQuestId: 3
+    str: 28
+    agi: 20
+    vit: 25
+    ene: 10
+    baseHp: 160
+    hpPerVit: 4
+    baseMp: 20
+    mpPerEne: 1.1
+    skills: [101, 102]
+    wings: 403
+    wings2: 413
+  - id: 5
+    key: grand_master
+    name: 魔导师
+    advanceFrom: 2
+    advanceLevel: 150
+    advanceQuestId: 3
+    str: 18
+    agi: 18
+    vit: 15
+    ene: 30
+    baseHp: 100
+    hpPerVit: 3
+    baseMp: 60
+    mpPerEne: 2
+    matkFromEne: true
+    skills: [201, 202, 203]
+    wings: 402
+    wings2: 412
+  - id: 6
+    key: high_elf
+    name: 圣射手
+    advanceFrom: 3
+    advanceLevel: 150
+    advanceQuestId: 3
+    str: 22
+    agi: 25
+    vit: 20
+    ene: 15
+    baseHp: 120
+    hpPerVit: 3
+    baseMp: 30
+    mpPerEne: 1.1
+    matkFromEne: true
+    skills: [301, 302, 303]
+    wings: 401
+    wings2: 411

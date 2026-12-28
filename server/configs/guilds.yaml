@@ -1,0 +1,4 @@
+# 战盟（G11）数值。改这里即可，不要写死在代码里。
+maxMembers: 50
+createGold: 1000000
+createLevel: 100

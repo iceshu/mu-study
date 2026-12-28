@@ -1,0 +1,5 @@
+# 背包容量与扩容费用；maximum 不可超过存储安全上限 80。
+initial: 40
+step: 8
+maximum: 80
+cost: 50000

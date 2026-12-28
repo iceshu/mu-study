@@ -1,0 +1,392 @@
+{
+  "id": "crywolf",
+  "name": "狼魂要塞",
+  "englishName": "Crywolf Fortress",
+  "s12MapId": 34,
+  "s12MapIdNote": "regions_research.md juejin S12 表「34 狼魂要塞一区」；服务端 map id 用 slug crywolf",
+  "minLevel": 97,
+  "fee": 10000,
+  "officialEntryLevel": 10,
+  "entryConstantsNote": "minLevel 97 / fee 10000，与 server/internal/game/crywolf.go CrywolfMinLevel/CrywolfFee 一致；官方入口 10 级仅记报告，不作为门槛",
+  "offlinePreviewMonstersOnly": true,
+  "bossNote": "巴卡斯司令官，台湾官方 135 级/400000；Boss 机制未实现。巨弩發射器为攻城器械不计入；攻防戰時数值不用。",
+  "layout": {
+    "width": 80,
+    "height": 80,
+    "coordinates": "整数格 x,y 各 0–79；Godot 映射至 X,Z；y 不是高度",
+    "note": "离线预览布局；组中心与服务端 spawns.yaml 对齐。道具后补。",
+    "previewStagingArea": [
+      34,
+      4,
+      46,
+      16
+    ],
+    "previewCameraStart": [
+      40,
+      9
+    ]
+  },
+  "statsSource": "等级/HP：台湾官方表 (regions_research.md)，不缩放；攻防/经验/金币：地下城守卫 Lv45 (atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60-120) × (Lv/45)，四舍五入，atk = damageMax",
+  "spawn": [
+    40,
+    12
+  ],
+  "walls": [],
+  "wallSource": {
+    "path": "server/configs/maps/crywolf.tmj",
+    "sha256": "a7c460622b03dba721bec093e090faca683b0113214f2dbd1584e859a34a181a",
+    "layer": "collision",
+    "blockedCells": 0,
+    "encoding": "inclusive rectangles [x0,y0,x1,y1], as map_data.json; nonzero collision GID blocks"
+  },
+  "monsters": [
+    {
+      "key": "hammer_scout",
+      "name": "刺锤侦察兵",
+      "officialName": "刺錘偵察兵",
+      "level": 97,
+      "hp": 45000,
+      "x": 16,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_icewind_assassin.glb",
+      "scale": 2.3,
+      "yOffset": 0.0,
+      "previewId": 6801,
+      "tplId": 68,
+      "respawnSec": 20,
+      "atk": 237,
+      "defense": 73,
+      "radius": 2,
+      "previewPositions": [
+        [
+          16,
+          24
+        ],
+        [
+          14,
+          24
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "slash"
+    },
+    {
+      "key": "lance_scout",
+      "name": "长矛侦察兵",
+      "officialName": "長矛偵察兵",
+      "level": 97,
+      "hp": 45000,
+      "x": 32,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_icewind_blue_spearman.glb",
+      "scale": 2.4,
+      "yOffset": 0.0,
+      "previewId": 6802,
+      "tplId": 69,
+      "respawnSec": 20,
+      "atk": 237,
+      "defense": 73,
+      "radius": 2,
+      "previewPositions": [
+        [
+          32,
+          24
+        ],
+        [
+          30,
+          24
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "attack"
+    },
+    {
+      "key": "bow_scout",
+      "name": "魔弓侦察兵",
+      "officialName": "魔弓偵察兵",
+      "level": 97,
+      "hp": 45000,
+      "x": 48,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_mage.glb",
+      "scale": 2.4,
+      "yOffset": 0.0,
+      "previewId": 6803,
+      "tplId": 70,
+      "respawnSec": 20,
+      "atk": 237,
+      "defense": 73,
+      "radius": 2,
+      "previewPositions": [
+        [
+          48,
+          24
+        ],
+        [
+          46,
+          24
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "Shoot_OneHanded"
+    },
+    {
+      "key": "dark_werewolf",
+      "name": "暗黑血狼人",
+      "officialName": "暗黑血狼人",
+      "level": 118,
+      "hp": 110000,
+      "x": 64,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_raklion_hound.glb",
+      "scale": 2.4,
+      "yOffset": 1.129024,
+      "previewId": 6804,
+      "tplId": 71,
+      "respawnSec": 25,
+      "atk": 288,
+      "defense": 89,
+      "radius": 2,
+      "previewPositions": [
+        [
+          64,
+          24
+        ],
+        [
+          62,
+          24
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "attack"
+    },
+    {
+      "key": "dark_defender",
+      "name": "暗黑防御者",
+      "officialName": "暗黑防禦者",
+      "level": 132,
+      "hp": 140000,
+      "x": 16,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
+      "scale": 2.4562686,
+      "yOffset": 0.0269003,
+      "previewId": 6805,
+      "tplId": 72,
+      "respawnSec": 30,
+      "atk": 323,
+      "defense": 100,
+      "radius": 2,
+      "previewPositions": [
+        [
+          16,
+          40
+        ],
+        [
+          14,
+          40
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "Attack"
+    },
+    {
+      "key": "dark_sweeper",
+      "name": "暗黑扫荡者",
+      "officialName": "暗黑掃蕩者",
+      "level": 134,
+      "hp": 164000,
+      "x": 32,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_raklion_swordspirit.glb",
+      "scale": 2.4,
+      "yOffset": 0.044016,
+      "previewId": 6806,
+      "tplId": 73,
+      "respawnSec": 30,
+      "atk": 328,
+      "defense": 101,
+      "radius": 2,
+      "previewPositions": [
+        [
+          32,
+          40
+        ],
+        [
+          30,
+          40
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "slash"
+    },
+    {
+      "key": "hero_scout",
+      "name": "英雄侦察兵",
+      "officialName": "英雄偵察兵",
+      "level": 123,
+      "hp": 120000,
+      "x": 48,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_minion.glb",
+      "scale": 2.4525227,
+      "yOffset": 0.0757443,
+      "previewId": 6807,
+      "tplId": 74,
+      "respawnSec": 25,
+      "atk": 301,
+      "defense": 93,
+      "radius": 2,
+      "previewPositions": [
+        [
+          48,
+          40
+        ],
+        [
+          46,
+          40
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "Attack"
+    },
+    {
+      "key": "hero_werewolf",
+      "name": "英雄血狼人",
+      "officialName": "英雄血狼人",
+      "level": 127,
+      "hp": 123000,
+      "x": 64,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_icewind_yeti.glb",
+      "scale": 2.4,
+      "yOffset": 0.0,
+      "previewId": 6808,
+      "tplId": 75,
+      "respawnSec": 25,
+      "atk": 310,
+      "defense": 96,
+      "radius": 2,
+      "previewPositions": [
+        [
+          64,
+          40
+        ],
+        [
+          62,
+          40
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "box_01"
+    },
+    {
+      "key": "dark_sorcerer",
+      "name": "暗黑咒术师",
+      "officialName": "暗黑咒術師",
+      "level": 134,
+      "hp": 95000,
+      "x": 24,
+      "y": 56,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_queen.glb",
+      "scale": 2.4,
+      "yOffset": 0.0,
+      "previewId": 6809,
+      "tplId": 76,
+      "respawnSec": 30,
+      "atk": 328,
+      "defense": 101,
+      "radius": 2,
+      "previewPositions": [
+        [
+          24,
+          56
+        ],
+        [
+          22,
+          56
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "fire"
+    },
+    {
+      "key": "dark_commander",
+      "name": "暗黑指挥官",
+      "officialName": "暗黑指揮官",
+      "level": 135,
+      "hp": 1000000,
+      "x": 56,
+      "y": 56,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_demon.glb",
+      "scale": 2.3,
+      "yOffset": 0.0,
+      "previewId": 6810,
+      "tplId": 77,
+      "respawnSec": 30,
+      "atk": 330,
+      "defense": 102,
+      "radius": 2,
+      "previewPositions": [
+        [
+          56,
+          56
+        ],
+        [
+          54,
+          56
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "attack"
+    },
+    {
+      "key": "balgass",
+      "name": "巴卡斯司令官",
+      "officialName": "巴卡斯司令官",
+      "level": 135,
+      "hp": 400000,
+      "x": 40,
+      "y": 66,
+      "count": 1,
+      "boss": true,
+      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_warrior.glb",
+      "scale": 2.3,
+      "yOffset": 0.0698,
+      "previewId": 6811,
+      "tplId": 78,
+      "respawnSec": 600,
+      "atk": 392,
+      "defense": 113,
+      "radius": 0,
+      "previewPositions": [
+        [
+          40,
+          66
+        ]
+      ],
+      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
+      "attackClip": "Attack"
+    }
+  ]
+}

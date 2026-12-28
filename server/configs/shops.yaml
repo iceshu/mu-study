@@ -1,0 +1,25 @@
+# price 是买入价。卖出不看这张表，看 items.yaml 的 price，打五折向下取整。
+# 武器店只卖三职业的新手武器。药在仓库管理员那儿。
+shops:
+  - id: 1
+    items:
+      - {tplId: 1, price: 100}
+      - {tplId: 2, price: 200}
+      - {tplId: 6, price: 350}
+      - {tplId: 7, price: 300}
+      - {tplId: 8, price: 220}
+      - {tplId: 9, price: 500}
+      - {tplId: 10, price: 250}
+      - {tplId: 11, price: 700}
+      - {tplId: 12, price: 500}
+  - id: 2
+    items:
+      - {tplId: 101, price: 20}
+      - {tplId: 102, price: 20}
+      # 祝福/灵魂/玛雅：常规高价补货（≥204/205 的 50000；对齐强化耗金与混沌 10 万金配方）。
+      - {tplId: 201, price: 50000}
+      - {tplId: 202, price: 60000}
+      - {tplId: 203, price: 80000}
+      # 生命/种子宝石：按 items.yaml price=50000 与升级耗金尺度定买入价。
+      - {tplId: 204, price: 50000}
+      - {tplId: 205, price: 50000}

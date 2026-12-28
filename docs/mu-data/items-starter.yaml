@@ -1,0 +1,254 @@
+# 勇者大陆新手装备表(约 18 件,按职业分组)
+# 实锤数值来源: lostmu.wiki 物品页(Sword/Axe/Crossbow/Rapier 页, Season 文件数据)。
+# estimated: false = 物品页实锤;true = 按同级强度估算(攻击/防御/需求)。
+# 掉落佐证: muonline.net 勇者大陆掉落表(蜘蛛/小龙/猎犬/毒牛怪/巫师掉落本表多数武器防具)。
+weapons:
+  # --- 剑士 ---
+  - id: small_axe
+    name_cn: 小斧
+    name_en: Small Axe
+    classes: [dark_knight]
+    attack_min: 1
+    attack_max: 6
+    one_handed: true
+    req: { strength: 21 }
+    estimated: false
+  - id: short_sword
+    name_cn: 短剑
+    name_en: Short Sword
+    classes: [dark_knight]
+    attack_min: 3
+    attack_max: 7
+    attack_speed: 20
+    one_handed: true
+    req: { strength: 25 }
+    shop_buyable: true
+    estimated: false
+  - id: kris
+    name_cn: 克里斯
+    name_en: Kris
+    classes: [dark_knight]
+    attack_min: 6
+    attack_max: 11
+    attack_speed: 50
+    one_handed: true
+    req: { strength: 27, agility: 27 }
+    estimated: false
+  - id: rapier
+    name_cn: 雷比尔
+    name_en: Rapier
+    classes: [dark_knight]
+    attack_min: 9
+    attack_max: 15
+    attack_speed: 40
+    one_handed: true
+    req: { strength: 33, agility: 30 }
+    estimated: false
+  - id: gladius
+    name_cn: 格斗剑
+    name_en: Gladius
+    classes: [dark_knight]
+    attack_min: 12
+    attack_max: 18
+    attack_speed: 30
+    one_handed: true
+    req: { strength: 41, agility: 34 }
+    weapon_skill: uppercut
+    estimated: false
+  - id: hand_axe
+    name_cn: 手斧
+    name_en: Hand Axe
+    classes: [dark_knight]
+    attack_min: 7
+    attack_max: 12
+    one_handed: true
+    req: { strength: 30 }
+    estimated: true
+  - id: mace
+    name_cn: 铁锤
+    name_en: Mace
+    classes: [dark_knight]
+    attack_min: 5
+    attack_max: 10
+    one_handed: true
+    req: { strength: 28 }
+    estimated: true
+  - id: flat_short_sword
+    name_cn: 扁短剑
+    name_en: Flat Short Sword
+    classes: [dark_knight]
+    attack_min: 4
+    attack_max: 8
+    one_handed: true
+    req: { strength: 26 }
+    estimated: true
+
+  # --- 魔法师 ---
+  - id: skull_staff
+    name_cn: 骷髅杖
+    name_en: Skull Staff
+    classes: [dark_wizard]
+    attack_min: 9
+    attack_max: 15
+    magic: true
+    req: { energy: 18 }
+    estimated: true
+
+  # --- 妖精 ---
+  - id: short_bow
+    name_cn: 短弓
+    name_en: Short Bow
+    classes: [fairy_elf]
+    attack_min: 4
+    attack_max: 9
+    two_handed: true
+    req: { agility: 18 }
+    estimated: true
+  - id: bow
+    name_cn: 长弓
+    name_en: Bow
+    classes: [fairy_elf]
+    attack_min: 7
+    attack_max: 13
+    two_handed: true
+    req: { strength: 24, agility: 32 }
+    estimated: true
+  - id: crossbow
+    name_cn: 十字弓
+    name_en: Crossbow
+    classes: [fairy_elf]
+    attack_min: 5
+    attack_max: 8
+    req: { strength: 22, agility: 30 }
+    estimated: false
+
+armors:
+  # --- 布套(法师) ---
+  - id: pad_helm
+    name_cn: 布盔
+    name_en: Pad Helm
+    slot: helm
+    classes: [dark_wizard]
+    defense: 3
+    req: { energy: 10 }
+    estimated: true
+  - id: pad_armor
+    name_cn: 布甲
+    name_en: Pad Armor
+    slot: armor
+    classes: [dark_wizard]
+    defense: 7
+    req: { energy: 12 }
+    estimated: true
+  - id: pad_pants
+    name_cn: 布护腿
+    name_en: Pad Pants
+    slot: pants
+    classes: [dark_wizard]
+    defense: 5
+    req: { energy: 10 }
+    estimated: true
+  - id: pad_gloves
+    name_cn: 布护手
+    name_en: Pad Gloves
+    slot: gloves
+    classes: [dark_wizard]
+    defense: 2
+    estimated: true
+  - id: pad_boots
+    name_cn: 布靴
+    name_en: Pad Boots
+    slot: boots
+    classes: [dark_wizard]
+    defense: 2
+    estimated: true
+
+  # --- 皮套(剑士) ---
+  - id: leather_helm
+    name_cn: 皮盔
+    name_en: Leather Helm
+    slot: helm
+    classes: [dark_knight]
+    defense: 4
+    req: { strength: 20 }
+    estimated: true
+  - id: leather_armor
+    name_cn: 皮甲
+    name_en: Leather Armor
+    slot: armor
+    classes: [dark_knight]
+    defense: 9
+    req: { strength: 24 }
+    estimated: true
+  - id: leather_pants
+    name_cn: 皮护腿
+    name_en: Leather Pants
+    slot: pants
+    classes: [dark_knight]
+    defense: 6
+    req: { strength: 22 }
+    estimated: true
+  - id: leather_gloves
+    name_cn: 皮护手
+    name_en: Leather Gloves
+    slot: gloves
+    classes: [dark_knight]
+    defense: 3
+    estimated: true
+  - id: leather_boots
+    name_cn: 皮靴
+    name_en: Leather Boots
+    slot: boots
+    classes: [dark_knight]
+    defense: 3
+    estimated: true
+
+  # --- 藤套(妖精) ---
+  - id: vine_helm
+    name_cn: 藤盔
+    name_en: Vine Helm
+    slot: helm
+    classes: [fairy_elf]
+    defense: 4
+    req: { agility: 20 }
+    estimated: true
+  - id: vine_armor
+    name_cn: 藤甲
+    name_en: Vine Armor
+    slot: armor
+    classes: [fairy_elf]
+    defense: 8
+    req: { agility: 24 }
+    estimated: true
+  - id: vine_pants
+    name_cn: 藤护腿
+    name_en: Vine Pants
+    slot: pants
+    classes: [fairy_elf]
+    defense: 6
+    req: { agility: 22 }
+    estimated: true
+  - id: vine_gloves
+    name_cn: 藤护手
+    name_en: Vine Gloves
+    slot: gloves
+    classes: [fairy_elf]
+    defense: 3
+    estimated: true
+  - id: vine_boots
+    name_cn: 藤靴
+    name_en: Vine Boots
+    slot: boots
+    classes: [fairy_elf]
+    defense: 3
+    estimated: true
+
+  # --- 通用 ---
+  - id: round_shield
+    name_cn: 圆盾
+    name_en: Round Shield
+    slot: shield
+    classes: [dark_knight]
+    defense: 4
+    req: { strength: 25 }
+    estimated: true

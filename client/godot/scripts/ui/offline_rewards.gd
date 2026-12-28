@@ -1,0 +1,60 @@
+extends Control
+
+const CARD := Vector2(452, 292)
+var close_button := Button.new()
+var claim := Button.new()
+
+func _init() -> void:
+	name = "OfflineRewards"
+	z_index = 32
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+func _ready() -> void:
+	close_button.name = "Dismiss"
+	MuTheme.apply_close_button(close_button)
+	close_button.pressed.connect(hide)
+	add_child(close_button)
+	claim.name = "Claim"
+	claim.text = "一键领取"
+	claim.size = Vector2(202, 50)
+	claim.add_theme_font_size_override("font_size", 20)
+	MuTheme.apply_chrome_button(claim, "primary")
+	claim.pressed.connect(GameApp.claim_offline_rewards)
+	add_child(claim)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+func _layout() -> void:
+	size = get_viewport_rect().size
+	var origin := ((size - CARD) / 2).round() + Vector2(0, 9)
+	close_button.position = origin + Vector2(CARD.x - 52, 5)
+	claim.position = origin + Vector2(125, 217)
+	queue_redraw()
+
+func _line(font: Font, text: String, center: Vector2, px: int, tint: Color) -> void:
+	var start := (center - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, 0)).round()
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color("100d0b"))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+
+func _draw() -> void:
+	var reward: Dictionary = GameApp.offline_rewards
+	if reward.is_empty(): return
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.64))
+	var origin := ((size - CARD) / 2).round() + Vector2(0, 9)
+	MuTheme.draw_panel(self, Rect2(origin, CARD))
+	var body := MuTheme.body_font()
+	var minutes := int(reward.minutes)
+	var duration := "累计离线  %d 小时 %02d 分" % [minutes / 60, minutes % 60]
+	_line(MuTheme.title_font(), "离线收益", origin + Vector2(226, 36), 24, MuTheme.GOLD_HI)
+	_line(body, duration, origin + Vector2(226, 81), 18, MuTheme.TEXT_MAIN)
+	for i in 2:
+		var p := origin + Vector2(125 + 202 * i, 100)
+		var tint := Color("91e6ff") if i == 0 else Color("ffcf68")
+		var box := Rect2(p - Vector2(92, 0), Vector2(184, 77))
+		draw_rect(box, Color("0e101bc9"))
+		draw_rect(box, Color("886335"), false, 1)
+		MuTheme.draw_gold_corners(self, box, 8)
+		_line(body, "经验" if i == 0 else "金币", p + Vector2(0, 26), 16, MuTheme.TEXT_MAIN)
+		_line(body, "+%d" % int(reward.exp if i == 0 else reward.gold), p + Vector2(0, 60), 25, tint)
+	var note := "已触发单次 12 小时上限" if reward.capped else "每次离线最多结算 12 小时"
+	_line(body, note, origin + Vector2(226, 202), 14, MuTheme.TEXT_GOLD)

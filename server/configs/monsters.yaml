@@ -1,0 +1,2536 @@
+# Hit-rate fit (tools/fill_monster_hit_rates.py):
+# tplId 1-8 unchanged; origin LS on OpenMU levels: kA=4.62, kD=1.06.
+# Missing rates = half-up(k * level); c=2.497102855318 (damageMax ~ c * level).
+# c uses all explicit level+damageMax rows; absent level uses max(1, half-up(damageMax/c))
+# only for rates (no level added). Gate/crystal without damageMax retain 0/0.
+# 怪物表。tplId 是协议和 AOI 用的整数，客户端按它挂图。
+# damageMin/damageMax 是近战 roll（含两端），再减目标防御，最少 1。
+# atk 取 damageMax，给仇恨判定和旧的 Atk<=0 检查用。商店武器不进掉落表。
+# boss: 卓越掉率和宝石掉率更高。static: 不走不打（血色城堡的城门和水晶）。
+# event: 只在活动波次里出现，不进 spawns.yaml。
+# 1-8 勇者大陆；9-13 仙踪林（Lv10-25）；14-18 冰风谷（Lv20-40）；19-23 地下城（Lv30-50）；
+# 24-28 血色城堡；29-32 恶魔广场。
+# 33-38 冰霜之城（Lv102-150；等级为设计标注，现有 MonsterTpl 不读取 level）。
+# 41-50 安宁池；51-59 幻术园（定稿 Lv110-150）；60 世界 Boss；
+# 61-67 幽暗森林（61-66 普通、67 Boss；定稿 Lv110-150）。
+monsters:
+  - id: spider
+    tplId: 1
+    name: 蜘蛛
+    hp: 30
+    atk: 7
+    def: 1
+    attackRate: 8
+    defenseRate: 1
+    damageMin: 4
+    damageMax: 7
+    exp: 2
+    aggroRange: 6
+    speed: 4
+    respawnSec: 10
+    goldMin: 5
+    goldMax: 15
+    drops:
+      - {tplId: 101, count: 1, chance: 0.6}
+      - {tplId: 1, count: 1, chance: 0.05}
+      - {tplId: 13, count: 1, chance: 0.04}
+      - {tplId: 14, count: 1, chance: 0.04}
+      - {tplId: 35, count: 1, chance: 0.04}
+  - id: budge_dragon
+    tplId: 2
+    name: 幼龙兽
+    hp: 55
+    atk: 12
+    def: 2
+    attackRate: 18
+    defenseRate: 3
+    damageMin: 8
+    damageMax: 12
+    exp: 6
+    aggroRange: 6
+    speed: 5
+    respawnSec: 15
+    goldMin: 6
+    goldMax: 16
+    drops:
+      - {tplId: 101, count: 1, chance: 0.4}
+      - {tplId: 2, count: 1, chance: 0.05}
+      - {tplId: 10, count: 1, chance: 0.04}
+      - {tplId: 15, count: 1, chance: 0.04}
+      - {tplId: 35, count: 1, chance: 0.05}
+  - id: bull_fighter
+    tplId: 3
+    name: 牛怪
+    hp: 120
+    atk: 20
+    def: 6
+    attackRate: 28
+    defenseRate: 6
+    damageMin: 16
+    damageMax: 20
+    exp: 15
+    aggroRange: 7
+    speed: 4
+    respawnSec: 20
+    goldMin: 8
+    goldMax: 20
+    drops:
+      - {tplId: 102, count: 1, chance: 0.35}
+      - {tplId: 4, count: 1, chance: 0.05}
+      - {tplId: 18, count: 1, chance: 0.04}
+      - {tplId: 19, count: 1, chance: 0.04}
+      - {tplId: 36, count: 1, chance: 0.04}
+  - id: hound
+    tplId: 4
+    name: 猎犬怪
+    hp: 70
+    atk: 14
+    def: 4
+    attackRate: 39
+    defenseRate: 9
+    damageMin: 10
+    damageMax: 14
+    exp: 18
+    aggroRange: 8
+    speed: 6
+    respawnSec: 6
+    goldMin: 20
+    goldMax: 38
+    drops:
+      - {tplId: 101, count: 1, chance: 0.35}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 11, count: 1, chance: 0.04}
+      - {tplId: 20, count: 1, chance: 0.04}
+  - id: poison_bullfighter
+    tplId: 5
+    name: 毒牛怪
+    hp: 200
+    atk: 28
+    def: 10
+    attackRate: 50
+    defenseRate: 12
+    damageMin: 22
+    damageMax: 28
+    exp: 52
+    aggroRange: 7
+    speed: 4
+    respawnSec: 8
+    goldMin: 40
+    goldMax: 76
+    drops:
+      - {tplId: 102, count: 1, chance: 0.4}
+      - {tplId: 6, count: 1, chance: 0.06}
+      - {tplId: 23, count: 1, chance: 0.04}
+      - {tplId: 24, count: 1, chance: 0.04}
+      - {tplId: 30, count: 1, chance: 0.04}
+  - id: wizard
+    tplId: 6
+    name: 巫师
+    hp: 180
+    atk: 26
+    def: 8
+    attackRate: 62
+    defenseRate: 14
+    damageMin: 20
+    damageMax: 26
+    exp: 48
+    aggroRange: 8
+    speed: 4
+    respawnSec: 8
+    goldMin: 42
+    goldMax: 80
+    drops:
+      - {tplId: 102, count: 1, chance: 0.45}
+      - {tplId: 9, count: 1, chance: 0.08}
+      - {tplId: 25, count: 1, chance: 0.04}
+      - {tplId: 40, count: 1, chance: 0.04}
+  - id: giant
+    tplId: 7
+    name: 巨人
+    hp: 400
+    atk: 50
+    def: 15
+    attackRate: 80
+    defenseRate: 18
+    damageMin: 40
+    damageMax: 50
+    exp: 90
+    aggroRange: 6
+    speed: 3
+    respawnSec: 10
+    goldMin: 55
+    goldMax: 100
+    drops:
+      - {tplId: 101, count: 2, chance: 0.5}
+      - {tplId: 7, count: 1, chance: 0.06}
+      - {tplId: 12, count: 1, chance: 0.05}
+      - {tplId: 31, count: 1, chance: 0.04}
+      - {tplId: 45, count: 1, chance: 0.04}
+  - id: skeleton_warrior
+    tplId: 8
+    name: 骷髅战士
+    hp: 350
+    atk: 74
+    def: 12
+    attackRate: 93
+    defenseRate: 22
+    damageMin: 68
+    damageMax: 74
+    exp: 85
+    aggroRange: 7
+    speed: 4
+    respawnSec: 10
+    goldMin: 60
+    goldMax: 110
+    drops:
+      - {tplId: 101, count: 1, chance: 0.45}
+      - {tplId: 8, count: 1, chance: 0.06}
+      - {tplId: 26, count: 1, chance: 0.04}
+      - {tplId: 27, count: 1, chance: 0.04}
+      - {tplId: 32, count: 1, chance: 0.04}
+
+  # ---- 仙踪林 ----
+  - id: goblin
+    tplId: 9
+    attackRate: 55
+    defenseRate: 13
+    name: 哥布林
+    hp: 220
+    def: 8
+    damageMin: 24
+    damageMax: 30
+    exp: 65
+    aggroRange: 7
+    speed: 5
+    respawnSec: 6
+    goldMin: 45
+    goldMax: 85
+    drops:
+      - {tplId: 101, count: 1, chance: 0.4}
+      - {tplId: 3, count: 1, chance: 0.04}
+      - {tplId: 18, count: 1, chance: 0.04}
+      - {tplId: 21, count: 1, chance: 0.04}
+      - {tplId: 45, count: 1, chance: 0.05}
+      - {tplId: 48, count: 1, chance: 0.05}
+  - id: mushroom_walker
+    tplId: 10
+    attackRate: 69
+    defenseRate: 16
+    name: 蘑菇怪
+    hp: 290
+    def: 10
+    damageMin: 30
+    damageMax: 37
+    exp: 85
+    aggroRange: 6
+    speed: 3
+    respawnSec: 6
+    goldMin: 50
+    goldMax: 90
+    drops:
+      - {tplId: 102, count: 1, chance: 0.4}
+      - {tplId: 19, count: 1, chance: 0.04}
+      - {tplId: 22, count: 1, chance: 0.04}
+      - {tplId: 41, count: 1, chance: 0.05}
+      - {tplId: 43, count: 1, chance: 0.05}
+  - id: black_bear
+    tplId: 11
+    attackRate: 83
+    defenseRate: 19
+    name: 黑熊
+    hp: 380
+    def: 13
+    damageMin: 38
+    damageMax: 46
+    exp: 110
+    aggroRange: 7
+    speed: 4
+    respawnSec: 8
+    goldMin: 60
+    goldMax: 110
+    drops:
+      - {tplId: 101, count: 2, chance: 0.4}
+      - {tplId: 4, count: 1, chance: 0.04}
+      - {tplId: 20, count: 1, chance: 0.04}
+      - {tplId: 46, count: 1, chance: 0.05}
+      - {tplId: 49, count: 1, chance: 0.05}
+  - id: man_eater
+    tplId: 12
+    attackRate: 102
+    defenseRate: 23
+    name: 食人花
+    hp: 470
+    def: 16
+    damageMin: 46
+    damageMax: 56
+    exp: 140
+    aggroRange: 5
+    speed: 2
+    respawnSec: 8
+    goldMin: 70
+    goldMax: 130
+    drops:
+      - {tplId: 102, count: 2, chance: 0.4}
+      - {tplId: 9, count: 1, chance: 0.05}
+      - {tplId: 23, count: 1, chance: 0.04}
+      - {tplId: 42, count: 1, chance: 0.05}
+      - {tplId: 44, count: 1, chance: 0.05}
+  - id: goblin_king
+    tplId: 13
+    attackRate: 139
+    defenseRate: 32
+    name: 哥布林王
+    hp: 2600
+    def: 22
+    damageMin: 60
+    damageMax: 75
+    exp: 1200
+    aggroRange: 8
+    speed: 4
+    respawnSec: 300
+    goldMin: 600
+    goldMax: 1200
+    boss: true
+    drops:
+      - {tplId: 101, count: 5, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.3}
+      - {tplId: 28, count: 1, chance: 0.3}
+      - {tplId: 41, count: 1, chance: 0.25}
+      - {tplId: 46, count: 1, chance: 0.25}
+      - {tplId: 31, count: 1, chance: 0.25}
+
+  # ---- 冰风谷 ----
+  # 客户端 icewind_region.json；100ms/tick：100 ticks = 10s，600 ticks = 60s。
+  - id: snow_worm
+    tplId: 14
+    attackRate: 92
+    defenseRate: 21
+    name: 雪虫
+    level: 20
+    scale: 1.8
+    rank: normal
+    hp: 320
+    atk: 48
+    def: 18
+    exp: 360
+    aggroRange: 8
+    speed: 6
+    respawnSec: 10
+    goldMin: 30
+    goldMax: 60
+    drops:
+      - {tplId: 101, count: 2, chance: 0.4}
+      - {tplId: 24, count: 1, chance: 0.04}
+      - {tplId: 25, count: 1, chance: 0.04}
+  - id: ice_demon
+    tplId: 15
+    attackRate: 106
+    defenseRate: 24
+    name: 寒冰魔
+    level: 23
+    scale: 2.3
+    rank: normal
+    hp: 460
+    atk: 62
+    def: 24
+    exp: 414
+    aggroRange: 7
+    speed: 4
+    respawnSec: 10
+    goldMin: 35
+    goldMax: 70
+    drops:
+      - {tplId: 101, count: 2, chance: 0.4}
+      - {tplId: 5, count: 1, chance: 0.04}
+      - {tplId: 26, count: 1, chance: 0.04}
+  - id: blue_spearman
+    tplId: 16
+    attackRate: 120
+    defenseRate: 28
+    name: 蓝魔枪
+    level: 26
+    scale: 2.4
+    rank: normal
+    hp: 620
+    atk: 78
+    def: 32
+    exp: 468
+    aggroRange: 6
+    speed: 3
+    respawnSec: 10
+    goldMin: 40
+    goldMax: 80
+    drops:
+      - {tplId: 101, count: 2, chance: 0.45}
+      - {tplId: 27, count: 1, chance: 0.04}
+      - {tplId: 28, count: 1, chance: 0.04}
+  - id: assassin
+    tplId: 17
+    attackRate: 134
+    defenseRate: 31
+    name: 暗杀者
+    level: 29
+    scale: 2.3
+    rank: normal
+    hp: 750
+    atk: 95
+    def: 38
+    exp: 522
+    aggroRange: 8
+    speed: 4
+    respawnSec: 10
+    goldMin: 45
+    goldMax: 90
+    drops:
+      - {tplId: 102, count: 2, chance: 0.5}
+      - {tplId: 9, count: 1, chance: 0.06}
+      - {tplId: 12, count: 1, chance: 0.05}
+  - id: ice_queen
+    tplId: 18
+    attackRate: 185
+    defenseRate: 42
+    name: 冰后
+    level: 40
+    scale: 4.5
+    rank: boss
+    hp: 12000
+    atk: 210
+    def: 90
+    exp: 720
+    aggroRange: 8
+    speed: 3
+    respawnSec: 60
+    goldMin: 600
+    goldMax: 1200
+    boss: true
+    drops:
+      - {tplId: 101, count: 5, chance: 1}
+      - {tplId: 102, count: 5, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.4}
+
+  - id: yeti
+    tplId: 39
+    attackRate: 148
+    defenseRate: 34
+    name: 雪人
+    level: 32
+    scale: 2.7
+    rank: normal
+    hp: 1000
+    atk: 115
+    def: 48
+    exp: 576
+    aggroRange: 6
+    speed: 3
+    respawnSec: 10
+    goldMin: 40
+    goldMax: 80
+    drops:
+      - {tplId: 101, count: 2, chance: 0.45}
+  - id: yeti_king
+    tplId: 40
+    attackRate: 166
+    defenseRate: 38
+    name: 雪人王
+    level: 36
+    scale: 3.5
+    rank: elite
+    hp: 3200
+    atk: 155
+    def: 65
+    exp: 648
+    aggroRange: 6
+    speed: 3
+    respawnSec: 60
+    goldMin: 100
+    goldMax: 200
+    drops:
+      - {tplId: 101, count: 3, chance: 0.6}
+
+  # ---- 地下城 ----
+  - id: ghost
+    tplId: 19
+    attackRate: 139
+    defenseRate: 32
+    name: 幽灵
+    hp: 680
+    def: 22
+    damageMin: 62
+    damageMax: 74
+    exp: 145
+    aggroRange: 7
+    speed: 4
+    respawnSec: 25
+    goldMin: 40
+    goldMax: 80
+    drops:
+      - {tplId: 102, count: 2, chance: 0.45}
+      - {tplId: 23, count: 1, chance: 0.04}
+      - {tplId: 24, count: 1, chance: 0.04}
+  - id: skeleton_archer
+    tplId: 20
+    attackRate: 157
+    defenseRate: 36
+    name: 骷髅弓手
+    hp: 790
+    def: 26
+    damageMin: 72
+    damageMax: 85
+    exp: 180
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    goldMin: 45
+    goldMax: 90
+    drops:
+      - {tplId: 101, count: 2, chance: 0.45}
+      - {tplId: 11, count: 1, chance: 0.05}
+      - {tplId: 25, count: 1, chance: 0.04}
+  - id: giant_rat
+    tplId: 21
+    attackRate: 176
+    defenseRate: 40
+    name: 巨鼠
+    hp: 900
+    def: 29
+    damageMin: 80
+    damageMax: 95
+    exp: 215
+    aggroRange: 7
+    speed: 5
+    respawnSec: 25
+    goldMin: 50
+    goldMax: 100
+    drops:
+      - {tplId: 101, count: 2, chance: 0.5}
+      - {tplId: 26, count: 1, chance: 0.04}
+      - {tplId: 27, count: 1, chance: 0.04}
+  - id: dungeon_guard
+    tplId: 22
+    attackRate: 203
+    defenseRate: 47
+    name: 地下城守卫
+    hp: 1080
+    def: 34
+    damageMin: 92
+    damageMax: 110
+    exp: 270
+    aggroRange: 7
+    speed: 4
+    respawnSec: 30
+    goldMin: 60
+    goldMax: 120
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: skeleton_king
+    tplId: 23
+    attackRate: 268
+    defenseRate: 61
+    name: 骷髅王
+    hp: 10000
+    def: 42
+    damageMin: 120
+    damageMax: 145
+    exp: 4000
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    goldMin: 1000
+    goldMax: 2000
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 血色城堡（活动） ----
+  - id: blood_skeleton
+    tplId: 24
+    attackRate: 83
+    defenseRate: 19
+    name: 血色骷髅兵
+    hp: 420
+    def: 14
+    damageMin: 36
+    damageMax: 44
+    exp: 70
+    aggroRange: 9
+    speed: 4
+    respawnSec: 1
+    event: true
+    drops:
+      - {tplId: 101, count: 1, chance: 0.3}
+  - id: blood_archer
+    tplId: 25
+    attackRate: 88
+    defenseRate: 20
+    name: 血色弓箭手
+    hp: 380
+    def: 12
+    damageMin: 40
+    damageMax: 48
+    exp: 75
+    aggroRange: 9
+    speed: 4
+    respawnSec: 1
+    event: true
+    drops:
+      - {tplId: 102, count: 1, chance: 0.3}
+  - id: castle_gate
+    tplId: 26
+    attackRate: 0
+    defenseRate: 0
+    name: 城门
+    hp: 5000
+    def: 10
+    exp: 400
+    respawnSec: 1
+    event: true
+    static: true
+  - id: archangel_crystal
+    tplId: 27
+    attackRate: 0
+    defenseRate: 0
+    name: 大天使水晶
+    hp: 3000
+    def: 10
+    exp: 600
+    respawnSec: 1
+    event: true
+    static: true
+  - id: blood_wizard
+    tplId: 28
+    attackRate: 157
+    defenseRate: 36
+    name: 血色巫师长
+    hp: 4000
+    def: 20
+    damageMin: 70
+    damageMax: 85
+    exp: 1200
+    aggroRange: 10
+    speed: 3
+    respawnSec: 1
+    event: true
+    boss: true
+    drops:
+      - {tplId: 101, count: 3, chance: 1}
+
+  # ---- 恶魔广场（活动） ----
+  - id: hellhound
+    tplId: 29
+    attackRate: 65
+    defenseRate: 15
+    name: 地狱猎犬
+    hp: 300
+    def: 10
+    damageMin: 28
+    damageMax: 34
+    exp: 45
+    aggroRange: 10
+    speed: 5
+    respawnSec: 1
+    event: true
+  - id: demon_knight
+    tplId: 30
+    attackRate: 83
+    defenseRate: 19
+    name: 恶魔骑士
+    hp: 450
+    def: 15
+    damageMin: 36
+    damageMax: 44
+    exp: 70
+    aggroRange: 10
+    speed: 4
+    respawnSec: 1
+    event: true
+  - id: demon_mage
+    tplId: 31
+    attackRate: 88
+    defenseRate: 20
+    name: 恶魔法师
+    hp: 380
+    def: 12
+    damageMin: 40
+    damageMax: 48
+    exp: 75
+    aggroRange: 10
+    speed: 4
+    respawnSec: 1
+    event: true
+  - id: demon_lord
+    tplId: 32
+    attackRate: 134
+    defenseRate: 31
+    name: 恶魔之王
+    hp: 3000
+    def: 18
+    damageMin: 60
+    damageMax: 72
+    exp: 900
+    aggroRange: 10
+    speed: 3
+    respawnSec: 1
+    event: true
+    boss: true
+    drops:
+      - {tplId: 102, count: 3, chance: 1}
+
+  # ---- 冰霜之城 ----
+  # 暂定外推：地下城守卫 Lv45 的伤害/防御/经验/金币乘 level/45，取整。
+  # 女王按骷髅王 Lv50 的同字段乘 150/50；血量按地区需求，不套线性曲线。
+  - id: ice_hound
+    tplId: 33
+    attackRate: 471
+    defenseRate: 108
+    name: 冰之魔犬
+    level: 102
+    hp: 68000
+    atk: 249
+    def: 77
+    damageMin: 209
+    damageMax: 249
+    exp: 612
+    aggroRange: 8
+    speed: 6
+    respawnSec: 20
+    goldMin: 136
+    goldMax: 272
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: ice_mammoth
+    tplId: 34
+    attackRate: 517
+    defenseRate: 119
+    name: 冰之魔象
+    level: 112
+    hp: 77000
+    atk: 274
+    def: 85
+    damageMin: 229
+    damageMax: 274
+    exp: 672
+    aggroRange: 7
+    speed: 3
+    respawnSec: 25
+    goldMin: 149
+    goldMax: 299
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: ice_troll
+    tplId: 35
+    attackRate: 564
+    defenseRate: 129
+    name: 冰之巨魔
+    level: 122
+    hp: 84000
+    atk: 298
+    def: 92
+    damageMin: 249
+    damageMax: 298
+    exp: 732
+    aggroRange: 7
+    speed: 4
+    respawnSec: 25
+    goldMin: 163
+    goldMax: 325
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: ice_spider
+    tplId: 36
+    attackRate: 610
+    defenseRate: 140
+    name: 冰之魔蛛
+    level: 132
+    hp: 88000
+    atk: 323
+    def: 100
+    damageMin: 270
+    damageMax: 323
+    exp: 792
+    aggroRange: 8
+    speed: 5
+    respawnSec: 30
+    goldMin: 176
+    goldMax: 352
+    drops:
+      - {tplId: 102, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: ice_sword_spirit
+    tplId: 37
+    attackRate: 656
+    defenseRate: 151
+    name: 冰铁剑魂
+    level: 142
+    hp: 95000
+    atk: 347
+    def: 107
+    damageMin: 290
+    damageMax: 347
+    exp: 852
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    goldMin: 189
+    goldMax: 379
+    drops:
+      - {tplId: 102, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  # 官方女王数值未知：以下等级/血量及战斗奖励均暂定，待复核。
+  - id: frost_spider_queen
+    tplId: 38
+    attackRate: 693
+    defenseRate: 159
+    name: 冰霜巨蛛
+    level: 150
+    hp: 150000
+    atk: 435
+    def: 126
+    damageMin: 360
+    damageMax: 435
+    exp: 12000
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    goldMin: 3000
+    goldMax: 6000
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 安宁池（HP/刷新待用户复核；非官方平衡数值） ----
+  # 同 Raklion：普通怪按地下城守卫 Lv45、Boss 按骷髅王 Lv50，逐字段乘等级比并四舍五入。
+  # atk = damageMax；没有运行时等级推导。掉落/仇恨/移速默认复制最近等级 Raklion 模板。
+  # scale=1 仅为加载所需中性占位，待模型实测；美杜莎石化凝视由 petrifyGaze 配置，服务端权威计时。
+  - id: calmness_tree_spirit
+    tplId: 41
+    attackRate: 439
+    defenseRate: 101
+    name: 树妖
+    level: 95
+    scale: 1
+    rank: normal
+    hp: 63275
+    atk: 232
+    def: 72
+    damageMin: 194
+    damageMax: 232
+    exp: 570
+    goldMin: 127
+    goldMax: 253
+    aggroRange: 8
+    speed: 6
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_poison_tree_spirit
+    tplId: 42
+    attackRate: 444
+    defenseRate: 102
+    name: 毒树妖
+    level: 96
+    scale: 1
+    rank: normal
+    hp: 63950
+    atk: 235
+    def: 73
+    damageMin: 196
+    damageMax: 235
+    exp: 576
+    goldMin: 128
+    goldMax: 256
+    aggroRange: 8
+    speed: 6
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_cruel_tree_spirit
+    tplId: 43
+    attackRate: 471
+    defenseRate: 108
+    name: 残忍的树妖
+    level: 102
+    scale: 1
+    rank: normal
+    hp: 68000
+    atk: 249
+    def: 77
+    damageMin: 209
+    damageMax: 249
+    exp: 612
+    goldMin: 136
+    goldMax: 272
+    aggroRange: 8
+    speed: 6
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_shadow_minion
+    tplId: 44
+    attackRate: 453
+    defenseRate: 104
+    name: 暗影爪牙
+    level: 98
+    scale: 1
+    rank: normal
+    hp: 65300
+    atk: 240
+    def: 74
+    damageMin: 200
+    damageMax: 240
+    exp: 588
+    goldMin: 131
+    goldMax: 261
+    aggroRange: 8
+    speed: 6
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_shadow_knight
+    tplId: 45
+    attackRate: 462
+    defenseRate: 106
+    name: 暗影骑士
+    level: 100
+    scale: 1
+    rank: normal
+    hp: 66650
+    atk: 244
+    def: 76
+    damageMin: 204
+    damageMax: 244
+    exp: 600
+    goldMin: 133
+    goldMax: 267
+    aggroRange: 8
+    speed: 6
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_shadow_warrior
+    tplId: 46
+    attackRate: 480
+    defenseRate: 110
+    name: 暗影武士
+    level: 104
+    scale: 1
+    rank: normal
+    hp: 69350
+    atk: 254
+    def: 79
+    damageMin: 213
+    damageMax: 254
+    exp: 624
+    goldMin: 139
+    goldMax: 277
+    aggroRange: 8
+    speed: 6
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_lightning_giant
+    tplId: 47
+    attackRate: 448
+    defenseRate: 103
+    name: 闪电巨人
+    level: 97
+    scale: 1
+    rank: normal
+    hp: 64625
+    atk: 237
+    def: 73
+    damageMin: 198
+    damageMax: 237
+    exp: 582
+    goldMin: 129
+    goldMax: 259
+    aggroRange: 8
+    speed: 6
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_ghost_giant
+    tplId: 48
+    attackRate: 490
+    defenseRate: 112
+    name: 幽灵巨人
+    level: 106
+    scale: 1
+    rank: normal
+    hp: 70700
+    atk: 259
+    def: 80
+    damageMin: 217
+    damageMax: 259
+    exp: 636
+    goldMin: 141
+    goldMax: 283
+    aggroRange: 8
+    speed: 6
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_frost_giant
+    tplId: 49
+    attackRate: 494
+    defenseRate: 113
+    name: 寒冰巨人
+    level: 107
+    scale: 1
+    rank: normal
+    hp: 71375
+    atk: 262
+    def: 81
+    damageMin: 219
+    damageMax: 262
+    exp: 642
+    goldMin: 143
+    goldMax: 285
+    aggroRange: 8
+    speed: 6
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: calmness_medusa
+    petrifyGaze: {intervalSec: 12, triggerRange: 6, radius: 5, durationSec: 2.0}
+    tplId: 50
+    attackRate: 809
+    defenseRate: 186
+    name: 美杜莎
+    level: 175
+    scale: 1
+    rank: boss
+    hp: 1400000
+    atk: 508
+    def: 147
+    damageMin: 420
+    damageMax: 508
+    exp: 14000
+    goldMin: 3500
+    goldMax: 7000
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 幻术园 Elbeland（S12 图 51） ----
+  # 定稿 2026-11-13。
+  # 等级：线性映射 old∈[2,48] → new∈[110,150]，new = round(110 + (old-2)*40/46)。
+  # HP：PC 表按比例放大 HP_new = round(HP_old × Lv_new / Lv_old)（见 elbeland-report.md）；勿改用卡伦特 round(9375×Lv/150)。
+  # 攻防/经验/金币：地下城守卫 Lv45（atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60–120）× (Lv/45)，四舍五入，atk = damageMax。
+  # 无 Boss；最强怪为灰熊队长（tpl 59）。掉落沿用通用表。
+  - id: elbeland_spider
+    tplId: 51
+    attackRate: 508
+    defenseRate: 117
+    name: 蜘蛛
+    level: 110
+    scale: 1
+    rank: normal
+    hp: 1650
+    atk: 269
+    def: 83
+    damageMin: 225
+    damageMax: 269
+    exp: 660
+    goldMin: 147
+    goldMax: 293
+    aggroRange: 8
+    speed: 4
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_strange_rabbit
+    tplId: 52
+    attackRate: 517
+    defenseRate: 119
+    name: 奇怪的兔子
+    level: 112
+    scale: 1
+    rank: normal
+    hp: 1680
+    atk: 274
+    def: 85
+    damageMin: 229
+    damageMax: 274
+    exp: 672
+    goldMin: 149
+    goldMax: 299
+    aggroRange: 8
+    speed: 5
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_polluted_butterfly
+    tplId: 53
+    attackRate: 554
+    defenseRate: 127
+    name: 污染蝴蝶
+    level: 120
+    scale: 1
+    rank: normal
+    hp: 2123
+    atk: 293
+    def: 91
+    damageMin: 245
+    damageMax: 293
+    exp: 720
+    goldMin: 160
+    goldMax: 320
+    aggroRange: 8
+    speed: 5
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_hideous_rabbit
+    tplId: 54
+    attackRate: 578
+    defenseRate: 133
+    name: 丑陋的兔子
+    level: 125
+    scale: 1
+    rank: normal
+    hp: 3421
+    atk: 306
+    def: 94
+    damageMin: 256
+    damageMax: 306
+    exp: 750
+    goldMin: 167
+    goldMax: 333
+    aggroRange: 8
+    speed: 5
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_werewolf
+    tplId: 55
+    attackRate: 596
+    defenseRate: 137
+    name: 狼人
+    level: 129
+    scale: 1
+    rank: normal
+    hp: 3870
+    atk: 315
+    def: 97
+    damageMin: 264
+    damageMax: 315
+    exp: 774
+    goldMin: 172
+    goldMax: 344
+    aggroRange: 8
+    speed: 6
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_cursed_lich
+    tplId: 56
+    attackRate: 619
+    defenseRate: 142
+    name: 诅咒巫妖
+    level: 134
+    scale: 1
+    rank: normal
+    hp: 4020
+    atk: 328
+    def: 101
+    damageMin: 274
+    damageMax: 328
+    exp: 804
+    goldMin: 179
+    goldMax: 357
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_totem_golem
+    tplId: 57
+    attackRate: 647
+    defenseRate: 148
+    name: 图腾魔像
+    level: 140
+    scale: 1
+    rank: normal
+    hp: 4667
+    atk: 342
+    def: 106
+    damageMin: 286
+    damageMax: 342
+    exp: 840
+    goldMin: 187
+    goldMax: 373
+    aggroRange: 8
+    speed: 3
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_grizzly
+    tplId: 58
+    attackRate: 675
+    defenseRate: 155
+    name: 灰熊
+    level: 146
+    scale: 1
+    rank: normal
+    hp: 8149
+    atk: 357
+    def: 110
+    damageMin: 298
+    damageMax: 357
+    exp: 876
+    goldMin: 195
+    goldMax: 389
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: elbeland_grizzly_captain
+    tplId: 59
+    attackRate: 693
+    defenseRate: 159
+    name: 灰熊队长
+    level: 150
+    scale: 1
+    rank: normal
+    hp: 9375
+    atk: 367
+    def: 113
+    damageMin: 307
+    damageMax: 367
+    exp: 900
+    goldMin: 200
+    goldMax: 400
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+
+  # ---- 幽暗森林 Dark Forest（PC S12 怀旧 200–245 级；无 S12 图号，slug darkforest） ----
+  # 定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。
+  # 等级：PC 无逐怪等级，6 怪按 17173 名单顺序在 200–245 均分；
+  #   Lv_work = round(110 + (Lv_pc - 200) * 40/45)，即 PC 200–245 → 110–150（同幻术园目标带）。
+  # HP：锚定幻术园灰熊队长 Lv150/9375，HP = round(9375 × Lv/150)。
+  # 攻防/经验/金币：地下城守卫 Lv45（atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60–120）× (Lv/45)，四舍五入，atk = damageMax。
+  # Boss tpl 67 丛林召唤者（首领）：照冰霜女王档 150级/150000血/atk 435/def 126/exp 12000/金 3000–6000；觉醒魔龙备选不采用。掉落沿用通用表。
+  - id: darkforest_tree_elf
+    tplId: 61
+    attackRate: 508
+    defenseRate: 117
+    name: 丛林树精灵
+    level: 110
+    scale: 1
+    rank: normal
+    hp: 6875
+    atk: 269
+    def: 83
+    damageMin: 225
+    damageMax: 269
+    exp: 660
+    goldMin: 147
+    goldMax: 293
+    aggroRange: 8
+    speed: 4
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: darkforest_brute
+    tplId: 62
+    attackRate: 545
+    defenseRate: 125
+    name: 丛林残暴者
+    level: 118
+    scale: 1
+    rank: normal
+    hp: 7375
+    atk: 288
+    def: 89
+    damageMin: 241
+    damageMax: 288
+    exp: 708
+    goldMin: 157
+    goldMax: 315
+    aggroRange: 8
+    speed: 4
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: darkforest_assassin
+    tplId: 63
+    attackRate: 582
+    defenseRate: 134
+    name: 丛林暗杀者
+    level: 126
+    scale: 1
+    rank: normal
+    hp: 7875
+    atk: 308
+    def: 95
+    damageMin: 258
+    damageMax: 308
+    exp: 756
+    goldMin: 168
+    goldMax: 336
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: darkforest_lifeform
+    tplId: 64
+    attackRate: 619
+    defenseRate: 142
+    name: 丛林生命体
+    level: 134
+    scale: 1
+    rank: normal
+    hp: 8375
+    atk: 328
+    def: 101
+    damageMin: 274
+    damageMax: 328
+    exp: 804
+    goldMin: 179
+    goldMax: 357
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: darkforest_witch
+    tplId: 65
+    attackRate: 656
+    defenseRate: 151
+    name: 丛林女巫师
+    level: 142
+    scale: 1
+    rank: normal
+    hp: 8875
+    atk: 347
+    def: 107
+    damageMin: 290
+    damageMax: 347
+    exp: 852
+    goldMin: 189
+    goldMax: 379
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: darkforest_summoner
+    tplId: 66
+    attackRate: 693
+    defenseRate: 159
+    name: 丛林召唤者
+    level: 150
+    scale: 1
+    rank: normal
+    hp: 9375
+    atk: 367
+    def: 113
+    damageMin: 307
+    damageMax: 367
+    exp: 900
+    goldMin: 200
+    goldMax: 400
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: darkforest_summoner_boss
+    tplId: 67
+    attackRate: 693
+    defenseRate: 159
+    name: 丛林召唤者（首领）
+    level: 150
+    scale: 1
+    rank: boss
+    hp: 150000
+    atk: 435
+    def: 126
+    damageMin: 360
+    damageMax: 435
+    exp: 12000
+    goldMin: 3000
+    goldMax: 6000
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 狼魂要塞 Crywolf（S12 图 34；台湾官方表；已定稿，数值照表） ----
+  # 等级/HP：官方表 97–135 级已在冰霜之城/安宁池同档，直接用官方等级与 HP（Lv_work = Lv_pc，不换算）。
+  # 攻防/经验/金币：普通怪 地下城守卫 Lv45 × (Lv/45)，Boss 骷髅王 Lv50 × (Lv/50)，四舍五入，atk = damageMax。
+  # 巨弩發射器（攻城器械）与暗黑防禦者/掃蕩者「攻防戰時」数值不计入。暗黑指挥官官方 HP 1,000,000 高于 Boss，照表。
+  # 掉落沿用通用表；Boss 巴卡斯司令官同冰霜巨蛛档。
+  - id: crywolf_hammer_scout
+    tplId: 68
+    attackRate: 448
+    defenseRate: 103
+    name: 刺锤侦察兵
+    level: 97
+    scale: 1
+    rank: normal
+    hp: 45000
+    atk: 237
+    def: 73
+    damageMin: 198
+    damageMax: 237
+    exp: 582
+    goldMin: 129
+    goldMax: 259
+    aggroRange: 8
+    speed: 4
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_lance_scout
+    tplId: 69
+    attackRate: 448
+    defenseRate: 103
+    name: 长矛侦察兵
+    level: 97
+    scale: 1
+    rank: normal
+    hp: 45000
+    atk: 237
+    def: 73
+    damageMin: 198
+    damageMax: 237
+    exp: 582
+    goldMin: 129
+    goldMax: 259
+    aggroRange: 8
+    speed: 4
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_bow_scout
+    tplId: 70
+    attackRate: 448
+    defenseRate: 103
+    name: 魔弓侦察兵
+    level: 97
+    scale: 1
+    rank: normal
+    hp: 45000
+    atk: 237
+    def: 73
+    damageMin: 198
+    damageMax: 237
+    exp: 582
+    goldMin: 129
+    goldMax: 259
+    aggroRange: 8
+    speed: 4
+    respawnSec: 20
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_dark_werewolf
+    tplId: 71
+    attackRate: 545
+    defenseRate: 125
+    name: 暗黑血狼人
+    level: 118
+    scale: 1
+    rank: normal
+    hp: 110000
+    atk: 288
+    def: 89
+    damageMin: 241
+    damageMax: 288
+    exp: 708
+    goldMin: 157
+    goldMax: 315
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_dark_defender
+    tplId: 72
+    attackRate: 610
+    defenseRate: 140
+    name: 暗黑防御者
+    level: 132
+    scale: 1
+    rank: normal
+    hp: 140000
+    atk: 323
+    def: 100
+    damageMin: 270
+    damageMax: 323
+    exp: 792
+    goldMin: 176
+    goldMax: 352
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_dark_sweeper
+    tplId: 73
+    attackRate: 619
+    defenseRate: 142
+    name: 暗黑扫荡者
+    level: 134
+    scale: 1
+    rank: normal
+    hp: 164000
+    atk: 328
+    def: 101
+    damageMin: 274
+    damageMax: 328
+    exp: 804
+    goldMin: 179
+    goldMax: 357
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_hero_scout
+    tplId: 74
+    attackRate: 568
+    defenseRate: 130
+    name: 英雄侦察兵
+    level: 123
+    scale: 1
+    rank: normal
+    hp: 120000
+    atk: 301
+    def: 93
+    damageMin: 251
+    damageMax: 301
+    exp: 738
+    goldMin: 164
+    goldMax: 328
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_hero_werewolf
+    tplId: 75
+    attackRate: 587
+    defenseRate: 135
+    name: 英雄血狼人
+    level: 127
+    scale: 1
+    rank: normal
+    hp: 123000
+    atk: 310
+    def: 96
+    damageMin: 260
+    damageMax: 310
+    exp: 762
+    goldMin: 169
+    goldMax: 339
+    aggroRange: 8
+    speed: 4
+    respawnSec: 25
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_dark_sorcerer
+    tplId: 76
+    attackRate: 619
+    defenseRate: 142
+    name: 暗黑咒术师
+    level: 134
+    scale: 1
+    rank: normal
+    hp: 95000
+    atk: 328
+    def: 101
+    damageMin: 274
+    damageMax: 328
+    exp: 804
+    goldMin: 179
+    goldMax: 357
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_dark_commander
+    tplId: 77
+    attackRate: 624
+    defenseRate: 143
+    name: 暗黑指挥官
+    level: 135
+    scale: 1
+    rank: normal
+    hp: 1000000
+    atk: 330
+    def: 102
+    damageMin: 276
+    damageMax: 330
+    exp: 810
+    goldMin: 180
+    goldMax: 360
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: crywolf_balgass
+    tplId: 78
+    attackRate: 624
+    defenseRate: 143
+    name: 巴卡斯司令官
+    level: 135
+    scale: 1
+    rank: boss
+    hp: 400000
+    atk: 392
+    def: 113
+    damageMin: 324
+    damageMax: 392
+    exp: 10800
+    goldMin: 2700
+    goldMax: 5400
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 坎特鲁 Kanturu（PC 8 名，Fandom 全怪物表；无 S12 图号，slug kanturu） ----
+  # 定稿 2026-11-13（锚定灰熊队长 + 坎特鲁公式）。
+  # 等级：PC 分怪等级未查到，不编造；工作带 135–175 均分（Lv = round(135 + i×40/7)，i=0..7），Boss 取带顶 175。
+  # HP：锚定幻术园灰熊队长 Lv150/9375，HP = round(9375 × Lv/150)（四舍五入半入）。
+  # 攻防/经验/金币：普通怪 地下城守卫 Lv45（atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60–120）× (Lv/45)；Boss 骷髅王 Lv50（dmg 120–145、def 42、exp 4000、gold 1000–2000）× (Lv/50)；四舍五入，atk = damageMax。
+  # Boss 咒怨魔王 HP 偏离线性：按 Lv×1000 = 175000（同幽暗森林 Boss 150000@Lv150 等比）。掉落沿用通用表；Boss 同冰霜巨蛛档。
+  - id: kanturu_splinter_wolf
+    tplId: 79
+    attackRate: 624
+    defenseRate: 143
+    name: 分裂之狼
+    level: 135
+    scale: 1
+    rank: normal
+    hp: 8438
+    atk: 330
+    def: 102
+    damageMin: 276
+    damageMax: 330
+    exp: 810
+    goldMin: 180
+    goldMax: 360
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_satyros
+    tplId: 80
+    attackRate: 651
+    defenseRate: 149
+    name: 萨蒂罗斯
+    level: 141
+    scale: 1
+    rank: normal
+    hp: 8813
+    atk: 345
+    def: 107
+    damageMin: 288
+    damageMax: 345
+    exp: 846
+    goldMin: 188
+    goldMax: 376
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_iron_rider
+    tplId: 81
+    attackRate: 675
+    defenseRate: 155
+    name: 铁骑士
+    level: 146
+    scale: 1
+    rank: normal
+    hp: 9125
+    atk: 357
+    def: 110
+    damageMin: 298
+    damageMax: 357
+    exp: 876
+    goldMin: 195
+    goldMax: 389
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_blade_hunter
+    tplId: 82
+    attackRate: 702
+    defenseRate: 161
+    name: 刀锋猎手
+    level: 152
+    scale: 1
+    rank: normal
+    hp: 9500
+    atk: 372
+    def: 115
+    damageMin: 311
+    damageMax: 372
+    exp: 912
+    goldMin: 203
+    goldMax: 405
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_kentauros
+    tplId: 83
+    attackRate: 730
+    defenseRate: 167
+    name: 肯塔罗斯
+    level: 158
+    scale: 1
+    rank: normal
+    hp: 9875
+    atk: 386
+    def: 119
+    damageMin: 323
+    damageMax: 386
+    exp: 948
+    goldMin: 211
+    goldMax: 421
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_berserk
+    tplId: 84
+    attackRate: 758
+    defenseRate: 174
+    name: 狂战士
+    level: 164
+    scale: 1
+    rank: normal
+    hp: 10250
+    atk: 401
+    def: 124
+    damageMin: 335
+    damageMax: 401
+    exp: 984
+    goldMin: 219
+    goldMax: 437
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_gigantis
+    tplId: 85
+    attackRate: 781
+    defenseRate: 179
+    name: 巨人
+    level: 169
+    scale: 1
+    rank: normal
+    hp: 10563
+    atk: 413
+    def: 128
+    damageMin: 346
+    damageMax: 413
+    exp: 1014
+    goldMin: 225
+    goldMax: 451
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_genocider
+    tplId: 86
+    attackRate: 809
+    defenseRate: 186
+    name: 屠杀者
+    level: 175
+    scale: 1
+    rank: normal
+    hp: 10938
+    atk: 428
+    def: 132
+    damageMin: 358
+    damageMax: 428
+    exp: 1050
+    goldMin: 233
+    goldMax: 467
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kanturu_curse_lord
+    tplId: 87
+    attackRate: 809
+    defenseRate: 186
+    name: 咒怨魔王
+    level: 175
+    scale: 1
+    rank: boss
+    hp: 175000
+    atk: 508
+    def: 147
+    damageMin: 420
+    damageMax: 508
+    exp: 14000
+    goldMin: 3500
+    goldMax: 7000
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 卡利马 Kalima（PC 8 名，Fandom 全怪物表；无 S12 图号，slug kalima） ----
+  # 定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。
+  # 等级：PC 分怪等级未查到，不编造；工作带 175–215，7 只普通怪均分（Lv = round(175 + i×40/6)，i=0..6），Boss 取带顶 215。
+  # HP：锚定幻术园灰熊队长 Lv150/9375，HP = round(9375 × Lv/150)；Boss HP = Lv×1000 = 215000（偏离线性，定稿保留）。
+  # 攻防/经验/金币：普通怪 地下城守卫 Lv45（atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60–120）× (Lv/45)；Boss 骷髅王 Lv50（atk/dmgMax 145、dmgMin 120、def 42、exp 4000、gold 1000–2000）× (Lv/50)；四舍五入，atk = damageMax。
+  # 存疑已定：用户 2026-11-11 定用流浪百夫长（Rogue Centurion，GlobalMu Kalima IV）。掉落沿用通用表；Boss 同冰霜巨蛛档。
+  # Lost Map / 分层 1–7 进入玩法另立项；脚手架阶段走传送 NPC。
+  - id: kalima_aegis
+    tplId: 88
+    attackRate: 809
+    defenseRate: 186
+    name: 守护者
+    level: 175
+    scale: 1
+    rank: normal
+    hp: 10938
+    atk: 428
+    def: 132
+    damageMin: 358
+    damageMax: 428
+    exp: 1050
+    goldMin: 233
+    goldMax: 467
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_lord_centurion
+    tplId: 89
+    attackRate: 841
+    defenseRate: 193
+    name: 流浪百夫长
+    level: 182
+    scale: 1
+    rank: normal
+    hp: 11375
+    atk: 445
+    def: 138
+    damageMin: 372
+    damageMax: 445
+    exp: 1092
+    goldMin: 243
+    goldMax: 485
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_blood_soldier
+    tplId: 90
+    attackRate: 869
+    defenseRate: 199
+    name: 血士兵
+    level: 188
+    scale: 1
+    rank: normal
+    hp: 11750
+    atk: 460
+    def: 142
+    damageMin: 384
+    damageMax: 460
+    exp: 1128
+    goldMin: 251
+    goldMax: 501
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_death_angel
+    tplId: 91
+    attackRate: 901
+    defenseRate: 207
+    name: 死亡天使
+    level: 195
+    scale: 1
+    rank: normal
+    hp: 12188
+    atk: 477
+    def: 147
+    damageMin: 399
+    damageMax: 477
+    exp: 1170
+    goldMin: 260
+    goldMax: 520
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_necron
+    tplId: 92
+    attackRate: 933
+    defenseRate: 214
+    name: 亡灵法师
+    level: 202
+    scale: 1
+    rank: normal
+    hp: 12625
+    atk: 494
+    def: 153
+    damageMin: 413
+    damageMax: 494
+    exp: 1212
+    goldMin: 269
+    goldMax: 539
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_death_centurion
+    tplId: 93
+    attackRate: 961
+    defenseRate: 220
+    name: 死亡百夫长
+    level: 208
+    scale: 1
+    rank: normal
+    hp: 13000
+    atk: 508
+    def: 157
+    damageMin: 425
+    damageMax: 508
+    exp: 1248
+    goldMin: 277
+    goldMax: 555
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_schriker
+    tplId: 94
+    attackRate: 993
+    defenseRate: 228
+    name: 尖啸者
+    level: 215
+    scale: 1
+    rank: normal
+    hp: 13438
+    atk: 526
+    def: 162
+    damageMin: 440
+    damageMax: 526
+    exp: 1290
+    goldMin: 287
+    goldMax: 573
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: kalima_illusion_kundun
+    tplId: 95
+    attackRate: 993
+    defenseRate: 228
+    name: 昆顿幻影
+    level: 215
+    scale: 1
+    rank: boss
+    hp: 215000
+    atk: 624
+    def: 181
+    damageMin: 516
+    damageMax: 624
+    exp: 17200
+    goldMin: 4300
+    goldMax: 8600
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}
+
+  # ---- 卡伦特 Karutan（PC 8 名，计划 §8 + Fandom；Boss 未查到，8 只全普通；无 S12 图号，slug karutan） ----
+  # 定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。
+  # PC 等级：剧毒勾尾蝎 99、白骨勾尾蝎 103、黑暗独角猿 105、黑暗四臂猿 108、金甲勇士 111、黄蜂女王 114、幽灵石巨人 117、邪灵石巨人 120；入口 170 级起（从幽暗森林进 A 区）。
+  # 工作带：170–215，8 只普通均分（Lv = round(170 + i×45/7)，i=0..7）。不升 Boss。
+  # HP：锚定幻术园灰熊队长 Lv150/9375，HP = round(9375 × Lv/150)。
+  # 攻防/经验/金币：地下城守卫 Lv45（atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60–120）× (Lv/45)，四舍五入，atk = damageMax（与卡利马普通怪公式一致）。
+  # 掉落沿用通用表。脚手架阶段走传送 NPC；Lost Map / 分层玩法另立项。
+  - id: karutan_poisonous_scorpion
+    tplId: 96
+    attackRate: 785
+    defenseRate: 180
+    name: 剧毒勾尾蝎
+    level: 170
+    scale: 1
+    rank: normal
+    hp: 10625
+    atk: 416
+    def: 128
+    damageMin: 348
+    damageMax: 416
+    exp: 1020
+    goldMin: 227
+    goldMax: 453
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_bone_scorpion
+    tplId: 97
+    attackRate: 813
+    defenseRate: 187
+    name: 白骨勾尾蝎
+    level: 176
+    scale: 1
+    rank: normal
+    hp: 11000
+    atk: 430
+    def: 133
+    damageMin: 360
+    damageMax: 430
+    exp: 1056
+    goldMin: 235
+    goldMax: 469
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_orkus
+    tplId: 98
+    attackRate: 845
+    defenseRate: 194
+    name: 黑暗独角猿
+    level: 183
+    scale: 1
+    rank: normal
+    hp: 11438
+    atk: 447
+    def: 138
+    damageMin: 374
+    damageMax: 447
+    exp: 1098
+    goldMin: 244
+    goldMax: 488
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_golog
+    tplId: 99
+    attackRate: 873
+    defenseRate: 200
+    name: 黑暗四臂猿
+    level: 189
+    scale: 1
+    rank: normal
+    hp: 11813
+    atk: 462
+    def: 143
+    damageMin: 386
+    damageMax: 462
+    exp: 1134
+    goldMin: 252
+    goldMax: 504
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_crypta
+    tplId: 100
+    attackRate: 906
+    defenseRate: 208
+    name: 金甲勇士
+    level: 196
+    scale: 1
+    rank: normal
+    hp: 12250
+    atk: 479
+    def: 148
+    damageMin: 401
+    damageMax: 479
+    exp: 1176
+    goldMin: 261
+    goldMax: 523
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_crypos
+    tplId: 101
+    attackRate: 933
+    defenseRate: 214
+    name: 黄蜂女王
+    level: 202
+    scale: 1
+    rank: normal
+    hp: 12625
+    atk: 494
+    def: 153
+    damageMin: 413
+    damageMax: 494
+    exp: 1212
+    goldMin: 269
+    goldMax: 539
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_condra
+    tplId: 102
+    attackRate: 966
+    defenseRate: 222
+    name: 幽灵石巨人
+    level: 209
+    scale: 1
+    rank: normal
+    hp: 13063
+    atk: 511
+    def: 158
+    damageMin: 427
+    damageMax: 511
+    exp: 1254
+    goldMin: 279
+    goldMax: 557
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  - id: karutan_nacondra
+    tplId: 103
+    attackRate: 993
+    defenseRate: 228
+    name: 邪灵石巨人
+    level: 215
+    scale: 1
+    rank: normal
+    hp: 13438
+    atk: 526
+    def: 162
+    damageMin: 440
+    damageMax: 526
+    exp: 1290
+    goldMin: 287
+    goldMax: 573
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+
+  # 世界 Boss（G15）：由 worldBosses 定时刷新，不进 spawns.yaml。
+  - id: dark_overlord
+    tplId: 60
+    attackRate: 407
+    defenseRate: 93
+    name: 暗黑魔王
+    hp: 50000
+    def: 80
+    damageMin: 180
+    damageMax: 220
+    exp: 12000
+    aggroRange: 12
+    speed: 3
+    respawnSec: 3600
+    goldMin: 5000
+    goldMax: 8000
+    boss: true
+    event: true
+    drops:
+      - {tplId: 201, count: 1, chance: 0.5}
+      - {tplId: 202, count: 1, chance: 0.35}
+      - {tplId: 203, count: 1, chance: 0.25}
+      # N5: 生命/种子宝石；掉率低于祝福宝石(201=0.5)，避免高于商店价路径过滥
+      - {tplId: 204, count: 1, chance: 0.15}
+      - {tplId: 205, count: 1, chance: 0.12}
+
+  # 罗兰峡谷：原攻城图平时无怪；可玩版采用相连魔炼之地（Land of Trials）原版怪。
+  # 来源：17173 魔炼之地 / globalmuonline Land of Trials（名称/等级）；HP=9375×Lv/150，攻防/经验/金币=地下城守卫tpl22×(Lv/45)，atk=damageMax；命中=4.62×Lv，闪避=1.06×Lv；全部 floor(x+0.5)。
+  - id: loren_axe_warrior
+    tplId: 104
+    name: 巨斧战士
+    level: 75
+    scale: 1
+    rank: normal
+    hp: 4688
+    atk: 183
+    def: 57
+    damageMin: 153
+    damageMax: 183
+    exp: 450
+    goldMin: 100
+    goldMax: 200
+    attackRate: 347
+    defenseRate: 80
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  # 来源：17173 魔炼之地 / globalmuonline Land of Trials（名称/等级）；HP=9375×Lv/150，攻防/经验/金币=地下城守卫tpl22×(Lv/45)，atk=damageMax；命中=4.62×Lv，闪避=1.06×Lv；全部 floor(x+0.5)。
+  - id: loren_lizard_warrior
+    tplId: 105
+    name: 冷血变异者
+    level: 78
+    scale: 1
+    rank: normal
+    hp: 4875
+    atk: 191
+    def: 59
+    damageMin: 159
+    damageMax: 191
+    exp: 468
+    goldMin: 104
+    goldMax: 208
+    attackRate: 360
+    defenseRate: 83
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  # 来源：17173 魔炼之地 / globalmuonline Land of Trials（名称/等级）；HP=9375×Lv/150，攻防/经验/金币=地下城守卫tpl22×(Lv/45)，atk=damageMax；命中=4.62×Lv，闪避=1.06×Lv；全部 floor(x+0.5)。
+  - id: loren_poison_golem
+    tplId: 106
+    name: 毒巨魔
+    level: 84
+    scale: 1
+    rank: normal
+    hp: 5250
+    atk: 205
+    def: 63
+    damageMin: 172
+    damageMax: 205
+    exp: 504
+    goldMin: 112
+    goldMax: 224
+    attackRate: 388
+    defenseRate: 89
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  # 来源：17173 魔炼之地 / globalmuonline Land of Trials（名称/等级）；HP=9375×Lv/150，攻防/经验/金币=地下城守卫tpl22×(Lv/45)，atk=damageMax；命中=4.62×Lv，闪避=1.06×Lv；全部 floor(x+0.5)。
+  - id: loren_queen_bee
+    tplId: 107
+    name: 嗜血蜂后
+    level: 92
+    scale: 1
+    rank: normal
+    hp: 5750
+    atk: 225
+    def: 70
+    damageMin: 188
+    damageMax: 225
+    exp: 552
+    goldMin: 123
+    goldMax: 245
+    attackRate: 425
+    defenseRate: 98
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  # 来源：17173 魔炼之地 / globalmuonline Land of Trials（名称/等级）；HP=9375×Lv/150，攻防/经验/金币=地下城守卫tpl22×(Lv/45)，atk=damageMax；命中=4.62×Lv，闪避=1.06×Lv；全部 floor(x+0.5)。
+  - id: loren_fire_golem
+    tplId: 108
+    name: 熔岩巨魔
+    level: 102
+    scale: 1
+    rank: normal
+    hp: 6375
+    atk: 249
+    def: 77
+    damageMin: 209
+    damageMax: 249
+    exp: 612
+    goldMin: 136
+    goldMax: 272
+    attackRate: 471
+    defenseRate: 108
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops:
+      - {tplId: 101, count: 3, chance: 0.5}
+      - {tplId: 5, count: 1, chance: 0.05}
+      - {tplId: 28, count: 1, chance: 0.05}
+  # 来源：17173 魔炼之地 / globalmuonline Land of Trials（名称/等级）；HP=Lv×1000，攻防/经验/金币=tpl87×(128/175)；命中=4.62×Lv，闪避=1.06×Lv；全部 floor(x+0.5)。
+  - id: loren_erohim
+    tplId: 109
+    name: 炼狱魔王
+    level: 128
+    scale: 1
+    rank: boss
+    hp: 128000
+    atk: 372
+    def: 108
+    damageMin: 307
+    damageMax: 372
+    exp: 10240
+    goldMin: 2560
+    goldMax: 5120
+    attackRate: 591
+    defenseRate: 136
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    boss: true
+    drops:
+      - {tplId: 101, count: 8, chance: 1}
+      - {tplId: 102, count: 8, chance: 1}
+      - {tplId: 5, count: 1, chance: 0.5}
+      - {tplId: 28, count: 1, chance: 0.5}

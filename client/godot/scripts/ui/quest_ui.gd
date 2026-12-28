@@ -1,0 +1,321 @@
+extends Control
+class_name QuestUI
+
+const MuTheme = preload("res://scripts/ui/mu_theme.gd")
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const QuestProgress = preload("res://scripts/ui/quest_progress.gd")
+const QuestRewards = preload("res://scripts/ui/quest_rewards.gd")
+var _name_label: Label
+var _location: Label
+var _reward: QuestRewards
+var _reward_title: Label
+var _detail_scroll: ScrollContainer
+var panel: Control
+var rows: VBoxContainer
+var detail: Label
+var action: Button
+var nav_btn: Button
+var message: Label
+var selected: int = 0
+var state: QuestState
+var _rows_level: int = -1
+var _rows_catalog_version: String = ""
+
+func _ready() -> void:
+	state = GameApp.quest_state
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	z_index = 22
+	var ui_theme := Theme.new()
+	ui_theme.default_font = MuTheme.body_font()
+	ui_theme.default_font_size = MuTheme.FS_BODY
+	MuTheme.apply_widget_theme(ui_theme)
+	theme = ui_theme
+	var shade := ColorRect.new()
+	shade.color = MuTheme.PANEL_SHADE
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: queue_free()
+	)
+	panel = Control.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(panel)
+	panel.draw.connect(func() -> void: PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size)))
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	margin.add_child(layout)
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+	var title := _label("任务日志")
+	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
+	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close_btn := _button(header, "✕", queue_free)
+	PanelSkin.chip(close_btn, false, true)
+	var content := HBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	content.size_flags_vertical = SIZE_EXPAND_FILL
+	layout.add_child(content)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+	rows = VBoxContainer.new()
+	rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 5)
+	scroll.add_child(rows)
+	var right_card := PanelContainer.new()
+	right_card.size_flags_horizontal = SIZE_EXPAND_FILL
+	right_card.size_flags_stretch_ratio = 1.35
+	right_card.add_theme_stylebox_override("panel", MuTheme._flat_box(Color("241e17"), Color("705634"), 1, 5, 14, 10))
+	content.add_child(right_card)
+	var column := VBoxContainer.new()
+	right_card.add_child(column)
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_detail_scroll)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 6)
+	_detail_scroll.add_child(right)
+	_name_label = _label("")
+	_name_label.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	_name_label.add_theme_font_size_override("font_size", MuTheme.FS_H2)
+	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_name_label)
+	detail = _label("")
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(detail)
+	_location = _label("")
+	_location.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_location.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+	_location.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_location)
+	_reward_title = _label("任务奖励")
+	_reward_title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	right.add_child(_reward_title)
+	_reward = QuestRewards.new()
+	right.add_child(_reward)
+	var actions := HBoxContainer.new()
+	column.add_child(actions)
+	action = _button(actions, "接受", _act)
+	action.size_flags_horizontal = SIZE_EXPAND_FILL
+	PanelSkin.chip(action, true)
+	nav_btn = _button(actions, "前往讨伐", _navigate_accepted)
+	nav_btn.size_flags_horizontal = SIZE_EXPAND_FILL
+	PanelSkin.chip(nav_btn, true)
+	nav_btn.hide()
+	message = _label("")
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+	message.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	right.add_child(message)
+	state.changed.connect(_refresh)
+	GameApp.quest_result.connect(_result)
+	GameApp.toast.connect(_toast)
+	resized.connect(_fit)
+	_fit()
+	_refresh()
+
+func _label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
+
+func _button(parent: Node, text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(48, 44)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
+
+func _fit() -> void:
+	panel.size = Vector2(minf(size.x - 24, 824), minf(size.y - 24, 506))
+	panel.position = (size - panel.size) / 2
+	panel.queue_redraw()
+
+func open_quest(id: int = 0) -> void:
+	selected = id
+	_detail_scroll.scroll_vertical = 0
+	# Prefetch already built the rows, and state.changed keeps them current.
+	# Level/catalog changes can alter offers without a quest-state signal.
+	if _rows_level != GameApp.level or _rows_catalog_version != ServerRules.version:
+		_refresh()
+	else:
+		_update_detail()
+
+func _available_catalog_quest_ids() -> Array[int]:
+	var out: Array[int] = []
+	for raw_key in ServerRules.QUESTS.keys():
+		var id := int(raw_key)
+		if id <= 0 or state.quests.has(id) or state.is_finished(id):
+			continue
+		var def: Dictionary = state.definition(id)
+		if GameApp.level < int(def.get("minLevel", 1)):
+			continue
+		var req := int(def.get("requires", 0))
+		if req > 0 and not state.is_finished(req):
+			continue
+		out.append(id)
+	out.sort()
+	return out
+
+func _refresh() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or rows == null:
+		return
+	_rows_level = GameApp.level
+	_rows_catalog_version = ServerRules.version
+	for child in rows.get_children():
+		rows.remove_child(child)
+		child.queue_free()
+	var offer_ids: Array = state.npc_quest_ids if not state.npc_quest_ids.is_empty() else _available_catalog_quest_ids()
+	for category in ["已接受", "可接任务", "已完成"]:
+		var heading := _label(category)
+		heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+		rows.add_child(heading)
+		var ids: Array = offer_ids if category == "可接任务" else state.quests.keys()
+		var count := 0
+		for raw_id in ids:
+			var id := int(raw_id)
+			if category == "可接任务" and state.quests.has(id): continue
+			if category == "已接受" and state.is_finished(id): continue
+			if category == "已完成" and not state.is_finished(id): continue
+			count += 1
+			var button := _button(rows, "", func() -> void: open_quest(id))
+			QuestProgress.new(button, state, id)
+			button.set_meta("quest_id", id)
+		heading.text = "%s  ·  %d" % [category, count]
+		if count == 0:
+				var empty_hint := "暂无任务" if category == "可接任务" else ("暂无进行中" if category == "已接受" else "暂无已完成")
+				var empty := _label(empty_hint)
+				empty.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+				rows.add_child(empty)
+	_update_detail()
+
+func _npc_loc(npc_id: int) -> Dictionary:
+	return ServerRules.NPC_LOCATIONS.get(npc_id, {})
+
+func _map_cn_name(mid: String) -> String:
+	const NAMES := {
+		"lorencia": "勇者大陆", "devias": "冰风谷", "noria": "仙踪林",
+		"dungeon": "地下城", "bloodcastle": "血色城堡", "devilsquare": "恶魔广场",
+		"raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "坎特鲁",
+	}
+	return str(NAMES.get(mid, mid))
+
+func _update_detail() -> void:
+	for row in rows.get_children():
+		if row is Button:
+			var id := int(row.get_meta("quest_id"))
+			if selected == 0: selected = id
+			PanelSkin.chip(row, id == selected)
+			if state.complete_reason(id).is_empty():
+				var face := PanelSkin.face(id == selected)
+				face.border_color = MuTheme.GOLD
+				face.border_width_left = 4
+				row.add_theme_stylebox_override("normal", face)
+	var data := state.definition(selected)
+	if data.is_empty():
+		_name_label.text = "任务详情"
+		_location.text = ""
+		_reward_title.hide()
+		_reward.hide()
+		message.text = ""
+		detail.text = "选择任务查看详情"
+		action.hide()
+		if nav_btn:
+			nav_btn.hide()
+		return
+	var npc_id := int(data.get("npcId", 0))
+	var npc_loc := _npc_loc(npc_id)
+	var loc_line := ""
+	if not npc_loc.is_empty():
+		loc_line = "    接取 / 交付：%s (%d, %d)" % [_map_cn_name(str(npc_loc.get("map", "lorencia"))), int(npc_loc.get("x", 0)), int(npc_loc.get("y", 0))]
+	_name_label.text = "%s · %s" % [data.name, state.status_text(selected)]
+	detail.text = state.objectives_text(selected)
+	_location.text = "等级要求：%d%s" % [int(data.minLevel), loc_line]
+	_reward.display(data.get("rewards", {}))
+	_reward_title.visible = _reward.visible
+	action.show()
+	var accepted := state.quests.has(selected)
+	if accepted:
+		action.text = "完成"
+		var reason := state.complete_reason(selected)
+		action.disabled = not reason.is_empty()
+		message.text = reason
+		if nav_btn:
+			nav_btn.text = "寻路 · 前往交付" if reason.is_empty() else "寻路 · 前往讨伐"
+			PanelSkin.chip(nav_btn, not reason.is_empty())
+			nav_btn.visible = not state.is_finished(selected)
+	elif state.npc_quest_ids.has(selected):
+		action.text = "接受"
+		var reason := "等级不足" if GameApp.level < int(data.minLevel) else ""
+		action.disabled = not reason.is_empty()
+		message.text = reason
+		if nav_btn:
+			nav_btn.hide()
+	else:
+		var can_nav := not npc_loc.is_empty()
+		action.text = "前往接取" if can_nav else "请找任务 NPC"
+		action.disabled = not can_nav
+		message.text = "点击“前往接取”自动寻路到任务 NPC 处对话接取" if can_nav else "请先与任务 NPC 对话"
+		if nav_btn:
+			nav_btn.hide()
+
+func _navigate_accepted() -> void:
+	var world := get_tree().get_first_node_in_group("movement_authority")
+	if world == null or world.get("_adventure") == null:
+		message.text = "当前无法自动寻路"
+		return
+	var reason := state.complete_reason(selected)
+	if reason.is_empty():
+		var data := state.definition(selected)
+		var npc_id := int(data.get("npcId", 0))
+		var loc := _npc_loc(npc_id)
+		if not loc.is_empty():
+			var dest := {"map": str(loc.get("map", "")), "tile": Vector2i(int(loc.get("x", 0)), int(loc.get("y", 0))), "npc": npc_id}
+			if world._adventure.navigate_to(dest):
+				queue_free()
+				return
+	if world._adventure.navigate_quest():
+		queue_free()
+		return
+	message.text = "当前地图没有可用寻路目标"
+
+func _act() -> void:
+	if state.quests.has(selected):
+		GameApp.send_quest_complete(selected)
+	elif state.npc_quest_ids.has(selected):
+		GameApp.send_quest_accept(selected)
+	else:
+		var data := state.definition(selected)
+		var npc_id := int(data.get("npcId", 0))
+		var loc := _npc_loc(npc_id)
+		var world := get_tree().get_first_node_in_group("movement_authority")
+		if world != null and world.get("_adventure") != null and not loc.is_empty():
+			var dest := {"map": str(loc.get("map", "")), "tile": Vector2i(int(loc.get("x", 0)), int(loc.get("y", 0))), "npc": npc_id}
+			if world._adventure.navigate_to(dest):
+				queue_free()
+				return
+		message.text = "请前往 NPC 处对话接取"
+
+func _result(payload: Dictionary) -> void:
+	if not is_instance_valid(message) or is_queued_for_deletion():
+		return
+	if int(payload.get("questId", 0)) == selected:
+		message.text = str(payload.get("msg", ""))
+
+func _toast(text: String) -> void:
+	if not is_instance_valid(message) or is_queued_for_deletion():
+		return
+	message.text = text

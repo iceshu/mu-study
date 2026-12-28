@@ -1,0 +1,140 @@
+[gd_scene load_steps=2 format=3 uid="uid://params_config_001"]
+
+[ext_resource type="Script" path="res://scripts/ui/params_config.gd" id="1_params"]
+
+[node name="ParamsConfig" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_params")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.09, 0.92)
+mouse_filter = 0
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -260.0
+offset_right = 240.0
+offset_bottom = 260.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BackBtn" type="Button" parent="Panel/Margin/VBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(72, 40)
+text = "返回"
+
+[node name="Title" type="Label" parent="Panel/Margin/VBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "参数配置"
+horizontal_alignment = 1
+
+[node name="SaveBtn" type="Button" parent="Panel/Margin/VBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(72, 40)
+text = "保存"
+
+[node name="ResetBtn" type="Button" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "使用代码初始化设置"
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Fields" type="VBoxContainer" parent="Panel/Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ServerRow" type="HBoxContainer" parent="Panel/Margin/VBox/Scroll/Fields"]
+layout_mode = 2
+[node name="ServerLabel" type="Label" parent="Panel/Margin/VBox/Scroll/Fields/ServerRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+text = "serverId:"
+[node name="ServerEdit" type="LineEdit" parent="Panel/Margin/VBox/Scroll/Fields/ServerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RoleIdRow" type="HBoxContainer" parent="Panel/Margin/VBox/Scroll/Fields"]
+layout_mode = 2
+[node name="RoleIdLabel" type="Label" parent="Panel/Margin/VBox/Scroll/Fields/RoleIdRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+text = "roleId:"
+[node name="RoleIdEdit" type="LineEdit" parent="Panel/Margin/VBox/Scroll/Fields/RoleIdRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RoleNameRow" type="HBoxContainer" parent="Panel/Margin/VBox/Scroll/Fields"]
+layout_mode = 2
+[node name="RoleNameLabel" type="Label" parent="Panel/Margin/VBox/Scroll/Fields/RoleNameRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+text = "roleName:"
+[node name="RoleNameEdit" type="LineEdit" parent="Panel/Margin/VBox/Scroll/Fields/RoleNameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RoleLevelRow" type="HBoxContainer" parent="Panel/Margin/VBox/Scroll/Fields"]
+layout_mode = 2
+[node name="RoleLevelLabel" type="Label" parent="Panel/Margin/VBox/Scroll/Fields/RoleLevelRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+text = "roleLevel:"
+[node name="RoleLevelEdit" type="LineEdit" parent="Panel/Margin/VBox/Scroll/Fields/RoleLevelRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ProductRow" type="HBoxContainer" parent="Panel/Margin/VBox/Scroll/Fields"]
+layout_mode = 2
+[node name="ProductLabel" type="Label" parent="Panel/Margin/VBox/Scroll/Fields/ProductRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+text = "productId:"
+[node name="ProductEdit" type="LineEdit" parent="Panel/Margin/VBox/Scroll/Fields/ProductRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3

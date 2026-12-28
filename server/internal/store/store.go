@@ -1,0 +1,126 @@
+package store
+
+import (
+	"context"
+	"errors"
+)
+
+var (
+	// ErrNotFound means the account or the player row is missing.
+	ErrNotFound = errors.New("account not found")
+	// ErrExists means the username is already registered.
+	ErrExists = errors.New("account already exists")
+)
+
+// Account is a stored user. PasswordHash is a bcrypt hash, never plaintext.
+type Account struct {
+	ID           int64
+	Username     string
+	PasswordHash string
+	ClassID      int
+}
+
+// InvSlot is one occupied bag cell. Empty cells are not stored.
+// Level and Exc are the enhancement level and excellent option codes of an
+// equipment piece; Luck is the lucky flag; rows saved before they existed
+// load as +0, no options, not lucky.
+type InvSlot struct {
+	Slot  int      `json:"slot"`
+	TplID int      `json:"tplId"`
+	Count int      `json:"count"`
+	Level int      `json:"level,omitempty"`
+	Exc   []string `json:"exc,omitempty"`
+	Luck  bool     `json:"luck,omitempty"`
+}
+
+// EquipSlot is one worn item. Slot is the equipment name, not a bag index.
+type EquipSlot struct {
+	Slot  string   `json:"slot"`
+	TplID int      `json:"tplId"`
+	Level int      `json:"level,omitempty"`
+	Exc   []string `json:"exc,omitempty"`
+	Luck  bool     `json:"luck,omitempty"`
+}
+
+type TowerProgress struct {
+	Best  int    `json:"best"`
+	Day   string `json:"day"`
+	Used  int    `json:"used"`
+	Swept bool   `json:"swept"`
+}
+
+// DailyProgress uses stable task slots, not YAML display order. Value-only
+// fields keep speculative reward transactions isolated from live state.
+type DailyProgress struct {
+	Date     string
+	Counts   [5]int
+	Claimed  [5]bool
+	Points   int
+	Chests   [3]bool
+	LastSign string
+	Streak   int
+}
+
+// QuestProgress is one accepted or finished quest. Kills is keyed by monster tpl;
+// Counts is keyed by guide objective type (move/attack/…).
+type QuestProgress struct {
+	Kills  map[int]int    `json:"kills,omitempty"`
+	Counts map[string]int `json:"counts,omitempty"`
+	Done   bool           `json:"done,omitempty"`
+}
+
+// OfflineEarnings banks whole minutes at each absence's original level.
+type OfflineEarnings struct {
+	Minutes int  `json:"minutes"`
+	Exp     int  `json:"exp"`
+	Gold    int  `json:"gold"`
+	Capped  bool `json:"capped"`
+}
+
+// PlayerData is the persisted character. SQLite stores it as one JSON document.
+type PlayerData struct {
+	Power       int                   `json:"power,omitempty"` // last saved rank display only; never restore into combat stats
+	LastSeen    int64                 `json:"-"`               // Unix seconds in player_data.last_seen; zero before first G2 save.
+	Pending     OfflineEarnings       `json:"offline"`
+	BagCapacity int                   `json:"bagCapacity,omitempty"`
+	AccountID   int64                 `json:"accountId"`
+	Name        string                `json:"name"`
+	Class       int                   `json:"class"`
+	Level       int                   `json:"level"`
+	Exp         int                   `json:"exp"`
+	Str         int                   `json:"str"`
+	Agi         int                   `json:"agi"`
+	Vit         int                   `json:"vit"`
+	Ene         int                   `json:"ene"`
+	FreePoints  int                   `json:"freePoints"`
+	HP          int                   `json:"hp"`
+	MP          int                   `json:"mp"`
+	Gold        int                   `json:"gold"`
+	X           int                   `json:"x"`
+	Y           int                   `json:"y"`
+	MapID       string                `json:"mapId"`
+	Inventory   []InvSlot             `json:"inventory"`
+	Equipment   []EquipSlot           `json:"equipment"`
+	SkillLevels map[int]int           `json:"skillLevels,omitempty"`
+	SkillExp    map[int]int           `json:"skillExp,omitempty"`
+	Tower       TowerProgress         `json:"tower"`
+	Daily       DailyProgress         `json:"daily"`
+	Quests      map[int]QuestProgress `json:"quests,omitempty"`
+	// PKCount is the murderer counter: each kill of an innocent player adds 1,
+	// online time takes it back down.
+	PKCount int `json:"pkCount,omitempty"`
+	// Vault is the account's storage at the vault keeper (仓库), occupied slots only.
+	Vault []InvSlot `json:"vault,omitempty"`
+}
+
+// AccountStore persists accounts and player rows.
+// Implementations must not log passwordHash.
+type AccountStore interface {
+	Create(ctx context.Context, username, passwordHash string, classID int) (Account, error)
+	GetByUsername(ctx context.Context, username string) (Account, error)
+	SavePlayer(ctx context.Context, data PlayerData) error
+	LoadPlayer(ctx context.Context, accountID int64) (PlayerData, error)
+	// ListPlayers returns every persisted character (read-only copies).
+	// Used by the level board snapshot; it must not mutate stored rows.
+	ListPlayers(ctx context.Context) ([]PlayerData, error)
+}

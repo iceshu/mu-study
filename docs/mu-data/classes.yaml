@@ -1,0 +1,83 @@
+# MU 3 基础职业初始数据
+# 来源: mu.lv / wiki.bless.gs / divinitymu.org / strategwiki.org, 详见 SOURCES.md
+# 战士三源一致(28/20/25/10);法师三源一致(18/18/15/30);妖精双源一致(22/25/20/15)。
+# 出生装备与初始技能为按职业惯例整理的估算(estimated: true),数值本身非估算。
+classes:
+  - id: dark_knight
+    name_cn: 剑士
+    name_en: Dark Knight
+    base_stats: { strength: 28, agility: 20, vitality: 25, energy: 10 }
+    base_hp: 110
+    base_mana: 20
+    base_ag: 25
+    base_sd: 100
+    points_per_level: 5
+    hp_per_level: 2
+    mana_per_level: 0.5
+    sd_per_level: 1
+    hp_per_vitality: 3
+    mana_per_energy: 1.1
+    formulas:
+      defense: "agility / 4"
+      damage_min: "strength / 8"
+      damage_max: "strength / 5"
+      skill_damage_pct: "200 + energy / 10"
+    starter_kit_estimated:
+      weapon: small_axe
+      armor: [leather_helm, leather_armor, leather_pants, leather_gloves, leather_boots]
+    starter_skills_estimated: []
+    skill_note: 出生无技能;武器自带技能(如 Gladius 的 Uppercut);80 级学 Twisting Slash(旋风斩)
+
+  - id: dark_wizard
+    name_cn: 魔法师
+    name_en: Dark Wizard
+    base_stats: { strength: 18, agility: 18, vitality: 15, energy: 30 }
+    base_hp: 60
+    base_mana: 60
+    base_ag: 21
+    base_sd: 99
+    points_per_level: 5
+    hp_per_level: 1
+    mana_per_level: 2
+    sd_per_level: 0.5
+    hp_per_vitality: 2
+    mana_per_energy: 2
+    formulas:
+      defense: "agility / 4"
+    starter_kit_estimated:
+      weapon: skull_staff
+      armor: [pad_helm, pad_armor, pad_pants, pad_gloves, pad_boots]
+    starter_skills_estimated: [energy_ball]
+    skill_note: 出生自带 Energy Ball(能量球);后续法术靠技能书/任务获得
+
+  - id: fairy_elf
+    name_cn: 妖精
+    name_en: Fairy Elf
+    base_stats: { strength: 22, agility: 25, vitality: 20, energy: 15 }
+    base_hp: 80
+    base_mana: 30
+    base_ag: 20
+    base_sd: 99
+    points_per_level: 5
+    hp_per_level: 1
+    mana_per_level: 1
+    sd_per_level: 0.5
+    hp_per_vitality: 2
+    mana_per_energy: 1.1
+    formulas:
+      defense: "agility / 8 + vitality / 10"
+      damage_min: "(strength + agility) / 6 + vitality / 8 + energy / 4"
+      damage_max: "(strength + agility) / 4 + vitality / 4 + energy / 2"
+      buff_heal: "energy / 15 + mana / 9"
+      buff_defense: "energy / 24 + mana / 18"
+      buff_damage: "energy / 21 + mana / 15"
+    starter_kit_estimated:
+      weapon: short_bow
+      armor: [vine_helm, vine_armor, vine_pants, vine_gloves, vine_boots]
+    starter_skills_estimated: []
+    skill_note: 出生无技能(普通射击);Triple Shot 等靠技能石;Buff(Heal/Greater Defense/ Greater Damage)走智力路线
+
+notes:
+  - 3 职业每级都是 5 自由点;220 级后任务可提到 6 点(远期内容,本包不展开)。
+  - 妖精出生地原版是 Noria;本手游第一张图只做勇者大陆,妖精出生点暂定勇者大陆(待定)。
+  - 来源差异备注:法师 vitality->HP,strategywiki 记 2/点,divinitymu 记 2.1/点,此处取 2。

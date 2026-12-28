@@ -1,0 +1,1087 @@
+package proto
+
+const PetrifySkillID = 9001
+const CmdS2CMonsterGaze uint16 = 1104
+
+// MonsterGaze is a cosmetic cast notification, not a damage hit.
+type MonsterGaze struct {
+	EntityID int64 `json:"entityId"`
+	X        int   `json:"x"`
+	Y        int   `json:"y"`
+	Radius   int   `json:"radius"`
+}
+
+// Command numbers shared with the TypeScript client.
+const (
+	CmdHeartbeat          uint16 = 0
+	CmdC2SRegister        uint16 = 1001
+	CmdS2CRegisterResult  uint16 = 1002
+	CmdC2SLogin           uint16 = 1003
+	CmdS2CLoginResult     uint16 = 1004
+	CmdC2SEnterGame       uint16 = 1005
+	CmdS2CEnterGameResult uint16 = 1006
+	CmdC2SMove            uint16 = 1007
+	CmdS2CMoveResult      uint16 = 1008
+	CmdS2CEntityMove      uint16 = 1009
+	CmdS2CAOIspawn        uint16 = 1011
+	CmdS2CAOIDespawn      uint16 = 1012
+	CmdC2SChat            uint16 = 1013
+	CmdS2CChat            uint16 = 1014
+	CmdC2SAttack          uint16 = 1015
+	CmdS2CDamage          uint16 = 1016
+	CmdS2CEntityDie       uint16 = 1017
+	CmdS2CExpGain         uint16 = 1018
+	CmdS2CDropSpawn       uint16 = 1019
+	CmdS2CDropDespawn     uint16 = 1020
+	CmdC2SPickUp          uint16 = 1021
+	CmdS2CPickUpResult    uint16 = 1022
+	CmdC2SUseItem         uint16 = 1023
+	CmdS2CAttrSync        uint16 = 1024
+	CmdS2CAttackResult    uint16 = 1025
+	CmdS2CInventorySync   uint16 = 1026
+	CmdS2CEquipResult     uint16 = 1027
+	CmdC2SDiscardItem     uint16 = 1028
+	CmdS2CDiscardResult   uint16 = 1029
+	CmdC2SEquip           uint16 = 1030
+	CmdC2SUnequip         uint16 = 1031
+	CmdC2SNpcTalk         uint16 = 1032
+	CmdS2CNpcDialog       uint16 = 1033
+	CmdC2SShopBuy         uint16 = 1034
+	CmdS2CShopResult      uint16 = 1035
+	CmdC2SShopSell        uint16 = 1036
+	CmdC2SQuestAccept     uint16 = 1037
+	CmdC2SQuestComplete   uint16 = 1038
+	CmdS2CQuestSync       uint16 = 1039
+	CmdS2CQuestResult     uint16 = 1040
+	CmdS2CSkillLevelUp    uint16 = 1041
+	CmdS2CSkillSync       uint16 = 1042
+	CmdC2SAddStatPoint    uint16 = 1043
+	CmdS2CAddStatResult   uint16 = 1044
+	CmdC2SEnhance         uint16 = 1045
+	CmdS2CEnhanceResult   uint16 = 1046
+	CmdC2SChaosCombine    uint16 = 1047
+	CmdS2CChaosResult     uint16 = 1048
+	CmdC2STeleport        uint16 = 1049
+	CmdS2CMapChange       uint16 = 1050
+	CmdS2CSysNotice       uint16 = 1051
+	CmdC2SEventEnter      uint16 = 1052
+	CmdS2CEventEnter      uint16 = 1053
+	CmdS2CEventState      uint16 = 1054
+	CmdS2CEventSchedule   uint16 = 1055
+	CmdS2CTeleportResult  uint16 = 1056
+	CmdC2SPartyInvite     uint16 = 1057
+	CmdS2CPartyInvite     uint16 = 1058
+	CmdC2SPartyReply      uint16 = 1059
+	CmdC2SPartyLeave      uint16 = 1060
+	CmdS2CPartySync       uint16 = 1061
+	CmdS2CPartyResult     uint16 = 1062
+	CmdC2STradeRequest    uint16 = 1063
+	CmdS2CTradeRequest    uint16 = 1064
+	CmdC2STradeReply      uint16 = 1065
+	CmdC2STradeOffer      uint16 = 1066
+	CmdC2STradeLock       uint16 = 1067
+	CmdC2STradeCancel     uint16 = 1068
+	CmdS2CTradeState      uint16 = 1069
+	CmdS2CTradeResult     uint16 = 1070
+	CmdC2SPkMode          uint16 = 1071
+	CmdS2CPkState         uint16 = 1072
+	CmdC2SVaultOpen       uint16 = 1073
+	CmdC2SVaultPut        uint16 = 1074
+	CmdC2SVaultTake       uint16 = 1075
+	CmdS2CVaultSync       uint16 = 1076
+	// Ping uses 1077/1078 — 1028/1029 are discard. Payload is the client's
+	// send timestamp (JSON number, ms); S2C_Pong echoes it unchanged.
+	CmdC2SPing uint16 = 1077
+	CmdS2CPong uint16 = 1078
+	// CmdS2CContentChanged tells clients the catalog was edited live; they
+	// refetch /content/catalog.json when Version differs from their cache.
+	CmdS2CContentChanged uint16 = 1079
+	// Level board: C2S_RankQuery asks for the latest snapshot; S2C_RankResult
+	// returns up to 50 rows (level, exp, class) with competition ranks.
+	CmdC2SRankQuery  uint16 = 1080
+	CmdS2CRankResult uint16 = 1081
+	// System mail inbox (G12): list, claim attachments once, notify on arrival.
+	CmdC2SMailList   uint16 = 1082
+	CmdS2CMailList   uint16 = 1083
+	CmdC2SMailClaim  uint16 = 1084
+	CmdS2CMailClaim  uint16 = 1085
+	CmdS2CMailNotify uint16 = 1086
+	CmdC2SMarket     uint16 = 1116
+	CmdS2CMarket     uint16 = 1117
+	// Guild (G11): create/invite/reply/leave/transfer/disband/query + sync/result.
+	// Chat still uses 1013/1014 with channel="guild".
+	CmdC2SGuildCreate   uint16 = 1087
+	CmdC2SGuildInvite   uint16 = 1088
+	CmdS2CGuildInvite   uint16 = 1089
+	CmdC2SGuildReply    uint16 = 1090
+	CmdC2SGuildLeave    uint16 = 1091
+	CmdC2SGuildTransfer uint16 = 1092
+	CmdC2SGuildDisband  uint16 = 1093
+	CmdC2SGuildQuery    uint16 = 1094
+	CmdS2CGuildSync     uint16 = 1095
+	CmdS2CGuildResult   uint16 = 1096
+	// Unsocket (N6): clear one filled socket:N from bag gear.
+	CmdC2SUnsocket       uint16 = 1097
+	CmdS2CUnsocketResult uint16 = 1098
+	// Party kick (N11): leader removes a member by account id; reply is 1062.
+	CmdC2SPartyKick uint16 = 1099
+	// Skill learn / gold upgrade (shared pair).
+	CmdC2SExpandBag        uint16 = 1102
+	CmdS2CExpandBagResult  uint16 = 1103
+	CmdC2SLearnSkill       uint16 = 1100
+	CmdS2CLearnSkillResult uint16 = 1101
+
+	CmdC2SRecycle            uint16 = 1105
+	CmdS2CRecycleResult      uint16 = 1106
+	CmdS2COfflineSummary     uint16 = 1107 // {minutes,exp,gold,capped} on enter
+	CmdC2SOfflineClaim       uint16 = 1108 // {} (no client-supplied amounts)
+	CmdS2COfflineClaimResult uint16 = 1109
+	CmdS2CDailyState         uint16 = 1110
+	CmdC2SDailyClaim         uint16 = 1111
+	CmdS2CDailyResult        uint16 = 1112
+	CmdC2STower              uint16 = 1114
+	CmdS2CTowerState         uint16 = 1115
+
+	// CmdErrorFlag is OR'ed into an unknown cmd when rejecting it.
+	CmdErrorFlag uint16 = 0x8000
+)
+
+// RegisterReq is C2S_Register (1001).
+type RegisterReq struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	ClassID  int    `json:"classId,omitempty"`
+}
+
+// RegisterResult is S2C_RegisterResult (1002).
+type RegisterResult struct {
+	OK        bool   `json:"ok"`
+	Msg       string `json:"msg"`
+	AccountID int64  `json:"accountId"`
+}
+
+// LoginReq is C2S_Login (1003).
+type LoginReq struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// LoginResult is S2C_LoginResult (1004).
+type LoginResult struct {
+	OK        bool   `json:"ok"`
+	Msg       string `json:"msg"`
+	Token     string `json:"token"`
+	AccountID int64  `json:"accountId"`
+	Class     int    `json:"class"`
+}
+
+// ErrorResult is the payload for an unknown cmd (cmd|CmdErrorFlag).
+type ErrorResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+}
+
+// Point is an integer tile coordinate.
+type Point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// EnterGameReq is C2S_EnterGame (1005).
+type EnterGameReq struct {
+	Token string `json:"token"`
+}
+
+// EnterGameResult is S2C_EnterGameResult (1006).
+type EnterGameResult struct {
+	OK       bool   `json:"ok"`
+	Msg      string `json:"msg"`
+	EntityID int64  `json:"entityId"`
+	Name     string `json:"name"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	MapID    string `json:"mapId"`
+	Class    int    `json:"class"`
+	// CatalogVersion is the hash of /content/catalog.json; the client
+	// refetches its cached catalog when it differs.
+	CatalogVersion string `json:"catalogVersion,omitempty"`
+}
+
+// ContentChanged is S2C_ContentChanged (1079).
+type ContentChanged struct {
+	Version string `json:"version"`
+}
+
+// MoveReq is C2S_Move (1007).
+type MoveReq struct {
+	Path []Point `json:"path"`
+}
+
+// MoveResult is S2C_MoveResult (1008).
+type MoveResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+	// Seq also lives in the frame header; these additive fields let a rejected
+	// prediction recover without interpreting a remote interpolation broadcast.
+	Seq      uint32        `json:"seq"`
+	EntityID int64         `json:"entityId,omitempty"`
+	Tile     *Point        `json:"tile,omitempty"`
+	Position *MovePosition `json:"position,omitempty"`
+	Path     []Point       `json:"path,omitempty"`
+	Speed    float64       `json:"speed,omitempty"`
+}
+
+type MovePosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// EntityMove is S2C_EntityMove (1009).
+type EntityMove struct {
+	SkillID  int     `json:"skillId,omitempty"`
+	EntityID int64   `json:"entityId"`
+	Path     []Point `json:"path"`
+	Speed    float64 `json:"speed"`
+}
+
+// AOIEntity is one visible player or monster inside an AOI snapshot.
+// Class is the player's class (1 warrior, 2 mage, 3 elf) so other clients draw the right sprite;
+// it is omitted for monsters, npcs and drops. Wings is the worn wings tplId
+// (401-403/411-413), omitted when none.
+type AOIEntity struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	Kind  string `json:"kind"`
+	TplID int    `json:"tplId"`
+	HP    int    `json:"hp"`
+	MaxHP int    `json:"maxHp"`
+	Class int    `json:"class,omitempty"`
+	Wings int    `json:"wings,omitempty"`
+	// PK is the name colour of a player: 0 normal, 1 warned, 2 murderer.
+	PK int `json:"pk,omitempty"`
+}
+
+// AttackReq is C2S_Attack (1015). The client names a target and a skill; the server rolls the hit.
+type AttackReq struct {
+	TargetID  int64  `json:"targetId"`
+	SkillID   int    `json:"skillId"`
+	Direction *Point `json:"direction,omitempty"`
+}
+
+// AttackResult is S2C_AttackResult (1025). A false result means no Damage was emitted for that swing.
+// Crit/Miss summarize the primary target of an accepted swing (AOE uses the first target).
+type AttackResult struct {
+	OK   bool   `json:"ok"`
+	Msg  string `json:"msg"`
+	Crit bool   `json:"crit,omitempty"`
+	Miss bool   `json:"miss,omitempty"`
+}
+
+// Damage is S2C_Damage (1016), one event per defender hit.
+// Amount is at least 1 for a real hit. Amount 0 is a heal: do not subtract it.
+// The healed total is TargetHP (also pushed as AttrSync). SkillID is the skill,
+// so 303 with amount 0 is 治愈术 and not a zero-damage strike. Exc marks an
+// excellent hit (卓越一击, x1.5) so clients can show it.
+// Crit is the luck-style critical (max roll); Miss is a failed hit check (amount 0).
+type Damage struct {
+	AttackerID  int64 `json:"attackerId"`
+	TargetID    int64 `json:"targetId"`
+	SkillID     int   `json:"skillId"`
+	Amount      int   `json:"amount"`
+	TargetHP    int   `json:"targetHp"`
+	TargetMaxHP int   `json:"targetMaxHp"`
+	Exc         bool  `json:"exc,omitempty"`
+	Crit        bool  `json:"crit,omitempty"`
+	Miss        bool  `json:"miss,omitempty"`
+}
+
+// EntityDie is S2C_EntityDie (1017).
+type EntityDie struct {
+	EntityID int64 `json:"entityId"`
+	KillerID int64 `json:"killerId"`
+}
+
+// ExpGain is S2C_ExpGain (1018). Exp and Level are the player's totals after the grant.
+// On level-up the combat stats are the new values and hp/mp are full.
+type ExpGain struct {
+	EntityID   int64 `json:"entityId"`
+	Exp        int   `json:"exp"`
+	Level      int   `json:"level"`
+	LeveledUp  bool  `json:"leveledUp"`
+	HP         int   `json:"hp"`
+	MaxHP      int   `json:"maxHp"`
+	MP         int   `json:"mp"`
+	MaxMP      int   `json:"maxMp"`
+	Atk        int   `json:"atk"`
+	Def        int   `json:"def"`
+	Matk       int   `json:"matk"`
+	Mdef       int   `json:"mdef"`
+	Str        int   `json:"str"`
+	Agi        int   `json:"agi"`
+	Vit        int   `json:"vit"`
+	Ene        int   `json:"ene"`
+	FreePoints int   `json:"freePoints"`
+}
+
+// DropInfo is one stack lying on a tile. Lvl and Exc describe a dropped
+// equipment piece (enhancement level, excellent option codes). Luck marks
+// whether the drop carries the lucky flag.
+type DropInfo struct {
+	ID    int64    `json:"id"`
+	TplID int      `json:"tplId"`
+	Count int      `json:"count"`
+	X     int      `json:"x"`
+	Y     int      `json:"y"`
+	Lvl   int      `json:"lvl,omitempty"`
+	Exc   []string `json:"exc,omitempty"`
+	Luck  bool     `json:"luck,omitempty"`
+}
+
+// DropSpawn is S2C_DropSpawn (1019).
+type DropSpawn struct {
+	Drops []DropInfo `json:"drops"`
+}
+
+// DropDespawn is S2C_DropDespawn (1020).
+type DropDespawn struct {
+	IDs []int64 `json:"ids"`
+}
+
+// PickUpReq is C2S_PickUp (1021).
+type PickUpReq struct {
+	DropID int64 `json:"dropId"`
+}
+
+// PickUpResult is S2C_PickUpResult (1022). Count is the picker's stack of TplID after the attempt.
+// The same shape is reused when UseItem fails.
+type PickUpResult struct {
+	OK     bool   `json:"ok"`
+	Msg    string `json:"msg"`
+	DropID int64  `json:"dropId"`
+	TplID  int    `json:"tplId"`
+	Count  int    `json:"count"`
+}
+
+// UseItemReq is C2S_UseItem (1023).
+type UseItemReq struct {
+	TplID int `json:"tplId"`
+}
+
+// BuffState is one active timed buff on the AttrSync owner. RemainMs is the
+// server time left (ShieldUntil - now) when the frame was built, at least 1.
+type BuffState struct {
+	SkillID  int `json:"skillId"`
+	RemainMs int `json:"remainMs"`
+}
+
+// AttrSync is S2C_AttrSync (1024). Combat stats include worn gear.
+// Buffs is always present (empty when none) so clients can tell a server that
+// syncs buffs from an old one; it lists only the owner's active buffs.
+type AttrSync struct {
+	Power      int         `json:"power"`
+	EntityID   int64       `json:"entityId"`
+	HP         int         `json:"hp"`
+	MaxHP      int         `json:"maxHp"`
+	MP         int         `json:"mp"`
+	MaxMP      int         `json:"maxMp"`
+	Level      int         `json:"level"`
+	Exp        int         `json:"exp"`
+	Atk        int         `json:"atk"`
+	Def        int         `json:"def"`
+	Matk       int         `json:"matk"`
+	Mdef       int         `json:"mdef"`
+	Str        int         `json:"str"`
+	Agi        int         `json:"agi"`
+	Vit        int         `json:"vit"`
+	Ene        int         `json:"ene"`
+	FreePoints int         `json:"freePoints"`
+	Buffs      []BuffState `json:"buffs"`
+	// Rounded PvE ratings (not target-specific chances) and on-hit percentages.
+	// Send zero explicitly. No leadership stat or rebirth counter exists yet.
+	AttackRate  int `json:"attackRate"`
+	DefenseRate int `json:"defenseRate"`
+	CritRatePct int `json:"critRatePct"`
+	ExcRatePct  int `json:"excRatePct"`
+}
+
+// AddStatReq is C2S_AddStatPoint (1043). Stat is str, agi, vit, or ene.
+type AddStatReq struct {
+	Stat string `json:"stat"`
+}
+
+// AddStatResult is S2C_AddStatResult (1044).
+type AddStatResult struct {
+	OK         bool   `json:"ok"`
+	Msg        string `json:"msg"`
+	Stat       string `json:"stat"`
+	Str        int    `json:"str"`
+	Agi        int    `json:"agi"`
+	Vit        int    `json:"vit"`
+	Ene        int    `json:"ene"`
+	FreePoints int    `json:"freePoints"`
+}
+
+// InvSlot is one bag cell. Slot is the index; tplId 0 is empty. Lvl is the
+// enhancement level (+0..+9) and Exc the excellent option codes of equipment.
+// Luck marks whether the item carries the lucky flag.
+type InvSlot struct {
+	PowerDelta *int     `json:"powerDelta,omitempty"` // signed swap preview; zero is distinct from absent
+	Slot       int      `json:"slot"`
+	TplID      int      `json:"tplId"`
+	Count      int      `json:"count"`
+	Lvl        int      `json:"lvl,omitempty"`
+	Exc        []string `json:"exc,omitempty"`
+	Luck       bool     `json:"luck,omitempty"`
+}
+
+// WornSlot is one equipped item inside an inventory sync.
+type WornSlot struct {
+	Slot  string   `json:"slot"`
+	TplID int      `json:"tplId"`
+	Lvl   int      `json:"lvl,omitempty"`
+	Exc   []string `json:"exc,omitempty"`
+	Luck  bool     `json:"luck,omitempty"`
+}
+
+// EnhanceReq is C2S_Enhance (1045): put the jewel in JewelSlot on the bag
+// item in ItemSlot. Both are bag indexes.
+type EnhanceReq struct {
+	ItemSlot  int `json:"itemSlot"`
+	JewelSlot int `json:"jewelSlot"`
+}
+
+// EnhanceResult is S2C_EnhanceResult (1046). OK means the jewel was used;
+// Success says whether the level went up. Level is the level afterwards.
+type EnhanceResult struct {
+	OK       bool   `json:"ok"`
+	Msg      string `json:"msg"`
+	ItemSlot int    `json:"itemSlot"`
+	Success  bool   `json:"success"`
+	Level    int    `json:"level"`
+}
+
+// ChaosReq is C2S_ChaosCombine (1047): combine these bag slots at a chaos NPC.
+type ChaosReq struct {
+	NpcID int   `json:"npcId"`
+	Slots []int `json:"slots"`
+}
+
+// ChaosResult is S2C_ChaosResult (1048). OK means the materials were spent;
+// Success says whether ResultTplID was made. Rate is the percent used.
+type ChaosResult struct {
+	OK          bool   `json:"ok"`
+	Msg         string `json:"msg"`
+	Success     bool   `json:"success"`
+	ResultTplID int    `json:"resultTplId"`
+	Rate        int    `json:"rate"`
+}
+
+// InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
+type InventorySync struct {
+	Capacity   int        `json:"capacity"`
+	Maximum    int        `json:"maximum"`
+	ExpandStep int        `json:"expandStep"`
+	ExpandCost int        `json:"expandCost"`
+	Gold       int        `json:"gold"`
+	Slots      []InvSlot  `json:"slots"`
+	Equip      []WornSlot `json:"equip"`
+}
+
+// EquipResult is S2C_EquipResult (1027), the ack for 1030 and 1031.
+type EquipResult struct {
+	OK        bool   `json:"ok"`
+	Msg       string `json:"msg"`
+	Slot      int    `json:"slot"`
+	EquipSlot string `json:"equipSlot"`
+}
+
+// DiscardItemReq is C2S_DiscardItem (1028).
+type DiscardItemReq struct {
+	Count int `json:"count"`
+	Slot  int `json:"slot"`
+}
+
+// DiscardResult is S2C_DiscardResult (1029).
+type DiscardResult struct {
+	OK   bool   `json:"ok"`
+	Msg  string `json:"msg"`
+	Slot int    `json:"slot"`
+}
+
+// EquipReq is C2S_Equip (1030). Slot is a bag index.
+type EquipReq struct {
+	Slot int `json:"slot"`
+}
+
+// UnequipReq is C2S_Unequip (1031).
+type UnequipReq struct {
+	EquipSlot string `json:"equipSlot"`
+}
+
+// AOISpawn is S2C_AOISpawn (1011).
+type AOISpawn struct {
+	Entities []AOIEntity `json:"entities"`
+}
+
+// AOIDespawn is S2C_AOIDespawn (1012).
+type AOIDespawn struct {
+	IDs []int64 `json:"ids"`
+}
+
+// ChatReq is C2S_Chat (1013).
+type ChatReq struct {
+	Channel string `json:"channel"`
+	Text    string `json:"text"`
+}
+
+// ChatMsg is S2C_Chat (1014).
+type ChatMsg struct {
+	FromID   int64  `json:"fromId"`
+	FromName string `json:"fromName"`
+	Channel  string `json:"channel"`
+	Text     string `json:"text"`
+}
+
+// NpcTalkReq is C2S_NpcTalk (1032). NpcID is the template id, which is also AOI tplId.
+type NpcTalkReq struct {
+	NpcID int `json:"npcId"`
+}
+
+// NpcDialog is S2C_NpcDialog (1033).
+// QuestIDs are quests this NPC can accept or turn in right now.
+// Kind is shop, quest, teleport, chaos, or event. Teleports lists the
+// non-instance maps this teleport NPC can send the player to (never the
+// current map). EventID names the activity an event NPC gates. HasVault
+// means this NPC keeps the account's vault (1073).
+// Too far or unknown is the same cmd with OK false and empty Text/QuestIDs.
+type NpcDialog struct {
+	OK        bool       `json:"ok"`
+	Msg       string     `json:"msg"`
+	NpcID     int        `json:"npcId"`
+	Name      string     `json:"name"`
+	Text      []string   `json:"text"`
+	HasShop   bool       `json:"hasShop"`
+	QuestIDs  []int      `json:"questIds"`
+	Kind      string     `json:"kind,omitempty"`
+	Teleports []Teleport `json:"teleports,omitempty"`
+	EventID   string     `json:"eventId,omitempty"`
+	HasVault  bool       `json:"hasVault,omitempty"`
+}
+
+// Teleport is one destination a teleport NPC offers.
+type Teleport struct {
+	MapID    string `json:"mapId"`
+	Name     string `json:"name"`
+	MinLevel int    `json:"minLevel"`
+	Fee      int    `json:"fee"`
+}
+
+// TeleportReq is C2S_Teleport (1049). It works anywhere outside an event,
+// like MU's /move; the teleport NPC only lists the destinations.
+type TeleportReq struct {
+	MapID string `json:"mapId"`
+}
+
+// TeleportResult is S2C_TeleportResult (1056), the reply to 1049.
+// On success S2C_MapChange follows, then the usual enter syncs.
+type TeleportResult struct {
+	OK    bool   `json:"ok"`
+	Msg   string `json:"msg"`
+	MapID string `json:"mapId"`
+	Gold  int    `json:"gold"`
+}
+
+// MapChange is S2C_MapChange (1050). The client drops every view, loads
+// MapID, and adopts EntityID as its own id. Inventory, quest, skill, attr
+// syncs and the AOI spawn follow as on enter.
+type MapChange struct {
+	MapID    string `json:"mapId"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	EntityID int64  `json:"entityId"`
+}
+
+// EventEnterReq is C2S_EventEnter (1052), sent at the event's NPC.
+type EventEnterReq struct {
+	EventID string `json:"eventId"`
+	NpcID   int    `json:"npcId"`
+}
+
+// EventEnterResult is S2C_EventEnterResult (1053). On success S2C_MapChange
+// into the event map follows.
+type EventEnterResult struct {
+	OK      bool   `json:"ok"`
+	Msg     string `json:"msg"`
+	EventID string `json:"eventId"`
+}
+
+// EventState is S2C_EventState (1054), pushed about once a second to every
+// player inside an event. Phase is wait, kill, gate, boss, crystal, fight,
+// or over. EndsAt is unix ms of the current deadline. Kills/Need track the
+// current goal; Score and Rank are this player's (Devil Square). Result is
+// empty until the end: win, fail, or done.
+type EventState struct {
+	EventID string `json:"eventId"`
+	Name    string `json:"name"`
+	Phase   string `json:"phase"`
+	Text    string `json:"text"`
+	EndsAt  int64  `json:"endsAt"`
+	Kills   int    `json:"kills"`
+	Need    int    `json:"need"`
+	Score   int    `json:"score"`
+	Rank    int    `json:"rank"`
+	Result  string `json:"result,omitempty"`
+}
+
+// EventSlot is one event in S2C_EventSchedule. State is closed, open (the
+// entrance takes players), or running. Times are unix ms of the current or
+// next run.
+type EventSlot struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	State    string `json:"state"`
+	OpensAt  int64  `json:"opensAt"`
+	StartsAt int64  `json:"startsAt"`
+	EndsAt   int64  `json:"endsAt"`
+	MinLevel int    `json:"minLevel"`
+}
+
+// EventSchedule is S2C_EventSchedule (1055), sent on enter and whenever an
+// event opens, starts, or ends.
+type EventSchedule struct {
+	Events []EventSlot `json:"events"`
+}
+
+// SysNotice is S2C_SysNotice (1051), a server-wide announcement.
+// Kind is event, drop, or system.
+type SysNotice struct {
+	Text string `json:"text"`
+	Kind string `json:"kind"`
+}
+
+// ShopBuyReq is C2S_ShopBuy (1034).
+type ShopBuyReq struct {
+	NpcID int `json:"npcId"`
+	TplID int `json:"tplId"`
+	Count int `json:"count"`
+}
+
+// OfflineSummary totals all unclaimed intervals. Capped indicates at least
+// one reached its 12h limit, not that the aggregate is limited to 720 minutes.
+type OfflineSummary struct {
+	Minutes int  `json:"minutes"`
+	Exp     int  `json:"exp"`
+	Gold    int  `json:"gold"`
+	Capped  bool `json:"capped"`
+}
+
+type DailyClaim struct {
+	Date string `json:"date"`
+	Kind string `json:"kind"` // task, chest, signin
+	ID   int    `json:"id"`   // stable task slot (1-based), threshold or cycle day
+}
+type DailyResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+}
+type DailyTask struct {
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	Count   int    `json:"count"`
+	Target  int    `json:"target"`
+	Points  int    `json:"points"`
+	Gold    int    `json:"gold"`
+	Exp     int    `json:"exp"`
+	Claimed bool   `json:"claimed"`
+}
+type DailyChest struct {
+	Points  int  `json:"points"`
+	Gold    int  `json:"gold"`
+	Chance  int  `json:"chance"`
+	Claimed bool `json:"claimed"`
+}
+type DailyState struct {
+	Date      string       `json:"date"`
+	Tasks     []DailyTask  `json:"tasks"`
+	Points    int          `json:"points"`
+	Chests    []DailyChest `json:"chests"`
+	Signin    []int        `json:"signin"`
+	Day       int          `json:"day"`
+	Signed    bool         `json:"signed"`
+	Claimable bool         `json:"claimable"`
+}
+
+type OfflineClaimResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+}
+
+type RecycleReq struct {
+	Quality string `json:"quality"` // white or white_blue
+}
+
+type RecycleResult struct {
+	OK    bool   `json:"ok"`
+	Msg   string `json:"msg"`
+	Count int    `json:"count"`
+	Gold  int    `json:"gold"` // gains, not balances
+	Exp   int    `json:"exp"`
+}
+
+// ShopSellReq is C2S_ShopSell (1036). Count must equal the whole stack in Slot.
+type ShopSellReq struct {
+	NpcID int `json:"npcId"`
+	Slot  int `json:"slot"`
+	Count int `json:"count"`
+}
+
+// ShopResult is S2C_ShopResult (1035) for both buy and sell.
+// Gold is the player's gold after the attempt.
+type ShopResult struct {
+	OK   bool   `json:"ok"`
+	Msg  string `json:"msg"`
+	Gold int    `json:"gold"`
+}
+
+// QuestIDReq is C2S_QuestAccept (1037) and C2S_QuestComplete (1038).
+type QuestIDReq struct {
+	QuestID int `json:"questId"`
+}
+
+// QuestKill is progress on one monster template.
+type QuestKill struct {
+	TplID int `json:"tplId"`
+	Count int `json:"count"`
+}
+
+// QuestProg is progress on one non-kill (guide) objective type.
+type QuestProg struct {
+	Type  string `json:"type"`
+	Count int    `json:"count"`
+}
+
+// QuestView is one accepted or finished quest.
+type QuestView struct {
+	ID    int         `json:"id"`
+	Kills []QuestKill `json:"kills"`
+	Prog  []QuestProg `json:"prog,omitempty"`
+	Done  bool        `json:"done"`
+}
+
+// QuestSync is S2C_QuestSync (1039), the full quest list including finished ones.
+type QuestSync struct {
+	Quests []QuestView `json:"quests"`
+}
+
+// QuestResult is S2C_QuestResult (1040).
+type QuestResult struct {
+	OK      bool   `json:"ok"`
+	Msg     string `json:"msg"`
+	QuestID int    `json:"questId"`
+}
+
+// SkillState is one skill this class can cast. Level 0 means unlearned
+// (except innate 普攻/突进 which always report at least 1).
+type SkillState struct {
+	CooldownMs int64 `json:"cooldownMs"`
+	SkillID    int   `json:"skillId"`
+	Level      int   `json:"level"`
+	Exp        int   `json:"exp,omitempty"`
+}
+
+// SkillSync is S2C_SkillSync (1042), sent after EnterGame.
+type SkillSync struct {
+	Skills []SkillState `json:"skills"`
+}
+
+// SkillLevelUp is S2C_SkillLevelUp (1041), pushed when a cast levels a skill.
+type SkillLevelUp struct {
+	SkillID int `json:"skillId"`
+	Level   int `json:"level"`
+}
+
+// LearnSkillReq is C2S_LearnSkill (1100): learn (level=1) or gold-upgrade to Level.
+type LearnSkillReq struct {
+	SkillID int `json:"skillId"`
+	Level   int `json:"level"`
+}
+
+// LearnSkillResult is S2C_LearnSkillResult (1101).
+type LearnSkillResult struct {
+	OK      bool   `json:"ok"`
+	Msg     string `json:"msg"`
+	SkillID int    `json:"skillId"`
+	Level   int    `json:"level"`
+	Gold    int    `json:"gold"`
+}
+
+// PartyInviteReq is C2S_PartyInvite (1057): invite a player in view.
+type PartyInviteReq struct {
+	TargetID int64 `json:"targetId"`
+}
+
+// PartyInvite is S2C_PartyInvite (1058), shown to the invited player.
+type PartyInvite struct {
+	FromID   int64  `json:"fromId"`
+	FromName string `json:"fromName"`
+}
+
+// PartyReplyReq is C2S_PartyReply (1059). FromID is the inviter's entity id.
+type PartyReplyReq struct {
+	FromID int64 `json:"fromId"`
+	Accept bool  `json:"accept"`
+}
+
+// PartyMember is one row of S2C_PartySync. AccountID is the stable key:
+// entity ids change when a member changes map.
+type PartyMember struct {
+	AccountID int64  `json:"accountId"`
+	Name      string `json:"name"`
+	Class     int    `json:"class"`
+	Level     int    `json:"level"`
+	HP        int    `json:"hp"`
+	MaxHP     int    `json:"maxHp"`
+	MapID     string `json:"mapId"`
+}
+
+// PartySync is S2C_PartySync (1061), pushed on every change. No members
+// means the player is not in a party.
+type PartySync struct {
+	LeaderID int64         `json:"leaderId"`
+	Members  []PartyMember `json:"members"`
+}
+
+// PartyKickReq is C2S_PartyKick (1099). TargetAccountID is the stable
+// PartyMember.AccountID (entity ids change on map transfer).
+type PartyKickReq struct {
+	TargetAccountID int64 `json:"targetAccountId"`
+}
+
+// PartyResult is S2C_PartyResult (1062): the outcome of 1057/1059/1060/1099 for
+// the sender, and "declined" for an inviter whose invite was turned down.
+type PartyResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+}
+
+// TradeRequestReq is C2S_TradeRequest (1063): ask a player nearby to trade.
+type TradeRequestReq struct {
+	TargetID int64 `json:"targetId"`
+}
+
+// TradeRequest is S2C_TradeRequest (1064), shown to the asked player.
+type TradeRequest struct {
+	FromID   int64  `json:"fromId"`
+	FromName string `json:"fromName"`
+}
+
+// TradeReplyReq is C2S_TradeReply (1065).
+type TradeReplyReq struct {
+	FromID int64 `json:"fromId"`
+	Accept bool  `json:"accept"`
+}
+
+// TradeOfferReq is C2S_TradeOffer (1066): the whole offer, bag slots and
+// gold. It replaces the previous offer and unlocks both sides.
+type TradeOfferReq struct {
+	Slots []int `json:"slots"`
+	Gold  int   `json:"gold"`
+}
+
+// TradeSide is one side of S2C_TradeState.
+type TradeSide struct {
+	Items  []InvSlot `json:"items"`
+	Gold   int       `json:"gold"`
+	Locked bool      `json:"locked"`
+}
+
+// TradeState is S2C_TradeState (1069). Open false closes the window.
+type TradeState struct {
+	Open        bool      `json:"open"`
+	PartnerID   int64     `json:"partnerId"`
+	PartnerName string    `json:"partnerName"`
+	Mine        TradeSide `json:"mine"`
+	Theirs      TradeSide `json:"theirs"`
+}
+
+// TradeResult is S2C_TradeResult (1070): request/offer refusals, "declined",
+// "cancelled", and OK true when the exchange went through.
+type TradeResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+}
+
+// PkModeReq is C2S_PkMode (1071). Attacking players needs PK mode on.
+type PkModeReq struct {
+	On bool `json:"on"`
+}
+
+// PkState is S2C_PkState (1072): sent on enter, on toggle, and when the PK
+// count changes. Level 0 normal, 1 warned (orange), 2 murderer (red).
+type PkState struct {
+	On    bool `json:"on"`
+	Count int  `json:"count"`
+	Level int  `json:"level"`
+}
+
+// VaultReq is C2S_VaultOpen (1073), C2S_VaultPut (1074, Slot = bag slot),
+// and C2S_VaultTake (1075, Slot = vault slot).
+type VaultReq struct {
+	NpcID int `json:"npcId"`
+	Slot  int `json:"slot"`
+}
+
+// VaultSync is S2C_VaultSync (1076): the whole vault after open/put/take,
+// or OK false with a reason. A successful put/take also pushes 1026.
+type VaultSync struct {
+	OK    bool      `json:"ok"`
+	Msg   string    `json:"msg"`
+	Slots []InvSlot `json:"slots"`
+}
+
+// RankEntry is one row of S2C_RankResult (1081). Rank uses competition
+// numbering: equal level+exp share a rank, and the next distinct score
+// skips ahead (1,2,2,4).
+type RankEntry struct {
+	Best  int    `json:"best,omitempty"`
+	Power int    `json:"power,omitempty"` // absent on legacy offline snapshots
+	Rank  int    `json:"rank"`
+	Name  string `json:"name"`
+	Level int    `json:"level"`
+	Exp   int    `json:"exp"`
+	Class int    `json:"class"`
+}
+
+// RankResult is S2C_RankResult (1081). Updated is the snapshot unix ms.
+type RankResult struct {
+	OK      bool        `json:"ok"`
+	Msg     string      `json:"msg,omitempty"`
+	Updated int64       `json:"updated"`
+	Entries []RankEntry `json:"entries"`
+	Tower   []RankEntry `json:"tower,omitempty"`
+}
+
+// MailAttachment is one attached item on a system mail.
+type MailAttachment struct {
+	Gold  int      `json:"gold,omitempty"`
+	TplID int      `json:"tplId"`
+	Count int      `json:"count"`
+	Level int      `json:"level,omitempty"`
+	Exc   []string `json:"exc,omitempty"`
+	Luck  bool     `json:"luck,omitempty"`
+}
+
+// MailEntry is one inbox row in S2C_MailList (1083).
+type MailEntry struct {
+	ID          int64            `json:"id"`
+	Sender      string           `json:"sender"`
+	Title       string           `json:"title"`
+	Body        string           `json:"body"`
+	Attachments []MailAttachment `json:"attachments"`
+	IsRead      bool             `json:"isRead"`
+	IsClaimed   bool             `json:"isClaimed"`
+	CreatedAt   string           `json:"createdAt"`
+}
+
+// MailList is S2C_MailList (1083).
+type MailList struct {
+	OK    bool        `json:"ok"`
+	Msg   string      `json:"msg,omitempty"`
+	Mails []MailEntry `json:"mails"`
+}
+
+// MailClaimReq is C2S_MailClaim (1084).
+type MailClaimReq struct {
+	MailID int64 `json:"mailId"`
+}
+
+// MailClaimResult is S2C_MailClaim (1085).
+type MailClaimResult struct {
+	OK     bool   `json:"ok"`
+	Msg    string `json:"msg,omitempty"`
+	MailID int64  `json:"mailId"`
+}
+
+// MailNotify is S2C_MailNotify (1086): pushed when a new system mail arrives.
+type MailNotify struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Msg   string `json:"msg,omitempty"`
+}
+
+// GuildCreateReq is C2S_GuildCreate (1087).
+type GuildCreateReq struct {
+	Name string `json:"name"`
+}
+
+// GuildInviteReq is C2S_GuildInvite (1088): invite a player in view.
+type GuildInviteReq struct {
+	TargetID int64 `json:"targetId"`
+}
+
+// GuildInvite is S2C_GuildInvite (1089), shown to the invited player.
+type GuildInvite struct {
+	FromID    int64  `json:"fromId"`
+	FromName  string `json:"fromName"`
+	GuildID   int64  `json:"guildId"`
+	GuildName string `json:"guildName"`
+}
+
+// GuildReplyReq is C2S_GuildReply (1090). FromID is the inviter's entity id.
+type GuildReplyReq struct {
+	FromID int64 `json:"fromId"`
+	Accept bool  `json:"accept"`
+}
+
+// GuildTransferReq is C2S_GuildTransfer (1092). Target is a guild member
+// account id (online or offline).
+type GuildTransferReq struct {
+	TargetAccountID int64 `json:"targetAccountId"`
+}
+
+// GuildMemberRow is one row of S2C_GuildSync.
+type GuildMemberRow struct {
+	AccountID int64  `json:"accountId"`
+	Name      string `json:"name"`
+	Class     int    `json:"class"`
+	Level     int    `json:"level"`
+	Role      string `json:"role"`
+	Online    bool   `json:"online"`
+}
+
+// GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
+type GuildSync struct {
+	GuildID  int64            `json:"guildId"`
+	Name     string           `json:"name"`
+	LeaderID int64            `json:"leaderId"`
+	Members  []GuildMemberRow `json:"members"`
+}
+
+// GuildResult is S2C_GuildResult (1096): outcome of create/invite/reply/leave/
+// transfer/disband/query for the sender, and "declined" for an inviter.
+type GuildResult struct {
+	OK   bool   `json:"ok"`
+	Msg  string `json:"msg"`
+	Gold int    `json:"gold,omitempty"`
+}
+
+// UnsocketReq is C2S_Unsocket (1097): clear one socket:N on the bag item in
+// ItemSlot. Socket 0 means the highest filled socket; 1..5 is that hole if
+// present. JewelSlot holds the cost jewel from upgrades.yaml unsocket rules.
+type UnsocketReq struct {
+	ItemSlot  int `json:"itemSlot"`
+	JewelSlot int `json:"jewelSlot"`
+	Socket    int `json:"socket"`
+}
+
+// UnsocketResult is S2C_UnsocketResult (1098). OK means gold/jewel were spent;
+// Success means socket:N was removed. Socket is the hole that was targeted.
+type UnsocketResult struct {
+	OK       bool   `json:"ok"`
+	Msg      string `json:"msg"`
+	ItemSlot int    `json:"itemSlot"`
+	Success  bool   `json:"success"`
+	Socket   int    `json:"socket"`
+}

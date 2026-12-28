@@ -1,0 +1,244 @@
+[gd_scene load_steps=2 format=3 uid="uid://bootmu001"]
+
+[ext_resource type="Script" path="res://scripts/ui/login_ui.gd" id="1_login"]
+
+[node name="Boot" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_login")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.1, 0.14, 1)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -260.0
+offset_right = 220.0
+offset_bottom = 260.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Study with MU"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.7, 0.78, 1)
+text = "勇者大陆 · 登录进入世界"
+horizontal_alignment = 1
+
+[node name="UserLabel" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "账号"
+
+[node name="UserEdit" type="LineEdit" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "3–16 字符"
+max_length = 16
+
+[node name="PassLabel" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "密码"
+
+[node name="PassEdit" type="LineEdit" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "至少 6 位"
+secret = true
+max_length = 64
+
+[node name="ClassLabel" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "注册职业"
+
+[node name="ClassOption" type="OptionButton" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="UrlLabel" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "WebSocket"
+
+[node name="UrlEdit" type="LineEdit" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "ws://127.0.0.1:18080/ws"
+
+[node name="BtnRow" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="LoginBtn" type="Button" parent="Panel/Margin/VBox/BtnRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "登录"
+
+[node name="RegisterBtn" type="Button" parent="Panel/Margin/VBox/BtnRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "注册"
+
+[node name="OfflineBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "离线进图（预览）"
+
+[node name="RemoteBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "填入远程服务器"
+
+[node name="PlatformBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "选择平台"
+
+[node name="RoleBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "角色信息"
+
+[node name="ParamsBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "参数配置"
+
+[node name="TipBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "协议提示"
+
+[node name="UpdateBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "版本更新"
+
+[node name="WelcomeBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "欢迎回来"
+
+[node name="WarnBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "即将封停"
+
+[node name="BanBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "封停提示"
+
+[node name="RegisterDialogBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "注册弹窗"
+
+[node name="PaymentBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "充值方式"
+
+[node name="RewardBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "奖励弹窗"
+
+[node name="FloatviewBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "浮动菜单"
+
+[node name="AccountListBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "账号列表"
+
+[node name="MusDialogBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "提示框"
+
+[node name="GooglePayBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "GooglePay等待"
+
+[node name="WebviewToolbarBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "网页工具栏"
+
+[node name="ActivityLoginBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "SDK登录壳"
+
+[node name="ProgressBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "加载进度"
+
+[node name="MsgTipBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "消息提示"
+
+[node name="ErrorDialogBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "错误提示"
+
+[node name="TopToastBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "顶部Toast"
+
+[node name="TipLabel" type="Label" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.85, 0.9, 1)
+text = "本地需先启动 server；也可离线看画面与操作"
+autowrap_mode = 3
+
+[node name="StatusLabel" type="Label" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.75, 0.95, 1)
+text = ""
+autowrap_mode = 3
+
+[connection signal="pressed" from="Panel/Margin/VBox/BtnRow/LoginBtn" to="." method="_on_login_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/BtnRow/RegisterBtn" to="." method="_on_register_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/OfflineBtn" to="." method="_on_offline_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/RemoteBtn" to="." method="_on_remote_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/PlatformBtn" to="." method="_on_platform_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/RoleBtn" to="." method="_on_role_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/ParamsBtn" to="." method="_on_params_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/TipBtn" to="." method="_on_tip_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/UpdateBtn" to="." method="_on_update_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/WelcomeBtn" to="." method="_on_welcome_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/WarnBtn" to="." method="_on_warn_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/BanBtn" to="." method="_on_ban_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/RegisterDialogBtn" to="." method="_on_register_dialog_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/PaymentBtn" to="." method="_on_payment_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/RewardBtn" to="." method="_on_reward_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/FloatviewBtn" to="." method="_on_floatview_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/AccountListBtn" to="." method="_on_account_list_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/MusDialogBtn" to="." method="_on_mus_dialog_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/GooglePayBtn" to="." method="_on_googlepay_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/WebviewToolbarBtn" to="." method="_on_webview_toolbar_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/ActivityLoginBtn" to="." method="_on_activity_login_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/ProgressBtn" to="." method="_on_progress_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/MsgTipBtn" to="." method="_on_msg_tip_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/ErrorDialogBtn" to="." method="_on_error_dialog_pressed"]
+[connection signal="pressed" from="Panel/Margin/VBox/TopToastBtn" to="." method="_on_top_toast_pressed"]

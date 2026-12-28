@@ -1,0 +1,186 @@
+{
+  "1": {
+    "source": "generated",
+    "description": "small battle axe"
+  },
+  "2": {
+    "source": "generated",
+    "description": "short sword"
+  },
+  "3": {
+    "source": "generated",
+    "description": "curved dagger"
+  },
+  "4": {
+    "source": "generated",
+    "description": "slender rapier"
+  },
+  "5": {
+    "source": "generated",
+    "description": "Roman gladius"
+  },
+  "6": {
+    "source": "generated",
+    "description": "hand axe"
+  },
+  "7": {
+    "source": "generated",
+    "description": "spiked mace"
+  },
+  "8": {
+    "source": "generated",
+    "description": "broad flat short sword"
+  },
+  "9": {
+    "source": "generated",
+    "description": "skull wizard staff"
+  },
+  "10": {
+    "source": "generated",
+    "description": "short bow"
+  },
+  "11": {
+    "source": "generated",
+    "description": "long bow"
+  },
+  "12": {
+    "source": "generated",
+    "description": "crossbow"
+  },
+  "13": {
+    "source": "generated",
+    "description": "brown leather helmet"
+  },
+  "14": {
+    "source": "generated",
+    "description": "brown leather chest armor"
+  },
+  "15": {
+    "source": "generated",
+    "description": "brown leather leggings"
+  },
+  "16": {
+    "source": "generated",
+    "description": "brown leather pair of gloves"
+  },
+  "17": {
+    "source": "generated",
+    "description": "brown leather pair of boots"
+  },
+  "18": {
+    "source": "generated",
+    "description": "crimson reinforced leather helmet"
+  },
+  "19": {
+    "source": "generated",
+    "description": "crimson reinforced leather chest armor"
+  },
+  "20": {
+    "source": "generated",
+    "description": "crimson reinforced leather leggings"
+  },
+  "21": {
+    "source": "generated",
+    "description": "crimson reinforced leather pair of gloves"
+  },
+  "22": {
+    "source": "generated",
+    "description": "crimson reinforced leather pair of boots"
+  },
+  "23": {
+    "source": "generated",
+    "description": "green elven vine helmet"
+  },
+  "24": {
+    "source": "generated",
+    "description": "green elven vine chest armor"
+  },
+  "25": {
+    "source": "generated",
+    "description": "green elven vine leggings"
+  },
+  "26": {
+    "source": "generated",
+    "description": "green elven vine pair of gloves"
+  },
+  "27": {
+    "source": "generated",
+    "description": "green elven vine pair of boots"
+  },
+  "28": {
+    "source": "generated",
+    "description": "round shield"
+  },
+  "101": {
+    "source": "generated",
+    "description": "red healing potion flask"
+  },
+  "102": {
+    "source": "generated",
+    "description": "blue mana potion flask"
+  },
+  "201": {
+    "source": "generated",
+    "description": "golden cut blessing jewel"
+  },
+  "202": {
+    "source": "generated",
+    "description": "blue cut soul jewel"
+  },
+  "203": {
+    "source": "generated",
+    "description": "purple chaos gemstone"
+  },
+  "401": {
+    "source": "generated",
+    "description": "pair of green fairy wings"
+  },
+  "402": {
+    "source": "generated",
+    "description": "pair of white angel wings"
+  },
+  "403": {
+    "source": "generated",
+    "description": "pair of crimson demon wings"
+  },
+  "204": {
+    "source": "generated",
+    "description": "emerald green cut life jewel"
+  },
+  "205": {
+    "source": "generated",
+    "description": "teal swirling seed sphere"
+  },
+  "30": {
+    "source": "gpt-image-1-mini",
+    "description": "bronze knight helmet"
+  },
+  "31": {
+    "source": "gpt-image-1-mini",
+    "description": "bronze chest plate armor"
+  },
+  "32": {
+    "source": "gpt-image-1-mini",
+    "description": "bronze armored leggings"
+  },
+  "33": {
+    "source": "gpt-image-1-mini",
+    "description": "bronze armored gauntlets"
+  },
+  "34": {
+    "source": "gpt-image-1-mini",
+    "description": "bronze armored boots"
+  },
+  "411": {
+    "source": "gpt-image-1-mini",
+    "description": "grand double-layer emerald fairy wings II"
+  },
+  "412": {
+    "source": "gpt-image-1-mini",
+    "description": "grand triple-layer white angel wings II"
+  },
+  "413": {
+    "source": "gpt-image-1-mini",
+    "description": "grand spiked crimson demon wings II"
+  }
+}

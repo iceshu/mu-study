@@ -1,0 +1,7 @@
+# Deploy alongside server.yaml before starting the G8 binary (deploy.sh syncs configs/).
+# Whole-stack buyouts; fee rounded up at listing, tax rounded down at sale.
+fee: 1
+tax: 5
+limit: 10
+hours: [24, 48]
+maxPrice: 1000000000

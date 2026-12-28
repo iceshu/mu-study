@@ -1,0 +1,2 @@
+# headless UI 场景驱动的预加载：任何游戏脚本加载前，把 "cc" 解析到本地 shim。
+preload = ["./preload.ts"]

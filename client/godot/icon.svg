@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="16" fill="#1a2332"/>
+  <circle cx="64" cy="52" r="28" fill="#3d9e6f"/>
+  <rect x="40" y="78" width="48" height="28" rx="8" fill="#c9a227"/>
+  <text x="64" y="120" text-anchor="middle" font-size="14" fill="#e8eef5" font-family="sans-serif">MU</text>
+</svg>

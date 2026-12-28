@@ -1,0 +1,37 @@
+# Godot tests excluded from the default full suite (O3).
+# Format: <basename>  # reason
+# These still run if named explicitly on the command line.
+#
+# Screenshot / capture-only helpers (need display or write verification PNGs; not assertions)
+attack_clip_screenshots.gd    # screenshot helper -> verification/anim-attack, not an assert suite
+dash_screenshots.gd           # screenshot helper -> verification/dash
+env_swap4_screenshots.gd      # screenshot helper -> verification/env-swap-4
+fps_sample_screenshots.gd     # screenshot helper -> verification/fps-fix
+tree_replace_screenshots.gd   # screenshot helper -> verification/tree-replace
+walk_speed_screenshots.gd     # screenshot helper -> verification/anim-walk
+screenshot_verify.gd          # visual check that needs display/screenshot pipeline
+#
+# Ad-hoc /tmp probes (not part of the stable suite)
+_tmp_glow_dump.gd             # one-off probe; /tmp or debug dump
+_tmp_glow_shot.gd             # one-off screenshot probe
+_tmp_marker.gd                # one-off marker probe
+_tmp_prop_dump.gd             # one-off property dump
+_tmp_vp.gd                    # one-off viewport probe
+#
+# Live / seed helpers that hard-code /tmp or need a running server
+vault_live.gd                 # hard-codes /tmp/g2_seed_vault.py; needs local temp seed script
+chat_live.gd                  # needs local server ws://127.0.0.1:18080 + G5_USER_A/B credentials
+combat_live.gd                # needs local server ws://127.0.0.1:18080 (G-02 real combat)
+death_revive_live.gd          # needs local server ws://127.0.0.1:18080 (X4 death/revive)
+event_entry_live.gd           # needs local server + G1_USER/G1_PASS (bloodcastle entry)
+party_live.gd                 # needs local server + G4 dual-client credentials
+skill_levelup_live.gd         # needs local server + G6_USER/G6_PASS
+stat_points_live.gd           # needs local server + G3_USER/G3_PASS
+move_freeze_diagnose.gd       # diagnostic vs local server on :18081; not a headless assert suite
+#
+# Helper / diagnostic scripts (do not extend SceneTree/MainLoop; not runnable as --script suites)
+entity_view_aoi_diag.gd       # EntityView diagnostic subclass; not a SceneTree test
+game_feel_recording_world.gd  # MapWorld stub used by game_feel tests; not a SceneTree test
+legacy_pathfinder.gd          # RefCounted pathfinder library (frozen); not a SceneTree test
+net_move_speed_recorder.gd    # Node helper for net_move_speed_probe; not a SceneTree test
+plaza_camera.gd               # RefCounted plaza camera solver library; not a SceneTree test

@@ -1,0 +1,196 @@
+# 刷怪组。map 必填。
+# 勇者大陆：南门蜘蛛/幼龙/牛怪，镇外猎犬，外围毒牛、巫师、巨人、骷髅。
+# 每种 4 个点。半径 0 的点钉死，给测试和出生点南边那只蜘蛛用。
+# 城墙外 2 格内不刷。南门蜘蛛 (50,68) 在出生点 AOI 内。
+spawns:
+  - {map: lorencia, tplId: 1, x: 50, y: 68, count: 1, radius: 0}
+  - {map: lorencia, tplId: 1, x: 34, y: 78, count: 2, radius: 2}
+  - {map: lorencia, tplId: 1, x: 66, y: 78, count: 2, radius: 2}
+  - {map: lorencia, tplId: 1, x: 50, y: 86, count: 2, radius: 2}
+
+  - {map: lorencia, tplId: 2, x: 36, y: 84, count: 1, radius: 0}
+  - {map: lorencia, tplId: 2, x: 28, y: 88, count: 2, radius: 2}
+  - {map: lorencia, tplId: 2, x: 64, y: 88, count: 2, radius: 2}
+  - {map: lorencia, tplId: 2, x: 50, y: 92, count: 2, radius: 2}
+
+  - {map: lorencia, tplId: 3, x: 22, y: 70, count: 1, radius: 0}
+  - {map: lorencia, tplId: 3, x: 78, y: 70, count: 2, radius: 2}
+  - {map: lorencia, tplId: 3, x: 22, y: 55, count: 2, radius: 2}
+  - {map: lorencia, tplId: 3, x: 78, y: 55, count: 2, radius: 2}
+
+  - {map: lorencia, tplId: 4, x: 50, y: 30, count: 2, radius: 2}
+  - {map: lorencia, tplId: 4, x: 28, y: 40, count: 2, radius: 2}
+  - {map: lorencia, tplId: 4, x: 72, y: 40, count: 2, radius: 2}
+  - {map: lorencia, tplId: 4, x: 18, y: 48, count: 2, radius: 2}
+
+  - {map: lorencia, tplId: 5, x: 18, y: 18, count: 2, radius: 2}
+  - {map: lorencia, tplId: 5, x: 35, y: 14, count: 2, radius: 2}
+  - {map: lorencia, tplId: 5, x: 65, y: 14, count: 2, radius: 2}
+  - {map: lorencia, tplId: 5, x: 82, y: 20, count: 2, radius: 2}
+
+  - {map: lorencia, tplId: 6, x: 88, y: 40, count: 2, radius: 2}
+  - {map: lorencia, tplId: 6, x: 90, y: 55, count: 2, radius: 2}
+  - {map: lorencia, tplId: 6, x: 86, y: 72, count: 2, radius: 2}
+  - {map: lorencia, tplId: 6, x: 92, y: 28, count: 1, radius: 2}
+
+  - {map: lorencia, tplId: 7, x: 12, y: 12, count: 2, radius: 2}
+  - {map: lorencia, tplId: 7, x: 18, y: 28, count: 2, radius: 2}
+  - {map: lorencia, tplId: 7, x: 30, y: 12, count: 2, radius: 2}
+  - {map: lorencia, tplId: 7, x: 12, y: 30, count: 1, radius: 2}
+
+  - {map: lorencia, tplId: 8, x: 88, y: 12, count: 2, radius: 2}
+  - {map: lorencia, tplId: 8, x: 92, y: 18, count: 2, radius: 2}
+  - {map: lorencia, tplId: 8, x: 80, y: 12, count: 2, radius: 2}
+  - {map: lorencia, tplId: 8, x: 86, y: 26, count: 1, radius: 2}
+
+# 仙踪林 80x80，出生点 (40,12) 在南边的村子。越往北越强，北端是哥布林王。
+  - {map: noria, tplId: 9, x: 24, y: 26, count: 3, radius: 2}
+  - {map: noria, tplId: 9, x: 56, y: 26, count: 3, radius: 2}
+  - {map: noria, tplId: 9, x: 40, y: 32, count: 3, radius: 2}
+  - {map: noria, tplId: 9, x: 12, y: 18, count: 2, radius: 2}
+
+  - {map: noria, tplId: 10, x: 16, y: 40, count: 3, radius: 3}
+  - {map: noria, tplId: 10, x: 30, y: 46, count: 3, radius: 3}
+  - {map: noria, tplId: 10, x: 12, y: 56, count: 3, radius: 3}
+
+  - {map: noria, tplId: 11, x: 60, y: 42, count: 3, radius: 3}
+  - {map: noria, tplId: 11, x: 70, y: 56, count: 3, radius: 3}
+  - {map: noria, tplId: 11, x: 52, y: 54, count: 2, radius: 3}
+
+  - {map: noria, tplId: 12, x: 24, y: 66, count: 3, radius: 3}
+  - {map: noria, tplId: 12, x: 42, y: 60, count: 3, radius: 3}
+  - {map: noria, tplId: 12, x: 60, y: 68, count: 3, radius: 3}
+
+  - {map: noria, tplId: 13, x: 40, y: 72, count: 1, radius: 2}
+
+# 冰风谷：对齐 client/godot/assets/icewind_region.json，保留 TMJ 墙体。
+  - {map: devias, tplId: 14, x: 32, y: 35, count: 3, radius: 2}
+  - {map: devias, tplId: 15, x: 46, y: 30, count: 3, radius: 2}
+  - {map: devias, tplId: 16, x: 55, y: 48, count: 3, radius: 2}
+  - {map: devias, tplId: 17, x: 26, y: 44, count: 2, radius: 2}
+  - {map: devias, tplId: 39, x: 37, y: 52, count: 3, radius: 2}
+  - {map: devias, tplId: 40, x: 48, y: 59, count: 1, radius: 2}
+  - {map: devias, tplId: 18, x: 40, y: 72, count: 1, radius: 2}
+
+# 地下城 80x80，4x4 个石室，出生点 (8,8) 在西南角入口。离入口越远越强，东北角是骷髅王。
+  - {map: dungeon, tplId: 19, x: 30, y: 10, count: 3, radius: 3}
+  - {map: dungeon, tplId: 19, x: 10, y: 30, count: 3, radius: 3}
+  - {map: dungeon, tplId: 19, x: 30, y: 30, count: 3, radius: 3}
+
+  - {map: dungeon, tplId: 20, x: 50, y: 10, count: 3, radius: 3}
+  - {map: dungeon, tplId: 20, x: 50, y: 30, count: 3, radius: 3}
+  - {map: dungeon, tplId: 20, x: 30, y: 50, count: 3, radius: 3}
+
+  - {map: dungeon, tplId: 21, x: 70, y: 10, count: 3, radius: 3}
+  - {map: dungeon, tplId: 21, x: 70, y: 30, count: 3, radius: 3}
+  - {map: dungeon, tplId: 21, x: 10, y: 50, count: 3, radius: 3}
+  - {map: dungeon, tplId: 21, x: 50, y: 50, count: 3, radius: 3}
+
+  - {map: dungeon, tplId: 22, x: 70, y: 50, count: 3, radius: 3}
+  - {map: dungeon, tplId: 22, x: 10, y: 70, count: 3, radius: 3}
+  - {map: dungeon, tplId: 22, x: 30, y: 70, count: 3, radius: 3}
+  - {map: dungeon, tplId: 22, x: 50, y: 70, count: 3, radius: 3}
+
+  - {map: dungeon, tplId: 23, x: 70, y: 70, count: 1, radius: 2}
+
+# 冰霜之城：入口安全区以外铺开，女王 (55,48) 与客户端预览一致。
+  - {map: raklion, tplId: 33, x: 22, y: 24, count: 3, radius: 2}
+  - {map: raklion, tplId: 33, x: 40, y: 25, count: 3, radius: 2}
+  - {map: raklion, tplId: 33, x: 58, y: 22, count: 2, radius: 2}
+
+  - {map: raklion, tplId: 34, x: 18, y: 38, count: 3, radius: 3}
+  - {map: raklion, tplId: 34, x: 32, y: 38, count: 2, radius: 3}
+  - {map: raklion, tplId: 34, x: 64, y: 36, count: 3, radius: 3}
+
+  - {map: raklion, tplId: 35, x: 18, y: 52, count: 3, radius: 3}
+  - {map: raklion, tplId: 35, x: 36, y: 50, count: 3, radius: 3}
+  - {map: raklion, tplId: 35, x: 66, y: 52, count: 2, radius: 3}
+
+  - {map: raklion, tplId: 36, x: 24, y: 64, count: 3, radius: 3}
+  - {map: raklion, tplId: 36, x: 42, y: 62, count: 3, radius: 3}
+  - {map: raklion, tplId: 36, x: 60, y: 64, count: 2, radius: 3}
+
+  - {map: raklion, tplId: 37, x: 18, y: 72, count: 2, radius: 2}
+  - {map: raklion, tplId: 37, x: 40, y: 72, count: 3, radius: 2}
+  - {map: raklion, tplId: 37, x: 62, y: 72, count: 2, radius: 2}
+
+  - {map: raklion, tplId: 38, x: 55, y: 48, count: 1, radius: 2}
+
+  # 安宁池：服务端验证布局，24 普通怪 + 1 Boss；无入口/返回连接。
+  - {map: calmness, tplId: 41, x: 18, y: 24, count: 3, radius: 2}
+  - {map: calmness, tplId: 42, x: 40, y: 24, count: 3, radius: 2}
+  - {map: calmness, tplId: 43, x: 62, y: 24, count: 3, radius: 2}
+  - {map: calmness, tplId: 44, x: 18, y: 40, count: 3, radius: 2}
+  - {map: calmness, tplId: 45, x: 40, y: 40, count: 3, radius: 2}
+  - {map: calmness, tplId: 46, x: 62, y: 40, count: 3, radius: 2}
+  - {map: calmness, tplId: 47, x: 18, y: 56, count: 2, radius: 2}
+  - {map: calmness, tplId: 48, x: 40, y: 56, count: 2, radius: 2}
+  - {map: calmness, tplId: 49, x: 62, y: 56, count: 2, radius: 2}
+  - {map: calmness, tplId: 50, x: 40, y: 70, count: 1, radius: 0}
+
+  # 幻术园 Elbeland（S12 图 51）：定稿 2026-11-13（HP：PC 表按比例放大；攻防：守卫公式）。9 组×2 只，无 Boss；布局仿安宁池三行网格。
+  - {map: elbeland, tplId: 51, x: 18, y: 24, count: 2, radius: 2}
+  - {map: elbeland, tplId: 52, x: 40, y: 24, count: 2, radius: 2}
+  - {map: elbeland, tplId: 53, x: 62, y: 24, count: 2, radius: 2}
+  - {map: elbeland, tplId: 54, x: 18, y: 40, count: 2, radius: 2}
+  - {map: elbeland, tplId: 55, x: 40, y: 40, count: 2, radius: 2}
+  - {map: elbeland, tplId: 56, x: 62, y: 40, count: 2, radius: 2}
+  - {map: elbeland, tplId: 57, x: 18, y: 56, count: 2, radius: 2}
+  - {map: elbeland, tplId: 58, x: 40, y: 56, count: 2, radius: 2}
+  - {map: elbeland, tplId: 59, x: 62, y: 56, count: 2, radius: 2}
+
+  # 幽暗森林 Dark Forest（无 S12 图号，slug darkforest）：定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。6 组×2 只 + Boss 丛林召唤者（首领）1 只；布局仿安宁池三行网格。
+  - {map: darkforest, tplId: 61, x: 18, y: 24, count: 2, radius: 2}
+  - {map: darkforest, tplId: 62, x: 40, y: 24, count: 2, radius: 2}
+  - {map: darkforest, tplId: 63, x: 62, y: 24, count: 2, radius: 2}
+  - {map: darkforest, tplId: 64, x: 18, y: 40, count: 2, radius: 2}
+  - {map: darkforest, tplId: 65, x: 40, y: 40, count: 2, radius: 2}
+  - {map: darkforest, tplId: 66, x: 62, y: 40, count: 2, radius: 2}
+  - {map: darkforest, tplId: 67, x: 40, y: 62, count: 1, radius: 0}
+  # 狼魂要塞 Crywolf（S12 图 34）：已定稿刷点（照 tpl 68-78 部署，不改数量）。
+  - {map: crywolf, tplId: 68, x: 16, y: 24, count: 2, radius: 2}
+  - {map: crywolf, tplId: 69, x: 32, y: 24, count: 2, radius: 2}
+  - {map: crywolf, tplId: 70, x: 48, y: 24, count: 2, radius: 2}
+  - {map: crywolf, tplId: 71, x: 64, y: 24, count: 2, radius: 2}
+  - {map: crywolf, tplId: 72, x: 16, y: 40, count: 2, radius: 2}
+  - {map: crywolf, tplId: 73, x: 32, y: 40, count: 2, radius: 2}
+  - {map: crywolf, tplId: 74, x: 48, y: 40, count: 2, radius: 2}
+  - {map: crywolf, tplId: 75, x: 64, y: 40, count: 2, radius: 2}
+  - {map: crywolf, tplId: 76, x: 24, y: 56, count: 2, radius: 2}
+  - {map: crywolf, tplId: 77, x: 56, y: 56, count: 2, radius: 2}
+  - {map: crywolf, tplId: 78, x: 40, y: 66, count: 1, radius: 0}
+  # 坎特鲁 Kanturu（无 S12 图号，slug kanturu）：定稿 2026-11-13（锚定灰熊队长 + 坎特鲁公式）。
+  - {map: kanturu, tplId: 79, x: 16, y: 24, count: 2, radius: 2}
+  - {map: kanturu, tplId: 80, x: 32, y: 24, count: 2, radius: 2}
+  - {map: kanturu, tplId: 81, x: 48, y: 24, count: 2, radius: 2}
+  - {map: kanturu, tplId: 82, x: 64, y: 24, count: 2, radius: 2}
+  - {map: kanturu, tplId: 83, x: 16, y: 40, count: 2, radius: 2}
+  - {map: kanturu, tplId: 84, x: 32, y: 40, count: 2, radius: 2}
+  - {map: kanturu, tplId: 85, x: 48, y: 40, count: 2, radius: 2}
+  - {map: kanturu, tplId: 86, x: 64, y: 40, count: 2, radius: 2}
+  - {map: kanturu, tplId: 87, x: 40, y: 62, count: 1, radius: 0}
+  # 卡利马 Kalima（无 S12 图号，slug kalima）：定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。Lost Map 分层进入另立项。
+  - {map: kalima, tplId: 88, x: 16, y: 24, count: 2, radius: 2}
+  - {map: kalima, tplId: 89, x: 32, y: 24, count: 2, radius: 2}
+  - {map: kalima, tplId: 90, x: 48, y: 24, count: 2, radius: 2}
+  - {map: kalima, tplId: 91, x: 64, y: 24, count: 2, radius: 2}
+  - {map: kalima, tplId: 92, x: 16, y: 40, count: 2, radius: 2}
+  - {map: kalima, tplId: 93, x: 40, y: 40, count: 2, radius: 2}
+  - {map: kalima, tplId: 94, x: 64, y: 40, count: 2, radius: 2}
+  - {map: kalima, tplId: 95, x: 40, y: 62, count: 1, radius: 0}
+  # 卡伦特 Karutan（无 S12 图号，slug karutan）：定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。从幽暗森林进 A 区；Boss 未查到，8 只全普通。脚手架走传送 NPC。
+  - {map: karutan, tplId: 96, x: 16, y: 24, count: 2, radius: 2}
+  - {map: karutan, tplId: 97, x: 32, y: 24, count: 2, radius: 2}
+  - {map: karutan, tplId: 98, x: 48, y: 24, count: 2, radius: 2}
+  - {map: karutan, tplId: 99, x: 64, y: 24, count: 2, radius: 2}
+  - {map: karutan, tplId: 100, x: 16, y: 40, count: 2, radius: 2}
+  - {map: karutan, tplId: 101, x: 40, y: 40, count: 2, radius: 2}
+  - {map: karutan, tplId: 102, x: 64, y: 40, count: 2, radius: 2}
+  - {map: karutan, tplId: 103, x: 40, y: 62, count: 2, radius: 2}
+  # 罗兰峡谷：魔炼之地原版怪，等级由北向南递增，安全区不刷怪。
+  - {map: loren, tplId: 104, x: 22, y: 24, count: 2, radius: 2}
+  - {map: loren, tplId: 105, x: 56, y: 28, count: 2, radius: 2}
+  - {map: loren, tplId: 106, x: 24, y: 38, count: 2, radius: 2}
+  - {map: loren, tplId: 107, x: 56, y: 44, count: 2, radius: 2}
+  - {map: loren, tplId: 108, x: 26, y: 54, count: 2, radius: 2}
+  - {map: loren, tplId: 109, x: 40, y: 66, count: 1, radius: 0}

@@ -1,0 +1,95 @@
+[gd_scene load_steps=2 format=3 uid="uid://platform_select_001"]
+
+[ext_resource type="Script" path="res://scripts/ui/platform_select.gd" id="1_ps"]
+
+[node name="PlatformSelect" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ps")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.09, 1)
+
+[node name="ScrollView" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="ScrollView"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="ScrollView/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="ScrollView/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "请选择接入的平台"
+horizontal_alignment = 1
+
+[node name="BtnGlobal" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GLOBAL（统一平台）"
+
+[node name="BtnGm99" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GM99（台港澳平台）"
+
+[node name="BtnJp37" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "JP37（日本平台）"
+
+[node name="BtnUjoy" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ujoy（新马平台）"
+
+[node name="BtnGmthai" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "GMThai（泰国平台）"
+
+[node name="BtnVgm" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "VGM（越南平台）"
+
+[node name="BtnKr37" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "KR37（韩国平台）"
+
+[node name="Btn37games" type="Button" parent="ScrollView/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "37games（北美平台）"
+
+[node name="BackBtn" type="Button" parent="ScrollView/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "返回登录"

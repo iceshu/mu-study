@@ -1,0 +1,134 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"mirserver/internal/conf"
+	"mirserver/internal/game"
+	gamenet "mirserver/internal/net"
+	"mirserver/internal/store"
+)
+
+// defaultWebDir is the production Godot web build path. Overridden by MU_WEB_DIR.
+const defaultWebDir = "/home/niubi/study-with-MU/client/godot/builds/web"
+
+func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	cfg, err := conf.Load("configs/server.yaml")
+	if err != nil {
+		logger.Error("config", "err", err)
+		return 1
+	}
+	maps, err := game.LoadMaps(cfg.Maps, ".")
+	if err != nil {
+		logger.Error("map", "err", err)
+		return 1
+	}
+	for _, m := range maps {
+		sx, sy := m.Terrain.Spawn()
+		logger.Info("map loaded", "id", m.Def.ID, "path", m.Def.Path, "instance", m.Def.Instance, "spawnX", sx, "spawnY", sy)
+	}
+
+	content, err := game.LoadContent("configs")
+	if err != nil {
+		logger.Error("content", "err", err)
+		return 1
+	}
+	logger.Info("content loaded", "monsters", len(content.Monsters), "items", len(content.Items), "skills", len(content.Skills), "spawns", len(content.Spawns))
+	events, err := game.LoadEvents("configs/events.yaml")
+	if err != nil {
+		logger.Error("events", "err", err)
+		return 1
+	}
+	bosses, err := game.LoadWorldBosses("configs/events.yaml")
+	if err != nil {
+		logger.Error("world bosses", "err", err)
+		return 1
+	}
+	market, err := game.LoadMarketConfig("configs/market.yaml")
+	if err != nil {
+		logger.Error("market", "err", err)
+		return 1
+	}
+	guildCfg, err := game.LoadGuildConfig("configs/guilds.yaml")
+	if err != nil {
+		logger.Error("guilds", "err", err)
+		return 1
+	}
+
+	db, err := store.OpenSQLite(context.Background(), cfg.DBPath)
+	if err != nil {
+		logger.Error("store", "path", cfg.DBPath, "err", err)
+		return 1
+	}
+	// Deferred before realm.Stop, so it runs after every world has saved.
+	defer db.Close()
+	logger.Info("store opened", "path", cfg.DBPath)
+	srv := gamenet.New(cfg, db, logger)
+	realm, err := game.NewRealm(game.RealmOptions{
+		Maps: maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
+		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, Market: market,
+		Content: content, Events: events, WorldBosses: bosses, Log: logger,
+	})
+	if err != nil {
+		logger.Error("realm", "err", err)
+		return 1
+	}
+	defer realm.Stop()
+	realm.Register(srv)
+	srv.Accounts().SetClassValidator(realm.HasClass)
+	srv.Mount("/content/catalog.json", realm.CatalogHandler())
+	srv.Mount("/admin/", realm.AdminHandler(os.Getenv("ADMIN_TOKEN"), "configs/npcs.yaml"))
+	mountWebStatic(srv, logger)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- srv.ListenAndServe()
+	}()
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			logger.Error("shutdown", "err", err)
+			return 1
+		}
+		return 0
+	case err := <-errCh:
+		if err != nil {
+			logger.Error("listen", "err", err)
+			return 1
+		}
+		return 0
+	}
+}
+
+// mountWebStatic serves the Godot web build from MU_WEB_DIR (or defaultWebDir)
+// on "/". If the directory is missing, the route is not registered so the game
+// server still starts normally. /healthz and /ws are registered separately and
+// take precedence over this catch-all. COOP/COEP are applied only to this mount.
+func mountWebStatic(srv *gamenet.Server, logger *slog.Logger) {
+	webDir := os.Getenv("MU_WEB_DIR")
+	if webDir == "" {
+		webDir = defaultWebDir
+	}
+	info, err := os.Stat(webDir)
+	if err != nil || !info.IsDir() {
+		logger.Info("web static not mounted", "dir", webDir, "reason", "missing or not a directory")
+		return
+	}
+	srv.Mount("/", gamenet.WithCrossOriginIsolation(http.FileServer(http.Dir(webDir))))
+	logger.Info("web static mounted", "dir", webDir)
+}

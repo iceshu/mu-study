@@ -1,0 +1,290 @@
+# res://scripts/ui/bag_panel.gd
+extends RefCounted
+class_name BagPanel
+
+## Extracted from mu_hud.gd (U14). Holds a back-ref to the HUD Control; behavior unchanged.
+var hud: Control
+var page: int = 0
+var recycle_button: Button
+var expand_button: Button
+var page_button: Button
+var confirm: ConfirmationDialog
+
+func _init(p_hud: Control) -> void:
+	hud = p_hud
+
+func _bag_cell(rect: Rect2) -> float:
+	var cell_w = (rect.size.x - 40.0) / 8.0
+	var cell_h = (rect.size.y - 60.0 - hud.BAG_FOOTER_H) / 5.0
+	var raw = minf(cell_w, cell_h)
+	# Prefer a 48px grid; never grow past the panel, and keep the button (≥ cell-3) ≥44 when it fits.
+	if raw >= 47.0:
+		return minf(48.0, raw)
+	return maxf(1.0, raw)
+
+func _bag_rect(rect: Rect2, index: int) -> Rect2:
+	index = index % 40
+	var cell = _bag_cell(rect)
+	return Rect2(rect.position + Vector2(20 + (index % 8) * cell, 60 + (index / 8) * cell), Vector2.ONE * (cell - 3))
+
+func _item_text(item: Dictionary) -> String:
+	# B4: shared compact formatter — 中文短名 + 追加/镶嵌与 +N 并存.
+	return ItemAttrView.bag_line(item)
+
+func _refresh_inventory() -> void:
+	var rect = hud._panel_rect(hud._vp())
+	var labels = ["武器", "头盔", "铠甲", "护腿", "手套", "靴子", "翅膀", "盾牌", "戒指"]
+	var filter_key: String = str(hud.get("bag_slot_filter") if hud else "")
+	for i in range(hud._item_buttons.size()):
+		var b = hud._item_buttons[i]
+		b.visible = (hud._panel == "bag" and i / 40 == page and i < GameApp.inventory.capacity if i < 80 else hud._panel == "equip")
+		var item: Dictionary = GameApp.inventory.bag.get(i, {}) if i < 80 else GameApp.inventory.equip.get(hud.EQUIP_KEYS[i - 80], {})
+		var cell = _bag_rect(rect, i) if i < 80 else hud._equip_rect(rect, i - 80)
+		b.position = cell.position
+		b.size = cell.size
+		b.tooltip_text = "" if item.is_empty() else _item_text(item)
+		var filtered_out := i < 80 and not item.is_empty() and not _bag_item_matches_filter(item, filter_key)
+		if i < 80:
+			b.disabled = item.is_empty() or filtered_out
+		else:
+			# B: empty equip slots stay tappable → open filtered bag.
+			b.disabled = false
+		b.modulate = Color(0.45, 0.45, 0.45, 0.75) if filtered_out else Color.WHITE
+		if i < 80:
+			b.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+			b.text = ""
+			if not item.is_empty():
+				var iname: String = ServerRules.item_name(int(item["tplId"]))
+				if iname.length() > 4:
+					iname = iname.substr(0, 4)
+				b.text = iname
+				var icount = int(item.get("count", 1))
+				if icount > 1:
+					b.text += "\n×%d" % icount
+				if int(item.get("lvl", 0)) > 0:
+					b.text += "\n+%d" % int(item["lvl"])
+		else:
+			b.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+			# U10 + A3: empty slots show muted part name; Batch3 chrome silhouette is drawn by MuTheme.draw_slot.
+			if item.is_empty():
+				b.text = labels[i - 80]
+				b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+				b.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+				b.add_theme_color_override("font_disabled_color", MuTheme.TEXT_MUTED)
+			else:
+				b.text = labels[i - 80] + "  " + _item_text(item)
+				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				b.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
+				b.add_theme_color_override("font_disabled_color", Color(0.90, 0.80, 0.50, 0.55))
+		b.icon = null
+		var slot_art = b.get_node_or_null("SlotArt") as TextureRect
+		if i >= 80:
+			if slot_art == null:
+				slot_art = TextureRect.new()
+				slot_art.name = "SlotArt"
+				slot_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				slot_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				b.add_child(slot_art)
+			# Batch3: empty-slot silhouette is drawn by MuTheme.draw_slot chrome;
+			# keep SlotArt hidden so framed silhouettes are not double-stacked.
+			slot_art.texture = null
+			slot_art.visible = false
+		elif slot_art != null:
+			slot_art.visible = false
+		if hud.item_detail and not item.is_empty():
+			var tex: Texture2D = hud.item_detail.texture(int(item["tplId"]))
+			var art = b.get_node_or_null("ItemArt") as TextureRect
+			var badge = b.get_node_or_null("Count") as Label
+			var enhance = b.get_node_or_null("Enhance") as Label
+			if not art:
+				art = TextureRect.new()
+				art.name = "ItemArt"
+				art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				b.add_child(art)
+			if not badge:
+				badge = Label.new()
+				badge.name = "Count"
+				badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				MuTheme.apply_tiny_outlined(badge, 5)
+				b.add_child(badge)
+			if not enhance:
+				enhance = Label.new()
+				enhance.name = "Enhance"
+				enhance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				MuTheme.apply_tiny_outlined(enhance, 5)
+				b.add_child(enhance)
+			art.texture = tex
+			# A3: equip cells are square — ItemArt scales with cell (≥40 when it fits, never overflows).
+			var art_pad := 2.0
+			var art_size := minf(b.size.x, b.size.y) - art_pad * 2.0
+			if art_size >= 40.0:
+				art_size = maxf(40.0, art_size)
+			art_size = minf(art_size, minf(b.size.x, b.size.y) - art_pad * 2.0)
+			art.position = Vector2((b.size.x - art_size) * 0.5, (b.size.y - art_size) * 0.5)
+			art.size = Vector2(art_size, art_size)
+			# U13: bottom-right count badge; top-left enhance (+lvl) badge.
+			var lvl = int(item.get("lvl", 0))
+			var count = int(item.get("count", 1))
+			badge.text = "×%d" % count if i < 80 else ""
+			badge.position = Vector2(maxf(3.0, b.size.x - badge.get_minimum_size().x - 4.0), b.size.y - 18.0)
+			enhance.text = "+%d" % lvl if lvl > 0 else ""
+			enhance.position = Vector2(4.0, 2.0)
+			var enh_col := MuTheme.EXCELLENT if MuTheme.item_quality_kind(item) == "excellent" else (MuTheme.ATTR_ENHANCE if lvl >= 7 else MuTheme.TEXT_GOLD)
+			enhance.add_theme_color_override("font_color", enh_col)
+			art.visible = tex != null
+			badge.visible = tex != null and i < 80 and count > 0
+			enhance.visible = tex != null and lvl > 0
+			if tex:
+				b.text = "" if i < 80 else ""
+		if item.is_empty():
+			for child in b.get_children():
+				if child is Control and child.name != "SlotArt":
+					child.hide()
+			if i >= 80 and slot_art != null and slot_art.texture != null:
+				slot_art.show()
+	_refresh_controls(rect)
+	hud.queue_redraw()
+
+func _on_item_pressed(index: int) -> void:
+	if index >= 80:
+		var key: String = hud.EQUIP_KEYS[index - 80]
+		var worn: Dictionary = GameApp.inventory.equip.get(key, {})
+		if worn.is_empty():
+			hud.open_bag_for_slot(key)
+			return
+	hud.item_detail.show_item(index)
+
+## Double-click: equip/use/unequip without opening detail.
+func _on_item_double_clicked(index: int) -> void:
+	if index >= 80:
+		var key: String = hud.EQUIP_KEYS[index - 80]
+		var worn: Dictionary = GameApp.inventory.equip.get(key, {})
+		if worn.is_empty():
+			hud.open_bag_for_slot(key)
+			return
+		if hud.item_detail:
+			hud.item_detail.close()
+		GameApp.send_unequip(key)
+		return
+	var item: Dictionary = GameApp.inventory.bag.get(index, {})
+	if item.is_empty():
+		return
+	if hud.item_detail:
+		hud.item_detail.close()
+	GameApp.activate_bag_slot(index)
+
+func _bag_item_matches_filter(item: Dictionary, filter_key: String) -> bool:
+	if filter_key.is_empty() or item.is_empty():
+		return true
+	var data := ServerRules.item_data(int(item.get("tplId", 0)))
+	return str(data.get("slot", "")) == filter_key
+
+
+func _refresh_controls(rect: Rect2) -> void:
+	# U11: panel controls must live in _panel_host (z=16), above ShieldPanel
+	# (z=15) and the _panel_layer chrome redraw — as direct hud children they
+	# are painted over by the footer/header and never receive clicks.
+	var host: Control = hud._panel_host if hud._panel_host != null else hud
+	if expand_button == null:
+		expand_button = Button.new()
+		expand_button.name = "ExpandBag"
+		expand_button.add_theme_font_size_override("font_size", 12)
+		MuTheme.apply_chrome_button(expand_button, "secondary")
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb := expand_button.get_theme_stylebox(st)
+			if sb != null:
+				var sb2 := sb.duplicate()
+				sb2.content_margin_top = 3
+				sb2.content_margin_bottom = 3
+				expand_button.add_theme_stylebox_override(st, sb2)
+		expand_button.pressed.connect(request_expand)
+		host.add_child(expand_button)
+		recycle_button = Button.new()
+		recycle_button.name = "RecycleBag"
+		recycle_button.text = "一键回收"
+		recycle_button.add_theme_font_size_override("font_size", 15)
+		MuTheme.apply_chrome_button(recycle_button, "primary")
+		recycle_button.pressed.connect(request_recycle)
+		host.add_child(recycle_button)
+		page_button = Button.new()
+		page_button.name = "BagPage"
+		page_button.add_theme_font_size_override("font_size", 14)
+		MuTheme.apply_chrome_button(page_button, "secondary")
+		page_button.custom_minimum_size.y = 36
+		page_button.pressed.connect(func() -> void:
+			page = (page + 1) % maxi(1, ceili(GameApp.inventory.capacity / 40.0))
+			_refresh_inventory())
+		host.add_child(page_button)
+	var inv = GameApp.inventory
+	page = mini(page, maxi(0, ceili(inv.capacity / 40.0) - 1))
+	expand_button.visible = hud._panel == "bag"
+	page_button.visible = hud._panel == "bag" and inv.capacity > 40
+	expand_button.position = rect.end - Vector2(176, 50)
+	expand_button.size = Vector2(160, 44)
+	recycle_button.visible = expand_button.visible
+	recycle_button.position = expand_button.position - Vector2(108, 0)
+	recycle_button.size = Vector2(104, 44)
+	expand_button.text = "%d/%d格 · 扩容 +%d\n%d金币" % [inv.capacity, inv.maximum, mini(inv.expand_step, maxi(0, inv.maximum - inv.capacity)), inv.expand_cost]
+	expand_button.disabled = inv.capacity >= inv.maximum
+	if expand_button.disabled:
+		expand_button.text = "%d/%d格 · 已达上限" % [inv.capacity, inv.maximum]
+	page_button.position = rect.position + Vector2(rect.size.x - 204, 12)
+	page_button.size = Vector2(140, 36)
+	page_button.text = "翻页 %d/%d" % [page + 1, ceili(inv.capacity / 40.0)]
+
+func recycle_preview(include_blue: bool) -> Dictionary:
+	var result := {"count": 0, "gold": 0, "exp": 0}
+	for item in GameApp.inventory.bag.values():
+		var id := int(item.tplId)
+		var level := int(item.get("lvl", 0))
+		if ServerRules.item_type(id) != "equip" or int(item.count) != 1 or level < 0:
+			continue
+		var quality := MuTheme.item_quality_kind(item)
+		if quality != "common" and not (include_blue and quality == "enhanced"):
+			continue
+		if int(ServerRules.item_data(id).get("price", 0)) <= 0:
+			continue
+		var sell := ServerRules.sell_price(id)
+		result.count += 1
+		result.gold += sell
+		result.exp += mini(25, 1 + level + sell / 1000)
+	return result
+
+func request_recycle() -> void:
+	var blue: bool = GameApp.recycle_include_blue
+	var preview := recycle_preview(blue)
+	if preview.count == 0:
+		GameApp.toast.emit("没有符合条件的装备")
+		return
+	if confirm != null:
+		confirm.queue_free()
+	var snapshot: Dictionary = GameApp.inventory.bag.duplicate(true)
+	confirm = ConfirmationDialog.new()
+	confirm.title = "一键回收"
+	var scope := "白装和蓝装（含 +7 及以上）" if blue else "白装（+0 至 +6）"
+	confirm.dialog_text = "回收背包所有页的%s，共 %d 件。\n预计获得：金币 +%d　经验 +%d\n卓越装备不会回收。此操作不可撤销。" % [scope, preview.count, preview.gold, preview.exp]
+	confirm.ok_button_text = "确认回收"
+	confirm.cancel_button_text = "取消"
+	confirm.confirmed.connect(func() -> void:
+		if snapshot != GameApp.inventory.bag:
+			GameApp.toast.emit("背包已变化，请重新确认")
+			return
+		GameApp.send_recycle(blue))
+	hud.add_child(confirm)
+	confirm.popup_centered(Vector2i(420, 164))
+
+func request_expand() -> void:
+	if confirm != null:
+		confirm.queue_free()
+	confirm = ConfirmationDialog.new()
+	confirm.title = "背包扩容"
+	var inv = GameApp.inventory
+	confirm.dialog_text = "花费 %d 金币，背包 %d → %d 格。\n购买后立即生效。" % [inv.expand_cost, inv.capacity, mini(inv.capacity + inv.expand_step, inv.maximum)]
+	confirm.ok_button_text = "确认扩容"
+	confirm.cancel_button_text = "取消"
+	confirm.confirmed.connect(GameApp.send_expand_bag)
+	hud.add_child(confirm)
+	confirm.popup_centered(Vector2i(360, 160))

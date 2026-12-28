@@ -1,0 +1,250 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+const towerTop = 100
+
+type TowerConfig struct {
+	Free, Fee, Wave int
+	HPStep          int `yaml:"hpStep"`
+	AttackStep      int `yaml:"attackStep"`
+	Gold            int `yaml:"goldPerFloor"`
+	Exp             int `yaml:"expPerFloor"`
+	Bonus           int `yaml:"firstBonus"`
+	Gem             int `yaml:"gemPercent"`
+	Sweep           int `yaml:"sweepPercent"`
+	Bands           []struct{ End, Mob, Boss int }
+}
+
+func (c *Content) loadTower(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	t := &c.Tower
+	if err := readYAML(path, t); err != nil {
+		return err
+	}
+	if t.Free < 0 || t.Fee <= 0 || t.Wave < 1 || t.Wave > 12 ||
+		t.HPStep <= 0 || t.AttackStep <= 0 || t.Gold <= 0 || t.Exp <= 0 || t.Bonus <= 0 ||
+		t.Gem < 0 || t.Gem > 100 || t.Sweep <= 0 || t.Sweep >= 100 || c.Items[tplBless].Name == "" {
+		return fmt.Errorf("tower.yaml: invalid economy or wave")
+	}
+	last := 0
+	for _, b := range t.Bands {
+		m, boss := c.Monsters[b.Mob], c.Monsters[b.Boss]
+		if b.End <= last || m.Boss || !boss.Boss || !monsterFights(m) || !monsterFights(boss) {
+			return fmt.Errorf("tower.yaml: invalid band %+v", b)
+		}
+		last = b.End
+	}
+	if last != towerTop {
+		return fmt.Errorf("tower.yaml: expected %d floors", towerTop)
+	}
+	return nil
+}
+
+// One private arena per visit. Never mutate shared monster templates.
+type towerRun struct {
+	cfg              TowerConfig
+	floor, remaining int
+}
+
+func (w *World) towerStats(m MonsterTpl) MonsterTpl {
+	if r := w.tower; r != nil {
+		scale := 100 + (r.floor-1)*r.cfg.AttackStep
+		m.HP = m.HP * (100 + (r.floor-1)*r.cfg.HPStep) / 100
+		m.Atk = m.Atk * scale / 100
+		m.DamageMin = m.DamageMin * scale / 100
+		m.DamageMax = m.DamageMax * scale / 100
+	}
+	return m
+}
+
+func (w *World) startFloor(e *Entity) {
+	r := w.tower
+	if r.remaining != 0 || r.floor >= towerTop || e.Dead {
+		return
+	}
+	r.floor++
+	for _, b := range r.cfg.Bands {
+		if r.floor > b.End {
+			continue
+		}
+		tpl, count := b.Mob, r.cfg.Wave
+		if r.floor%5 == 0 {
+			tpl, count = b.Boss, 1
+		}
+		for i := 0; i < count; i++ {
+			x, y := 18+i%4, 10+i/4
+			if !w.IsWalkable(x, y) {
+				x, y, _ = w.openTileIn(dsArena)
+			}
+			if w.spawnMonster(tpl, x, y, -1, 2) != nil {
+				r.remaining++
+			}
+		}
+		break
+	}
+}
+
+func (e *Entity) towerPrice(c TowerConfig, now time.Time) (free, fee int) {
+	if day := dailyDate(now); e.tower.Day != day {
+		e.tower = store.TowerProgress{Day: day, Best: e.tower.Best}
+	}
+	free = max(0, c.Free-e.tower.Used)
+	if free == 0 {
+		fee = c.Fee
+	}
+	return
+}
+
+func (w *World) sendTower(e *Entity, seq uint32, msg string) {
+	c := w.content.Tower
+	free, fee := e.towerPrice(c, time.Now())
+	s := proto.TowerState{Best: e.tower.Best, Free: free, Fee: fee, Swept: e.tower.Swept, SweepPercent: c.Sweep, Msg: msg}
+	if r := w.tower; r != nil {
+		s.Floor, s.Remaining = r.floor, r.remaining
+	}
+	w.send(e, proto.CmdS2CTowerState, seq, s)
+}
+
+func towerKill(w *World, _ *Entity, killer *Entity) {
+	r := w.tower
+	if killer == nil || killer.Kind != "player" || killer.Dead || r.remaining <= 0 {
+		return
+	}
+	r.remaining--
+	if r.remaining != 0 {
+		w.sendTower(killer, 0, "")
+		return
+	}
+	f, c := r.floor, r.cfg
+	gold, exp := c.Gold*f, c.Exp*f
+	msg := fmt.Sprintf("第 %d 层通关", f)
+	var items []int
+	if f%10 == 0 {
+		if killer.tower.Best < f {
+			gold += c.Bonus
+			msg += " · 首通"
+		}
+		if w.rollIntn(100) < c.Gem {
+			items = []int{tplBless}
+			msg += " · 祝福宝石"
+		}
+	}
+	killer.tower.Best = max(killer.tower.Best, f)
+	w.rewardNamed(killer, exp, gold, items, "万魔塔")
+	w.savePlayer(killer)
+	w.sendTower(killer, 0, fmt.Sprintf("%s · 金币 +%d · 经验 +%d", msg, gold, exp))
+}
+
+func (w *World) sweepTower(e *Entity, c TowerConfig) string {
+	if e.tower.Swept || e.tower.Best < 1 {
+		return "今日已扫荡或尚未通关"
+	}
+	n := min(towerTop, e.tower.Best)
+	sum := n * (n + 1) / 2
+	gold, exp := sum*c.Gold*c.Sweep/100, sum*c.Exp*c.Sweep/100
+	next := *e
+	balance, ok := addGold(next.Gold, gold)
+	if !ok {
+		return "金币已达上限"
+	}
+	next.Gold = balance
+	next.tower.Swept = true
+	leveled := w.applyExp(&next, exp)
+	if err := w.persistBag(&next); err != nil {
+		return "保存失败，请重试"
+	}
+	*e = next
+	w.sendExpGain(e, leveled)
+	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+	return fmt.Sprintf("扫荡 %d 层 · 金币 +%d · 经验 +%d", n, gold, exp)
+}
+
+func (w *World) onTower(sess *net.Session, f proto.Frame) {
+	var req proto.TowerRequest
+	if json.Unmarshal(f.Payload, &req) != nil {
+		req.Action = ""
+	}
+	w.post(func(w *World) {
+		e := w.playerOf(sess)
+		if e == nil || w.content == nil {
+			return
+		}
+		msg, transferred := w.towerAction(e, req)
+		if !transferred {
+			w.sendTower(e, f.Seq, msg)
+		}
+	})
+}
+
+// A successful map handoff replaces the reply with the destination state.
+func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
+	c := w.content.Tower
+	if req.Action == "leave" && w.tower != nil {
+		return "", w.returnHome(e)
+	}
+	if len(c.Bands) == 0 {
+		return "万魔塔暂未开放", false
+	}
+	if req.Action == "info" {
+		return "", false
+	}
+	if e.Dead || w.trades[e.ID] != nil {
+		return "请复活或结束交易后再试", false
+	}
+	if w.tower != nil && req.Action == "next" {
+		w.startFloor(e)
+		return "", false
+	}
+	if w.instance {
+		return "请先退出副本", false
+	}
+	_, fee := e.towerPrice(c, time.Now())
+	switch req.Action {
+	case "sweep":
+		return w.sweepTower(e, c), false
+	case "enter":
+		if req.Fee != fee {
+			return "入场费用已变更，请确认", false
+		}
+		if e.Gold < fee {
+			return "金币不足", false
+		}
+		// Content publication may hold this lock while waiting on our world queue.
+		if w.realm == nil || !w.realm.npcUpdateMu.TryLock() {
+			return "副本繁忙，请重试", false
+		}
+		arena, err := w.realm.createInstanceLocked(kindDevilSquare, func(a *World) {
+			a.tower = &towerRun{cfg: c}
+			a.OnKill = towerKill
+		})
+		w.realm.npcUpdateMu.Unlock()
+		if err != nil {
+			return "副本不可用", false
+		}
+		next := *e
+		next.Gold -= fee
+		next.tower.Used++
+		if err := w.persistBag(&next); err != nil {
+			w.realm.DestroyInstance(arena)
+			return "保存失败，请重试", false
+		}
+		*e = next
+		if !w.transfer(e, arena, 20, 7) {
+			w.realm.DestroyInstance(arena)
+		}
+		return "", true
+	}
+	return msgBadPayload, false
+}

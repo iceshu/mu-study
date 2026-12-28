@@ -1,0 +1,258 @@
+## World / map / AOI / event S2C handlers + map transition.
+extends RefCounted
+var app: Node
+
+func _init(owner: Node) -> void:
+	app = owner
+
+const EVENT_ENTER_ERRORS := {
+	"event closed": "入口未开放",
+	"level too low": "等级不足",
+	"too far": "离 NPC 太远",
+	"in event": "已在活动中",
+	"dead": "死亡状态无法进入",
+	"not found": "活动不存在",
+	"not in game": "未进入游戏",
+}
+
+
+func routes() -> Dictionary:
+	return {
+		Proto.S2C_MAP_CHANGE: handle_map_change,
+		Proto.S2C_EVENT_ENTER: handle_event_enter,
+		Proto.S2C_EVENT_STATE: handle_event_state,
+		Proto.S2C_TOWER_STATE: handle_tower,
+		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
+		Proto.S2C_BOSS_SCHEDULE: handle_boss_schedule,
+		Proto.S2C_AOI_SPAWN: handle_aoi_spawn,
+		Proto.S2C_AOI_DESPAWN: handle_aoi_despawn,
+		Proto.S2C_MOVE_RESULT: handle_move_result,
+		Proto.S2C_ENTITY_MOVE: handle_entity_move,
+	}
+
+func handle_map_change(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		apply_map_change(payload)
+
+func handle_event_enter(_cmd: int, _seq: int, payload: Variant) -> void:
+	apply_event_enter_result(payload)
+
+func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.tower_state = payload.duplicate(true)
+		app.tower_changed.emit(app.tower_state)
+		if not str(payload.get("msg", "")).is_empty():
+			app.toast.emit(str(payload.msg))
+
+func handle_event_state(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		apply_event_state(payload)
+
+func handle_boss_schedule(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not payload is Dictionary or not payload.get("bosses") is Array:
+		return
+	# Anchor Unix timestamps to a monotonic clock, independent of device time.
+	app.boss_clock_offset_ms = int(payload.serverMs) - Time.get_ticks_msec()
+	app.boss_schedule = payload.bosses
+	app.boss_schedule_changed.emit()
+	var spawned := str(payload.get("spawned", ""))
+	if spawned.is_empty() or not app.boss_reminders:
+		return
+	for row in app.boss_schedule:
+		if row.id == spawned and row.alive:
+			var text := "「%s」已在「%s」刷新！" % [row.name, row.mapName]
+			app.apply_sys_notice({"text": text, "kind": "event"})
+			break
+
+func handle_event_schedule(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		apply_event_schedule(payload)
+
+func handle_aoi_spawn(_cmd: int, _seq: int, payload: Variant) -> void:
+	var p: Dictionary = payload if payload is Dictionary else {}
+	app.aoi_spawn.emit(p.get("entities", []))
+
+func handle_aoi_despawn(_cmd: int, _seq: int, payload: Variant) -> void:
+	var p2: Dictionary = payload if payload is Dictionary else {}
+	app.aoi_despawn.emit(p2.get("ids", []))
+
+func handle_move_result(_cmd: int, seq: int, payload: Variant) -> void:
+	var movement_world := app.get_tree().get_first_node_in_group("movement_authority")
+	if movement_world and payload is Dictionary:
+		movement_world.reconcile_move(seq, payload)
+
+func handle_entity_move(_cmd: int, _seq: int, payload: Variant) -> void:
+	var p3: Dictionary = payload if payload is Dictionary else {}
+	if int(p3.get("skillId", 0)) == 1:
+		app.dash_move.emit(int(p3.get("entityId", 0)), p3.get("path", []), float(p3.get("speed", GameConfig.MOVE_SPEED)))
+	else:
+		app.entity_move.emit(int(p3.get("entityId", 0)), p3.get("path", []), float(p3.get("speed", GameConfig.MOVE_SPEED)))
+
+func event_enter_payload(event_id: String, npc_id: int) -> Dictionary:
+	return {"eventId": event_id, "npcId": int(npc_id)}
+
+func request_event_enter(event_id: String, npc_id: int) -> void:
+	if app.offline or event_id.is_empty():
+		return
+	app._request(Proto.C2S_EVENT_ENTER, event_enter_payload(event_id, npc_id), apply_event_enter_result)
+
+func apply_event_enter_result(payload: Variant) -> void:
+	var p: Dictionary = payload if payload is Dictionary else {}
+	if bool(p.get("ok", false)):
+		return
+	var msg := str(p.get("msg", ""))
+	app.toast.emit("进入活动失败：%s" % str(EVENT_ENTER_ERRORS.get(msg, msg if not msg.is_empty() else "未知错误")))
+
+func apply_event_schedule(p: Dictionary) -> void:
+	var rows: Variant = p.get("events", [])
+	app.event_schedule = (rows as Array).duplicate(true) if rows is Array else []
+	app.event_schedule_recv_ms = int(Time.get_unix_time_from_system() * 1000.0)
+	app.event_schedule_changed.emit(app.event_schedule)
+
+func apply_event_state(p: Dictionary) -> void:
+	app.event_state = p.duplicate(true)
+	app.event_state_changed.emit(app.event_state)
+
+func event_name(event_id: String) -> String:
+	for row in app.event_schedule:
+		if row is Dictionary and str(row.get("id", "")) == event_id:
+			return str(row.get("name", event_id))
+	return {"bloodcastle": "血色城堡", "devilsquare": "恶魔广场"}.get(event_id, event_id)
+
+## 一行日程文本：开放中/进行中/下次开门倒计时。now_ms 便于测试注入。
+
+static func event_slot_text(row: Dictionary, now_ms: int) -> String:
+	var title := str(row.get("name", row.get("id", "")))
+	var lv := int(row.get("minLevel", 0))
+	match str(row.get("state", "closed")):
+		"open":
+			return "%s · Lv%d · 入口开放中（%s 后开始）" % [title, lv, format_countdown(int(row.get("startsAt", 0)) - now_ms)]
+		"running":
+			return "%s · Lv%d · 进行中（%s 后结束）" % [title, lv, format_countdown(int(row.get("endsAt", 0)) - now_ms)]
+	return "%s · Lv%d · %s 后开门" % [title, lv, format_countdown(int(row.get("opensAt", 0)) - now_ms)]
+
+static func format_countdown(ms: int) -> String:
+	var total := maxi(0, int(ceil(ms / 1000.0)))
+	if total >= 3600:
+		return "%d:%02d:%02d" % [total / 3600, (total / 60) % 60, total % 60]
+	return "%02d:%02d" % [total / 60, total % 60]
+
+## HUD 顶部的活动横幅文本；不在副本内为空。
+
+static func event_banner_text(state: Dictionary, now_ms: int) -> String:
+	if state.is_empty():
+		return ""
+	var text := "%s · %s" % [str(state.get("name", "")), str(state.get("text", ""))]
+	if int(state.get("rank", 0)) > 0 and str(state.get("eventId", "")) == "devilsquare":
+		text += " · 分数 %d 第 %d 名" % [int(state.get("score", 0)), int(state.get("rank", 0))]
+	var ends := int(state.get("endsAt", 0))
+	if ends > 0:
+		text += " · " + format_countdown(ends - now_ms)
+	return text
+
+func discard_stale_transition(overlay: Node, old: Node) -> void:
+	if is_instance_valid(overlay):
+		overlay.queue_free()
+	if is_instance_valid(old):
+		old.process_mode = Node.PROCESS_MODE_INHERIT
+
+func apply_map_change(p: Dictionary) -> void:
+	if app.transitioning:
+		app._transition_frames.append([Proto.S2C_MAP_CHANGE, 0, p.duplicate(true)])
+		return
+	app.transitioning = true
+	var generation: int = app._transition_generation
+	var started := Time.get_ticks_usec()
+	app.map_id = str(p.get("mapId", app.map_id))
+	app.tower_state = {}
+	app.tower_changed.emit(app.tower_state)
+	if not app.event_state.is_empty() and app.map_id != str(app.event_state.get("eventId", "")):
+		apply_event_state({})
+	app.my_entity_id = int(p.get("entityId", app.my_entity_id))
+	app.my_pos = Vector2i(int(p.get("x", 0)), int(p.get("y", 0)))
+	var tree := app.get_tree()
+	var old := tree.current_scene
+	if old != null:
+		old.process_mode = Node.PROCESS_MODE_DISABLED
+	var overlay := preload("res://scripts/game/map_loading.gd").new()
+	tree.root.add_child(overlay)
+	var packed: PackedScene = await overlay.load_world(app.map_id)
+	if generation != app._transition_generation:
+		discard_stale_transition(overlay, old)
+		return
+	if packed == null:
+		app.transitioning = false
+		app._transition_frames.clear()
+		if old != null:
+			old.process_mode = Node.PROCESS_MODE_INHERIT
+		overlay.queue_free()
+		app.toast.emit("地图加载失败，请重新连接")
+		return
+	if old != null:
+		tree.root.remove_child(old)
+		old.free() # Disconnect old world's signals before replaying AOI.
+	var world: Node = packed.instantiate()
+	tree.root.add_child(world)
+	tree.current_scene = world
+	# Signals are now connected: replay every world event in wire order BEFORE
+	# revealing the first frame, including despawn/move/damage, not just AOI.
+	var replayed := await drain_transition_frames()
+	await tree.process_frame
+	if generation != app._transition_generation:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+		if is_instance_valid(world):
+			world.queue_free()
+		return
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if generation != app._transition_generation:
+			if is_instance_valid(overlay):
+				overlay.queue_free()
+			if is_instance_valid(world):
+				world.queue_free()
+			return
+	print("[transition] first_frame map=%s ms=%.3f renderer=%s queued_events=%d" % [app.map_id, (Time.get_ticks_usec() - started) / 1000.0, DisplayServer.get_name(), replayed])
+	# Include events received while waiting for the render barrier as well.
+	await drain_transition_frames()
+	await overlay.reveal()
+	if generation != app._transition_generation:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+		if is_instance_valid(world):
+			world.queue_free()
+		return
+	await drain_transition_frames()
+	if generation != app._transition_generation:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+		if is_instance_valid(world):
+			world.queue_free()
+		return
+	preload("res://scripts/game/frame_observer.gd").event("map_transition", started, {"map": app.map_id})
+	app.transitioning = false
+	# A second map-change is a wire-order barrier: subsequent AOI belongs to
+	# that world, never to the scene we just built.
+	var remaining: Array = app._transition_frames
+	app._transition_frames = []
+	for frame in remaining:
+		app._on_frame(frame[0], frame[1], frame[2])
+
+func drain_transition_frames() -> int:
+	var total := 0
+	while not app._transition_frames.is_empty() and app._transition_frames[0][0] != Proto.S2C_MAP_CHANGE:
+		total += replay_transition_frames()
+		await app.get_tree().process_frame
+	return total
+
+func replay_transition_frames() -> int:
+	var started := Time.get_ticks_usec()
+	var count := 0
+	while not app._transition_frames.is_empty() and count < 32 and Time.get_ticks_usec() - started < 2000:
+		if app._transition_frames[0][0] == Proto.S2C_MAP_CHANGE:
+			break
+		var frame: Array = app._transition_frames.pop_front()
+		app._dispatch_frame(frame[0], frame[1], frame[2])
+		count += 1
+	return count
+

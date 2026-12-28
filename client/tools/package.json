@@ -1,0 +1,8 @@
+{
+  "name": "mir-mobile-headless-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ui:headless": "bun headless/run-ui.ts"
+  }
+}

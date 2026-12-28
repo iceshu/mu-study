@@ -1,0 +1,56 @@
+{
+  "blender_version": "5.4.0",
+  "gaps": [
+    "STILL HARD-SURFACE / BLOCKY relative to Miracle collage: beveled plates + Laplacian smooth, NOT a hand sculpt of ornate MU armor.",
+    "Filigree / dragon engravings from the collage are absent — only plate volumes + gold trim strips.",
+    "Helmet multi-horn crest is an approximation; not 1:1 to collage turnaround wireframe.",
+    "Pauldron spikes are thin beveled boxes (+ dome volume); collage spikes are more blade-like and layered.",
+    "No fingers / face under helm; eyes are emission slits only.",
+    "Back and side armor are supplemental designs (collage does not fully define them).",
+    "BBox height ~2.0m includes upward pauldrons/crests; intended figure scale ~1.8m feet-to-crown without extreme spikes.",
+    "Palette PNGs in textures/ are documentation color chips, NOT UV-projected character albedo from the collage sheet.",
+    "Legacy *basecolor.png files from an earlier bake pass may exist; GLB uses Principled metal/rough materials.",
+    "No rig / animation. Not production-ready MU hero mesh."
+  ],
+  "body_tris": 22172,
+  "sword_tris": 2936,
+  "body_height_m": 2.0,
+  "reimport_body": {
+    "imported_objects": [
+      "Swordman_HD.001"
+    ],
+    "tris": 22172,
+    "materials": [
+      "ArmorDarkRed.001",
+      "ArmorOxblood.001",
+      "GlowRed.001",
+      "TrimBronze.001",
+      "TrimDarkGold.001"
+    ],
+    "bbox_size_m": [
+      1.354837417602539,
+      0.42187121510505676,
+      2.0002174377441406
+    ]
+  },
+  "reimport_sword": {
+    "imported_objects": [
+      "Greatsword.001"
+    ],
+    "tris": 2936,
+    "materials": [
+      "ArmorDarkRed.002",
+      "ArmorOxblood.002",
+      "GlowRed.002",
+      "LeatherDark.001",
+      "SteelBlade.001",
+      "SteelDark.001",
+      "TrimDarkGold.002"
+    ],
+    "bbox_size_m": [
+      0.4742019772529602,
+      0.08726107329130173,
+      1.395000159740448
+    ]
+  }
+}

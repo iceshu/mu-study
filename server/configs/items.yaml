@@ -1,0 +1,530 @@
+# 勇者大陆新手装。tplId 1-12 武器，13-27 三套防具，28 盾，35-36 戒指，101/102 药。
+# atkMin/atkMax 加在力量伤害两端上。只写 atk 时两端都加这个值。
+# 法杖只加 matk，不改物理段。卖出价是 price 的一半。
+items:
+  # 生命宝石：追加属性（add:N，目标 1/2/3 = +4/+8/+12）。强化台或混沌合成均可。
+  - tplId: 204
+    name: 生命宝石
+    type: jewel
+    stack: 99
+    price: 50000
+  # 攻防种子宝石：镶嵌（socket:N，每孔 +5，最多 5）。
+  - tplId: 205
+    name: 攻防种子宝石
+    type: jewel
+    stack: 99
+    price: 50000
+  - tplId: 1
+    name: 小型斧
+    type: equip
+    slot: weapon
+    atkMin: 1
+    atkMax: 6
+    reqStr: 21
+    classes: [1]
+    price: 80
+    starter: true
+  - tplId: 2
+    name: 短剑
+    type: equip
+    slot: weapon
+    atkMin: 3
+    atkMax: 7
+    speed: 20
+    reqStr: 25
+    classes: [1]
+    price: 150
+  - tplId: 3
+    name: 短刀
+    type: equip
+    slot: weapon
+    atkMin: 6
+    atkMax: 11
+    speed: 30
+    reqStr: 27
+    reqAgi: 27
+    classes: [1]
+    price: 600
+  - tplId: 4
+    name: 细剑
+    type: equip
+    slot: weapon
+    atkMin: 9
+    atkMax: 15
+    speed: 40
+    reqStr: 33
+    reqAgi: 30
+    classes: [1]
+    price: 1200
+  - tplId: 5
+    name: 罗马短剑
+    type: equip
+    slot: weapon
+    atkMin: 12
+    atkMax: 18
+    speed: 45
+    reqStr: 41
+    reqAgi: 34
+    classes: [1]
+    price: 2400
+  - tplId: 6
+    name: 手斧
+    type: equip
+    slot: weapon
+    atkMin: 7
+    atkMax: 12
+    reqStr: 30
+    classes: [1]
+    price: 280
+  - tplId: 7
+    name: 钉锤
+    type: equip
+    slot: weapon
+    atkMin: 5
+    atkMax: 10
+    reqStr: 28
+    classes: [1]
+    price: 240
+  - tplId: 8
+    name: 扁平短剑
+    type: equip
+    slot: weapon
+    atkMin: 4
+    atkMax: 8
+    reqStr: 26
+    classes: [1]
+    price: 180
+  - tplId: 9
+    name: 骷髅杖
+    type: equip
+    slot: weapon
+    matk: 12
+    reqEne: 18
+    classes: [2]
+    price: 400
+    starter: true
+  - tplId: 10
+    name: 短弓
+    type: equip
+    slot: weapon
+    atkMin: 3
+    atkMax: 5
+    speed: 20
+    reqAgi: 18
+    classes: [3]
+    price: 180
+    starter: true
+  - tplId: 11
+    name: 弓
+    type: equip
+    slot: weapon
+    atkMin: 6
+    atkMax: 10
+    speed: 30
+    reqAgi: 27
+    classes: [3]
+    price: 500
+  - tplId: 12
+    name: 十字弩
+    type: equip
+    slot: weapon
+    atkMin: 4
+    atkMax: 8
+    speed: 15
+    reqAgi: 22
+    classes: [3]
+    price: 360
+
+  - tplId: 13
+    name: 皮盔
+    type: equip
+    slot: helmet
+    def: 2
+    reqEne: 10
+    classes: [2]
+    price: 40
+    starter: true
+  - tplId: 14
+    name: 皮甲
+    type: equip
+    slot: armor
+    def: 4
+    reqEne: 12
+    classes: [2]
+    price: 80
+    starter: true
+  - tplId: 15
+    name: 皮裤
+    type: equip
+    slot: pants
+    def: 3
+    reqEne: 10
+    classes: [2]
+    price: 60
+    starter: true
+  - tplId: 16
+    name: 皮手套
+    type: equip
+    slot: gloves
+    def: 2
+    classes: [2]
+    price: 30
+    starter: true
+  - tplId: 17
+    name: 皮靴
+    type: equip
+    slot: boots
+    def: 2
+    classes: [2]
+    price: 30
+    starter: true
+
+  - tplId: 18
+    name: 革盔
+    type: equip
+    slot: helmet
+    def: 4
+    reqStr: 20
+    classes: [1]
+    price: 50
+    starter: true
+  - tplId: 19
+    name: 革甲
+    type: equip
+    slot: armor
+    def: 9
+    reqStr: 24
+    classes: [1]
+    price: 120
+    starter: true
+  - tplId: 20
+    name: 革裤
+    type: equip
+    slot: pants
+    def: 6
+    reqStr: 22
+    classes: [1]
+    price: 80
+    starter: true
+  - tplId: 21
+    name: 革手套
+    type: equip
+    slot: gloves
+    def: 3
+    classes: [1]
+    price: 40
+    starter: true
+  - tplId: 22
+    name: 革靴
+    type: equip
+    slot: boots
+    def: 3
+    classes: [1]
+    price: 40
+    starter: true
+
+  - tplId: 23
+    name: 藤盔
+    type: equip
+    slot: helmet
+    def: 3
+    reqAgi: 20
+    classes: [3]
+    price: 45
+    starter: true
+  - tplId: 24
+    name: 藤甲
+    type: equip
+    slot: armor
+    def: 6
+    reqAgi: 24
+    classes: [3]
+    price: 100
+    starter: true
+  - tplId: 25
+    name: 藤裤
+    type: equip
+    slot: pants
+    def: 4
+    reqAgi: 22
+    classes: [3]
+    price: 70
+    starter: true
+  - tplId: 26
+    name: 藤手套
+    type: equip
+    slot: gloves
+    def: 2
+    classes: [3]
+    price: 35
+    starter: true
+  - tplId: 27
+    name: 藤靴
+    type: equip
+    slot: boots
+    def: 2
+    classes: [3]
+    price: 35
+    starter: true
+
+  - tplId: 28
+    name: 圆盾
+    type: equip
+    slot: shield
+    def: 4
+    reqStr: 25
+    classes: [1]
+    price: 200
+
+  - tplId: 35
+    name: 铜戒指
+    type: equip
+    slot: ring
+    def: 2
+    reqStr: 15
+    classes: [1, 2, 3]
+    price: 150
+  - tplId: 36
+    name: 银戒指
+    type: equip
+    slot: ring
+    def: 4
+    reqStr: 45
+    classes: [1, 2, 3]
+    price: 800
+
+  # 青铜套装（setId 1）：同套 2/4 件激活加成，见 upgrades.yaml sets。
+  # 需求高于新手属性，不会改动 starter 数值断言。
+  - tplId: 30
+    name: 青铜盔
+    type: equip
+    slot: helmet
+    def: 8
+    reqStr: 50
+    classes: [1]
+    setId: 1
+    price: 2000
+  - tplId: 31
+    name: 青铜甲
+    type: equip
+    slot: armor
+    def: 16
+    reqStr: 55
+    classes: [1]
+    setId: 1
+    price: 4000
+  - tplId: 32
+    name: 青铜裤
+    type: equip
+    slot: pants
+    def: 12
+    reqStr: 52
+    classes: [1]
+    setId: 1
+    price: 3000
+  - tplId: 33
+    name: 青铜手套
+    type: equip
+    slot: gloves
+    def: 6
+    reqStr: 48
+    classes: [1]
+    setId: 1
+    price: 1500
+  - tplId: 34
+    name: 青铜靴
+    type: equip
+    slot: boots
+    def: 6
+    reqStr: 48
+    classes: [1]
+    setId: 1
+    price: 1500
+
+  # 秘银套装（setId 2）：魔法师中期阶段套装
+  - tplId: 40
+    name: 秘银法帽
+    type: equip
+    slot: helmet
+    def: 6
+    matk: 3
+    reqEne: 42
+    classes: [2]
+    setId: 2
+    price: 2000
+  - tplId: 41
+    name: 秘银法袍
+    type: equip
+    slot: armor
+    def: 11
+    matk: 5
+    reqEne: 48
+    classes: [2]
+    setId: 2
+    price: 4000
+  - tplId: 42
+    name: 秘银护腿
+    type: equip
+    slot: pants
+    def: 8
+    matk: 4
+    reqEne: 45
+    classes: [2]
+    setId: 2
+    price: 3000
+  - tplId: 43
+    name: 秘银护手
+    type: equip
+    slot: gloves
+    def: 5
+    matk: 2
+    reqEne: 40
+    classes: [2]
+    setId: 2
+    price: 1500
+  - tplId: 44
+    name: 秘银法靴
+    type: equip
+    slot: boots
+    def: 5
+    matk: 2
+    reqEne: 40
+    classes: [2]
+    setId: 2
+    price: 1500
+
+  # 风行套装（setId 3）：妖精中期阶段套装
+  - tplId: 45
+    name: 风行头盔
+    type: equip
+    slot: helmet
+    def: 7
+    atk: 2
+    reqAgi: 42
+    classes: [3]
+    setId: 3
+    price: 2000
+  - tplId: 46
+    name: 风行胸甲
+    type: equip
+    slot: armor
+    def: 13
+    atk: 4
+    reqAgi: 48
+    classes: [3]
+    setId: 3
+    price: 4000
+  - tplId: 47
+    name: 风行护腿
+    type: equip
+    slot: pants
+    def: 10
+    atk: 3
+    reqAgi: 45
+    classes: [3]
+    setId: 3
+    price: 3000
+  - tplId: 48
+    name: 风行护手
+    type: equip
+    slot: gloves
+    def: 5
+    atk: 2
+    reqAgi: 40
+    classes: [3]
+    setId: 3
+    price: 1500
+  - tplId: 49
+    name: 风行长靴
+    type: equip
+    slot: boots
+    def: 5
+    atk: 2
+    reqAgi: 40
+    classes: [3]
+    setId: 3
+    price: 1500
+
+  # MU 的苹果。回 50 血，名字用治疗药水。
+  - tplId: 101
+    name: 治疗药水
+    type: hp
+    amount: 50
+    price: 10
+    stack: 99
+  # MU 的小瓶蓝药。回 50 蓝，名字用魔法药水。
+  - tplId: 102
+    name: 魔法药水
+    type: mp
+    amount: 50
+    price: 10
+    stack: 99
+
+  # 宝石。可堆叠。仓库店小量高价出售（见 shops.yaml）；卖出价为 price 半价。强化和混沌合成用。
+  - tplId: 201
+    name: 祝福宝石
+    type: jewel
+    stack: 99
+    price: 50000
+  - tplId: 202
+    name: 灵魂宝石
+    type: jewel
+    stack: 99
+    price: 60000
+  - tplId: 203
+    name: 玛雅之石
+    type: jewel
+    stack: 99
+    price: 80000
+
+  # 一代翅膀，只能在混沌哥布林那里合成。dmgUp/absorb 是百分比，每强化一级各 +2%。
+  - tplId: 401
+    name: 精灵之翼
+    type: equip
+    slot: wings
+    def: 10
+    dmgUp: 12
+    absorb: 12
+    classes: [3]
+  - tplId: 402
+    name: 天使之翼
+    type: equip
+    slot: wings
+    def: 10
+    dmgUp: 12
+    absorb: 12
+    classes: [2]
+  - tplId: 403
+    name: 恶魔之翼
+    type: equip
+    slot: wings
+    def: 10
+    dmgUp: 12
+    absorb: 12
+    classes: [1]
+
+  # 二代翅膀（占位：数值高于一代，模型/图标暂复用一代，等美术替换）
+  - tplId: 411
+    name: 精灵之翼Ⅱ
+    type: equip
+    slot: wings
+    def: 18
+    dmgUp: 25
+    absorb: 25
+    classes: [3]
+  - tplId: 412
+    name: 天使之翼Ⅱ
+    type: equip
+    slot: wings
+    def: 18
+    dmgUp: 25
+    absorb: 25
+    classes: [2]
+  - tplId: 413
+    name: 恶魔之翼Ⅱ
+    type: equip
+    slot: wings
+    def: 18
+    dmgUp: 25
+    absorb: 25
+    classes: [1]

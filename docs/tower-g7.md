@@ -1,0 +1,10 @@
+# 万魔塔 / G7
+
+**Release sync:** ship `server/configs/tower.yaml` with the server binary and the updated Godot client. The standard deploy script already stages the whole `configs/` tree. For manual releases include this file explicitly and restart; a missing file leaves the feature disabled. The appended SQLite migration backfills `player_data.data.tower` without changing existing character stats. Keep the `devilsquare` instance map and the monster templates referenced by the bands.
+
+- Open via 菜单 → 万魔塔 or Lorencia's 卡隆 (43,56). Each visit creates a private arena, separate from scheduled Devil Square sessions. Death, exit or disconnect ends the visit. The next visit starts on floor 1.
+- Free visits and sweep reset on the Shanghai calendar day. Best is lifetime highest cleared floor, not highest entered. The 5-minute rank snapshot returns up to 50 eligible characters, with equal floors sharing a rank.
+- Regular waves and every-fifth-floor bosses use template stats with floor scaling. Normal kill rewards still apply. Clear grants `floor × goldPerFloor` and `floor × expPerFloor`. Each tenth floor rolls for a Bless jewel, with extra gold for first clear. Sweep pays the configured percentage of cumulative base clear gold and XP only, rounded down.
+- C2S `1114`: `{action: info|enter|next|leave|sweep, fee: int}`. For entry the server validates the quoted gold fee against the current price. No floor or reward totals are accepted. S2C `1115`: `{floor,best,remaining,free,fee,swept,sweepPercent,msg?}`; floor 0 means outside. Successful transfer uses the normal map-change flow; entry pushes state on arrival. S2C `1081` adds optional `tower` rows with `best`, independent of the level board.
+
+Verify with `cd server && go test ./...`. For client checks, import first and run `tests/tower_verify.gd`, `tests/hud_mobile_verify.gd` and `tests/scene_polish_verify.gd` with Godot 4.2.2 GL Compatibility under Xvfb. Set `TOWER_OUT` to an existing directory to capture the four tower screenshots. The tower scene test injects protocol fixtures; Go tests drive real arena handoffs, kill resolution and SQLite round trips.

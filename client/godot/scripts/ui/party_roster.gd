@@ -1,0 +1,161 @@
+extends Control
+## Non-modal HUD roster. A dismissed roster stays closed through HP updates.
+const MuTheme = preload("res://scripts/ui/mu_theme.gd")
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const Row = preload("res://scripts/ui/social_row.gd")
+const ROW_HEIGHT := 52
+var _list: VBoxContainer
+var _leave: Button
+var _title: Label
+var _open := false
+var _joined := false
+var _chrome := true
+
+func _ready() -> void:
+	name = "PartyRoster"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 11
+	theme = Theme.new()
+	MuTheme.apply_widget_theme(theme)
+	var panel := PanelContainer.new()
+	panel.name = "PartyRosterPanel"
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override("panel", PanelSkin.frame(4))
+	add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	panel.add_child(col)
+	var header := HBoxContainer.new()
+	col.add_child(header)
+	_title = Label.new()
+	_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	_title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	header.add_child(_title)
+	_leave = Button.new()
+	_leave.name = "LeavePartyButton"
+	_leave.text = "离队"
+	PanelSkin.chip(_leave, false, true)
+	_leave.pressed.connect(func() -> void: GameApp.request_party_leave())
+	header.add_child(_leave)
+	var close := Button.new()
+	close.text = "✕"
+	PanelSkin.chip(close)
+	close.pressed.connect(set_open.bind(false))
+	header.add_child(close)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	col.add_child(scroll)
+	_list = VBoxContainer.new()
+	_list.name = "PartyMemberList"
+	_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 0)
+	scroll.add_child(_list)
+	GameApp.party_changed.connect(refresh)
+	get_viewport().size_changed.connect(_layout)
+	refresh()
+
+func set_open(on: bool) -> void:
+	_open = on
+	visible = _open and _chrome
+	_layout()
+
+func set_chrome_visible(on: bool) -> void:
+	_chrome = on
+	visible = _open and _chrome
+
+func _input(event: InputEvent) -> void:
+	if not PanelSkin.outside_press(self, event): return
+	var chat := get_node_or_null("../ChatBox") as Control
+	if chat and chat.get_global_rect().has_point(event.position): return
+	set_open(false)
+
+func _layout() -> void:
+	var hud := get_parent()
+	var safe := Rect2(Vector2.ZERO, get_viewport_rect().size)
+	if hud.has_method("_safe_rect"): safe = hud._safe_rect()
+	var small := safe.size.y < 520
+	var count := clampi(_list.get_child_count(), 1, 2 if small else 4)
+	size = Vector2(248 if small else 256, 52 + count * ROW_HEIGHT)
+	position = Vector2(safe.position.x + 8, safe.end.y - 160 if small else safe.position.y + 214)
+	get_child(0).size = size
+
+func refresh() -> void:
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	var members: Array = GameApp.party_members
+	var joined := not members.is_empty()
+	if joined != _joined:
+		_open = joined
+		_joined = joined
+	_title.text = "  队伍 · %d" % members.size() if joined else "  暂无队伍"
+	_leave.visible = joined
+	if not joined:
+		var hint := Label.new()
+		hint.text = "点击附近玩家发起组队"
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.custom_minimum_size.y = 44
+		_list.add_child(hint)
+	for member in members:
+		if member is Dictionary: _add_member(member)
+	set_open(_open)
+
+func _add_member(m: Dictionary) -> void:
+	var id := int(m.get("accountId", 0))
+	var hp := int(m.get("hp", 0))
+	var cap := int(m.get("maxHp", 0))
+	var leader := id > 0 and id == GameApp.party_leader_id
+	var dead := cap > 0 and hp <= 0
+	var low := hp > 0 and hp * 10 <= cap * 3
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = ROW_HEIGHT
+	Row.band(row, leader, low)
+	_list.add_child(row)
+	row.add_spacer(false).size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 0)
+	info.size_flags_horizontal = SIZE_EXPAND_FILL
+	info.size_flags_vertical = SIZE_SHRINK_CENTER
+	if dead:
+		info.modulate = Color("aaa7a2")
+	row.add_child(info)
+	var top := HBoxContainer.new()
+	info.add_child(top)
+	if leader:
+		Row.crown(top)
+	Row.cell(top, str(m.get("name", "?")), MuTheme.TEXT_GOLD if leader else MuTheme.TEXT_MAIN)
+	var hp_text := "阵亡" if dead else "%d/%d" % [hp, cap]
+	var value := Row.cell(top, hp_text, MuTheme.TEXT_WARN if low else MuTheme.TEXT_MAIN)
+	value.size_flags_horizontal = SIZE_SHRINK_END
+	value.clip_text = false
+	value.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	var hp_bar := ProgressBar.new()
+	hp_bar.name = "Health"
+	hp_bar.custom_minimum_size.y = 7
+	hp_bar.show_percentage = false
+	hp_bar.max_value = maxi(cap, 1)
+	hp_bar.value = hp
+	hp_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	hp_bar.add_theme_stylebox_override("background", MuTheme._flat_box(Color("110e0b"), Color("624a34"), 1, 2, 0, 0))
+	var fill := Color("ff5c39") if low else Color("c63840")
+	hp_bar.add_theme_stylebox_override("fill", MuTheme._flat_box(fill, Color.TRANSPARENT, 0, 2, 0, 0))
+	info.add_child(hp_bar)
+	var detail := HBoxContainer.new()
+	info.add_child(detail)
+	var job := ServerRules.class_name_of(int(m.get("class", 0)))
+	var level := "Lv%d" % int(m.level) if m.has("level") else ""
+	Row.cell(detail, "%s %s" % [level, job], MuTheme.TEXT_SUB, 100)
+	Row.cell(detail, str(m.get("mapId", "")), MuTheme.TEXT_MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if GameApp.my_account_id > 0 and GameApp.my_account_id == GameApp.party_leader_id and id > 0 and not leader:
+		var kick := Button.new()
+		kick.name = "KickPartyButton_%d" % id
+		kick.text = "踢"
+		PanelSkin.chip(kick, false, true)
+		kick.pressed.connect(func() -> void: GameApp.request_party_kick(id))
+		kick.size_flags_vertical = SIZE_SHRINK_CENTER
+		row.add_child(kick)
+	elif GameApp.my_account_id > 0 and GameApp.my_account_id == GameApp.party_leader_id:
+		var spacer := Control.new()
+		spacer.custom_minimum_size.x = 44
+		row.add_child(spacer)

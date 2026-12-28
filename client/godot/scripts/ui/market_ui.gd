@@ -1,0 +1,376 @@
+extends Control
+
+const GOLD := Color("f6cf80")
+const IVORY := Color("f5e9d1")
+const MUTED := Color("b4a996")
+const LINE := Color("584329")
+const JADE := Color("82deae")
+const CATEGORIES := ["全部", "武器", "防具", "宝石", "消耗", "其他"]
+const SORTS := ["", "price", "expensive", "level"]
+var initial_slot := -1
+var panel: PanelContainer
+var layout: VBoxContainer
+var rows: VBoxContainer
+var status: Label
+var search: LineEdit
+var page := 0
+var category := 0
+var sorting := 0
+var query := ""
+var tab := 0
+var rules: Dictionary = {}
+var listings: Array = []
+var more := false
+var offset := 0
+var clocks: Array[Label] = []
+var last_second := -1
+var selected := -1
+var chosen: Dictionary = {}
+var price: LineEdit
+var hours: OptionButton
+var preview: Label
+var confirmation: ConfirmationDialog
+var request_seq := -1
+var committing := false
+var message := ""
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	theme = Theme.new()
+	theme.default_font = MuTheme.body_font()
+	theme.default_font_size = 15
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.016, 0.014, 0.76)
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	panel = PanelContainer.new()
+	add_child(panel)
+	var frame := _box(Color("121213"), Color("ba8c43"), 14, 10)
+	frame.shadow_size = 18
+	frame.shadow_color = Color(0, 0, 0, 0.7)
+	frame.set_border_width_all(2)
+	panel.add_theme_stylebox_override("panel", frame)
+	layout = VBoxContainer.new()
+	panel.add_child(layout)
+	layout.add_theme_constant_override("separation", 7)
+	resized.connect(_fit)
+	GameApp.market_reply.connect(_reply)
+	if initial_slot >= 0:
+		tab = 2
+		_select(initial_slot)
+	_refresh()
+	_fit()
+
+func _fit() -> void:
+	panel.size = Vector2(minf(size.x - 24, 960), minf(size.y - 20, 600))
+	panel.position = (size - panel.size) / 2
+
+func _box(bg: Color, edge: Color, x: int, y: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = edge
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(4)
+	box.content_margin_left = x
+	box.content_margin_right = x
+	box.content_margin_top = y
+	box.content_margin_bottom = y
+	return box
+
+func _line(parent: Node, gap := 8) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", gap)
+	parent.add_child(line)
+	return line
+
+func _text(parent: Node, value: String, color := IVORY, font_size := 15, expand := false) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_font_size_override("font_size", font_size)
+	if expand:
+		label.size_flags_horizontal = SIZE_EXPAND_FILL
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	parent.add_child(label)
+	return label
+
+func _button(parent: Node, title: String, cb: Callable, active := false, width := 62) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.custom_minimum_size = Vector2(width, 38)
+	b.focus_mode = FOCUS_NONE
+	b.add_theme_stylebox_override("normal", _box(Color("d9ad60") if active else Color("25211d"), GOLD if active else LINE, 8, 4))
+	b.add_theme_color_override("font_color", Color("221708") if active else GOLD)
+	b.add_theme_stylebox_override("hover", _box(Color("52391c"), GOLD, 8, 4))
+	b.add_theme_stylebox_override("pressed", _box(Color("735229"), GOLD, 8, 4))
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func _edit(parent: Node, hint: String) -> LineEdit:
+	var field := LineEdit.new()
+	field.placeholder_text = hint
+	field.size_flags_horizontal = SIZE_EXPAND_FILL
+	field.add_theme_stylebox_override("normal", _box(Color("090909"), LINE, 10, 4))
+	parent.add_child(field)
+	return field
+
+func _refresh() -> void:
+	if committing:
+		return
+	listings = []
+	more = false
+	if tab != 2 or rules.is_empty():
+		request_seq = GameApp.send_market({"action":"browse", "mine":tab == 1, "page":page, "category":"" if category == 0 else CATEGORIES[category], "search":query, "sort":SORTS[sorting]})
+		message = "查询中…" if request_seq >= 0 else "未连接服务器"
+	_render()
+
+func _reply(seq: int, data: Dictionary) -> void:
+	if seq != request_seq:
+		return
+	request_seq = -1
+	committing = false
+	if not data.get("ok", false):
+		message = str(data.get("msg", "交易失败"))
+		status.text = message
+		return
+	rules = data.config
+	if data.action != "browse":
+		GameApp.toast.emit(str(data.msg))
+		if data.action == "list":
+			_change_tab(1)
+		else:
+			_refresh()
+		return
+	listings = data.get("rows", [])
+	more = data.get("more", false)
+	offset = int(data.now) - int(Time.get_ticks_msec() / 1000)
+	message = ""
+	_render()
+
+func _change_tab(index: int) -> void:
+	if committing:
+		return
+	tab = index
+	page = 0
+	category = 0
+	query = ""
+	selected = -1
+	message = ""
+	_refresh()
+
+func _filter(index: int) -> void:
+	if committing:
+		return
+	category = index
+	query = search.text.strip_edges()
+	page = 0
+	_refresh()
+
+func _go(delta: int) -> void:
+	if not committing:
+		page += delta
+		_refresh()
+
+func _render() -> void:
+	clocks.clear()
+	last_second = -1
+	for child in layout.get_children():
+		layout.remove_child(child)
+		child.queue_free()
+	var top := _line(layout)
+	var title := _text(top, "  交易行  ", GOLD, 24)
+	title.add_theme_font_override("font", MuTheme.title_font())
+	for i in 3:
+		_button(top, ["浏览", "我的上架", "出售"][i], _change_tab.bind(i), tab == i, 94)
+	var wallet := _text(top, "持有金币   %s   " % _amount(GameApp.inventory.gold), GOLD, 16, true)
+	wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_button(top, "✕", queue_free, false, 42)
+	layout.add_child(HSeparator.new())
+	if tab != 2:
+		var filters := _line(layout, 5)
+		for i in CATEGORIES.size():
+			_button(filters, CATEGORIES[i], _filter.bind(i), category == i, 55)
+		search = _edit(filters, "输入物品名")
+		search.max_length = 30
+		search.text = query
+		search.text_submitted.connect(func(_s): _filter(category))
+		_button(filters, "搜索", _filter.bind(category))
+		var sort := OptionButton.new()
+		for s in ["最新上架", "价格从低到高", "价格从高到低", "强化从高到低"]:
+			sort.add_item(s)
+		sort.select(sorting)
+		sort.item_selected.connect(func(i): sorting = i; _filter(category))
+		filters.add_child(sort)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	layout.add_child(scroll)
+	rows = VBoxContainer.new()
+	rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 5)
+	scroll.add_child(rows)
+	if tab == 2:
+		_sell()
+	else:
+		for listing in listings:
+			_listing(listing)
+		if listings.is_empty() and message.is_empty():
+			_text(rows, "\n暂无在售物品", MUTED, 18, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var foot := _line(layout)
+	status = _text(foot, message, MUTED, 14, true)
+	if message.is_empty() and not rules.is_empty():
+		status.text = "上架费 %d%%   ·   成交税 %d%%   ·   每人限售 %d 件" % [rules.fee, rules.tax, rules.limit]
+	if tab != 2:
+		_button(foot, "刷新", _refresh)
+		_button(foot, "上一页", _go.bind(-1)).disabled = page == 0
+		_text(foot, " 第 %d 页 " % (page + 1), GOLD)
+		_button(foot, "下一页", _go.bind(1)).disabled = not more
+	_fit.call_deferred()
+
+func _amount(n: int) -> String:
+	var s := str(n)
+	var pos := s.length() - 3
+	while pos > 0:
+		s = s.insert(pos, ",")
+		pos -= 3
+	return s
+
+func _item_name(item: Dictionary) -> String:
+	var s := ServerRules.item_name(int(item.tplId))
+	var level := int(item.get("level", item.get("lvl", 0)))
+	if level > 0:
+		s += "  +%d" % level
+	if int(item.count) > 1:
+		s += "  ×%d" % item.count
+	return s
+
+func _options(item: Dictionary) -> String:
+	var bits := PackedStringArray()
+	if item.get("luck", false):
+		bits.append("幸运")
+	for opt in item.get("exc", []):
+		var code := str(opt)
+		if code.begins_with("add:"):
+			bits.append("追加+%d" % (int(code.substr(4)) * 4))
+		elif code.begins_with("socket:"):
+			bits.append("孔%d" % int(code.substr(7)))
+		else:
+			bits.append(ItemAttrView.exc_short(code))
+	return " · ".join(bits)
+
+func _card(item: Dictionary) -> HBoxContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(Color("201e1c") if rows.get_child_count() % 2 == 0 else Color("191818"), Color("393128"), 12, 7))
+	rows.add_child(card)
+	var line := _line(card, 14)
+	var icon := TextureRect.new()
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(48, 48)
+	var path := "res://assets/ui/icons/item_%d.png" % int(item.tplId)
+	if ResourceLoader.exists(path):
+		icon.texture = load(path)
+	line.add_child(icon)
+	var desc := VBoxContainer.new()
+	desc.size_flags_horizontal = SIZE_EXPAND_FILL
+	line.add_child(desc)
+	var opts := _options(item)
+	_text(desc, _item_name(item), JADE if not opts.is_empty() else IVORY, 17, true)
+	_text(desc, opts if not opts.is_empty() else "普通物品", MUTED, 13, true)
+	return line
+
+func _listing(l: Dictionary) -> void:
+	var row := _card(l.item)
+	var info := VBoxContainer.new()
+	info.custom_minimum_size.x = 144
+	row.add_child(info)
+	_text(info, "卖家  " + str(l.seller), IVORY, 14, true)
+	var remaining := _text(info, "", MUTED, 13)
+	remaining.set_meta("expires", int(l.expires))
+	clocks.append(remaining)
+	var cost := _text(row, _amount(int(l.price)) + " 金", GOLD, 17)
+	cost.custom_minimum_size.x = 138
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_button(row, "下架" if l.mine else "购买", _confirm_listing.bind(l), not l.mine, 84)
+
+func _process(_dt: float) -> void:
+	var second := int(Time.get_ticks_msec() / 1000)
+	if second == last_second:
+		return
+	last_second = second
+	for label in clocks:
+		var secs := maxi(0, int(label.get_meta("expires")) - offset - second)
+		label.text = "剩余 %02d 时 %02d 分" % [secs / 3600, secs / 60 % 60] if secs >= 60 else "剩余 %d 秒" % secs
+
+func _select(slot: int) -> void:
+	chosen = GameApp.inventory.bag.get(slot, {}).duplicate(true)
+	selected = slot if not chosen.is_empty() else -1
+	if is_instance_valid(rows):
+		_render()
+
+func _sell() -> void:
+	if selected < 0:
+		_text(rows, "从背包选择物品  ·  整组出售", GOLD, 17)
+		for slot in GameApp.inventory.bag:
+			var line := _card(GameApp.inventory.bag[slot])
+			_button(line, "选择", _select.bind(slot), true, 88)
+		if GameApp.inventory.bag.is_empty():
+			_text(rows, "背包暂无物品", MUTED)
+		return
+	var line := _card(chosen)
+	_button(line, "重新选择", _select.bind(-1))
+	if rules.is_empty():
+		return
+	var form := _line(rows)
+	_text(form, "整组一口价", GOLD)
+	price = _edit(form, "输入金币数量")
+	price.max_length = 10
+	hours = OptionButton.new()
+	for h in rules.hours:
+		hours.add_item("%d 小时" % h, int(h))
+	form.add_child(hours)
+	_button(form, "确认上架", _confirm_sale, true, 106)
+	preview = _text(rows, "", IVORY)
+	price.text_changed.connect(_quote)
+	_quote("")
+	_text(rows, "上架费不退。成交金币及到期物品通过系统邮件发放。", MUTED, 14)
+
+func _quote(value: String) -> void:
+	var n := int(value)
+	if not value.is_valid_int() or n <= 0 or n > int(rules.maxPrice):
+		preview.text = "请输入 1 至 %s 的整数" % _amount(int(rules.maxPrice))
+		return
+	var fee := (n * int(rules.fee) + 99) / 100
+	var tax := n * int(rules.tax) / 100
+	preview.text = "上架费 %s 金   ·   成交税 %s 金   ·   到账 %s 金" % [_amount(fee), _amount(tax), _amount(n-tax)]
+
+func _confirm_sale() -> void:
+	var n := int(price.text)
+	if not price.text.is_valid_int() or n <= 0 or n > int(rules.maxPrice):
+		return
+	var item := {"tplId":int(chosen.tplId), "count":int(chosen.count), "level":int(chosen.get("lvl", 0)), "exc":chosen.get("exc", []), "luck":chosen.get("luck", false)}
+	_confirm("确认上架", "%s  ·  %d 小时  ·  %s 金\n%s" % [_item_name(item), hours.get_selected_id(), _amount(n), preview.text], {"action":"list", "slot":selected, "item":item, "hours":hours.get_selected_id(), "price":n})
+
+func _confirm_listing(l: Dictionary) -> void:
+	var note := "退回物品，上架费不退。" if l.mine else "支付 %s 金，卖家承担 %d%% 成交税。" % [_amount(int(l.price)), rules.tax]
+	_confirm("确认下架" if l.mine else "确认购买", "%s  %s\n%s\n背包满时，物品将寄至邮箱。" % [_item_name(l.item), _options(l.item), note], {"action":"cancel" if l.mine else "buy", "id":int(l.id)})
+
+func _confirm(title: String, body: String, request: Dictionary) -> void:
+	if committing:
+		return
+	if is_instance_valid(confirmation):
+		confirmation.queue_free()
+	confirmation = ConfirmationDialog.new()
+	confirmation.title = title
+	confirmation.dialog_text = body
+	confirmation.ok_button_text = "确认"
+	confirmation.cancel_button_text = "取消"
+	confirmation.confirmed.connect(_submit.bind(request), CONNECT_ONE_SHOT)
+	add_child(confirmation)
+	confirmation.popup_centered(Vector2i(460, 180))
+
+func _submit(request: Dictionary) -> void:
+	request_seq = GameApp.send_market(request)
+	committing = request_seq >= 0
+	status.text = "处理中…" if committing else "未连接服务器"

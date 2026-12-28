@@ -1,0 +1,410 @@
+[
+	[
+		"res://assets/models/env/mu_gen/mu_tavern.glb",
+		"(38.5, 0.020353, 44.5)",
+		"(0, 20, 0)",
+		"(8.279, 8.279, 8.279)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_house2.glb",
+		"(61.5, -0.024422, 44.5)",
+		"(0, -35, 0)",
+		"(6.653, 6.653, 6.653)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_house3.glb",
+		"(39, -0.167571, 66.5)",
+		"(0, 95, 0)",
+		"(7.48, 7.48, 7.48)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_house_a.glb",
+		"(63.5, 0.304546, 66)",
+		"(0, 200, 0)",
+		"(4.727, 4.727, 4.727)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_house_b.glb",
+		"(32.5, -0.207234, 60.5)",
+		"(0, 75, 0)",
+		"(3.971, 3.971, 3.971)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_house_b.glb",
+		"(67.5, 0.146723, 50)",
+		"(0, -80, 0)",
+		"(3.843, 3.843, 3.843)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_windmill.glb",
+		"(29, -0.10525, 37)",
+		"(0, 30, 0)",
+		"(10.216, 10.216, 10.216)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_fountain.glb",
+		"(52.5, 0, 55.5)",
+		"(0, 0, 0)",
+		"(3.801, 3.801, 3.801)"
+	],
+	[
+		"res://assets/models/env/path_stoneCircle.glb",
+		"(52.5, 0, 55.5)",
+		"(0, 0, 0)",
+		"(1.4, 1.4, 1.4)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_pillar.glb",
+		"(46.5, 0, 51.5)",
+		"(0, 0, 0)",
+		"(0.85, 0.85, 0.85)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_pillar.glb",
+		"(54.2, 0, 51.5)",
+		"(0, 0, 0)",
+		"(0.85, 0.85, 0.85)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_pillar.glb",
+		"(46.5, 0, 59.2)",
+		"(0, 0, 0)",
+		"(0.85, 0.85, 0.85)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_pillar.glb",
+		"(54.2, 0, 59.2)",
+		"(0, 0, 0)",
+		"(0.85, 0.85, 0.85)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_chest.glb",
+		"(58.5, -0.001205, 47.5)",
+		"(0, 40, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_chest.glb",
+		"(41.5, -0.042148, 63.5)",
+		"(0, 110, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stall.glb",
+		"(55, 0, 59)",
+		"(0, -20, 0)",
+		"(2.561, 2.561, 2.561)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stall_green.glb",
+		"(46.5, 0, 59)",
+		"(0, 110, 0)",
+		"(2.15, 2.15, 2.15)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stall_plain.glb",
+		"(53, 0, 51)",
+		"(0, 40, 0)",
+		"(2.58, 2.58, 2.58)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_cart_wood.glb",
+		"(55.5, 0, 57.5)",
+		"(0, 60, 0)",
+		"(1.51, 1.51, 1.51)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_cart_wood.glb",
+		"(44.5, 0, 52.5)",
+		"(0, -50, 0)",
+		"(1.51, 1.51, 1.51)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_barrel.glb",
+		"(56.5, 0, 59.5)",
+		"(0, 0, 0)",
+		"(1.019, 1.019, 1.019)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_crate.glb",
+		"(57.2, 0, 58.8)",
+		"(0, 30, 0)",
+		"(1.295, 1.295, 1.295)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_campfire.glb",
+		"(48.5, 0, 60.5)",
+		"(0, 15, 0)",
+		"(0.64, 0.64, 0.64)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_flowerbed.glb",
+		"(57.5, 0, 56.5)",
+		"(0, 0, 0)",
+		"(1.228, 1.228, 1.228)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_landmark_tree.glb",
+		"(34, -0.039618, 51.5)",
+		"(0, 0, 0)",
+		"(12.245, 12.245, 12.245)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree.glb",
+		"(56.5, -0.032085, 37.5)",
+		"(0, -51, 0)",
+		"(5.108, 5.108, 5.108)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_round.glb",
+		"(44.5, -0.136906, 73)",
+		"(0, 65.5, 0)",
+		"(6.129, 6.129, 6.129)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree.glb",
+		"(71, 0.774315, 60.5)",
+		"(0, 269.5, 0)",
+		"(5.108, 5.108, 5.108)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_pine.glb",
+		"(27.5, -0.188463, 66.5)",
+		"(0, -167, 0)",
+		"(6.135, 6.135, 6.135)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_round.glb",
+		"(43.5, 0.085394, 36.5)",
+		"(0, -201, 0)",
+		"(5.8, 5.8, 5.8)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree.glb",
+		"(58.5, 0.34303, 74)",
+		"(0, 226.5, 0)",
+		"(5.108, 5.108, 5.108)"
+	],
+	[
+		"res://assets/models/env/flower_yellowA.glb",
+		"(56, 0, 62.5)",
+		"(0, 199.5, 0)",
+		"(1.5, 1.5, 1.5)"
+	],
+	[
+		"res://assets/models/env/flower_redA.glb",
+		"(44.5, 0, 48.5)",
+		"(0, -178, 0)",
+		"(1.5, 1.5, 1.5)"
+	],
+	[
+		"res://assets/models/env/flower_purpleA.glb",
+		"(58.5, 0, 50.5)",
+		"(0, 86, 0)",
+		"(1.5, 1.5, 1.5)"
+	],
+	[
+		"res://assets/models/env/stump_old.glb",
+		"(41.5, 0, 59.5)",
+		"(0, -86, 0)",
+		"(1.3, 1.3, 1.3)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_b.glb",
+		"(64.5, 0.12098, 53.5)",
+		"(0, 227, 0)",
+		"(1.5, 1.5, 1.5)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_a.glb",
+		"(36.5, -0.047368, 56.5)",
+		"(0, -210, 0)",
+		"(1.7, 1.7, 1.7)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_b.glb",
+		"(55.5, -0.008904, 42)",
+		"(0, -75.5, 0)",
+		"(1.4, 1.4, 1.4)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_a.glb",
+		"(45.5, -0.070746, 69.5)",
+		"(0, 112, 0)",
+		"(1.6, 1.6, 1.6)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_round.glb",
+		"(72.88718, 0.843251, 71.64532)",
+		"(0, 37, 0)",
+		"(2.405269, 2.405269, 2.405269)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_pine.glb",
+		"(64.72416, 0.345108, 82.3936)",
+		"(0, 74, 0)",
+		"(3.303043, 3.303043, 3.303043)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_a.glb",
+		"(66.82416, 0.35356, 80.7936)",
+		"(0, 38, 0)",
+		"(1.376108, 1.376108, 1.376108)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_pine.glb",
+		"(38.86489, -0.153986, 81.01729)",
+		"(0, 148, 0)",
+		"(2.705288, 2.705288, 2.705288)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_b.glb",
+		"(40.96489, -0.222059, 79.41729)",
+		"(0, 76, 0)",
+		"(0.380535, 0.380535, 0.380535)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree.glb",
+		"(26.56965, 0.244385, 75.45064)",
+		"(0, 185, 0)",
+		"(2.681387, 2.681387, 2.681387)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_round.glb",
+		"(22.15722, -0.55652, 49.93346)",
+		"(0, 259, 0)",
+		"(2.698296, 2.698296, 2.698296)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree.glb",
+		"(37.92714, 0.066726, 32.53901)",
+		"(0, 333, 0)",
+		"(2.467714, 2.467714, 2.467714)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree.glb",
+		"(62.23682, -0.68176, 26.40856)",
+		"(0, 407, 0)",
+		"(3.008054, 3.008054, 3.008054)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_round.glb",
+		"(69.21138, -0.711907, 38.23179)",
+		"(0, 444, 0)",
+		"(2.580821, 2.580821, 2.580821)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_stone_b.glb",
+		"(71.31138, -0.840246, 36.63179)",
+		"(0, 228, 0)",
+		"(0.380535, 0.380535, 0.380535)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_tree_round.glb",
+		"(77.28376, -0.05501, 47.48426)",
+		"(0, 481, 0)",
+		"(2.405269, 2.405269, 2.405269)"
+	],
+	[
+		"res://assets/models/env/bridge_wood.glb",
+		"(66, 0.217044, 55)",
+		"(0, 90, 0)",
+		"(1.5, 1.5, 1.5)"
+	],
+	[
+		"res://assets/models/env/fence_simple.glb",
+		"(58.5, -0.001205, 47.5)",
+		"(0, 15, 0)",
+		"(1.3, 1.3, 1.3)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_lamp.glb",
+		"(48, 0, 55)",
+		"(0, 0, 0)",
+		"(2.556, 2.556, 2.556)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_lamp.glb",
+		"(50, 0, 60)",
+		"(0, 0, 0)",
+		"(2.556, 2.556, 2.556)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_lamp.glb",
+		"(58, 0, 54)",
+		"(0, 0, 0)",
+		"(2.556, 2.556, 2.556)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_bench.glb",
+		"(50, 0, 58)",
+		"(0, 135, 0)",
+		"(1.121, 1.121, 1.121)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_prop_sign.glb",
+		"(49, 0, 51)",
+		"(0, 0, 0)",
+		"(2.047, 2.047, 2.047)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(47, 0, 53)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(53, 0, 53)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(47, 0, 62)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(53, 0, 62)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(42, 0, 53)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(58, 0, 57)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(48, 0, 47)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(52, 0, 47)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(48, -0.017446, 67)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	],
+	[
+		"res://assets/models/env/mu_gen/mu_lantern.glb",
+		"(52, 0.00465, 67)",
+		"(0, 0, 0)",
+		"(1, 1, 1)"
+	]
+]
