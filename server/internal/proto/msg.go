@@ -148,6 +148,9 @@ const (
 	CmdC2SMount              uint16 = 1126
 	CmdS2CMountState         uint16 = 1127
 	CmdS2CRider              uint16 = 1128
+	CmdC2SSprite             uint16 = 1129
+	CmdS2CSpriteState        uint16 = 1130
+	CmdS2CSpriteChange       uint16 = 1131
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 
@@ -258,18 +261,19 @@ type EntityMove struct {
 // it is omitted for monsters, npcs and drops. Wings is the worn wings tplId
 // (401-403/411-413), omitted when none.
 type AOIEntity struct {
-	Mount int    `json:"mount,omitempty"`
-	Title string `json:"title,omitempty"`
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	X     int    `json:"x"`
-	Y     int    `json:"y"`
-	Kind  string `json:"kind"`
-	TplID int    `json:"tplId"`
-	HP    int    `json:"hp"`
-	MaxHP int    `json:"maxHp"`
-	Class int    `json:"class,omitempty"`
-	Wings int    `json:"wings,omitempty"`
+	Mount  int    `json:"mount,omitempty"`
+	Sprite int    `json:"sprite,omitempty"`
+	Title  string `json:"title,omitempty"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Kind   string `json:"kind"`
+	TplID  int    `json:"tplId"`
+	HP     int    `json:"hp"`
+	MaxHP  int    `json:"maxHp"`
+	Class  int    `json:"class,omitempty"`
+	Wings  int    `json:"wings,omitempty"`
 	// PK is the name colour of a player: 0 normal, 1 warned, 2 murderer.
 	PK int `json:"pk,omitempty"`
 }

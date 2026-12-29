@@ -108,6 +108,7 @@ type Entity struct {
 	lastSave       time.Time
 	lastSeen       int64
 	mounts         store.Mounts
+	sprites        store.Sprites
 	riding         int
 	ach            store.Achievements
 	arenaUsage     store.TowerProgress

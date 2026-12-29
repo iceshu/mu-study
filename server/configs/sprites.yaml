@@ -1,0 +1,7 @@
+# Sync sprites.yaml alongside achievements.yaml before restarting the server.
+# Permanent tier IDs: attack %, defense %, combat XP %, additional pickup tiles.
+# Each feed costs gold * current level OR gems (祝福宝石). Bonus grows every step levels.
+- {id: 1, name: 烬羽, gate: gold, goal: 3000, gold: 500, gems: 1, base: 3, step: 1}
+- {id: 2, name: 霜盾, gate: tower, goal: 5, gold: 600, gems: 1, base: 4, step: 1}
+- {id: 3, name: 星语, gate: rank, goal: 20, gold: 800, gems: 1, base: 6, step: 1}
+- {id: 4, name: 流金, gate: achievement, goal: 3, gold: 900, gems: 1, base: 1, step: 5}

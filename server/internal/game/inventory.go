@@ -182,6 +182,12 @@ func (w *World) recompute(e *Entity, fill bool) {
 	e.ach.Wings = max(e.ach.Wings, e.Gear.WingTier)
 	e.ach.Excellent = max(e.ach.Excellent, e.Gear.ExcellentCount)
 	def += w.title(e.ach).Defense + w.equippedMount(e).Defense
+	atkPct, defPct := w.spriteBonus(e, 1), w.spriteBonus(e, 2)
+	dmgMin += dmgMin * atkPct / 100
+	dmgMax += dmgMax * atkPct / 100
+	matk += matk * atkPct / 100
+	def += def * defPct / 100
+	mdef += mdef * defPct / 100
 	if dmgMax < dmgMin {
 		dmgMax = dmgMin
 	}
@@ -412,7 +418,7 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	if d == nil {
 		return false, msgNotFound, 0, 0, 0, 0
 	}
-	if chebyshevXY(e.X, e.Y, d.X, d.Y) > pickupRange {
+	if chebyshevXY(e.X, e.Y, d.X, d.Y) > pickupRange+w.spriteBonus(e, 4) {
 		return false, msgTooFar, d.TplID, pickupCount(e, d.TplID), 0, 0
 	}
 	if d.TplID == 0 {
@@ -732,6 +738,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Arena:        e.arenaUsage,
 		Dungeon:      e.dungeonUsage,
 		Mounts:       e.mounts,
+		Sprites:      e.sprites,
 		Tower:        e.tower,
 		Daily:        e.daily,
 		Pending:      e.pendingOffline,
@@ -870,6 +877,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.arenaUsage = data.Arena
 	e.dungeonUsage = data.Dungeon
 	e.mounts = data.Mounts
+	e.sprites = data.Sprites
 	e.riding = 0
 	e.tower = data.Tower
 	e.daily = data.Daily

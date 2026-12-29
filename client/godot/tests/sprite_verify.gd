@@ -1,0 +1,68 @@
+extends SceneTree
+
+const OUT := "/home/hatch/workspace/mu-game-work/sprite-g14/after/"
+var failed := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, label: String) -> void:
+	print("PASS " if ok else "FAIL ", label)
+	if not ok: failed += 1
+
+func frame() -> void:
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+
+func capture(tag: String) -> void:
+	var image := root.get_texture().get_image()
+	check(image.get_size() == root.size and image.save_png(OUT + tag + "-%dx%d.png" % [root.size.x,root.size.y]) == OK, tag)
+
+func run() -> void:
+	DirAccess.make_dir_recursive_absolute(OUT)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app := root.get_node("GameApp")
+	app.offline = true
+	app.my_entity_id = 1
+	app.my_name = "暮星"
+	app.my_class = 1
+	app.map_id = "lorencia"
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await frame()
+	var handler = load("res://scripts/net/handlers/world.gd").new(app)
+	var data := {"active":2,"cap":20,"radius":2,"rows":[]}
+	for i in 4:
+		data.rows.append({"id":i+1,"name":["烬羽","霜盾","星语","流金"][i],"goal":[3000,5,20,3][i],"requirement":["3000 金币","万魔塔通关 5 层","竞技场胜后前 20 名","成就 · 独当一面"][i],"level":[20,8,0,0][i],"gold":4800,"gems":1,"bonus":[22,11,6,1][i],"ready":i<3})
+	handler.handle_sprites(1130,0,data)
+	var me = world._me
+	var camera: Camera3D = world.camera_rig.get_node("Camera3D")
+	world.camera_rig.set_process(false)
+	world.camera_rig.target = null
+	var focus: Vector3 = me.global_position + Vector3.UP * 1.45
+	camera.global_position = focus + Vector3(-6,3,3)
+	camera.look_at(focus)
+	await frame()
+	var height: float = me.companion.position.y
+	await frame()
+	check(me.companion.tier == 2 and me.companion.position.y != height and me.companion.wings != null,"hover and active tier")
+	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = size
+		await frame()
+		await capture("sprite")
+		world._hud._sprite_button.pressed.emit()
+		await frame()
+		var ui = world._hud.get_node("SpriteUI")
+		check(Rect2(Vector2.ZERO,Vector2(size)).encloses(ui.panel.get_global_rect()) and ui.buttons.size()==5 and ui.buttons[4].disabled,"panel bounds and gates")
+		await capture("panel")
+		ui.queue_free()
+		await frame()
+	world._on_aoi_spawn([{"id":70123,"kind":"player","sprite":3,"name":"访客","class":1,"x":52,"y":55}])
+	check(world._entities[70123].companion.tier==3,"AOI spawn")
+	handler.handle_companion(1131,0,{"id":70123,"sprite":4})
+	check(world._entities[70123].companion.tier==4 and me.companion.tier==2,"AOI switch")
+	world.queue_free()
+	await frame()
+	print("sprite_verify: ","PASS" if not failed else "FAIL")
+	quit(1 if failed else 0)

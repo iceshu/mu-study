@@ -42,6 +42,11 @@ type EquipSlot struct {
 	Luck  bool     `json:"luck,omitempty"`
 }
 
+type Sprites struct {
+	Levels [4]int `json:"levels"` // zero = locked
+	Active int    `json:"active"`
+}
+
 type Mounts struct {
 	Owned    uint8
 	Equipped int
@@ -84,6 +89,7 @@ type OfflineEarnings struct {
 
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
+	Sprites      Sprites               `json:"sprites"`
 	Mounts       Mounts                `json:"mounts"`
 	Achievements Achievements          `json:"achievements"`
 	Power        int                   `json:"power,omitempty"` // last saved rank display only; never restore into combat stats

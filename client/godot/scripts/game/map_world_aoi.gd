@@ -25,7 +25,7 @@ func _scan_auto_pickup() -> void:
 			continue
 		var tile := Vector2i(roundi(node.position.x / GameConfig.TILE), roundi(node.position.z / GameConfig.TILE))
 		var dist := maxi(absi(tile.x - world._me.tile.x), absi(tile.y - world._me.tile.y))
-		if dist > 2:
+		if dist > int(GameApp.sprites.get("radius", 2)):
 			continue
 		if dist < best_dist:
 			best_dist = dist
@@ -36,7 +36,7 @@ func _scan_auto_pickup() -> void:
 		world._pickup_last_sent_ms = now
 		world.show_tip("拾取中…")
 
-## Nearest unattempted drop within `max_tiles` (for walking into pickupRange=2 automatically).
+## Walk only toward drops outside the current server-authorized scan radius.
 func nearest_pickup_tile(max_tiles: int = 8) -> Vector2i:
 	if not GameApp.auto_pickup_enabled or GameApp.offline or not GameApp.client.is_open():
 		return Vector2i(-1, -1)
@@ -52,7 +52,7 @@ func nearest_pickup_tile(max_tiles: int = 8) -> Vector2i:
 			continue
 		var tile := Vector2i(roundi(node.position.x / GameConfig.TILE), roundi(node.position.z / GameConfig.TILE))
 		var dist := maxi(absi(tile.x - world._me.tile.x), absi(tile.y - world._me.tile.y))
-		if dist >= 3 and dist < best_dist:
+		if dist > int(GameApp.sprites.get("radius", 2)) and dist < best_dist:
 			best_dist = dist
 			best_tile = tile
 	return best_tile
@@ -279,7 +279,9 @@ func _on_aoi_spawn(entities: Array) -> void:
 			ev.set_meta("npc_tpl_id", int(d.get("tplId", id)))
 			ev.set_wings_item(int(d.get("wings", 0)))
 			ev.plate_title = str(d.get("title", ""))
-			if kind == 0: ev.set_mount(int(d.get("mount", 0)))
+			if kind == 0:
+				ev.set_mount(int(d.get("mount", 0)))
+				ev.set_companion(int(d.get("sprite", 0)))
 			if kind == 1 and int(d.get("level", 0)) > 0:
 				ev.set_meta("level", int(d.level))
 			ev.set_server_hp(int(d.get("hp", 0)), int(d.get("maxHp", 0)))

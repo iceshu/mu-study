@@ -153,6 +153,7 @@ var _fps_elapsed := 0.0
 var _debug_build_override: Variant = null
 var _auto_battle_button: Button
 var _mount_button: Button
+var _sprite_button: Button
 var _camera_height_button: Button
 var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
@@ -864,6 +865,14 @@ func open_achievements() -> Control:
 	_wire_overlay_chrome(ui)
 	return ui
 
+func open_sprite() -> Control:
+	close_panel()
+	var ui := preload("res://scripts/ui/sprite_ui.gd").new()
+	ui.name = "SpriteUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+	return ui
+
 func open_mount() -> Control:
 	close_panel()
 	var ui := preload("res://scripts/ui/mount_ui.gd").new()
@@ -1348,6 +1357,15 @@ func _build_touch_ui_secondary() -> void:
 	_mount_button.pressed.connect(open_mount)
 	add_child(_mount_button)
 	_wire_press_scale(_mount_button)
+	_sprite_button = Button.new()
+	_sprite_button.name = "SpriteButton"
+	_sprite_button.text = "精灵"
+	_sprite_button.z_index = 12
+	_sprite_button.focus_mode = Control.FOCUS_NONE
+	_apply_menu_chrome_style(_sprite_button)
+	_sprite_button.pressed.connect(open_sprite)
+	add_child(_sprite_button)
+	_wire_press_scale(_sprite_button)
 	_auto_battle_button = Button.new()
 	_auto_battle_button.name = "AutoBattleButton"
 	_auto_battle_button.custom_minimum_size = Vector2(98, 44)
@@ -1654,6 +1672,8 @@ func _layout_touch_ui() -> void:
 		_menu_button.position = Vector2(fn_x + FN_BTN_W - MENU_BTN_SIZE, row_y)
 		_mount_button.size = _menu_button.size
 		_mount_button.position = _menu_button.position + Vector2(0, 66)
+		_sprite_button.size = _menu_button.size
+		_sprite_button.position = _mount_button.position - Vector2(MENU_BTN_SIZE + 4, 0)
 		_sync_auto_battle_label()
 		_auto_battle_button.size = _auto_battle_button.custom_minimum_size
 		_auto_battle_button.position = _menu_button.position - Vector2(_auto_battle_button.size.x + 4, 0)
@@ -1784,6 +1804,7 @@ func _sync_panel_chrome_visibility() -> void:
 	if _menu_button:
 		_menu_button.visible = show_chrome
 		_mount_button.visible = show_chrome
+		_sprite_button.visible = show_chrome
 	if _camera_height_button:
 		_camera_height_button.visible = show_chrome
 	if quest_tracker:

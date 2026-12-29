@@ -299,6 +299,7 @@ type SpawnTpl struct {
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
 	Mounts       []Mount
+	Sprites      []Sprite
 	Arena        ArenaConfig
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
@@ -603,6 +604,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadAchievements(filepath.Join(dir, "achievements.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadSprites(filepath.Join(dir, "sprites.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {

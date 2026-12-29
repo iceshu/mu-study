@@ -802,6 +802,7 @@ func (w *World) grantExp(e *Entity, gain int) {
 			gain += gain * pct / 100
 		}
 	}
+	gain += gain * w.spriteBonus(e, 3) / 100
 	leveled := w.applyExp(e, gain)
 	if leveled {
 		w.savePlayer(e)

@@ -33,20 +33,7 @@ func (c *Content) loadMounts(path string) error {
 	}
 	for i := range c.Mounts {
 		m := &c.Mounts[i]
-		switch m.Gate {
-		case "gold":
-			m.Requirement = fmt.Sprintf("%d 金币", m.Goal)
-		case "tower":
-			m.Requirement = fmt.Sprintf("万魔塔通关 %d 层", m.Goal)
-		case "rank":
-			m.Requirement = fmt.Sprintf("竞技场胜后前 %d 名", m.Goal)
-		case "achievement":
-			for _, a := range c.Achievements {
-				if a.ID == m.Goal {
-					m.Requirement = "成就 · " + a.Name
-				}
-			}
-		}
+		m.Requirement = c.unlockRequirement(m.Gate, m.Goal)
 		if m.ID != i+1 || m.Name == "" || m.Speed != 10*m.ID || m.Defense < 1 || m.Defense > 10 || m.Goal < 1 || m.Requirement == "" {
 			return fmt.Errorf("mounts.yaml: invalid tier %d", i+1)
 		}
@@ -55,15 +42,35 @@ func (c *Content) loadMounts(path string) error {
 }
 func (m Mount) owned(e *Entity) bool { return m.ID > 0 && e.mounts.Owned&(1<<(m.ID-1)) != 0 }
 func (m Mount) eligible(e *Entity) bool {
-	switch m.Gate {
+	return meetsGate(e, m.Gate, m.Goal)
+}
+func (c *Content) unlockRequirement(gate string, goal int) string {
+	switch gate {
 	case "gold":
-		return e.Gold >= m.Goal
+		return fmt.Sprintf("%d 金币", goal)
 	case "tower":
-		return e.tower.Best >= m.Goal
+		return fmt.Sprintf("万魔塔通关 %d 层", goal)
 	case "rank":
-		return e.ach.Rank > 0 && e.ach.Rank <= m.Goal
+		return fmt.Sprintf("竞技场胜后前 %d 名", goal)
 	case "achievement":
-		return e.ach.Unlocked&(1<<(m.Goal-1)) != 0
+		for _, a := range c.Achievements {
+			if a.ID == goal {
+				return "成就 · " + a.Name
+			}
+		}
+	}
+	return ""
+}
+func meetsGate(e *Entity, gate string, goal int) bool {
+	switch gate {
+	case "gold":
+		return e.Gold >= goal
+	case "tower":
+		return e.tower.Best >= goal
+	case "rank":
+		return e.ach.Rank > 0 && e.ach.Rank <= goal
+	case "achievement":
+		return e.ach.Unlocked&(1<<(goal-1)) != 0
 	}
 	return false
 }
