@@ -989,14 +989,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		}
 		e.Equip[s.Slot] = w.storedItem(s.TplID, 1, s.Level, s.Exc, s.Luck)
 	}
-	e.VaultCapacity, e.VaultGold, e.VaultRevision = data.VaultCapacity, data.VaultGold, data.VaultRevision
-	e.Vault = [vaultSize]Item{}
-	for _, s := range data.Vault {
-		if s.Slot < 0 || s.Slot >= vaultSize || s.TplID <= 0 || s.Count <= 0 {
-			continue
-		}
-		e.Vault[s.Slot] = w.storedItem(s.TplID, s.Count, s.Level, s.Exc, s.Luck)
-	}
+	w.applyWarehouse(e, data)
 	e.PKCount = max(data.PKCount, 0)
 	e.Str = data.Str
 	e.Agi = data.Agi
@@ -1038,12 +1031,24 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.X, e.Y = x, y
 }
 
+func (w *World) applyWarehouse(e *Entity, data store.PlayerData) {
+	e.VaultCapacity, e.VaultGold, e.VaultRevision = data.VaultCapacity, data.VaultGold, data.VaultRevision
+	e.Vault = [vaultSize]Item{}
+	for _, s := range data.Vault {
+		if s.Slot < 0 || s.Slot >= vaultSize || s.TplID <= 0 || s.Count <= 0 {
+			continue
+		}
+		e.Vault[s.Slot] = w.storedItem(s.TplID, s.Count, s.Level, s.Exc, s.Luck)
+	}
+}
+
 func (w *World) loadPlayerInto(e *Entity) (bool, error) {
 	if w == nil || w.players == nil || e == nil || e.AccountID == 0 {
 		return false, nil
 	}
 	data, err := w.players.LoadPlayer(context.Background(), e.AccountID)
 	if errors.Is(err, store.ErrNotFound) {
+		w.applyWarehouse(e, data)
 		return false, nil
 	}
 	if err != nil {

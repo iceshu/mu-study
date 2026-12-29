@@ -101,7 +101,11 @@ func static_data_available() -> bool:
 	return false
 var token: String = ""
 var my_entity_id: int = 0
-var my_account_id: int = 0
+var my_account_id: int = 0 # Legacy social API uses the gameplay identity.
+var character_id := 0
+var roster: Array = []
+var grace_seconds := 86400
+signal roster_changed
 var my_name: String = ""
 var my_class: int = 1
 var my_pos := Vector2i.ZERO
@@ -301,6 +305,7 @@ var _session_generation: int = 0
 const _REQUEST_RESULT_CMD := {
 	Proto.C2S_REGISTER: Proto.S2C_REGISTER_RESULT,
 	Proto.C2S_LOGIN: Proto.S2C_LOGIN_RESULT,
+	Proto.C2S_CHARACTERS: Proto.S2C_CHARACTERS,
 	Proto.C2S_ENTER_GAME: Proto.S2C_ENTER_GAME_RESULT,
 	Proto.C2S_TELEPORT: Proto.S2C_TELEPORT_RESULT,
 	Proto.C2S_EVENT_ENTER: Proto.S2C_EVENT_ENTER,
@@ -308,7 +313,7 @@ const _REQUEST_RESULT_CMD := {
 var _heartbeat_acc: float = 0.0
 var _ping_acc: float = 0.0
 var _was_open: bool = false
-enum SessionState { LOGGED_OUT, AUTHENTICATING, ENTERING, BOOTSTRAPPING, PLAYING, RECONNECTING }
+enum SessionState { LOGGED_OUT, AUTHENTICATING, ENTERING, BOOTSTRAPPING, PLAYING, RECONNECTING, SELECTING }
 var session_state: SessionState = SessionState.LOGGED_OUT
 var _username := ""
 var _password := "" # Memory only; never persisted or logged.
@@ -443,7 +448,7 @@ func enter_offline() -> void:
 func register_account(username: String, password: String, class_id: int = 1) -> void:
 	if not static_data_available():
 		return
-	_request(Proto.C2S_REGISTER, {"username": username, "password": password, "classId": class_id},
+	_request(Proto.C2S_REGISTER, {"username": username, "password": password, "classId": class_id, "emptyRoster": true},
 		func(payload: Variant) -> void:
 			var p: Dictionary = payload if payload is Dictionary else {}
 			if bool(p.get("ok", false)):
@@ -470,21 +475,62 @@ func login(username: String, password: String) -> void:
 			my_account_id = int(p.get("accountId", 0))
 			my_class = int(p.get("class", 1))
 			login_ok.emit(token, my_account_id, my_class)
-			_enter_game()
+			if _restoring and character_id > 0:
+				_enter_game()
+			else:
+				_restoring = false
+				characters("list")
 	)
+
+func characters(action: String, payload: Dictionary = {}) -> void:
+	if action == "leave" and (offline or token.is_empty()):
+		end_session()
+		get_tree().change_scene_to_file("res://scenes/boot.tscn")
+		return
+	var data := payload.duplicate()
+	data.merge({"action": action, "token": token}, true)
+	_request(Proto.C2S_CHARACTERS, data, func(p: Dictionary) -> void:
+		if not p.get("ok", false):
+			toast.emit(str(p.get("msg", "操作失败")))
+			return
+		if action == "leave":
+			end_session(true)
+		character_id = 0
+		_session_deadline_ms = 0
+		session_state = SessionState.SELECTING
+		roster = p.characters
+		grace_seconds = int(p.graceSeconds)
+		if action == "leave":
+			get_tree().change_scene_to_file("res://scenes/boot.tscn")
+		else:
+			roster_changed.emit()
+	)
+
+func select_character(id: int) -> void:
+	if session_state != SessionState.SELECTING:
+		return
+	character_id = id
+	_enter_game()
 
 func _enter_game() -> void:
 	if not static_data_available():
 		return
 	session_state = SessionState.ENTERING
 	_session_deadline_ms = Time.get_ticks_msec() + 8000
-	_request(Proto.C2S_ENTER_GAME, {"token": token},
+	_request(Proto.C2S_ENTER_GAME, {"token": token, "characterId": character_id},
 		func(payload: Variant) -> void:
 			var p: Dictionary = payload if payload is Dictionary else {}
 			if not bool(p.get("ok", false)):
-				_session_failed(str(p.get("msg", "进图失败")))
+				if _restoring:
+					_session_failed(str(p.get("msg", "进图失败")))
+				else:
+					_session_deadline_ms = 0
+					session_state = SessionState.SELECTING
+					character_id = 0
+					toast.emit(str(p.get("msg", "进图失败")))
 				return
 			my_entity_id = int(p.get("entityId", 0))
+			my_account_id = int(p.characterId)
 			friend_state = {}
 			my_name = str(p.get("name", ""))
 			my_pos = Vector2i(int(p.get("x", 0)), int(p.get("y", 0)))
@@ -968,7 +1014,7 @@ func gear_result(cmd: int, payload: Dictionary) -> void:
 	_inventory_handler.gear_result(cmd, payload)
 
 func _request(cmd: int, payload: Dictionary, on_ok: Callable) -> void:
-	if cmd not in [Proto.C2S_LOGIN, Proto.C2S_REGISTER, Proto.C2S_ENTER_GAME] and not client.game_commands_enabled:
+	if cmd not in [Proto.C2S_LOGIN, Proto.C2S_REGISTER, Proto.C2S_ENTER_GAME, Proto.C2S_CHARACTERS] and not client.game_commands_enabled:
 		toast.emit("会话未就绪，正在恢复连接")
 		return
 	if not client.is_open():
@@ -1060,7 +1106,16 @@ func _dispatch_frame(cmd: int, _seq: int, payload: Variant) -> void:
 func _apply_vitals(p: Dictionary) -> void:
 	_combat_handler.apply_vitals(p)
 
-func end_session() -> void:
+func end_session(keep_connection := false) -> void:
+	character_id = 0
+	my_account_id = 0
+	my_name = ""
+	guild_id = 0
+	guild_incoming = {}
+	friend_state = {}
+	war_state = {}
+	roster = []
+	client.game_commands_enabled = false
 	achievements = {}
 	achievements_changed.emit(achievements)
 	set_dungeon_state({})
@@ -1071,12 +1126,13 @@ func end_session() -> void:
 	set_offline_rewards({})
 	mounts = {}
 	sprites = {}
-	client.close()
+	if not keep_connection:
+		client.close()
+		token = ""
+		_username = ""
+		_password = ""
 	_pending.clear()
 	my_entity_id = 0
-	token = ""
-	_username = ""
-	_password = ""
 	_restoring = false
 	_session_deadline_ms = 0
 	session_state = SessionState.LOGGED_OUT

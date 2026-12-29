@@ -58,8 +58,21 @@ func _ready() -> void:
 	GameApp.toast.connect(_on_toast)
 	GameApp.status.connect(_on_status)
 	GameApp.enter_ok.connect(_on_enter_ok)
-	user_edit.grab_focus()
-	call_deferred("_maybe_show_tip_dialog")
+	GameApp.roster_changed.connect(_show_roster)
+	if GameApp.session_state == GameApp.SessionState.SELECTING:
+		_show_roster()
+	else:
+		user_edit.grab_focus()
+		call_deferred("_maybe_show_tip_dialog")
+
+func _show_roster() -> void:
+	var picker = get_node_or_null("CharacterSelect")
+	if not picker:
+		picker = preload("res://scripts/ui/character_select.gd").new()
+		picker.name = "CharacterSelect"
+		add_child(picker)
+		picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picker.show_rows(GameApp.roster, CLASS_ART)
 
 # The dropdown remains authoritative, including advanced classes without art.
 func _add_portrait(index: int, art: Texture2D, reach: String) -> void:

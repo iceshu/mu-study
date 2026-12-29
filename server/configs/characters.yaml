@@ -1,0 +1,2 @@
+# Pending characters occupy their slot and can be restored until expiry.
+delete_grace_hours: 24

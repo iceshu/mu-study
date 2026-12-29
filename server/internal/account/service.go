@@ -75,6 +75,23 @@ func newService(st store.AccountStore, cost int) *Service {
 // Register validates the username and password, stores a bcrypt hash, and
 // rejects duplicate usernames with ok=false.
 func (s *Service) Register(ctx context.Context, username, password string, classID int) (Result, error) {
+	return s.register(ctx, username, password, classID, false)
+}
+
+func (s *Service) RegisterEmpty(ctx context.Context, username, password string) (Result, error) {
+	return s.register(ctx, username, password, 0, true)
+}
+
+func (s *Service) Confirm(token, password string) bool {
+	id, name, ok := s.LookupToken(token)
+	if !ok || !validPassword(password) {
+		return false
+	}
+	a, err := s.store.GetByUsername(context.Background(), name)
+	return err == nil && a.ID == id && bcrypt.CompareHashAndPassword([]byte(a.PasswordHash), []byte(password)) == nil
+}
+
+func (s *Service) register(ctx context.Context, username, password string, classID int, empty bool) (Result, error) {
 	if !usernamePattern.MatchString(username) {
 		return Result{OK: false, Msg: msgInvalidUsername}, nil
 	}
@@ -91,7 +108,9 @@ func (s *Service) Register(ctx context.Context, username, password string, class
 	if err != nil {
 		return Result{}, err
 	}
-	classID = s.normalizeClass(classID)
+	if !empty {
+		classID = s.normalizeClass(classID)
+	}
 	acc, err := s.store.Create(ctx, username, string(hash), classID)
 	if errors.Is(err, store.ErrExists) {
 		return Result{OK: false, Msg: msgUserExists}, nil

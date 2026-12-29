@@ -137,7 +137,7 @@ func next_seq() -> int:
 	return s
 
 func send_cmd(cmd: int, payload: Variant = {}, seq: int = -1) -> int:
-	if cmd not in [Proto.HEARTBEAT, Proto.C2S_PING, Proto.C2S_REGISTER, Proto.C2S_LOGIN, Proto.C2S_ENTER_GAME] and not game_commands_enabled:
+	if cmd not in [Proto.HEARTBEAT, Proto.C2S_PING, Proto.C2S_REGISTER, Proto.C2S_LOGIN, Proto.C2S_ENTER_GAME, Proto.C2S_CHARACTERS] and not game_commands_enabled:
 		return -1
 	if not is_open():
 		error.emit("not connected")

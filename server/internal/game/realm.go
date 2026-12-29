@@ -33,6 +33,7 @@ type RealmMap struct {
 
 // RealmOptions builds a Realm. Players, Content, and Events may be nil in tests.
 type RealmOptions struct {
+	DeleteGrace time.Duration
 	Maps        []RealmMap
 	DefaultMap  string
 	Accounts    *account.Service
@@ -54,29 +55,30 @@ type RealmOptions struct {
 // session routing table and the instance list, so a world never touches
 // another world's state: moving a player is "remove here, post admit there".
 type Realm struct {
-	defs       map[string]conf.MapDef
-	order      []string
-	terrains   map[string]*gamemap.Map
-	defaultMap string
-	accounts   *account.Service
-	players    playerDB
-	mails      mailDB
-	market     MarketConfig
-	marketDB   *store.SQLiteStore
-	nextExpiry time.Time // default world goroutine only
-	content    *Content
-	contentMu  sync.RWMutex
-	log        *slog.Logger
-	ids        atomic.Int64
-	events     *eventManager
-	bosses     *worldBossManager
-	timed      *timedManager
-	schedule   bossSchedule
-	mentors    *mentorBook
-	friends    *friendBook
-	parties    *partyBook
-	guilds     *guildBook
-	war        *guildWar
+	deleteGrace time.Duration
+	defs        map[string]conf.MapDef
+	order       []string
+	terrains    map[string]*gamemap.Map
+	defaultMap  string
+	accounts    *account.Service
+	players     playerDB
+	mails       mailDB
+	market      MarketConfig
+	marketDB    *store.SQLiteStore
+	nextExpiry  time.Time // default world goroutine only
+	content     *Content
+	contentMu   sync.RWMutex
+	log         *slog.Logger
+	ids         atomic.Int64
+	events      *eventManager
+	bosses      *worldBossManager
+	timed       *timedManager
+	schedule    bossSchedule
+	mentors     *mentorBook
+	friends     *friendBook
+	parties     *partyBook
+	guilds      *guildBook
+	war         *guildWar
 
 	npcUpdateMu      sync.Mutex // coordinates publication with instance initialization
 	mu               sync.Mutex
@@ -118,6 +120,7 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		terrains:     map[string]*gamemap.Map{},
 		defaultMap:   opt.DefaultMap,
 		accounts:     opt.Accounts,
+		deleteGrace:  opt.DeleteGrace,
 		players:      opt.Players,
 		mails:        opt.Mails,
 		market:       opt.Market,
@@ -331,6 +334,7 @@ func (r *Realm) Register(srv *net.Server) {
 		return
 	}
 	srv.Handle(proto.CmdC2SEnterGame, r.onEnter)
+	srv.Handle(proto.CmdC2SCharacters, r.onCharacters)
 	handlers := map[uint16]func(*World, *net.Session, proto.Frame){
 		proto.CmdC2SGuildWar:      (*World).onGuildWar,
 		proto.CmdC2SMove:          (*World).onMove,
@@ -422,7 +426,22 @@ func (r *Realm) onEnter(sess *net.Session, f proto.Frame) {
 		_ = sess.Send(proto.CmdS2CEnterGameResult, f.Seq, proto.EnterGameResult{OK: false, Msg: "bad payload"})
 		return
 	}
-	account, _, _ := r.worlds[r.defaultMap].lookup(req.Token)
+	owner, _, ok := r.worlds[r.defaultMap].lookup(req.Token)
+	account := req.CharacterID
+	if account == 0 {
+		account = owner
+	}
+	if ok {
+		if db, yes := r.players.(*store.SQLiteStore); yes {
+			if _, err := db.SelectCharacter(owner, account); err != nil {
+				_ = sess.Send(proto.CmdS2CEnterGameResult, f.Seq, proto.EnterGameResult{Msg: "角色不可用"})
+				return
+			}
+		} else if account != owner {
+			_ = sess.Send(proto.CmdS2CEnterGameResult, f.Seq, proto.EnterGameResult{Msg: "角色不可用"})
+			return
+		}
+	}
 	mapID := r.savedMap(account)
 	r.mu.Lock()
 	if _, in := r.route[sess.ID()]; in {
@@ -435,7 +454,7 @@ func (r *Realm) onEnter(sess *net.Session, f proto.Frame) {
 		w = arena
 	}
 	r.route[sess.ID()] = w
-	w.onEnter(sess, f)
+	w.post(func(w *World) { w.enterCharacter(sess, f.Seq, req.Token, account) })
 	r.mu.Unlock()
 }
 

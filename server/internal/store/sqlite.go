@@ -103,6 +103,7 @@ var migrations = []string{
 		capacity INTEGER NOT NULL, gold INTEGER NOT NULL CHECK(gold>=0), slots TEXT NOT NULL, revision INTEGER NOT NULL);
 	INSERT INTO warehouse SELECT account_id,40,0,json_extract(data,'$.vault'),1 FROM player_data WHERE json_type(data,'$.vault')='array';
 	UPDATE player_data SET data=json_remove(data,'$.vault') WHERE json_type(data,'$.vault') IS NOT NULL;`,
+	characterMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character
@@ -174,8 +175,13 @@ func (s *SQLiteStore) Close() error {
 
 // Create inserts an account. Duplicate usernames return ErrExists.
 func (s *SQLiteStore) Create(ctx context.Context, username, passwordHash string, classID int) (Account, error) {
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO accounts (username, password_hash, class_id) VALUES (?, ?, ?) ON CONFLICT(username) DO NOTHING`,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Account{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO accounts (id,username, password_hash, class_id) VALUES ((SELECT max(coalesce((SELECT max(id) FROM characters),0),coalesce(max(id),0))+1 FROM accounts),?, ?, ?) ON CONFLICT(username) DO NOTHING`,
 		username, passwordHash, classID)
 	if err != nil {
 		return Account{}, err
@@ -189,7 +195,12 @@ func (s *SQLiteStore) Create(ctx context.Context, username, passwordHash string,
 	if err != nil {
 		return Account{}, err
 	}
-	return Account{ID: id, Username: username, PasswordHash: passwordHash, ClassID: classID}, nil
+	if classID != 0 {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO characters(id,owner,slot,username,class_id) VALUES(?1,?1,1,?2,?3)`, id, username, classID); err != nil {
+			return Account{}, ErrExists
+		}
+	}
+	return Account{ID: id, Username: username, PasswordHash: passwordHash, ClassID: classID}, tx.Commit()
 }
 
 // GetByUsername loads one account or returns ErrNotFound.
@@ -228,8 +239,8 @@ func (s *SQLiteStore) LoadPlayer(ctx context.Context, accountID int64) (PlayerDa
 	var blob, slots string
 	var data PlayerData
 	err := s.db.QueryRowContext(ctx,
-		`SELECT p.data, p.last_seen, coalesce(w.capacity,0), coalesce(w.gold,0), coalesce(w.slots,'null'), coalesce(w.revision,0)
-		FROM player_data p LEFT JOIN warehouse w USING(account_id) WHERE p.account_id = ?`, accountID).Scan(&blob, &data.LastSeen, &data.VaultCapacity, &data.VaultGold, &slots, &data.VaultRevision)
+		`SELECT coalesce(p.data,'null'), coalesce(p.last_seen,0), coalesce(w.capacity,0), coalesce(w.gold,0), coalesce(w.slots,'null'), coalesce(w.revision,0)
+		FROM characters c LEFT JOIN player_data p ON c.id=p.account_id LEFT JOIN warehouse w ON w.account_id=c.owner WHERE c.id = ? AND c.slot IS NOT NULL`, accountID).Scan(&blob, &data.LastSeen, &data.VaultCapacity, &data.VaultGold, &slots, &data.VaultRevision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PlayerData{}, ErrNotFound
 	}
@@ -242,6 +253,9 @@ func (s *SQLiteStore) LoadPlayer(ctx context.Context, accountID int64) (PlayerDa
 	if err := json.Unmarshal([]byte(slots), &data.Vault); err != nil {
 		return PlayerData{}, err
 	}
+	if blob == "null" {
+		return data, ErrNotFound
+	} // first enter still needs the owner's warehouse
 	return data, nil
 }
 
@@ -258,9 +272,9 @@ func (s *SQLiteStore) SaveWarehouse(ctx context.Context, p PlayerData) error {
 	}
 	defer tx.Rollback()
 	r, err := tx.ExecContext(ctx, `INSERT INTO warehouse(account_id,capacity,gold,slots,revision)
-		VALUES(?,?,?,?,1) ON CONFLICT(account_id) DO UPDATE SET capacity=excluded.capacity,
+		SELECT owner,?,?,?,1 FROM characters WHERE id=? AND slot IS NOT NULL ON CONFLICT(account_id) DO UPDATE SET capacity=excluded.capacity,
 		gold=excluded.gold, slots=excluded.slots, revision=warehouse.revision+1 WHERE warehouse.revision=?`,
-		p.AccountID, p.VaultCapacity, p.VaultGold, string(b), p.VaultRevision)
+		p.VaultCapacity, p.VaultGold, string(b), p.AccountID, p.VaultRevision)
 	if err != nil {
 		return err
 	}
@@ -276,7 +290,7 @@ func (s *SQLiteStore) SaveWarehouse(ctx context.Context, p PlayerData) error {
 // ListPlayers reads every character document. Broken rows are skipped with a
 // soft error so one corrupt JSON cannot blank the whole board.
 func (s *SQLiteStore) ListPlayers(ctx context.Context) ([]PlayerData, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT account_id, data, last_seen FROM player_data`)
+	rows, err := s.db.QueryContext(ctx, `SELECT account_id, data, last_seen FROM player_data JOIN characters ON id=account_id WHERE delete_at=0 AND slot IS NOT NULL`)
 	if err != nil {
 		return nil, err
 	}

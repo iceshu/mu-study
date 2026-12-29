@@ -277,7 +277,13 @@ func (s *Server) handleRegister(sess *Session, f proto.Frame) {
 		s.reply(sess, proto.CmdS2CRegisterResult, f.Seq, proto.RegisterResult{OK: false, Msg: msgBadPayload})
 		return
 	}
-	res, err := s.accounts.Register(context.Background(), req.Username, req.Password, req.ClassID)
+	var res account.Result
+	var err error
+	if req.EmptyRoster {
+		res, err = s.accounts.RegisterEmpty(context.Background(), req.Username, req.Password)
+	} else {
+		res, err = s.accounts.Register(context.Background(), req.Username, req.Password, req.ClassID)
+	}
 	if err != nil {
 		s.log.Error("register", "session", sess.id, "err", err)
 		s.reply(sess, proto.CmdS2CRegisterResult, f.Seq, proto.RegisterResult{OK: false, Msg: msgServerError})

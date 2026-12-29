@@ -85,8 +85,14 @@ func run() int {
 	defer db.Close()
 	logger.Info("store opened", "path", cfg.DBPath)
 	srv := gamenet.New(cfg, db, logger)
+	grace, err := game.LoadCharacterGrace("configs/characters.yaml")
+	if err != nil {
+		logger.Error("characters", "err", err)
+		return 1
+	}
 	realm, err := game.NewRealm(game.RealmOptions{
-		Maps: maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
+		DeleteGrace: grace,
+		Maps:        maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
 		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, GuildWar: warCfg, Market: market,
 		Content: content, Events: events, Timed: timed, WorldBosses: bosses, Log: logger,
 	})
@@ -96,7 +102,7 @@ func run() int {
 	}
 	defer realm.Stop()
 	realm.Register(srv)
-	srv.Accounts().SetClassValidator(realm.HasClass)
+	srv.Accounts().SetClassValidator(realm.StarterClass)
 	srv.Mount("/content/catalog.json", realm.CatalogHandler())
 	srv.Mount("/admin/", realm.AdminHandler(os.Getenv("ADMIN_TOKEN"), "configs/npcs.yaml"))
 	mountWebStatic(srv, logger)

@@ -2,6 +2,8 @@
 extends Object
 class_name Proto
 
+const C2S_CHARACTERS := 1144
+const S2C_CHARACTERS := 1145
 const C2S_GEM := 1138
 const S2C_GEM_RESULT := 1139
 const HEARTBEAT := 0

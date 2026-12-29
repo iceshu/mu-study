@@ -1,7 +1,7 @@
 package store
 
 func (s *SQLiteStore) FriendTarget(name string) (id, last int64, err error) {
-	err = s.db.QueryRow(`SELECT a.id,coalesce(p.last_seen,0) FROM accounts a LEFT JOIN player_data p ON a.id=p.account_id WHERE a.username=?`, name).Scan(&id, &last)
+	err = s.db.QueryRow(`SELECT a.id,coalesce(p.last_seen,0) FROM characters a LEFT JOIN player_data p ON a.id=p.account_id WHERE a.username=? AND a.delete_at=0`, name).Scan(&id, &last)
 	return
 }
 
@@ -24,7 +24,7 @@ func (s *SQLiteStore) LoadFriends(add func(FriendPair, string, string, int64, in
  coalesce(p.last_seen,0),coalesce(q.last_seen,0),
  (SELECT count(*) FROM whispers WHERE lo=f.lo AND hi=f.hi AND sender=f.hi AND unread=1),
  (SELECT count(*) FROM whispers WHERE lo=f.lo AND hi=f.hi AND sender=f.lo AND unread=1)
- FROM friend_pair f JOIN accounts a ON a.id=f.lo JOIN accounts b ON b.id=f.hi
+ FROM friend_pair f JOIN characters a ON a.id=f.lo JOIN characters b ON b.id=f.hi
  LEFT JOIN player_data p ON p.account_id=f.lo LEFT JOIN player_data q ON q.account_id=f.hi`)
 	if err != nil {
 		return err

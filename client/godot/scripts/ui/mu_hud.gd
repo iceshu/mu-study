@@ -1378,7 +1378,7 @@ func _build_touch_ui_secondary() -> void:
 	_wire_press_scale(_settings_button)
 	_logout_button = Button.new()
 	_logout_button.name = "LogoutButton"
-	_logout_button.text = "返回登录"
+	_logout_button.text = "返回登录" if GameApp.offline else "切换角色"
 	_logout_button.focus_mode = Control.FOCUS_NONE
 	_logout_button.add_theme_font_size_override("font_size", MuTheme.FS_BODY)
 	_logout_button.pressed.connect(_on_logout_pressed)
@@ -1605,9 +1605,7 @@ func _on_logout_pressed() -> void:
 	if is_instance_valid(_scene_back_btn):
 		_scene_back_btn.pressed.emit()
 		return
-	if GameApp.client != null:
-		GameApp.end_session()
-	get_tree().change_scene_to_file("res://scenes/boot.tscn")
+	GameApp.characters("leave")
 
 # Tap outside the panel rect closes any open panel; taps inside must not.
 # X6: taps on the map disc convert to tiles and start auto_adventure navigation.

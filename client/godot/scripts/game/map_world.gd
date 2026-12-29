@@ -1554,8 +1554,7 @@ func reconcile_move(seq: int, state: Dictionary) -> void: return _move.reconcile
 func _on_entity_move(entity_id: int, path: Array, speed: float, dash: bool = false) -> void: return _aoi._on_entity_move(entity_id, path, speed, dash)
 
 func _on_back_pressed() -> void:
-	GameApp.end_session()
-	get_tree().change_scene_to_file("res://scenes/boot.tscn")
+	GameApp.characters("leave")
 
 # Dash remains stationary online until the authority's 1009 arrives.
 var _dash_pending := false

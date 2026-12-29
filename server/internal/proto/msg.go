@@ -18,6 +18,8 @@ const (
 	CmdS2CRegisterResult  uint16 = 1002
 	CmdC2SLogin           uint16 = 1003
 	CmdS2CLoginResult     uint16 = 1004
+	CmdC2SCharacters      uint16 = 1144
+	CmdS2CCharacters      uint16 = 1145
 	CmdC2SEnterGame       uint16 = 1005
 	CmdS2CEnterGameResult uint16 = 1006
 	CmdC2SMove            uint16 = 1007
@@ -169,9 +171,10 @@ const (
 
 // RegisterReq is C2S_Register (1001).
 type RegisterReq struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	ClassID  int    `json:"classId,omitempty"`
+	EmptyRoster bool   `json:"emptyRoster,omitempty"`
+	Username    string `json:"username"`
+	Password    string `json:"password"`
+	ClassID     int    `json:"classId,omitempty"`
 }
 
 // RegisterResult is S2C_RegisterResult (1002).
@@ -210,19 +213,21 @@ type Point struct {
 
 // EnterGameReq is C2S_EnterGame (1005).
 type EnterGameReq struct {
-	Token string `json:"token"`
+	CharacterID int64  `json:"characterId,omitempty"`
+	Token       string `json:"token"`
 }
 
 // EnterGameResult is S2C_EnterGameResult (1006).
 type EnterGameResult struct {
-	OK       bool   `json:"ok"`
-	Msg      string `json:"msg"`
-	EntityID int64  `json:"entityId"`
-	Name     string `json:"name"`
-	X        int    `json:"x"`
-	Y        int    `json:"y"`
-	MapID    string `json:"mapId"`
-	Class    int    `json:"class"`
+	CharacterID int64  `json:"characterId,omitempty"`
+	OK          bool   `json:"ok"`
+	Msg         string `json:"msg"`
+	EntityID    int64  `json:"entityId"`
+	Name        string `json:"name"`
+	X           int    `json:"x"`
+	Y           int    `json:"y"`
+	MapID       string `json:"mapId"`
+	Class       int    `json:"class"`
 	// CatalogVersion is the hash of /content/catalog.json; the client
 	// refetches its cached catalog when it differs.
 	CatalogVersion string `json:"catalogVersion,omitempty"`

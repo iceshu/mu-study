@@ -326,17 +326,6 @@ func (w *World) tickMove(dt float64) {
 	}
 }
 
-func (w *World) onEnter(sess *net.Session, f proto.Frame) {
-	var req proto.EnterGameReq
-	if err := json.Unmarshal(f.Payload, &req); err != nil {
-		_ = sess.Send(proto.CmdS2CEnterGameResult, f.Seq, proto.EnterGameResult{OK: false, Msg: "bad payload"})
-		return
-	}
-	seq := f.Seq
-	token := req.Token
-	w.post(func(w *World) { w.handleEnter(sess, seq, token) })
-}
-
 func (w *World) onMove(sess *net.Session, f proto.Frame) {
 	var req proto.MoveReq
 	if err := json.Unmarshal(f.Payload, &req); err != nil {
@@ -367,6 +356,10 @@ func (w *World) onChat(sess *net.Session, f proto.Frame) {
 }
 
 func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
+	id, _, _ := w.lookup(token)
+	w.enterCharacter(sess, seq, token, id)
+}
+func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, accountID int64) {
 	if sess == nil {
 		return
 	}
@@ -374,7 +367,7 @@ func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
 		_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{OK: false, Msg: "already in game"})
 		return
 	}
-	accountID, username, ok := w.lookup(token)
+	owner, username, ok := w.lookup(token)
 	if !ok || w.terrain == nil {
 		w.log.Info("enter rejected", "session", sess.ID(), "msg", "invalid token")
 		w.realm.unroute(sess.ID(), w)
@@ -410,6 +403,18 @@ func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
 			}
 		}()
 	}
+	classID := w.accounts.ClassByToken(token)
+	// Recheck after claiming: a delete may have raced map resolution.
+	if db, yes := w.players.(*store.SQLiteStore); yes {
+		c, err := db.SelectCharacter(owner, accountID)
+		if err != nil {
+			w.realm.unroute(sess.ID(), w)
+			_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{Msg: "角色不可用"})
+			return
+		}
+		username, classID = c.Name, c.Class
+		e.Name = username
+	}
 	loaded, err := w.loadPlayerInto(e)
 	if loaded && err == nil {
 		err = w.bankOffline(e, time.Now())
@@ -421,24 +426,13 @@ func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
 		return
 	}
 	if !loaded {
-		initPlayer(e)
-		e.bagConfig = w.bagConfig()
-		e.BagCapacity = w.bagConfig().Initial
-		e.AccountID = accountID
-		e.Name = username
-		if w.accounts != nil {
-			e.Class = w.accounts.ClassByToken(token)
-		}
-		applyClassBase(w.catalog(), e)
-		w.equipStarter(e)
-		w.recompute(e, true)
-		w.startGuideQuests(e)
+		w.startCharacter(e, classID)
 	}
 	if w.dungeon != nil {
 		e.X, e.Y = 20, 7
 	}
 	_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{
-		OK: true, Msg: "ok", EntityID: e.ID, Name: e.Name, X: e.X, Y: e.Y, MapID: w.mapID, Class: e.Class,
+		OK: true, CharacterID: accountID, Msg: "ok", EntityID: e.ID, Name: e.Name, X: e.X, Y: e.Y, MapID: w.mapID, Class: e.Class,
 		CatalogVersion: w.catalog().CatalogVersion(),
 	})
 	w.place(e)
