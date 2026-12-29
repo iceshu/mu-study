@@ -216,11 +216,11 @@ var mounts: Dictionary = {}
 func walk_speed() -> float:
 	return float(mounts.get("speed", GameConfig.MOVE_SPEED))
 
-func mount_action(action := "info", id := 0, fee := 0) -> void:
+func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 	if offline or not client.is_open():
 		if action != "info": toast.emit("请连接服务器")
 		return
-	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee})
+	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee, "name": nickname})
 
 signal sweep_changed(state: Dictionary)
 signal escort_changed(state: Dictionary)

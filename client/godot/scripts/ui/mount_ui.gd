@@ -11,6 +11,8 @@ var buttons: Array[Button] = []
 var state: Dictionary
 var advancing := false
 var tab := Button.new()
+var stable_tab := Button.new()
+var stable := preload("res://scripts/ui/stable_ui.gd").new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -31,11 +33,24 @@ func _ready() -> void:
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	panel.add_child(stable)
+	stable.position = Vector2(17, 58)
+	stable.size = Vector2(712, 294)
+	stable.hide()
+	panel.add_child(stable_tab)
+	PanelSkin.chip(stable_tab)
+	stable_tab.position = Vector2(423, 7)
+	stable_tab.size = Vector2(96, 44)
+	stable_tab.pressed.connect(func() -> void:
+		stable.visible = not stable.visible
+		advancing = false
+		_update(state))
 	panel.add_child(tab)
 	PanelSkin.chip(tab)
 	tab.position = Vector2(527, 7)
 	tab.size = Vector2(144, 44)
 	tab.pressed.connect(func() -> void:
+		stable.hide()
 		advancing = not advancing
 		_update(state))
 	resized.connect(_fit)
@@ -53,6 +68,12 @@ func _update(data: Dictionary) -> void:
 	tab.text = "返回坐骑" if advancing else "坐骑进阶"
 	for b in buttons: b.queue_free()
 	buttons.clear()
+	stable_tab.text = "返回坐骑" if stable.visible else "马厩"
+	stable_tab.visible = int(data.get("stable", {}).get("capacity", 0)) > 0
+	panel.queue_redraw()
+	if stable.visible:
+		stable.refresh(data)
+		return
 	for row in data.get("rows", []):
 		var id := int(row.id)
 		var b := Button.new()
@@ -74,10 +95,11 @@ func _update(data: Dictionary) -> void:
 			continue
 		var action := "unlock"
 		b.text = "购买" if row.gate == "gold" else "解锁"
-		if id == int(data.mount):
+		var captured := int(data.get("stable", {}).get("active", 0)) > 0
+		if not captured and id == int(data.mount):
 			action = "dismiss"
 			b.text = "下骑"
-		elif id == int(data.equipped):
+		elif not captured and id == int(data.equipped):
 			action = "summon"
 			b.text = "召唤"
 		elif row.owned:
@@ -95,14 +117,19 @@ func _text(x: int, y: int, s: String, color: Color, px := 16) -> void:
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO,panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size-Vector2(10,10)))
+	if stable.visible:
+		var s: Dictionary = state.stable
+		_text(24,38,"战狼马厩",GOLD,23)
+		_text(147,36,"收容  %d / %d       今日捕捉  %d / %d" % [s.list.size(),int(s.capacity),int(s.used),int(s.daily)],INK)
+		return
 	_text(24,38,"坐骑进阶" if advancing else "战狼坐骑",GOLD,23)
-	_text(149,36,"每星  移速 +1%   防御 +1     /     上限 10 星" if advancing else "装备获得防御加成   /   召唤后提升移动速度",DIM)
+	_text(149,36,"每星移速 +1%  防御 +1  /  最高 10 星" if advancing else "装备加防御   /   召唤提升移速",DIM)
 	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
 	for r in state.get("rows", []):
 		var i := int(r.id)-1
 		var ink: Color = COLORS[i]
 		var y := 85+i*66
-		var equipped := int(state.equipped) == i+1
+		var equipped := int(state.equipped) == i+1 and int(state.get("stable", {}).get("active", 0)) == 0
 		var rect := Rect2(17,y-30,712,60)
 		panel.draw_rect(rect, Color("49321c") if equipped else Color("201d1c"))
 		panel.draw_rect(rect, GOLD if equipped else Color("554333"),false,1)
@@ -129,7 +156,7 @@ func _paint() -> void:
 		var status := str(r.requirement)
 		if r.owned: status = "已拥有"
 		if equipped: status = "已装备"
-		if int(state.mount) == i+1: status = "骑乘中"
+		if equipped and int(state.mount) == i+1: status = "骑乘中"
 		_text(410,y+6,status,GOLD if equipped else DIM)
 	if advancing:
 		var tip := "金币 %d" % int(state.get("gold",0))

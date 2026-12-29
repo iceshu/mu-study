@@ -295,6 +295,7 @@ type EntityMove struct {
 // it is omitted for monsters, npcs and drops. Wings is the worn wings tplId
 // (401-403/411-413), omitted when none.
 type AOIEntity struct {
+	Wild        int    `json:"wild,omitempty"`
 	Rebirth     int    `json:"rebirth,omitempty"`
 	Mount       int    `json:"mount,omitempty"`
 	MountStar   int    `json:"mountStar,omitempty"`

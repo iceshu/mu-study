@@ -209,6 +209,9 @@ func _process_combat_auto_attack() -> void:
 		return
 	if world._selected_target.kind != 1 and (world._selected_target.kind != 0 or not world.player_attack_allowed(world._selected_target)):
 		return
+	if world._selected_target.has_meta("wild") and world._selected_target.hp * 10 <= world._selected_target.max_hp * 3:
+		world.cancel_target()
+		return
 	if world._selected_target.hp <= 0 or world._me.hp <= 0 or world._me._attack_remaining > 0.0:
 		return
 	# 服务端用 chebyshev 格子距离判定射程（普攻：剑士1格，法师/弓箭手5格），客户端用同一口径，
@@ -529,6 +532,8 @@ func _nearest_monster(max_tiles: int) -> EntityView:
 	var best_d := INF
 	for entity: EntityView in world._entities.values():
 		if not is_instance_valid(entity) or entity.kind != 1 or entity.hp <= 0 or entity.is_in_group(world.DYING_GROUP):
+			continue
+		if entity.has_meta("wild") and (world._adventure.enabled or entity.hp * 10 <= entity.max_hp * 3):
 			continue
 		if world._chebyshev(world._me.tile, entity.tile) > max_tiles:
 			continue

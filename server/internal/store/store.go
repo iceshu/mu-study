@@ -64,12 +64,23 @@ type Sprites struct {
 	Active  int    `json:"active"`
 }
 
+type Capture struct {
+	ID      int    `json:"id"`
+	Skin    int    `json:"skin"`
+	Name    string `json:"name"`
+	Speed   int    `json:"speed"`
+	Defense int    `json:"defense"`
+}
+
 type Mounts struct {
-	Stars        [4]int
-	Failures     [4]int
-	WingFailures int
-	Owned        uint8
-	Equipped     int
+	Stable                                    [4]Capture
+	ActiveCapture, LastCapture, DailyCaptures int
+	CaptureDay                                string
+	Stars                                     [4]int
+	Failures                                  [4]int
+	WingFailures                              int
+	Owned                                     uint8
+	Equipped                                  int
 }
 
 type TowerProgress struct {

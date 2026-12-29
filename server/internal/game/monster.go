@@ -435,6 +435,9 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 	if e == nil || w.content == nil {
 		return
 	}
+	if e.wildSkin != 0 {
+		return
+	}
 	tpl, ok := w.content.Monsters[e.TplID]
 	if !e.guardianUntil.IsZero() && !now.Before(e.guardianUntil) {
 		w.despawnMonsterQuiet(e)

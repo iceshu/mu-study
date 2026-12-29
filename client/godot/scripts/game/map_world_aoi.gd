@@ -277,6 +277,8 @@ func _on_aoi_spawn(entities: Array) -> void:
 		var ev: EntityView = world._entities.get(id)
 		if ev != null and is_instance_valid(ev):
 			ev.set_meta("npc_tpl_id", int(d.get("tplId", id)))
+			if kind == 1 and int(d.get("wild", 0)) > 0:
+				ev.set_meta("wild", int(d.wild))
 			ev.set_wings_item(int(d.get("wings", 0)))
 			ev.plate_spouse = str(d.get("spouse", ""))
 			ev.plate_title = str(d.get("title", ""))

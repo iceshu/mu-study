@@ -554,6 +554,13 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 	if c := w.contest; c != nil && c.mob == target && attacker != nil && attacker.Kind == "player" {
 		c.hit(attacker, amount)
 	}
+	// Auto-attack must leave a window to tame; wild mounts expire without kill rewards.
+	if target.wildSkin != 0 {
+		if target.HP <= 1 {
+			return
+		}
+		amount = min(amount, target.HP-1)
+	}
 	target.HP -= amount
 	if target.HP < 0 {
 		target.HP = 0

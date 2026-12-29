@@ -1,0 +1,10 @@
+# Deploy: sync this file alongside mounts.yaml and items.yaml before restarting.
+# Uses existing jewel 201 (祝福宝石), hound 4 and mount skins 1..4.
+interval: 600
+lifetime: 300
+capacity: 4
+daily: 3
+material: 201
+sites:
+  lorencia: {name: 勇者大陆, x: 50, y: 30}
+  devias: {name: 冰风谷, x: 32, y: 35}

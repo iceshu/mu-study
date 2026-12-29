@@ -27,6 +27,8 @@ const worldTick = 100 * time.Millisecond
 // All entity, AOI, and path mutations run on its goroutine. A Realm owns
 // several worlds; a World built with NewWorld stands alone (tests).
 type World struct {
+	wild      *Entity
+	nextWild  time.Time
 	clock     *timedManager // only installed on default world after shared maps start
 	timedMobs map[string][]int64
 	escorts   map[int64]*escortRun
@@ -316,6 +318,7 @@ func (w *World) tick(dt float64) {
 		w.tickAI(now)
 	}
 	w.tickRespawn(now)
+	w.tickTame(now)
 	w.tickDrops(now)
 	w.tickRevive(now)
 	w.tickDaily(now)
@@ -793,11 +796,11 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 		}
 		snap := proto.AOIEntity{
 			ID: e.ID, Name: e.Name, X: e.X, Y: e.Y,
-			Kind: e.Kind, TplID: e.TplID, HP: e.HP, MaxHP: e.MaxHP,
+			Kind: e.Kind, TplID: e.TplID, HP: e.HP, MaxHP: e.MaxHP, Wild: e.wildSkin,
 		}
 		if e.Kind == "player" || (w.duel != nil && e == w.duel.bot) {
 			snap.Mount = e.riding
-			snap.MountStar = e.mountStar(e.riding)
+			snap.MountStar = e.riderStar()
 			snap.Sprite = w.activeSprite(e)
 			snap.SpriteStage = w.spriteStage(e)
 			snap.Class = e.Class

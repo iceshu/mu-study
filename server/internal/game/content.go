@@ -306,6 +306,7 @@ type Content struct {
 	Reforge      ReforgeRules
 	Gems         GemRules
 	Mounts       []Mount
+	Tame         TameConfig
 	WingRecipe   AdvanceRule
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
@@ -672,6 +673,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadTame(filepath.Join(dir, "tame.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMarriage(filepath.Join(dir, "marriage.yaml")); err != nil {

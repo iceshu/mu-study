@@ -390,6 +390,33 @@ func _layout_plates() -> void:
 		elif marker.layout(cam, px, font_px, _me.position, _plate_rects, count):
 			count += 1
 
+var _capture_button: Button
+var _wild_id := 0
+
+func _scan_wild() -> void:
+	if not is_instance_valid(_hud) or not is_instance_valid(_me): return
+	_wild_id = 0
+	if is_instance_valid(_capture_button): _capture_button.hide()
+	for ev: EntityView in _entities.values():
+		if not is_instance_valid(ev) or not ev.has_meta("wild") or ev.hp <= 0 or _chebyshev(_me.tile, ev.tile) > 3: continue
+		if not is_instance_valid(_capture_button):
+			_capture_button = Button.new()
+			_capture_button.name = "Capture"
+			_capture_button.z_index = 12
+			_hud.add_child(_capture_button)
+			preload("res://scripts/ui/hud_panel_style.gd").chip(_capture_button, true)
+			_capture_button.pressed.connect(func() -> void:
+				_capture_button.disabled = true
+				GameApp.mount_action("capture", _wild_id))
+		_wild_id = ev.entity_id
+		_capture_button.disabled = ev.hp * 10 > ev.max_hp * 3
+		var item := str(GameApp.mounts.get("stable", {}).get("item", "祝福宝石"))
+		_capture_button.text = "削弱至 30% 后捕捉" if _capture_button.disabled else "捕捉  ·  %s × 1" % item
+		_capture_button.size = Vector2(208,44)
+		_capture_button.position = Vector2((_hud.size.x - 208) / 2, _hud.size.y * 0.59)
+		_capture_button.visible = _hud.get_node_or_null("MountUI") == null
+		return
+
 func _process(d: float) -> void:
 	_plate_elapsed += d
 	if _plate_elapsed >= 0.1:
@@ -401,6 +428,7 @@ func _process(d: float) -> void:
 	if _pickup_scan_elapsed >= 0.16:
 		_pickup_scan_elapsed = 0.0
 		_scan_auto_pickup()
+		_scan_wild()
 	_portal_cooldown = maxf(0.0, _portal_cooldown - d)
 	if _me and _portal_cooldown == 0.0 and not GameApp.transitioning:
 		for portal in _region_data.get("portals", []):

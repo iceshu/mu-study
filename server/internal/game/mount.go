@@ -76,6 +76,9 @@ func meetsGate(e *Entity, gate string, goal int) bool {
 	return false
 }
 func (w *World) equippedMount(e *Entity) Mount {
+	if c := e.captured(e.mounts.ActiveCapture); c != nil {
+		return Mount{ID: c.Skin, Speed: c.Speed, Defense: c.Defense, Name: c.Name}
+	}
 	id := e.mounts.Equipped
 	if w.content != nil && id > 0 && id <= len(w.content.Mounts) {
 		if m := w.content.Mounts[id-1]; m.owned(e) {
@@ -87,10 +90,19 @@ func (w *World) equippedMount(e *Entity) Mount {
 
 // Never use request speed or a persisted riding flag. Dash is a separate mechanic.
 func (e *Entity) walkSpeed() float64 {
+	if c := e.captured(e.mounts.ActiveCapture); c != nil && e.riding > 0 && c.Skin == e.riding {
+		return tilePerSec * float64(100+c.Speed) / 100
+	}
 	if e.riding < 1 || e.riding > 4 || e.riding != e.mounts.Equipped || !(Mount{ID: e.riding}).owned(e) {
 		return tilePerSec
 	}
 	return tilePerSec * float64(100+10*e.riding+e.mountStar(e.riding)) / 100
+}
+func (e *Entity) riderStar() int {
+	if e.mounts.ActiveCapture != 0 {
+		return 0
+	}
+	return e.mountStar(e.riding)
 }
 func (w *World) ride(e *Entity, id int) {
 	if e.riding == id {
@@ -101,7 +113,7 @@ func (w *World) ride(e *Entity, id int) {
 }
 func (w *World) syncRide(e *Entity) {
 	e.Speed = e.walkSpeed()
-	change := map[string]any{"id": e.ID, "mount": e.riding, "star": e.mountStar(e.riding)}
+	change := map[string]any{"id": e.ID, "mount": e.riding, "star": e.riderStar()}
 	for _, other := range w.othersNear(e.X, e.Y, e.ID) {
 		w.sendID(other, proto.CmdS2CRider, 0, change)
 	}
@@ -153,6 +165,7 @@ func (w *World) mountAction(e *Entity, action string, id, fee int) string {
 		if id == e.mounts.Equipped {
 			return ""
 		}
+		next.mounts.ActiveCapture = 0
 		next.mounts.Equipped = id
 		w.recompute(&next, false)
 	case "summon":
@@ -180,15 +193,21 @@ func (w *World) mountAction(e *Entity, action string, id, fee int) string {
 }
 func (w *World) onMount(s *net.Session, f proto.Frame) {
 	var q struct {
-		Action  string
-		ID, Fee int
+		Action, Name string
+		ID, Fee      int
 	}
 	if json.Unmarshal(f.Payload, &q) != nil {
 		return
 	}
 	w.post(func(w *World) {
 		if e := w.playerOf(s); e != nil && w.content != nil {
-			msg := w.mountAction(e, q.Action, q.ID, q.Fee)
+			var msg string
+			switch q.Action {
+			case "capture", "rename", "release", "saddle":
+				msg = w.tameAction(e, q.Action, q.ID, q.Name, time.Now())
+			default:
+				msg = w.mountAction(e, q.Action, q.ID, q.Fee)
+			}
 			w.sendMounts(e, f.Seq, msg)
 		}
 	})
@@ -214,5 +233,5 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 		}
 		rows = append(rows, r)
 	}
-	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"rows": rows, "star": e.mountStar(e.riding), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
+	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
 }

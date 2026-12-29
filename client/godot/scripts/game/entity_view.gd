@@ -447,7 +447,7 @@ func _glb_path(class_id: int) -> String:
 				return _preferred_character("spider.glb")
 			if "巨人" in display_name or "giant" in lower or "bull" in lower or "蛮牛" in display_name:
 				return _preferred_character("giant.glb")
-			if "猎犬" in display_name or "hound" in lower or "狗" in display_name:
+			if has_meta("wild") or "猎犬" in display_name or "hound" in lower or "狗" in display_name:
 				return _preferred_character("hound.glb")
 			if "骷髅" in display_name or "skeleton" in lower:
 				return _preferred_character("skeleton.glb")

@@ -38,6 +38,7 @@ type walkable interface {
 
 // Entity is one player, monster, or npc on a map. Mutations happen only on the world goroutine.
 type Entity struct {
+	wildSkin       int
 	escortRaider   bool
 	guardianUntil  time.Time
 	PetrifiedUntil time.Time
