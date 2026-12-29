@@ -3,6 +3,7 @@ package store
 // Value-only so staged bag/market transactions cannot mutate live progress.
 // Bit n-1 belongs to achievement id n forever, independent of config order.
 type Achievements struct {
+	Garden                                                  Garden
 	CastleWon                                               bool
 	SquareBest                                              int
 	SweepDay                                                string

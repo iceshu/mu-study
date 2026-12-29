@@ -250,6 +250,9 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 		w.dismount(e)
 	}
 	mult := effectiveMult(skill.Mult, skillLevel(e, skill.ID))
+	if skill.Kind == "magic" || skill.Kind == "phys" {
+		mult = w.content.Farm.foodMultiplier(e, now, mult)
+	}
 	switch skill.Kind {
 	case "buff":
 		e.ShieldPct = skill.ShieldPct
@@ -636,6 +639,9 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	w.broadcastDie(e, killer)
 	if killer != nil && killer.Kind == "player" && w.content != nil {
 		killer.ach.Kills++
+		if every := w.content.Farm.Drop; every > 0 && killer.ach.Kills%every == 0 {
+			killer.ach.Garden.Seeds[0]++
+		}
 		if w.content.Monsters[e.TplID].Boss {
 			killer.ach.Bosses++
 		}

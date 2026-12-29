@@ -1,0 +1,187 @@
+extends Control
+
+const MU = preload("res://scripts/ui/mu_theme.gd")
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const DESIGN := Vector2(800, 368)
+const LEAF := Color("98d799")
+var panel := Control.new()
+var tiles: Array[Button] = []
+var actions: Array[String] = []
+var buy: Button
+var seed: Button
+var potion: Button
+var food: Button
+var visit: Button
+var home: Button
+var state := {}
+var selected := 0
+var stamp := 0
+var clock := 0
+var message := ""
+var busy := false
+
+func _ready() -> void:
+	name = "FarmUI"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(panel)
+	panel.size = DESIGN
+	panel.draw.connect(_paint)
+	resized.connect(_fit)
+	_fit()
+	var close := _button("✕", 739, 7, 44, queue_free)
+	MU.apply_close_button(close)
+	home = _button("我的家园", 483, 7, 107, _request.bind("info", 0, ""))
+	visit = _button("好友家园 ›", 598, 7, 130, _visit)
+	for i in 12:
+		var b := _button("", 19 + i % 4 * 134, 67 + floori(i / 4.0) * 83, 128, _tile.bind(i))
+		b.size.y = 76
+		b.draw.connect(_plot.bind(i))
+		tiles.append(b)
+		actions.append("")
+	seed = _button("", 566, 67, 214, _cycle)
+	buy = _button("", 566, 118, 214, _request.bind("buy"))
+	potion = _button("", 566, 211, 214, _request.bind("potion"))
+	food = _button("", 566, 262, 214, _request.bind("food"))
+	GameApp.farm_changed.connect(_reply)
+	_request("info")
+
+func _fit() -> void:
+	var factor := minf(1.5, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))
+	panel.scale = Vector2.ONE * factor
+	panel.position = (size - DESIGN * factor) * 0.5
+
+func _button(caption: String, x: int, y: int, width: int, callback: Callable) -> Button:
+	var b := Button.new()
+	panel.add_child(b)
+	PanelSkin.chip(b, true)
+	b.add_theme_font_override("font", MU.body_font())
+	b.add_theme_font_size_override("font_size", 16)
+	b.text = caption
+	b.position = Vector2(x, y)
+	b.size = Vector2(width, 44)
+	b.pressed.connect(callback)
+	return b
+
+func _visit() -> void:
+	var names: Array = state.friends
+	_request("info", 0, names[(names.find(state.peer) + 1) % names.size()])
+
+func _cycle() -> void:
+	selected = (selected + 1) % state.crops.size()
+	_refresh()
+
+func _tile(i: int) -> void:
+	# Expansion acts on the next free slot, not an existing plot.
+	_request(actions[i], 0 if actions[i] == "expand" else i, state.peer)
+
+func _request(action: String, index := 0, peer := "") -> void:
+	if busy or action == "": return
+	busy = true
+	_refresh()
+	GameApp.farm_action(action, peer, index, selected + 1)
+
+func _reply(data: Dictionary) -> void:
+	busy = false
+	message = data.get("msg", "")
+	state = data if data.has("plots") else {}
+	stamp = Time.get_ticks_msec()
+	clock = int(state.get("now", 0))
+	_refresh()
+
+func _process(_delta: float) -> void:
+	if state.is_empty(): return
+	var now := int(state.now) + floori((Time.get_ticks_msec() - stamp) / 1000.0)
+	if now != clock:
+		clock = now
+		_refresh()
+
+func _action(i: int) -> String:
+	var own: bool = state.peer == ""
+	if i >= state.plots.size():
+		return "expand" if own and i == state.plots.size() else ""
+	var p: Dictionary = state.plots[i]
+	if p.seed == 0: return "plant" if own and state.level > selected and state.seeds[selected] > 0 else ""
+	if p.ready > clock: return "water" if own and not p.watered else ""
+	if own: return "harvest"
+	return "steal" if p.thief == "" and state.left > 0 else ""
+
+func _refresh() -> void:
+	panel.queue_redraw()
+	home.disabled = busy
+	visit.disabled = busy or state.is_empty() or state.friends.is_empty()
+	for b in [seed, buy, food, potion]:
+		b.visible = not state.is_empty() and state.peer == ""
+	for i in tiles.size():
+		tiles[i].visible = not state.is_empty()
+		if state.is_empty(): continue
+		actions[i] = _action(i)
+		tiles[i].disabled = busy or actions[i] == ""
+		tiles[i].queue_redraw()
+	if state.is_empty(): return
+	var c: Dictionary = state.crops[selected]
+	seed.text = "换种  ·  %s ×%d  ›" % [c.name, state.seeds[selected]]
+	seed.disabled = busy
+	buy.text = "购买种子  /  %d 金币" % c.price if state.level > selected else "家园 Lv.%d 解锁" % (selected + 1)
+	buy.disabled = busy or state.level <= selected or state.gold < c.price
+	potion.text = "调制药水  /  药草 %d" % state.potion
+	potion.disabled = busy or state.herbs < state.potion
+	food.text = "享用药膳  /  药草 %d" % state.food if state.until <= clock else "药膳生效中  %ds" % (state.until - clock)
+	food.disabled = busy or state.herbs < state.food or state.until > clock
+
+func _text(canvas: Control, x: int, y: int, text: String, px: int, color: Color, width := -1) -> void:
+	canvas.draw_string(MU.body_font(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, px, color)
+
+func _plot(i: int) -> void:
+	if state.is_empty(): return
+	var b := tiles[i]
+	var caption := "待开垦"
+	var hint := "—"
+	var ink := MU.TEXT_MUTED
+	var ratio := 0.0
+	if i < state.plots.size():
+		var p: Dictionary = state.plots[i]
+		caption = "空地"
+		hint = "种植" if actions[i] == "plant" else ("请备种" if state.peer == "" else "休耕")
+		ink = MU.GOLD_HI
+		if p.seed > 0:
+			var c: Dictionary = state.crops[int(p.seed) - 1]
+			caption = c.name
+			var left := maxi(0, int(p.ready) - clock)
+			ratio = clampf(1.0 - float(left) / c.grow, 0.0, 1.0)
+			ink = LEAF if left == 0 else Color("acd4ea")
+			if left > 0:
+				hint = "%s %02d:%02d" % ["浇水" if actions[i] == "water" else "生长", floori(left / 60.0), left % 60]
+			elif state.peer == "": hint = "收获 +%d" % (c.yield - (1 if p.thief != "" else 0))
+			else: hint = "偷摘 +1" if actions[i] == "steal" else "不可采摘"
+	elif actions[i] == "expand":
+		caption = "开垦"
+		hint = "%d 金币" % state.expand
+		ink = MU.GOLD_HI
+	_text(b, 10, 24, "%02d" % (i + 1), 13, MU.GOLD_DIM)
+	_text(b, 46, 25, caption, 17, ink)
+	b.draw_rect(Rect2(11, 35, 106, 5), Color("120f0d"))
+	b.draw_rect(Rect2(11, 35, 106 * ratio, 5), ink)
+	b.draw_string(MU.body_font(), Vector2(5, 63), hint, HORIZONTAL_ALIGNMENT_CENTER, 118, 15, ink)
+
+func _paint() -> void:
+	var rect := Rect2(Vector2.ZERO, DESIGN)
+	PanelSkin.draw_window(panel, rect)
+	MU.draw_gold_corners(panel, rect.grow(-4), 18)
+	_text(panel, 21, 39, "家园种植", 25, MU.GOLD_HI)
+	if state.is_empty():
+		_text(panel, 300, 190, message, 18, MU.TEXT_SUB)
+		return
+	_text(panel, 143, 36, "Lv.%d  (%d/%d)    金币 %d    药草 %d" % [state.level, state.xp, state.goal, state.gold, state.herbs], 16, MU.TEXT_MAIN)
+	panel.draw_line(Vector2(556, 68), Vector2(556, 307), MU.GOLD_DIM)
+	if state.peer == "":
+		var c: Dictionary = state.crops[selected]
+		_text(panel, 575, 191, "生长 %ds    产出 %d 药草" % [c.grow, c.yield], 15, MU.TEXT_SUB)
+		_text(panel, 566, 340, "物魔倍率 +%d%%  /  %d 秒" % [state.bonus, state.seconds], 15, LEAF)
+	else:
+		_text(panel, 575, 110, state.peer, 22, MU.GOLD_HI, 200)
+		_text(panel, 575, 145, "好友家园 · 今日可摘 %d 次" % state.left, 16, MU.TEXT_MAIN)
+		_text(panel, 575, 200, "每株成熟作物限摘一次", 16, MU.TEXT_SUB)
+		_text(panel, 575, 230, "采摘后会通知主人", 16, MU.TEXT_SUB)
+	var tip := message if message != "" else str(state.notice)
+	if tip == "": tip = "点击地块操作  ·  每击杀 %d 只怪物获得一颗初级种子" % state.drop
+	_text(panel, 23, 341, tip, 16, MU.GOLD_HI, 525)

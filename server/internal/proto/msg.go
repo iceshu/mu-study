@@ -170,6 +170,8 @@ const (
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep, kind?, fee?}
 	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed}
+	CmdC2SFarm               uint16 = 1157 // {action,peer?,plot? (zero-based),seed? (1..3)}
+	CmdS2CFarm               uint16 = 1158 // farm snapshot or {msg}
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 

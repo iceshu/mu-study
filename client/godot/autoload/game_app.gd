@@ -217,6 +217,7 @@ func mount_action(action := "info", id := 0, fee := 0) -> void:
 	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee})
 
 signal sweep_changed(state: Dictionary)
+signal farm_changed(state: Dictionary)
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
 signal event_state_changed(state: Dictionary)
@@ -795,6 +796,12 @@ func achievement_action(id := -1) -> void:
 
 func daily_ready() -> bool:
 	return daily_state.get("claimable", false) or season_pass.get("claimable", false) or sevenday.get("claimable", false) or not offline_rewards.is_empty()
+
+func farm_action(action: String, peer: String, plot: int, seed: int) -> void:
+	if offline or not client.is_open():
+		farm_changed.emit({"msg": "连接服务器后查看家园"})
+		return
+	client.send_cmd(Proto.C2S_FARM, {"action": action, "peer": peer, "plot": plot, "seed": seed})
 
 func sweep_action(action: String, kind := "", fee := 0) -> void:
 	if offline or not client.is_open():

@@ -1,0 +1,63 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+)
+
+// Private, value-only counters travel with the character between maps.
+type Garden struct {
+	Seeds                  [3]int
+	Herbs, Harvests, Taken int
+	Day                    string
+	FoodUntil              int64
+}
+
+// Public plots live separately so visiting an offline or remote character
+// never overwrites their character snapshot.
+type Plot struct {
+	Seed    int    `json:"seed"`
+	Ready   int64  `json:"ready"`
+	Watered bool   `json:"watered"`
+	Thief   string `json:"thief"`
+}
+type Farm struct {
+	Count  int
+	Plots  [12]Plot
+	Notice string
+}
+
+func (s *SQLiteStore) LoadFarm(owner int64) (Farm, error) {
+	f := Farm{Count: 6}
+	var raw string
+	err := s.db.QueryRow(`SELECT plots FROM farms WHERE owner=?`, owner).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return f, nil
+	}
+	if err != nil {
+		return f, err
+	}
+	err = json.Unmarshal([]byte(raw), &f)
+	return f, err
+}
+
+// Callers serialize read/modify/write under the realm's friend book lock.
+func (s *SQLiteStore) SaveFarm(owner int64, f Farm, actor PlayerData) error {
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`INSERT INTO farms VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET plots=excluded.plots`, owner, string(raw)); err != nil {
+		return err
+	}
+	if err = savePlayerTx(context.Background(), tx, actor); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

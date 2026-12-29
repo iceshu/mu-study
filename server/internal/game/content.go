@@ -311,6 +311,7 @@ type Content struct {
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
 	Sweep        SweepConfig
+	Farm         FarmConfig
 	Achievements []Achievement
 	Seven        SevenConfig
 	Pass         PassConfig
@@ -631,6 +632,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadDungeon(filepath.Join(dir, "party_dungeon.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFarm(filepath.Join(dir, "farm.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSweep(filepath.Join(dir, "sweep.yaml")); err != nil {

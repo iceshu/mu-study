@@ -1,0 +1,244 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+type crop struct {
+	Name  string `json:"name"`
+	Price int    `json:"price"`
+	Grow  int    `json:"grow"`
+	Yield int    `json:"yield"`
+}
+type FarmConfig struct {
+	Drop, Expand, Limit, Levelup, Water, Potion, Food, Seconds, Bonus int
+	Crops                                                             []crop
+}
+
+func (c *Content) loadFarm(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	r := &c.Farm
+	if err := readYAML(path, r); err != nil {
+		return err
+	}
+	if len(r.Crops) != 3 || r.Water >= 100 || r.Bonus > 100 || c.Items[101].Type != "hp" {
+		return fmt.Errorf("farm.yaml: invalid crops or recipes")
+	}
+	for _, n := range []int{r.Drop, r.Expand, r.Limit, r.Levelup, r.Water, r.Potion, r.Food, r.Seconds, r.Bonus} {
+		if n < 1 || n > 1000000 {
+			return fmt.Errorf("farm.yaml: invalid economy")
+		}
+	}
+	for _, v := range r.Crops {
+		if v.Name == "" || v.Price < 1 || v.Price > 1000000 || v.Grow < 100 || v.Grow > 604800 || v.Yield < 2 || v.Yield > 1000 {
+			return fmt.Errorf("farm.yaml: invalid crop %s", v.Name)
+		}
+	}
+	return nil
+}
+func (r FarmConfig) foodMultiplier(e *Entity, now time.Time, mult float64) float64 {
+	if e.ach.Garden.FoodUntil > now.Unix() {
+		return mult * float64(100+r.Bonus) / 100
+	}
+	return mult
+}
+
+type farmRequest struct {
+	Action, Peer string
+	Plot, Seed   int
+}
+
+func (r FarmConfig) level(g store.Garden) int { return 1 + g.Harvests/r.Levelup }
+func (r FarmConfig) left(g store.Garden, now time.Time) int {
+	if g.Day != dailyDate(now) {
+		return r.Limit
+	}
+	return max(0, r.Limit-g.Taken)
+}
+
+// Only mutate staged values. One theft per crop, leaving at least one herb.
+func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Time) (string, bool) {
+	r := w.content.Farm
+	g := &e.ach.Garden
+	if q.Action == "info" {
+		return "", false
+	}
+	if e.Dead || w.trades[e.ID] != nil {
+		return "死亡或交易期间无法操作", false
+	}
+	if (q.Peer != "") != (q.Action == "steal") || q.Plot < 0 || q.Plot >= f.Count {
+		return msgBadPayload, false
+	}
+	p := &f.Plots[q.Plot]
+	switch q.Action {
+	case "expand":
+		if f.Count == len(f.Plots) {
+			return "土地已满", false
+		}
+		if e.Gold < r.Expand {
+			return "金币不足", false
+		}
+		e.Gold -= r.Expand
+		f.Count++
+		return "已开垦新地块", true
+	case "buy", "plant":
+		if q.Seed < 1 || q.Seed > len(r.Crops) || q.Seed > r.level(*g) {
+			return "种子未解锁", false
+		}
+		i := q.Seed - 1
+		c := r.Crops[i]
+		if q.Action == "buy" {
+			if e.Gold < c.Price {
+				return "金币不足", false
+			}
+			e.Gold -= c.Price
+			g.Seeds[i]++
+			return c.Name + "种子 +1", true
+		}
+		if p.Seed != 0 || g.Seeds[i] < 1 {
+			return "请选择空地并备好种子", false
+		}
+		g.Seeds[i]--
+		*p = store.Plot{Seed: q.Seed, Ready: now.Unix() + int64(c.Grow)}
+		return "已种下" + c.Name, true
+	case "water":
+		if p.Seed == 0 || p.Watered || p.Ready <= now.Unix() {
+			return "无需浇水", false
+		}
+		p.Watered = true
+		p.Ready = max(now.Unix(), p.Ready-int64(r.Crops[p.Seed-1].Grow*r.Water/100))
+		return fmt.Sprintf("浇水成功 · 生长期缩短 %d%%", r.Water), true
+	case "harvest", "steal":
+		if p.Seed == 0 || p.Ready > now.Unix() {
+			return "尚未成熟", false
+		}
+		if q.Action == "steal" {
+			if p.Thief != "" || r.left(*g, now) == 0 {
+				return "已被采摘或今日次数用完", false
+			}
+			if g.Day != dailyDate(now) {
+				g.Day = dailyDate(now)
+				g.Taken = 0
+			}
+			g.Taken++
+			g.Herbs++
+			p.Thief = e.Name
+			f.Notice = fmt.Sprintf("%s 摘走了 %d 号地的 1 份药草", e.Name, q.Plot+1)
+			return "药草 +1", true
+		}
+		n := r.Crops[p.Seed-1].Yield
+		if p.Thief != "" {
+			n--
+		}
+		g.Herbs += n
+		g.Harvests++
+		*p = store.Plot{}
+		return fmt.Sprintf("药草 +%d", n), true
+	case "potion":
+		if g.Herbs < r.Potion {
+			return "药草不足", false
+		}
+		if !w.addItem(e, Item{TplID: 101, Count: 1}) {
+			return "背包已满", false
+		}
+		g.Herbs -= r.Potion
+		return "治疗药水 +1", true
+	case "food":
+		if g.Herbs < r.Food || g.FoodUntil > now.Unix() {
+			return "药草不足或料理仍生效", false
+		}
+		g.Herbs -= r.Food
+		g.FoodUntil = now.Unix() + int64(r.Seconds)
+		return fmt.Sprintf("已享用药膳 · 物理与魔法倍率 +%d%%", r.Bonus), true
+	}
+	return msgBadPayload, false
+}
+
+func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time) (map[string]any, bool) {
+	b.Lock()
+	defer b.Unlock()
+	owner := e.AccountID
+	friends := []string{}
+	if u := b.users[owner]; u != nil {
+		for id, p := range u.pairs {
+			if p.Sender == mutual && p.Blocks == 0 {
+				v := b.users[id]
+				friends = append(friends, v.name)
+				if q.Peer == v.name {
+					owner = id
+				}
+			}
+		}
+	}
+	slices.Sort(friends)
+	if q.Peer != "" && owner == e.AccountID {
+		return map[string]any{"msg": "仅可访问好友家园"}, false
+	}
+	f, err := b.db.LoadFarm(owner)
+	fail := map[string]any{"msg": "家园暂不可用"}
+	if err != nil || f.Count < 6 || f.Count > len(f.Plots) {
+		return fail, false
+	}
+	r := w.content.Farm
+	for _, p := range f.Plots {
+		if p.Seed < 0 || p.Seed > len(r.Crops) {
+			return fail, false
+		}
+	}
+	next := *e
+	msg, changed := w.farmAction(&next, &f, q, now)
+	if changed {
+		if err = b.db.SaveFarm(owner, f, w.snapshotPlayer(&next)); err != nil {
+			return fail, false
+		}
+		*e = next
+		if owner != e.AccountID {
+			b.push(owner, 0, f.Notice, "", nil)
+		}
+	}
+	notice := ""
+	if owner == e.AccountID {
+		notice = f.Notice
+	}
+	g := e.ach.Garden
+	return map[string]any{
+		"peer": q.Peer, "friends": friends, "plots": f.Plots[:f.Count],
+		"now": now.Unix(), "msg": msg, "notice": notice,
+		"gold": e.Gold, "seeds": g.Seeds, "herbs": g.Herbs,
+		"level": r.level(g), "xp": g.Harvests % r.Levelup, "goal": r.Levelup,
+		"left": r.left(g, now), "until": g.FoodUntil, "crops": r.Crops,
+		"expand": r.Expand, "potion": r.Potion, "food": r.Food,
+		"seconds": r.Seconds, "bonus": r.Bonus, "drop": r.Drop,
+	}, changed
+}
+func (w *World) onFarm(s *net.Session, f proto.Frame) {
+	var q farmRequest
+	if json.Unmarshal(f.Payload, &q) != nil {
+		q = farmRequest{}
+	}
+	w.post(func(w *World) {
+		e := w.playerOf(s)
+		if e == nil {
+			return
+		}
+		if w.realm == nil || w.realm.friends == nil || w.content == nil || len(w.content.Farm.Crops) == 0 {
+			w.send(e, proto.CmdS2CFarm, f.Seq, map[string]string{"msg": "家园暂未开放"})
+			return
+		}
+		reply, changed := w.farmReply(w.realm.friends, e, q, time.Now())
+		w.send(e, proto.CmdS2CFarm, f.Seq, reply)
+		if changed && (q.Action == "buy" || q.Action == "expand" || q.Action == "potion") {
+			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+		}
+	})
+}

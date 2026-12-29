@@ -124,6 +124,7 @@ var migrations = []string{
 	 watching INTEGER NOT NULL DEFAULT 0, notified INTEGER NOT NULL DEFAULT 0,
 	 PRIMARY KEY(listing,viewer));`,
 	`CREATE TABLE boss_contests(boss TEXT NOT NULL, opening INTEGER NOT NULL, result TEXT NOT NULL, PRIMARY KEY(boss,opening));`,
+	`CREATE TABLE farms(owner INTEGER PRIMARY KEY REFERENCES characters(id), plots TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

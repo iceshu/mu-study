@@ -1,0 +1,14 @@
+# Stable seed IDs 1..3; every `drop` monster kills awards one first-tier seed.
+drop: 20
+expand: 2000
+limit: 3
+levelup: 6
+water: 25
+potion: 2
+food: 8
+seconds: 600
+bonus: 10
+crops:
+  - {name: 月露草, price: 30, grow: 180, yield: 3}
+  - {name: 星辉花, price: 65, grow: 600, yield: 8}
+  - {name: 赤焰果, price: 120, grow: 1800, yield: 18}
