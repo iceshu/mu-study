@@ -311,6 +311,7 @@ type Content struct {
 	Achievements []Achievement
 	Mentor       MentorConfig
 	Friends      FriendConfig
+	Marriage     MarriageConfig
 	Daily        DailyConfig
 	Bag          BagConfig
 	Warehouse    WarehouseConfig
@@ -634,6 +635,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadMarriage(filepath.Join(dir, "marriage.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadFriends(filepath.Join(dir, "friends.yaml")); err != nil {

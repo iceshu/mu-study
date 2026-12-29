@@ -158,6 +158,8 @@ const (
 	CmdS2CRebirthResult      uint16 = 1133
 	CmdC2SGuildWar           uint16 = 1134 // {action: query|enter}
 	CmdS2CGuildWar           uint16 = 1135 // schedule, scores, flags, lord and result
+	CmdC2SMarriage           uint16 = 1146 // {action:info|propose|accept|decline|teleport|claim|divorce,name?}
+	CmdS2CMarriage           uint16 = 1147 // private spouse, proposal, costs and cooldowns
 	CmdC2SFriend             uint16 = 1140 // {action:info|request|accept|decline|remove|block|unblock|history|send,name?,text?}
 	CmdS2CFriend             uint16 = 1141 // {rows,limit,msg,peer?,history?}; history marks the thread read
 	CmdC2SMentor             uint16 = 1136 // {action: info|invite|accept|decline|dissolve, name?: string}
@@ -279,6 +281,7 @@ type AOIEntity struct {
 	Mount   int    `json:"mount,omitempty"`
 	Sprite  int    `json:"sprite,omitempty"`
 	Title   string `json:"title,omitempty"`
+	Spouse  string `json:"spouse,omitempty"`
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	X       int    `json:"x"`

@@ -171,6 +171,9 @@ var boss_clock_offset_ms := 0
 var boss_reminders := true
 
 signal event_schedule_changed(events: Array)
+signal marriage_changed(state: Dictionary)
+signal spouse_changed(id: int, line: String)
+var marriage_state: Dictionary = {}
 signal friends_changed(state: Dictionary)
 var friend_state: Dictionary = {}
 signal mentor_changed(state: Dictionary)
@@ -439,6 +442,7 @@ func enter_offline() -> void:
 	token = ""
 	my_entity_id = 1
 	friend_state = {}
+	marriage_state = {}
 	my_name = "预览"
 	my_class = 1
 	my_pos = Vector2i(16, 16)
@@ -532,6 +536,7 @@ func _enter_game() -> void:
 			my_entity_id = int(p.get("entityId", 0))
 			my_account_id = int(p.characterId)
 			friend_state = {}
+			marriage_state = {}
 			my_name = str(p.get("name", ""))
 			my_pos = Vector2i(int(p.get("x", 0)), int(p.get("y", 0)))
 			map_id = str(p.get("mapId", ""))
@@ -723,6 +728,12 @@ func quest_id_payload(quest_id: int) -> Dictionary:
 func set_arena_state(data: Dictionary) -> void:
 	arena_state = data
 	arena_changed.emit(data)
+
+func marriage_action(action: String, target := "") -> void:
+	if offline or not client.is_open():
+		if action != "info": toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_MARRIAGE, {"action": action, "name": target.strip_edges()})
 
 func friend_action(action: String, target := "", text := "") -> void:
 	if offline or not client.is_open():
@@ -1113,6 +1124,7 @@ func end_session(keep_connection := false) -> void:
 	guild_id = 0
 	guild_incoming = {}
 	friend_state = {}
+	marriage_state = {}
 	war_state = {}
 	roster = []
 	client.game_commands_enabled = false

@@ -24,6 +24,7 @@ func routes() -> Dictionary:
 		Proto.S2C_MAIL_NOTIFY: handle_mail_notify,
 		Proto.S2C_GUILD_SYNC: handle_guild_sync,
 		Proto.S2C_GUILD_WAR: handle_war,
+		Proto.S2C_MARRIAGE: handle_marriage,
 		Proto.S2C_FRIEND: handle_friend,
 		Proto.S2C_MENTOR: handle_mentor,
 		Proto.S2C_GUILD_RESULT: handle_guild_result,
@@ -31,6 +32,12 @@ func routes() -> Dictionary:
 		Proto.S2C_CHAT: handle_chat,
 		Proto.S2C_SYS_NOTICE: handle_sys_notice,
 	}
+
+func handle_marriage(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.marriage_state = payload
+		app.marriage_changed.emit(payload)
+		if payload.get("msg", "") != "": app.toast.emit(str(payload.msg))
 
 func handle_friend(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

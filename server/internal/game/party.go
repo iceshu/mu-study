@@ -434,6 +434,7 @@ func (w *World) tickParty(dt float64) {
 	for _, e := range w.entities {
 		if e.Kind == "player" && e.AccountID != 0 {
 			w.realm.parties.report(e, w.mapID)
+			w.reportMarriage(e)
 		}
 	}
 }

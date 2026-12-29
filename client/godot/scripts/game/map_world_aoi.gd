@@ -278,6 +278,7 @@ func _on_aoi_spawn(entities: Array) -> void:
 		if ev != null and is_instance_valid(ev):
 			ev.set_meta("npc_tpl_id", int(d.get("tplId", id)))
 			ev.set_wings_item(int(d.get("wings", 0)))
+			ev.plate_spouse = str(d.get("spouse", ""))
 			ev.plate_title = str(d.get("title", ""))
 			ev.plate_rebirth = int(d.get("rebirth", 0))
 			if kind == 0:

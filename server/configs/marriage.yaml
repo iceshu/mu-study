@@ -1,0 +1,12 @@
+# Deploy: sync marriage.yaml AND friends.yaml to server configs before restart (SQLite v19).
+minIntimacy: 100
+weddingGold: 100000 # paid by the accepting character
+proposerTitle: 伴侣 # or 夫君
+recipientTitle: 伴侣 # or 娘子
+teleportSeconds: 600
+partyExpPercent: 10
+anniversaryDays: 365
+anniversaryGold: 500000
+divorceGold: 50000
+divorceSeconds: 86400 # minimum marriage duration
+remarrySeconds: 86400

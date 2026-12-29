@@ -47,6 +47,7 @@ var _model: Node3D
 var _label: Label3D
 var _title_label: Label3D
 var plate_title := ""
+var plate_spouse := ""
 var plate_rebirth := 0
 var _hp_bar: Label3D
 var _track: Sprite3D
@@ -253,6 +254,7 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 	kind = entity_kind
 	if kind == 0 and not GameApp.title_changed.is_connected(_title_changed):
 		GameApp.title_changed.connect(_title_changed)
+		GameApp.spouse_changed.connect(_spouse_changed)
 		GameApp.rider_changed.connect(_on_rider)
 		GameApp.companion_changed.connect(_on_companion)
 		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)))
@@ -1340,6 +1342,10 @@ func set_mount(tier: int) -> void:
 		if _moving: _play_walk()
 		else: _play_idle()
 
+func _spouse_changed(id: int, line: String) -> void:
+	if id == entity_id:
+		plate_spouse = line
+
 func _title_changed(id: int, title: String, rebirth: int) -> void:
 	if id == entity_id:
 		plate_title = title
@@ -1452,9 +1458,11 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 			var lord_id := int(GameApp.war_state.get("lord", {}).get("id", 0))
 			plate_title = "罗兰城主" if lord_id > 0 and GameApp.guild_id == lord_id else str(GameApp.achievements.get("title", ""))
 			plate_rebirth = int(GameApp.latest_attrs.get("rebirth", 0))
-		_title_label.visible = plate_rebirth > 0 or not plate_title.is_empty()
-		if _title_label.visible:
-			rect = rect.grow_individual(0, font_px * 1.2 / px, 0, 0)
+			plate_spouse = str(GameApp.marriage_state.get("line", ""))
+		var lines := int(plate_rebirth > 0 or not plate_title.is_empty()) + int(not plate_spouse.is_empty())
+		_title_label.visible = lines > 0
+		if lines > 0:
+			rect = rect.grow_individual(0, lines * font_px * 1.2 / px, 0, 0)
 	if not rect.intersects(cam.get_viewport().get_visible_rect()):
 		return false
 	for i in count:
@@ -1470,8 +1478,10 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	_label.visible = true
 	if _title_label and _title_label.visible:
 		_title_label.text = ("转生%d" % plate_rebirth if plate_rebirth > 0 else "") + ("〈%s〉" % plate_title if plate_title else "")
+		if not plate_spouse.is_empty():
+			_title_label.text = plate_spouse + ("\n" + _title_label.text if _title_label.text else "")
 		_title_label.pixel_size = _label.pixel_size
-		_title_label.offset.y = _label.offset.y + 43
+		_title_label.offset.y = _label.offset.y + (65 if "\n" in _title_label.text else 43)
 		_title_label.modulate.a = alpha
 		_title_label.outline_modulate.a = alpha
 	if _hp_bar:

@@ -42,12 +42,15 @@ const mutual = -1
 const friendLimit = 50
 
 type friendUser struct {
-	name, zone string
-	session    *net.Session
-	last       int64
-	next       time.Time
-	pairs      map[int64]store.FriendPair
-	unread     map[int64]int
+	name, zone  string
+	level, x, y int
+	dead        bool
+	world       *World
+	session     *net.Session
+	last        int64
+	next        time.Time
+	pairs       map[int64]store.FriendPair
+	unread      map[int64]int
 }
 
 // All worlds share this lock. Publish both adjacency entries only after commit.
@@ -58,6 +61,9 @@ type friendBook struct {
 	users    map[int64]*friendUser
 	together map[[2]int64]time.Time
 	nextTick time.Time
+	marriage MarriageConfig
+	bonds    map[int64]store.Marriage
+	offers   map[int64]proposal
 }
 
 func (b *friendBook) user(id int64, name string, last int64) *friendUser {
@@ -192,6 +198,7 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	msg := ""
 	if zone == "" {
 		u.session = nil
+		u.world = nil
 		u.last = time.Now().Unix()
 	} else {
 		if u.session == nil {
@@ -200,6 +207,11 @@ func (b *friendBook) presence(e *Entity, zone string) {
 		u.session = e.sess
 	}
 	u.zone = zone
+	u.observe(e)
+	b.pushMarriage(id, 0, "", time.Now().Unix())
+	if k := b.bonds[id].Partner; k != 0 {
+		b.pushMarriage(k, 0, "", time.Now().Unix())
+	}
 	b.push(id, 0, "", "", nil)
 	for k, p := range u.pairs {
 		if p.Sender == mutual {
@@ -321,6 +333,18 @@ func (b *friendBook) action(id int64, action, name, text string, now time.Time) 
 		delete(b.together, [2]int64{p.Lo, p.Hi})
 		delete(u.unread, k)
 		delete(v.unread, id)
+		if b.offers[id].from == k {
+			delete(b.offers, id)
+			b.pushMarriage(id, 0, "", now.Unix())
+		}
+		if b.offers[k].from == id {
+			delete(b.offers, k)
+			b.pushMarriage(k, 0, "", now.Unix())
+		}
+		if b.bonds[id].Partner == k {
+			b.pushMarriage(id, 0, "", now.Unix())
+			b.pushMarriage(k, 0, "", now.Unix())
+		}
 	}
 	b.push(k, 0, notice, "", nil)
 	return msg, nil
@@ -364,6 +388,10 @@ func (b *friendBook) tick(parties *partyBook, now time.Time) {
 			b.together[key] = now
 			u.pairs[k] = p
 			v.pairs[id] = p
+			if b.bonds[id].Partner == k {
+				b.pushMarriage(id, 0, "", now.Unix())
+				b.pushMarriage(k, 0, "", now.Unix())
+			}
 			b.push(id, 0, "", "", nil)
 			b.push(k, 0, "", "", nil)
 		}

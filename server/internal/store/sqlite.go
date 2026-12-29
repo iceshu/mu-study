@@ -104,6 +104,9 @@ var migrations = []string{
 	INSERT INTO warehouse SELECT account_id,40,0,json_extract(data,'$.vault'),1 FROM player_data WHERE json_type(data,'$.vault')='array';
 	UPDATE player_data SET data=json_remove(data,'$.vault') WHERE json_type(data,'$.vault') IS NOT NULL;`,
 	characterMigration,
+	// v19: retain individual cooldowns after separation.
+	`CREATE TABLE marriage(id INTEGER PRIMARY KEY REFERENCES characters(id), spouse INTEGER REFERENCES characters(id), data TEXT NOT NULL, CHECK(id<>spouse));
+	CREATE UNIQUE INDEX marriage_partner ON marriage(spouse);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

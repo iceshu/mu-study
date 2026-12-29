@@ -510,6 +510,7 @@ func (w *World) place(e *Entity) {
 		}
 		_ = sess.Send(proto.CmdS2CBossSchedule, 0, w.realm.schedule.snapshot(""))
 		w.realm.parties.report(e, w.mapID)
+		w.reportMarriage(e)
 		w.realm.friends.presence(e, w.mapID)
 		if w.realm.guilds != nil {
 			w.realm.guilds.bind(e)
@@ -740,6 +741,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			snap.Class = e.Class
 			snap.Rebirth = e.Rebirth
 			snap.Title = w.displayTitle(e)
+			snap.Spouse = w.spouseLine(e.AccountID)
 			snap.Wings = e.Equip["wings"].TplID
 			snap.PK = pkLevel(e.PKCount)
 		}

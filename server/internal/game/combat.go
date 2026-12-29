@@ -808,6 +808,7 @@ func (w *World) grantExp(e *Entity, gain int) {
 			gain += gain * pct / 100
 		}
 	}
+	gain += gain * w.coupleBonus(e.AccountID) / 100
 	gain += gain * w.mentorBonus(e.AccountID) / 100
 	gain += gain * w.spriteBonus(e, 3) / 100
 	gain += gain * e.Gear.SetExpPct / 100
@@ -843,6 +844,7 @@ func (w *World) applyExp(e *Entity, gain int) bool {
 
 func (w *World) sendExpGain(e *Entity, leveled bool) {
 	if leveled {
+		w.reportMarriage(e)
 		w.reportMentor(e)
 		w.publishDefense(e)
 	}

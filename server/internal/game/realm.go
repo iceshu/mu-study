@@ -150,6 +150,9 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := book.initMarriage(opt.Content.Marriage); err != nil {
+			return nil, err
+		}
 		r.friends = book
 	}
 	if db, ok := opt.Players.(*store.SQLiteStore); ok && db != nil && opt.Content != nil && opt.Content.Mentor.Capacity > 0 {
@@ -361,6 +364,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SUnsocket:      (*World).onUnsocket,
 		proto.CmdC2SChaosCombine:  (*World).onChaos,
 		proto.CmdC2SEventEnter:    (*World).onEventEnter,
+		proto.CmdC2SMarriage:      (*World).onMarriage,
 		proto.CmdC2SFriend:        (*World).onFriend,
 		proto.CmdC2SMentor:        (*World).onMentor,
 		proto.CmdC2SPartyInvite:   (*World).onPartyInvite,

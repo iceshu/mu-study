@@ -82,6 +82,7 @@ func handle_rider(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_title(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.has("spouse"): app.spouse_changed.emit(int(payload.id), str(payload.spouse))
 		app.title_changed.emit(int(payload.id), str(payload.title), int(payload.get("rebirth", 0)))
 
 func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
