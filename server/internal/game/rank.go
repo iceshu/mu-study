@@ -35,6 +35,7 @@ type rankBoard struct {
 	mu      sync.RWMutex
 	updated time.Time
 	entries []proto.RankEntry
+	arena   []proto.RankEntry
 	tower   []proto.RankEntry
 
 	stop     chan struct{}
@@ -212,7 +213,9 @@ func (r *Realm) refreshRankSnapshot() {
 	entries := buildLevelBoard(cands, rankBoardLimit)
 	tower := buildTowerBoard(cands)
 	now := time.Now()
+	arena := r.arenaBoard(now)
 	r.ranks.mu.Lock()
+	r.ranks.arena = arena
 	r.ranks.entries = entries
 	r.ranks.tower = tower
 	r.ranks.updated = now
@@ -276,7 +279,7 @@ func (r *Realm) rankResult() proto.RankResult {
 	if !r.ranks.updated.IsZero() {
 		updated = r.ranks.updated.UnixMilli()
 	}
-	return proto.RankResult{OK: true, Msg: msgOK, Updated: updated, Entries: entries, Tower: slices.Clone(r.ranks.tower)}
+	return proto.RankResult{OK: true, Msg: msgOK, Updated: updated, Entries: entries, Arena: slices.Clone(r.ranks.arena), Tower: slices.Clone(r.ranks.tower)}
 }
 
 func (w *World) onRankQuery(sess *net.Session, f proto.Frame) {

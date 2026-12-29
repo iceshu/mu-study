@@ -255,7 +255,7 @@ func _layout() -> void:
 		x = minf(maxf(left, x), safe.end.x - minimap_reserve - w)
 	custom_minimum_size.y = 66.0 if compact else FRAME_H
 	size = Vector2(w, custom_minimum_size.y)
-	var tower_offset := 64.0 if int(GameApp.tower_state.get("floor", 0)) > 0 else 0.0
+	var tower_offset := 64.0 if int(GameApp.tower_state.get("floor", 0)) > 0 or GameApp.arena_state.get("active", false) else 0.0
 	position = Vector2(x, safe.position.y + tower_offset + (1.0 if compact else 6.0))
 	if panel:
 		panel.position = Vector2.ZERO

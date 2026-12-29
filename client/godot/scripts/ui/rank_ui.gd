@@ -14,6 +14,8 @@ var rows: VBoxContainer
 var status: Label
 var footer: MarginContainer
 var pending: bool = false
+var arena := false
+var arena_tab: Button
 var tower := false
 var snapshot: Dictionary = {}
 var headings: MarginContainer
@@ -56,6 +58,7 @@ func _ready() -> void:
 	crest_space.custom_minimum_size.x = 34
 	level_tab = _button(header, "等级排行", _switch.bind(false))
 	tower_tab = _button(header, "万魔塔", _switch.bind(true))
+	arena_tab = _button(header, "竞技场", _switch.bind(false, true))
 	status = _label("加载中…", Color("c4af8a"), MuTheme.FS_SMALL)
 	status.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -130,9 +133,11 @@ func _request() -> void:
 		pending = false
 		status.text = "未连接服务器"
 
-func _switch(show_tower: bool) -> void:
+func _switch(show_tower: bool, show_arena := false) -> void:
+	arena = show_arena
 	tower = show_tower
-	PanelStyle.chip(level_tab, not tower)
+	PanelStyle.chip(arena_tab, arena)
+	PanelStyle.chip(level_tab, not tower and not arena)
 	PanelStyle.chip(tower_tab, tower)
 	for child in headings.get_children():
 		headings.remove_child(child)
@@ -140,6 +145,8 @@ func _switch(show_tower: bool) -> void:
 	var names := HEADINGS.duplicate()
 	if tower:
 		names[3] = "最高层"
+	if arena:
+		names[3] = "积分"
 	headings.add_child(_card(names))
 	if not snapshot.is_empty():
 		_render(snapshot)
@@ -158,7 +165,7 @@ func _render(payload: Dictionary) -> void:
 	if not bool(payload.get("ok", false)):
 		status.text = str(payload.get("msg", "查询失败"))
 		return
-	var entries: Array = payload.get("tower" if tower else "entries", [])
+	var entries: Array = payload.get("arena" if arena else ("tower" if tower else "entries"), [])
 	var updated := int(payload.get("updated", 0))
 	if updated > 0:
 		var secs := int(updated / 1000)
@@ -178,6 +185,8 @@ func _render(payload: Dictionary) -> void:
 		var values := [str(rank), player, str(int(entry.get("level", 0))), str(int(entry.get("exp", 0))), job if job else str(class_id)]
 		if tower:
 			values[3] = "%d 层" % int(entry.best)
+		if arena:
+			values[3] = str(int(entry.get("points", 0)))
 		values.append(str(int(entry.power)) if entry.has("power") else "—")
 		# The snapshot contains names but no entity IDs or separate personal rank.
 		var mine := not player.is_empty() and player == GameApp.my_name

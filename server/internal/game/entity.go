@@ -107,6 +107,8 @@ type Entity struct {
 	Gear           gearBonus
 	lastSave       time.Time
 	lastSeen       int64
+	arenaUsage     store.TowerProgress
+	arenaChoices   [3]int64
 	tower          store.TowerProgress
 	daily          store.DailyProgress
 	pendingOffline store.OfflineEarnings

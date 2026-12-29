@@ -672,6 +672,7 @@ func (w *World) handleEquip(sess *net.Session, seq uint32, slot int) {
 // afterGearChange resyncs the owner and, when the wings changed, shows the
 // new look to everyone around (AOI carries the worn wings).
 func (w *World) afterGearChange(e *Entity, equipSlot string) {
+	w.publishDefense(e)
 	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
 	if equipSlot == "wings" {
@@ -723,6 +724,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
 		LastSeen:    time.Now().Unix(),
+		Arena:       e.arenaUsage,
 		Tower:       e.tower,
 		Daily:       e.daily,
 		Pending:     e.pendingOffline,
@@ -857,6 +859,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 }
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
+	e.arenaUsage = data.Arena
 	e.tower = data.Tower
 	e.daily = data.Daily
 	e.lastSeen, e.pendingOffline = data.LastSeen, data.Pending

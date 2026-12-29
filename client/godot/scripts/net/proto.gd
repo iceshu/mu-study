@@ -96,6 +96,7 @@ const C2S_GUILD_LEAVE := 1091
 const C2S_GUILD_TRANSFER := 1092
 const C2S_GUILD_DISBAND := 1093
 const C2S_GUILD_QUERY := 1094
+const C2S_GUILD_DONATE := 1120
 const S2C_GUILD_SYNC := 1095
 const S2C_GUILD_RESULT := 1096
 ## Unsocket (N6/N7): clear one filled socket:N from bag gear.
@@ -115,6 +116,8 @@ const S2C_DAILY_STATE := 1110
 const C2S_DAILY_CLAIM := 1111
 const S2C_DAILY_RESULT := 1112
 const S2C_BOSS_SCHEDULE := 1113
+const C2S_ARENA := 1118
+const S2C_ARENA_STATE := 1119
 const C2S_TOWER := 1114
 const S2C_TOWER_STATE := 1115
 const C2S_RECYCLE := 1105

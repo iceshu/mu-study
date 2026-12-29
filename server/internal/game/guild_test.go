@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mirserver/internal/conf"
+	"mirserver/internal/net"
 	"mirserver/internal/proto"
 	"mirserver/internal/store"
 )
@@ -134,6 +135,100 @@ func TestGuildCreateRenameFullOffline(t *testing.T) {
 		g, err := db.GetGuild(context.Background(), m.GuildID)
 		if err != nil || g.LeaderAccountID != c.AccountID {
 			return fmt.Errorf("leader after transfer %+v err=%v", g, err)
+		}
+		return nil
+	})
+}
+
+func TestGuildLevelAndMemberCap(t *testing.T) {
+	cfg := defaultGuildConfig()
+	for _, tc := range []struct{ exp, level, into, next, cap int }{
+		{0, 1, 0, 100, 50}, {99, 1, 99, 100, 50}, {100, 2, 0, 300, 55},
+		{399, 2, 299, 300, 55}, {400, 3, 0, 600, 60}, {18199, 9, 5499, 5500, 90},
+		{18200, 10, 0, 0, 95}, {99999, 10, 0, 0, 95},
+	} {
+		level, into, next := guildLevel(tc.exp, cfg)
+		cap := memberCap(cfg, level)
+		if level != tc.level || into != tc.into || next != tc.next || cap != tc.cap {
+			t.Errorf("exp %d: level=%d into=%d next=%d cap=%d, want %+v", tc.exp, level, into, next, cap, tc)
+		}
+	}
+}
+
+func TestGuildDonateAndExpBonus(t *testing.T) {
+	cfg := defaultGuildConfig()
+	cfg.CreateGold, cfg.DonateDailyMax = 0, 1
+	cfg.LevelExp = []int{50, 300}
+	r, db := newGuildTestRealm(t, cfg)
+	ctx := context.Background()
+	account, err := db.Create(ctx, "donor", "h", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callWorld(t, r.World("lorencia"), func(w *World) error {
+		a := socialPlayer(w, "donor", account.ID, classWarrior, 100, 30, 30)
+		mate := socialPlayer(w, "mate", account.ID+1, classMage, 100, 31, 30)
+		out := socialPlayer(w, "out", account.ID+2, classWarrior, 100, 32, 30)
+		a.sess, mate.sess = &net.Session{}, &net.Session{}
+		a.Gold = 60000
+		if res := w.guildDonate(a, 10000); res.OK || res.Msg != msgNotInGuild || a.Gold != 60000 {
+			return fmt.Errorf("no guild: %+v gold=%d", res, a.Gold)
+		}
+		if ok, msg, _ := w.guildCreate(a, "星辰"); !ok {
+			return fmt.Errorf("create: %s", msg)
+		}
+		now := time.Now()
+		if msg := w.guildInvite(a, mate.ID, now); msg != msgGuildInvited {
+			return fmt.Errorf("invite: %s", msg)
+		}
+		if msg := w.guildReply(mate, a.ID, true, now); msg != msgOK {
+			return fmt.Errorf("join: %s", msg)
+		}
+		r.guilds.bind(mate)
+		for _, tc := range []struct {
+			gold int
+			msg  string
+		}{{-1, "bad donate tier"}, {10001, "bad donate tier"}, {200000, msgNotEnoughGold}} {
+			if res := w.guildDonate(a, tc.gold); res.OK || res.Msg != tc.msg || a.Gold != 60000 {
+				return fmt.Errorf("tier %d: %+v gold=%d", tc.gold, res, a.Gold)
+			}
+		}
+		if res := w.guildDonate(a, 50000); !res.OK || res.Gold != 10000 || a.Gold != 10000 {
+			return fmt.Errorf("success: %+v gold=%d", res, a.Gold)
+		}
+		// Check the push refreshed both caches before requesting another snapshot.
+		for _, e := range []*Entity{a, mate, out} {
+			w.grantExp(e, 100)
+		}
+		if a.Exp != 102 || mate.Exp != 102 || out.Exp != 100 {
+			return fmt.Errorf("exp donor=%d mate=%d outsider=%d", a.Exp, mate.Exp, out.Exp)
+		}
+		if res := w.guildDonate(a, 10000); res.OK || res.Msg != "donate limit" || a.Gold != 10000 {
+			return fmt.Errorf("limit refund: %+v gold=%d", res, a.Gold)
+		}
+		saved, err := db.LoadPlayer(ctx, a.AccountID)
+		if err != nil || saved.Gold != 10000 {
+			return fmt.Errorf("saved refund gold=%d err=%v", saved.Gold, err)
+		}
+		m, err := db.GetMember(ctx, a.AccountID)
+		if err != nil {
+			return err
+		}
+		sync, err := r.guilds.syncOf(m.GuildID)
+		if err != nil || sync.Level != 2 || sync.Exp != 0 || sync.ExpNext != 300 || sync.MemberCap != 55 || sync.ExpBonusPct != 2 || len(sync.Members) != 2 {
+			return fmt.Errorf("sync %+v err=%v", sync, err)
+		}
+		for _, row := range sync.Members {
+			points, left := 0, 1
+			if row.AccountID == a.AccountID {
+				points, left = 50, 0
+			}
+			if row.Contribution != points || row.DonateLeft != left {
+				return fmt.Errorf("member sync %+v", row)
+			}
+		}
+		if msg := w.guildLeave(mate); msg != msgOK || r.guilds.bonusPct(mate.AccountID) != 0 {
+			return fmt.Errorf("leave bonus not cleared: %s", msg)
 		}
 		return nil
 	})

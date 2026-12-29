@@ -1,0 +1,10 @@
+# Sync alongside tower.yaml before restarting the server. Daily cutoff: Asia/Shanghai.
+free: 5
+fee: 5000
+band: 10
+seconds: 120
+tiers:
+  - {end: 1, gold: 50000}
+  - {end: 10, gold: 20000}
+  - {end: 50, gold: 10000}
+  - {end: 100, gold: 5000}

@@ -139,6 +139,9 @@ const (
 	CmdS2CDailyState         uint16 = 1110
 	CmdC2SDailyClaim         uint16 = 1111
 	CmdS2CDailyResult        uint16 = 1112
+	CmdC2SArena              uint16 = 1118
+	CmdS2CArenaState         uint16 = 1119
+	CmdC2SGuildDonate        uint16 = 1120
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 
@@ -941,17 +944,36 @@ type VaultSync struct {
 	Slots []InvSlot `json:"slots"`
 }
 
-// RankEntry is one row of S2C_RankResult (1081). Rank uses competition
-// numbering: equal level+exp share a rank, and the next distinct score
-// skips ahead (1,2,2,4).
+// ArenaRequest accepts info, refresh, challenge (offered target and quoted fee), or leave.
+type ArenaRequest struct {
+	Action string `json:"action"`
+	Target int64  `json:"target"`
+	Fee    int    `json:"fee"`
+}
+type ArenaState struct {
+	Rank    int         `json:"rank"`
+	Points  int         `json:"points"`
+	Free    int         `json:"free"`
+	Fee     int         `json:"fee"`
+	Choices []RankEntry `json:"choices"`
+	Active  bool        `json:"active"`
+	Result  string      `json:"result"`
+	Delta   int         `json:"delta"`
+	Msg     string      `json:"msg"`
+}
+
+// RankEntry is one row of S2C_RankResult (1081). Equal level+exp share a
+// competition rank; arena ties are broken by character ID.
 type RankEntry struct {
-	Best  int    `json:"best,omitempty"`
-	Power int    `json:"power,omitempty"` // absent on legacy offline snapshots
-	Rank  int    `json:"rank"`
-	Name  string `json:"name"`
-	Level int    `json:"level"`
-	Exp   int    `json:"exp"`
-	Class int    `json:"class"`
+	ID     int64  `json:"id,omitempty"`
+	Points int    `json:"points,omitempty"`
+	Best   int    `json:"best,omitempty"`
+	Power  int    `json:"power,omitempty"` // absent on legacy offline snapshots
+	Rank   int    `json:"rank"`
+	Name   string `json:"name"`
+	Level  int    `json:"level"`
+	Exp    int    `json:"exp"`
+	Class  int    `json:"class"`
 }
 
 // RankResult is S2C_RankResult (1081). Updated is the snapshot unix ms.
@@ -960,6 +982,7 @@ type RankResult struct {
 	Msg     string      `json:"msg,omitempty"`
 	Updated int64       `json:"updated"`
 	Entries []RankEntry `json:"entries"`
+	Arena   []RankEntry `json:"arena,omitempty"`
 	Tower   []RankEntry `json:"tower,omitempty"`
 }
 
@@ -1041,22 +1064,36 @@ type GuildTransferReq struct {
 	TargetAccountID int64 `json:"targetAccountId"`
 }
 
+type GuildDonateReq struct {
+	Gold int `json:"gold"`
+}
+
 // GuildMemberRow is one row of S2C_GuildSync.
 type GuildMemberRow struct {
-	AccountID int64  `json:"accountId"`
-	Name      string `json:"name"`
-	Class     int    `json:"class"`
-	Level     int    `json:"level"`
-	Role      string `json:"role"`
-	Online    bool   `json:"online"`
+	Contribution int    `json:"contribution"`
+	DonateLeft   int    `json:"donateLeft"`
+	AccountID    int64  `json:"accountId"`
+	Name         string `json:"name"`
+	Class        int    `json:"class"`
+	Level        int    `json:"level"`
+	Role         string `json:"role"`
+	Online       bool   `json:"online"`
 }
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
-	GuildID  int64            `json:"guildId"`
-	Name     string           `json:"name"`
-	LeaderID int64            `json:"leaderId"`
-	Members  []GuildMemberRow `json:"members"`
+	Level            int              `json:"level"`
+	Exp              int              `json:"exp"`
+	ExpNext          int              `json:"expNext"`
+	MemberCap        int              `json:"memberCap"`
+	ExpBonusPct      int              `json:"expBonusPct"`
+	DonateOptions    []int            `json:"donateOptions"`
+	DonateDailyMax   int              `json:"donateDailyMax"`
+	DonateExpPerGold int              `json:"donateExpPerGold"`
+	GuildID          int64            `json:"guildId"`
+	Name             string           `json:"name"`
+	LeaderID         int64            `json:"leaderId"`
+	Members          []GuildMemberRow `json:"members"`
 }
 
 // GuildResult is S2C_GuildResult (1096): outcome of create/invite/reply/leave/

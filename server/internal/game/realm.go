@@ -332,6 +332,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SVaultOpen:     (*World).onVaultOpen,
 		proto.CmdC2SVaultPut:      (*World).onVaultPut,
 		proto.CmdC2SVaultTake:     (*World).onVaultTake,
+		proto.CmdC2SArena:         (*World).onArena,
 		proto.CmdC2STower:         (*World).onTower,
 		proto.CmdC2SRankQuery:     (*World).onRankQuery,
 		proto.CmdC2SMarket:        (*World).onMarket,
@@ -344,6 +345,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SGuildTransfer: (*World).onGuildTransfer,
 		proto.CmdC2SGuildDisband:  (*World).onGuildDisband,
 		proto.CmdC2SGuildQuery:    (*World).onGuildQuery,
+		proto.CmdC2SGuildDonate:   (*World).onGuildDonate,
 	}
 	for cmd, h := range handlers {
 		srv.Handle(cmd, r.dispatch(h))

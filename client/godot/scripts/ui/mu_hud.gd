@@ -157,6 +157,7 @@ var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
 var _logout_button: Button               ## 菜单面板内「返回登录」
 var _daily_button: Button
+var _arena_button: Button
 var _tower_button: Button
 var _market_button: Button
 var _boss_button: Button
@@ -363,6 +364,11 @@ func _ready() -> void:
 	tower.banner = true
 	add_child(tower)
 	GameApp.tower_changed.connect(_on_tower_changed)
+	var arena := preload("res://scripts/ui/arena_ui.gd").new()
+	arena.name = "ArenaBanner"
+	arena.banner = true
+	add_child(arena)
+	GameApp.arena_changed.connect(_on_tower_changed)
 	_layout_touch_ui()
 	if not resized.is_connected(_layout_touch_ui):
 		resized.connect(_layout_touch_ui)
@@ -836,6 +842,14 @@ func _on_tower_changed(_data: Dictionary) -> void:
 	_refresh_map_title()
 	_sync_panel_chrome_visibility()
 
+func open_arena() -> Control:
+	close_panel()
+	var ui := preload("res://scripts/ui/arena_ui.gd").new()
+	ui.name = "ArenaUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+	return ui
+
 func open_tower() -> Control:
 	close_panel()
 	var ui := preload("res://scripts/ui/tower_ui.gd").new()
@@ -1254,6 +1268,13 @@ func _build_touch_ui_secondary() -> void:
 	_tower_button.pressed.connect(open_tower)
 	_panel_host.add_child(_tower_button)
 	_wire_press_scale(_tower_button)
+	_arena_button = Button.new()
+	_arena_button.name = "FnButton_arena"
+	_arena_button.text = "竞技场"
+	_arena_button.focus_mode = Control.FOCUS_NONE
+	_arena_button.pressed.connect(open_arena)
+	_panel_host.add_child(_arena_button)
+	_wire_press_scale(_arena_button)
 	_boss_button = Button.new()
 	_boss_button.name = "FnButton_boss"
 	_boss_button.text = "Boss"
@@ -1444,7 +1465,7 @@ func _apply_menu_chrome_style(b: Button) -> void:
 	_top_bar._apply_menu_chrome_style(b)
 
 func _apply_menu_row_style(b: Button, destructive: bool = false) -> void:
-	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _tower_button or b == _settings_button or b == _logout_button:
+	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
 		PanelSkin.chip(b, false, destructive)
 		return
 	var kind := "destructive" if destructive else "secondary"
@@ -1700,6 +1721,9 @@ func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	var show_chrome := (_panel == "") and not _has_blocking_overlay()
+	var arena := get_node_or_null("ArenaBanner") as Control
+	if arena:
+		arena.visible = show_chrome and GameApp.arena_state.get("active", false)
 	var banner := get_node_or_null("TowerBanner") as Control
 	if banner:
 		banner.visible = show_chrome and int(GameApp.tower_state.get("floor", 0)) > 0
@@ -1783,6 +1807,8 @@ func _sync_panel_chrome_visibility() -> void:
 				_market_button.move_to_front()
 			if _tower_button and _tower_button.visible:
 				_tower_button.move_to_front()
+			if _arena_button and _arena_button.visible:
+				_arena_button.move_to_front()
 			if _boss_button and _boss_button.visible:
 				_boss_button.move_to_front()
 			if _settings_button and _settings_button.visible:
@@ -1830,6 +1856,8 @@ func _refresh_panels() -> void:
 		_apply_menu_row_style(_market_button, true)
 	if _tower_button:
 		_apply_menu_row_style(_tower_button, true)
+	if _arena_button:
+		_apply_menu_row_style(_arena_button, true)
 	if _boss_button:
 		_apply_menu_row_style(_boss_button, false)
 	if _settings_button:
@@ -1899,6 +1927,8 @@ func _layout_menu_items() -> void:
 		items.append(_market_button)
 	if _tower_button:
 		items.append(_tower_button)
+	if _arena_button:
+		items.append(_arena_button)
 	if _settings_button:
 		items.append(_settings_button)
 	if _logout_button:

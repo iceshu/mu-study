@@ -415,6 +415,8 @@ func _sample_height(x: float, z: float) -> float:
 	return 0.0
 
 func _glb_path(class_id: int) -> String:
+	if get_meta("npc_tpl_id", 0) == -9:
+		return _preferred_character(ClassVisuals.model(class_id))
 	var spec := _icewind_spec()
 	if not spec.is_empty():
 		return str(spec.model)
@@ -1719,7 +1721,7 @@ func _sync_wings() -> void:
 	if entity_id == GameApp.my_entity_id:
 		var item: Dictionary = GameApp.inventory.equip.get("wings", {})
 		tpl_id = int(item.get("tplId", 0))
-	var equipped := kind == 0 and tpl_id in [401, 402, 403, 411, 412, 413]
+	var equipped: bool = (kind == 0 or get_meta("npc_tpl_id", 0) == -9) and tpl_id in [401, 402, 403, 411, 412, 413]
 	var current := _model.get_node_or_null("MuWings")
 	if not equipped:
 		if current:

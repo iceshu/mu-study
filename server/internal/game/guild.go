@@ -38,28 +38,38 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
-	MaxMembers  int `yaml:"maxMembers"`
-	CreateGold  int `yaml:"createGold"`
-	CreateLevel int `yaml:"createLevel"`
+	DonateOptions       []int `yaml:"donateOptions"`
+	DonateDailyMax      int   `yaml:"donateDailyMax"`
+	DonateExpPerGold    int   `yaml:"donateExpPerGold"`
+	LevelExp            []int `yaml:"levelExp"`
+	MemberCapPerLevel   int   `yaml:"memberCapPerLevel"`
+	ExpBonusPctPerLevel int   `yaml:"expBonusPctPerLevel"`
+	MaxMembers          int   `yaml:"maxMembers"`
+	CreateGold          int   `yaml:"createGold"`
+	CreateLevel         int   `yaml:"createLevel"`
 }
 
 // LoadGuildConfig reads configs/guilds.yaml.
 func LoadGuildConfig(path string) (GuildConfig, error) {
-	var cfg GuildConfig
+	cfg := defaultGuildConfig()
+	cfg.MaxMembers, cfg.CreateLevel, cfg.CreateGold = 0, 0, 0
 	if err := readYAML(path, &cfg); err != nil {
 		return GuildConfig{}, err
 	}
-	if cfg.MaxMembers <= 0 || cfg.CreateGold < 0 || cfg.CreateLevel <= 0 {
+	if cfg.MaxMembers <= 0 || cfg.CreateGold < 0 || cfg.CreateLevel <= 0 || !cfg.validProgression() {
 		return GuildConfig{}, fmt.Errorf("guilds config incomplete: %+v", cfg)
 	}
 	return cfg, nil
 }
 
 func defaultGuildConfig() GuildConfig {
-	return GuildConfig{MaxMembers: 50, CreateGold: 1_000_000, CreateLevel: 100}
+	return GuildConfig{MaxMembers: 50, CreateGold: 1_000_000, CreateLevel: 100,
+		DonateOptions: []int{10000, 50000, 200000}, DonateDailyMax: 3, DonateExpPerGold: 1000,
+		LevelExp: []int{100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5500}, MemberCapPerLevel: 5, ExpBonusPctPerLevel: 1}
 }
 
 type guildDB interface {
+	Donate(context.Context, int64, int64, string, int, int) (int, int, int, error)
 	CreateGuild(ctx context.Context, in store.GuildCreate) (store.Guild, error)
 	GetGuild(ctx context.Context, guildID int64) (store.Guild, error)
 	GetGuildByName(ctx context.Context, name string) (store.Guild, error)
@@ -82,6 +92,8 @@ type guildInvite struct {
 // guildBook tracks online sessions for guild chat / sync. Membership lives in
 // sqlite; logging out only clears the session pointer.
 type guildBook struct {
+	refresh sync.Mutex // serialize snapshots across worlds without blocking bonus lookups
+	bonus   map[int64]int
 	mu      sync.Mutex
 	cfg     GuildConfig
 	db      guildDB
@@ -93,7 +105,13 @@ func newGuildBook(cfg GuildConfig, db guildDB) *guildBook {
 	if cfg.MaxMembers <= 0 {
 		cfg = defaultGuildConfig()
 	}
+	if cfg.DonateOptions == nil && cfg.LevelExp == nil {
+		defaults := defaultGuildConfig()
+		defaults.MaxMembers, defaults.CreateGold, defaults.CreateLevel = cfg.MaxMembers, cfg.CreateGold, cfg.CreateLevel
+		cfg = defaults
+	}
 	return &guildBook{
+		bonus:   make(map[int64]int),
 		cfg:     cfg,
 		db:      db,
 		online:  map[int64]*net.Session{},
@@ -145,6 +163,7 @@ func (b *guildBook) unbind(accountID int64) {
 	}
 	b.mu.Lock()
 	delete(b.online, accountID)
+	delete(b.bonus, accountID)
 	b.mu.Unlock()
 	if b.db == nil {
 		return
@@ -177,6 +196,8 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	if b == nil || b.db == nil || guildID == 0 {
 		return b.emptySync(), nil
 	}
+	b.refresh.Lock()
+	defer b.refresh.Unlock()
 	g, err := b.db.GetGuild(context.Background(), guildID)
 	if err != nil {
 		return proto.GuildSync{}, err
@@ -185,14 +206,27 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	if err != nil {
 		return proto.GuildSync{}, err
 	}
+	cfg := b.cfg
+	level, into, next := guildLevel(g.Exp, cfg)
+	today := dailyDate(time.Now())
 	out := proto.GuildSync{
+		Level: level, Exp: into, ExpNext: next, MemberCap: memberCap(cfg, level), ExpBonusPct: expBonusPct(cfg, level),
+		DonateOptions: cfg.DonateOptions, DonateDailyMax: cfg.DonateDailyMax, DonateExpPerGold: cfg.DonateExpPerGold,
 		GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderAccountID,
 		Members: make([]proto.GuildMemberRow, 0, len(members)),
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, m := range members {
+		left := cfg.DonateDailyMax
+		if m.DonateDay == today {
+			left = max(0, left-m.DonateCount)
+		}
+		if b.online[m.AccountID] != nil {
+			b.bonus[m.AccountID] = out.ExpBonusPct
+		}
 		out.Members = append(out.Members, proto.GuildMemberRow{
+			Contribution: m.Contribution, DonateLeft: left,
 			AccountID: m.AccountID, Name: m.Name, Class: m.Class, Level: m.Level,
 			Role: m.Role, Online: b.online[m.AccountID] != nil,
 		})
@@ -235,6 +269,11 @@ func (b *guildBook) pushAccount(accountID int64) {
 }
 
 func (b *guildBook) sendEmpty(accountID int64) {
+	b.refresh.Lock()
+	defer b.refresh.Unlock()
+	b.mu.Lock()
+	delete(b.bonus, accountID)
+	b.mu.Unlock()
 	if sess := b.sessionOf(accountID); sess != nil {
 		_ = sess.Send(proto.CmdS2CGuildSync, 0, b.emptySync())
 	}
@@ -398,12 +437,13 @@ func (w *World) guildInvite(e *Entity, targetID int64, now time.Time) string {
 	if err != nil {
 		return err.Error()
 	}
-	if n >= b.config().MaxMembers {
-		return msgGuildFull
-	}
 	g, err := b.db.GetGuild(context.Background(), from.GuildID)
 	if err != nil {
 		return err.Error()
+	}
+	level, _, _ := guildLevel(g.Exp, b.cfg)
+	if n >= memberCap(b.cfg, level) {
+		return msgGuildFull
 	}
 	b.setInvite(t.AccountID, e.AccountID, from.GuildID, now)
 	w.send(t, proto.CmdS2CGuildInvite, 0, proto.GuildInvite{
@@ -444,10 +484,15 @@ func (w *World) guildReply(e *Entity, fromID int64, accept bool, now time.Time) 
 	if !ok {
 		return msgNoGuildInvite
 	}
-	_, err := b.db.AddMember(context.Background(), store.GuildAddMember{
+	g, err := b.db.GetGuild(context.Background(), inv.guildID)
+	if err != nil {
+		return msgGuildGone
+	}
+	level, _, _ := guildLevel(g.Exp, b.cfg)
+	_, err = b.db.AddMember(context.Background(), store.GuildAddMember{
 		AccountID: e.AccountID, GuildID: inv.guildID,
 		Name: e.Name, Class: e.Class, Level: e.Level,
-		MaxMembers: b.config().MaxMembers,
+		MaxMembers: memberCap(b.cfg, level),
 	})
 	if err != nil {
 		switch {

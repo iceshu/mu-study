@@ -1,0 +1,69 @@
+extends SceneTree
+
+var failures := 0
+
+func check(ok: bool, title: String) -> void:
+	print("PASS " if ok else "FAIL ", title)
+	if not ok:
+		failures += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app = root.get_node("GameApp")
+	app.offline = true
+	app.my_entity_id = 1
+	app.my_name = "星辰"
+	app.map_id = "lorencia"
+	app.my_pos = Vector2i(50,55)
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	var hud = world._hud
+	hud._ensure_hud_phase2()
+	hud.open_menu()
+	await process_frame
+	check(hud._arena_button.visible, "menu entry")
+	hud._arena_button.pressed.emit()
+	var ui = hud.get_node("ArenaUI")
+	var data := {"rank": 18, "points": 1268, "free": 3, "fee": 0, "choices": []}
+	for i in 3:
+		data.choices.append({"id": 90+i, "name": ["暮光之刃", "霜月", "林间回响"][i], "class": i+1, "level": 68-i*3, "rank": 12+i*4, "points": 1320-i*34, "power": 15340-i*721})
+	app._on_frame(1119, 0, data)
+	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		for i in 5:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		check(ui.visible and Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()), "panel fits %s" % dims)
+		for i in 3:
+			check(ui.buttons[i].visible and ui.buttons[i].size.y >= 44 and ui.portraits[i] != null and ui.targets[i] == 90+i, "opponent %d" % i)
+		var dir := OS.get_environment("ARENA_OUT")
+		if dir:
+			check(root.get_texture().get_image().save_png(dir.path_join("arena-%dx%d.png" % [dims.x,dims.y])) == OK, "capture")
+	data.free = 0
+	data.fee = 5000
+	app._on_frame(1119, 0, data)
+	check(ui.buttons[0].text.contains("5000"), "paid challenge")
+	ui.queue_free()
+	await process_frame
+	hud.open_rank()
+	var board = hud.get_node("RankUI")
+	app._on_frame(1081, 0, {"ok":true, "entries":[], "arena":[{"rank":18,"name":"星辰","points":1268,"class":1}]})
+	board.arena_tab.pressed.emit()
+	check(board.footer.visible, "arena rank tab")
+	board.queue_free()
+	await process_frame
+	world._on_aoi_spawn([{"id":92001,"name":"霜月","kind":"monster","tplId":-9,"class":2,"x":50,"y":58,"hp":100,"maxHp":100}])
+	var bot = world._entities[92001]
+	check(bot.kind == 1 and bot._glb_path(bot._class_id) == bot._preferred_character(load("res://scripts/game/class_visuals.gd").model(2)), "hostile class model")
+	for outcome in ["胜利", "失败"]:
+		app._on_frame(1119, 0, {"active":true,"result":outcome,"delta":16 if outcome == "胜利" else -8})
+		await process_frame
+		check(hud.get_node("ArenaBanner").visible and hud.get_node("ArenaBanner").state.result == outcome, outcome)
+	world.queue_free()
+	await process_frame
+	print("arena_verify: ", "PASS" if not failures else "FAIL")
+	quit(1 if failures else 0)

@@ -45,6 +45,7 @@ type World struct {
 	// is never persisted as a location (see snapshotPlayer).
 	realm    *Realm
 	instance bool
+	duel     *arenaRun
 	tower    *towerRun
 	// OnTick runs on the world goroutine after the built-in tick steps.
 	// Event scripts use it to drive waves and timers.
@@ -281,7 +282,11 @@ func (w *World) tick(dt float64) {
 	w.tickMove(dt)
 	w.tickRegen(dt)
 	w.tickBuffs(dt, now)
-	w.tickAI(now)
+	if w.duel != nil {
+		w.tickArena(now)
+	} else {
+		w.tickAI(now)
+	}
 	w.tickRespawn(now)
 	w.tickDrops(now)
 	w.tickRevive(now)
@@ -417,6 +422,7 @@ func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
 		CatalogVersion: w.catalog().CatalogVersion(),
 	})
 	w.place(e)
+	w.publishDefense(e)
 	_ = sess.Send(proto.CmdS2COfflineSummary, 0, proto.OfflineSummary(e.pendingOffline))
 	w.log.Info("enter", "session", sess.ID(), "entity", e.ID, "name", e.Name, "x", e.X, "y", e.Y, "map", w.mapID)
 }
@@ -432,6 +438,9 @@ func (w *World) admit(sess *net.Session, data store.PlayerData) {
 	w.applyPlayerData(e, data)
 	_ = sess.Send(proto.CmdS2CMapChange, 0, proto.MapChange{MapID: w.mapID, X: e.X, Y: e.Y, EntityID: e.ID})
 	w.place(e)
+	if w.duel != nil {
+		w.startDuel(e)
+	}
 	if w.tower != nil {
 		w.startFloor(e)
 		w.sendTower(e, 0, "")
@@ -601,7 +610,10 @@ func (w *World) removePlayer(sessionID string) *Entity {
 		return nil
 	}
 	delete(w.bySession, sessionID)
-	if w.tower != nil {
+	if w.duel != nil {
+		w.finishArena(false, time.Now())
+	}
+	if w.tower != nil || w.duel != nil {
 		w.realm.DestroyInstance(w)
 	}
 	e := w.entities[id]
@@ -670,7 +682,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			ID: e.ID, Name: e.Name, X: e.X, Y: e.Y,
 			Kind: e.Kind, TplID: e.TplID, HP: e.HP, MaxHP: e.MaxHP,
 		}
-		if e.Kind == "player" {
+		if e.Kind == "player" || (w.duel != nil && e == w.duel.bot) {
 			snap.Class = e.Class
 			snap.Wings = e.Equip["wings"].TplID
 			snap.PK = pkLevel(e.PKCount)

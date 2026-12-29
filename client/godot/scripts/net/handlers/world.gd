@@ -22,6 +22,7 @@ func routes() -> Dictionary:
 		Proto.S2C_EVENT_ENTER: handle_event_enter,
 		Proto.S2C_EVENT_STATE: handle_event_state,
 		Proto.S2C_TOWER_STATE: handle_tower,
+		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
 		Proto.S2C_BOSS_SCHEDULE: handle_boss_schedule,
 		Proto.S2C_AOI_SPAWN: handle_aoi_spawn,
@@ -36,6 +37,10 @@ func handle_map_change(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_event_enter(_cmd: int, _seq: int, payload: Variant) -> void:
 	apply_event_enter_result(payload)
+
+func handle_arena(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.set_arena_state(payload)
 
 func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
@@ -164,6 +169,7 @@ func apply_map_change(p: Dictionary) -> void:
 	var generation: int = app._transition_generation
 	var started := Time.get_ticks_usec()
 	app.map_id = str(p.get("mapId", app.map_id))
+	app.set_arena_state({})
 	app.tower_state = {}
 	app.tower_changed.emit(app.tower_state)
 	if not app.event_state.is_empty() and app.map_id != str(app.event_state.get("eventId", "")):

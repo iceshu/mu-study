@@ -4,6 +4,16 @@
 
 账号和角色存在 SQLite 文件里（`dbPath`，缺省 `data/mirserver.db`），重启不丢档。测试用内存库。
 
+### G10 战盟捐献与等级部署
+
+备份 SQLite 后随新二进制同步 `configs/guilds.yaml`。启动自动迁移至 v9，旧盟从 Lv.1 开始；旧配置缺少的捐献和等级参数使用默认值。捐献按上海时间零点重置次数，退盟清除个人贡献，不扣战盟经验。
+
+### G9 竞技场部署
+
+备份 SQLite 后随新二进制同步 `configs/arena.yaml`，保留 `devilsquare` 副本地图；启动自动追加 `arena`、`arena_payout` 表。缺配置不开竞技场。角色登录后进入候选池，按积分降序、角色 ID 升序排名。上海时间跨日后首次排行刷新（约每 5 分钟）按档位一次性发邮件，不补发停机期间错过的多天奖励。
+
+`1118` 请求 `info` / `refresh` / `challenge`（`target`、`fee` 需匹配服务端报价）/ `leave`；`1119` 返回候选、战斗状态或结算。`1081` 增加 `arena` 榜。AOI 中 `kind=monster, tplId=-9` 是可选中的职业镜像。超时、认输或战斗中掉线判负，不走普通死亡掉落或 PK 惩罚。
+
 ## 运行
 
 在 `server/` 目录：

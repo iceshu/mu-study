@@ -138,6 +138,14 @@ func handle_guild_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		var sync_payload: Dictionary = payload.duplicate(true)
 		sync_payload["guildId"] = int(sync_payload.get("guildId", 0))
+		sync_payload["level"] = int(sync_payload.get("level", 1))
+		for key in ["exp", "expNext", "memberCap", "expBonusPct", "donateDailyMax", "donateExpPerGold"]:
+			sync_payload[key] = int(sync_payload.get(key, 0))
+		var options: Array[int] = []
+		if sync_payload.get("donateOptions") is Array:
+			for gold in sync_payload["donateOptions"]:
+				options.append(int(gold))
+		sync_payload["donateOptions"] = options
 		sync_payload["leaderId"] = int(sync_payload.get("leaderId", 0))
 		sync_payload["name"] = str(sync_payload.get("name", ""))
 		var members: Array = []
@@ -145,6 +153,8 @@ func handle_guild_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 			if raw is Dictionary:
 				var row: Dictionary = (raw as Dictionary).duplicate(true)
 				row["accountId"] = int(row.get("accountId", 0))
+				row["contribution"] = int(row.get("contribution", 0))
+				row["donateLeft"] = int(row.get("donateLeft", 0))
 				row["class"] = int(row.get("class", 0))
 				row["level"] = int(row.get("level", 0))
 				row["online"] = bool(row.get("online", false))
@@ -159,8 +169,14 @@ func handle_guild_result(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		var gres: Dictionary = payload.duplicate(true)
 		gres["gold"] = int(gres.get("gold", 0))
-		app.guild_result.emit(gres)
 		var gmsg := str(gres.get("msg", "")).strip_edges()
+		gmsg = {
+			"donate limit": "今日捐献次数已用完", "not enough gold": "金币不足",
+			"bad donate tier": "无效的捐献档位", "not in guild": "请先加入战盟",
+			"guild service unavailable": "战盟服务暂不可用", "donated": "捐献成功",
+		}.get(gmsg, gmsg)
+		gres["msg"] = gmsg
+		app.guild_result.emit(gres)
 		if not gmsg.is_empty() and gmsg != "ok":
 			app.toast.emit(gmsg)
 
@@ -265,6 +281,11 @@ func send_mail_claim(mail_id: int) -> bool:
 		app.toast.emit("未连接服务器")
 		return false
 	return app.client.send_cmd(Proto.C2S_MAIL_CLAIM, {"mailId": mail_id}) >= 0
+
+func send_guild_donate(gold: int) -> bool:
+	if app.offline or not app.client.is_open():
+		return false
+	return app.client.send_cmd(Proto.C2S_GUILD_DONATE, {"gold": gold}) >= 0
 
 func send_guild_query() -> bool:
 	if app.offline or not app.client.is_open():

@@ -298,6 +298,7 @@ type SpawnTpl struct {
 
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
+	Arena    ArenaConfig
 	Tower    TowerConfig
 	Daily    DailyConfig
 	Bag      BagConfig
@@ -588,6 +589,9 @@ func LoadContent(dir string) (*Content, error) {
 	c.Bag, bagErr = loadBagConfig(filepath.Join(dir, "bag.yaml"))
 	if bagErr != nil {
 		return nil, bagErr
+	}
+	if err := c.loadArena(filepath.Join(dir, "arena.yaml")); err != nil {
+		return nil, err
 	}
 	if err := c.loadTower(filepath.Join(dir, "tower.yaml")); err != nil {
 		return nil, err

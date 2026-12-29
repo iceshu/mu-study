@@ -75,6 +75,14 @@ var migrations = []string{
 	);
 	CREATE INDEX market_owner ON market(seller,expires);
 	CREATE INDEX market_expiry ON market(expires);`,
+	`CREATE TABLE arena (id INTEGER PRIMARY KEY, points INTEGER NOT NULL DEFAULT 1000, defense TEXT NOT NULL, joined TEXT NOT NULL);
+	CREATE TABLE arena_payout(day TEXT PRIMARY KEY);
+	CREATE INDEX arena_rank ON arena(points DESC,id);`,
+	// version 9: cumulative guild exp and per-membership donations.
+	`ALTER TABLE guilds ADD exp INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE guild_members ADD contribution INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE guild_members ADD donate_day TEXT NOT NULL DEFAULT '';
+	ALTER TABLE guild_members ADD donate_count INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character
@@ -468,8 +476,8 @@ func (s *SQLiteStore) GetGuild(ctx context.Context, guildID int64) (Guild, error
 	}
 	var g Guild
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, leader_account_id, created_at FROM guilds WHERE id = ?`, guildID).
-		Scan(&g.ID, &g.Name, &g.LeaderAccountID, &g.CreatedAt)
+		`SELECT id, name, leader_account_id, created_at, exp FROM guilds WHERE id = ?`, guildID).
+		Scan(&g.ID, &g.Name, &g.LeaderAccountID, &g.CreatedAt, &g.Exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Guild{}, ErrGuildNotFound
 	}
@@ -483,8 +491,8 @@ func (s *SQLiteStore) GetGuildByName(ctx context.Context, name string) (Guild, e
 	}
 	var g Guild
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, leader_account_id, created_at FROM guilds WHERE name = ?`, name).
-		Scan(&g.ID, &g.Name, &g.LeaderAccountID, &g.CreatedAt)
+		`SELECT id, name, leader_account_id, created_at, exp FROM guilds WHERE name = ?`, name).
+		Scan(&g.ID, &g.Name, &g.LeaderAccountID, &g.CreatedAt, &g.Exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Guild{}, ErrGuildNotFound
 	}
@@ -497,7 +505,7 @@ func (s *SQLiteStore) GetMember(ctx context.Context, accountID int64) (GuildMemb
 		return GuildMember{}, ErrGuildMemberNotFound
 	}
 	m, err := scanGuildMember(s.db.QueryRowContext(ctx, `
-SELECT account_id, guild_id, role, name, class, level, joined_at, last_online
+SELECT account_id, guild_id, role, name, class, level, joined_at, last_online, contribution, donate_day, donate_count
 FROM guild_members WHERE account_id = ?`, accountID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return GuildMember{}, ErrGuildMemberNotFound
@@ -511,7 +519,7 @@ func (s *SQLiteStore) ListMembers(ctx context.Context, guildID int64) ([]GuildMe
 		return nil, ErrGuildNotFound
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT account_id, guild_id, role, name, class, level, joined_at, last_online
+SELECT account_id, guild_id, role, name, class, level, joined_at, last_online, contribution, donate_day, donate_count
 FROM guild_members WHERE guild_id = ? ORDER BY joined_at ASC, account_id ASC`, guildID)
 	if err != nil {
 		return nil, err
@@ -542,8 +550,44 @@ type guildMemberScanner interface {
 
 func scanGuildMember(row guildMemberScanner) (GuildMember, error) {
 	var m GuildMember
-	err := row.Scan(&m.AccountID, &m.GuildID, &m.Role, &m.Name, &m.Class, &m.Level, &m.JoinedAt, &m.LastOnline)
+	err := row.Scan(&m.AccountID, &m.GuildID, &m.Role, &m.Name, &m.Class, &m.Level, &m.JoinedAt, &m.LastOnline, &m.Contribution, &m.DonateDay, &m.DonateCount)
 	return m, err
+}
+
+// Donate updates both counters in one transaction. Start with a conditional
+// write so concurrent requests cannot both consume the last available slot.
+func (s *SQLiteStore) Donate(ctx context.Context, accountID, guildID int64, day string, dailyMax, expGain int) (exp, contribution, count int, err error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(ctx, `UPDATE guild_members SET
+		contribution = contribution + ?, donate_day = ?,
+		donate_count = CASE WHEN donate_day = ? THEN donate_count + 1 ELSE 1 END
+		WHERE account_id = ? AND guild_id = ? AND ? > 0 AND (donate_day <> ? OR donate_count < ?)
+		RETURNING contribution, donate_count`, expGain, day, day, accountID, guildID, dailyMax, day, dailyMax).Scan(&contribution, &count)
+	if errors.Is(err, sql.ErrNoRows) {
+		var one int
+		err = tx.QueryRowContext(ctx, `SELECT 1 FROM guild_members WHERE account_id = ? AND guild_id = ?`, accountID, guildID).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, 0, 0, ErrGuildMemberNotFound
+		}
+		if err == nil {
+			return 0, 0, 0, ErrGuildDonateLimit
+		}
+	}
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	err = tx.QueryRowContext(ctx, `UPDATE guilds SET exp = exp + ? WHERE id = ? RETURNING exp`, expGain, guildID).Scan(&exp)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, 0, ErrGuildNotFound
+	}
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	return exp, contribution, count, tx.Commit()
 }
 
 // AddMember inserts a member if the guild is under MaxMembers.

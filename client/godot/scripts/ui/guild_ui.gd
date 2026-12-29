@@ -15,6 +15,9 @@ var body: Control
 var create_box: VBoxContainer
 var members_box: VBoxContainer
 var chat_box: VBoxContainer
+var donate_box: HBoxContainer
+var offers: VBoxContainer
+var ranking: VBoxContainer
 var name_edit: LineEdit
 var invite_edit: LineEdit
 var chat_log: VBoxContainer
@@ -79,7 +82,7 @@ func _ready() -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	layout.add_child(tabs)
-	for pair in [["成员", "members"], ["聊天", "chat"], ["建盟", "create"]]:
+	for pair in [["成员", "members"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
 		tb.custom_minimum_size.x = 80
 		tb.name = pair[1]
@@ -90,6 +93,13 @@ func _ready() -> void:
 	_build_create()
 	_build_members()
 	_build_chat()
+	donate_box = HBoxContainer.new()
+	donate_box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	donate_box.add_theme_constant_override("separation", 16)
+	body.add_child(donate_box)
+	offers = _scroll_column(1.65)
+	ranking = _scroll_column(1.0)
+	_render_donate({})
 	GameApp.guild_sync.connect(_on_guild_sync)
 	GameApp.guild_result.connect(_on_guild_result)
 	GameApp.chat_msg.connect(_on_chat_msg)
@@ -177,6 +187,89 @@ func _build_chat() -> void:
 	row.add_child(chat_input)
 	_button(row, "发送", _send_chat).custom_minimum_size.x = 72
 
+func _scroll_column(weight: float) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.size_flags_stretch_ratio = weight
+	donate_box.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	return column
+
+func _gold_text(gold: int) -> String:
+	var digits := str(gold)
+	for i in range(digits.length() - 3, 0, -3):
+		digits = digits.insert(i, ",")
+	return digits
+
+func _donate(gold: int) -> void:
+	if not GameApp.send_guild_donate(gold):
+		status.text = "未连接服务器"
+
+func _render_donate(data: Dictionary) -> void:
+	for col in [offers, ranking]:
+		for child in col.get_children():
+			col.remove_child(child)
+			child.queue_free()
+	if guild_id <= 0:
+		offers.add_child(_label("请先加入战盟"))
+		return
+	var options: Array = data.get("donateOptions", [])
+	if options.is_empty():
+		offers.add_child(_label("暂未开放捐献"))
+		return
+	var level := int(data.get("level", 1))
+	var current := int(data.get("exp", 0))
+	var goal := int(data.get("expNext", 0))
+	var progress := "%d / %d" % [current, goal] if goal > 0 else "满级"
+	var heading := _label("战盟 Lv.%d     %s" % [level, progress])
+	heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	offers.add_child(heading)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 8
+	bar.max_value = maxi(goal, 1)
+	bar.value = current if goal > 0 else 1
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = MuTheme.TEXT_GOLD
+	bar.add_theme_stylebox_override("fill", fill)
+	offers.add_child(bar)
+	offers.add_child(_label("成员上限 %d · 经验加成 +%d%%" % [data.get("memberCap", 0), data.get("expBonusPct", 0)]))
+	var ordered := members.duplicate()
+	ordered.sort_custom(func(a, b): return int(a.get("contribution", 0)) > int(b.get("contribution", 0)))
+	var left := 0
+	var title := _label("贡献排行 · 前十")
+	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	ranking.add_child(title)
+	for i in ordered.size():
+		var entry: Dictionary = ordered[i]
+		var mine := GameApp.my_account_id > 0 and int(entry.get("accountId", 0)) == GameApp.my_account_id
+		if mine:
+			left = int(entry.get("donateLeft", 0))
+		if i >= 10:
+			continue
+		var line := HBoxContainer.new()
+		line.custom_minimum_size.y = 32
+		Row.band(line, mine)
+		ranking.add_child(line)
+		var ink := MuTheme.TEXT_GOLD if mine else MuTheme.TEXT_MAIN
+		Row.cell(line, "%02d" % (i + 1), MuTheme.TEXT_SUB, 26)
+		Row.cell(line, str(entry.get("name", "")), ink)
+		Row.cell(line, str(entry.get("contribution", 0)), ink, 62).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var remaining := _label("今日剩余捐献次数  %d / %d" % [left, data.get("donateDailyMax", 0)])
+	remaining.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+	offers.add_child(remaining)
+	var cost := int(data.get("donateExpPerGold", 0))
+	for gold in options:
+		var text := "捐献 %s 金币" % _gold_text(int(gold))
+		if cost > 0:
+			text += "  (+%d 经验/贡献)" % (int(gold) / cost)
+		var button := _button(offers, text, _donate.bind(int(gold)))
+		button.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+		button.disabled = left <= 0
+
 func _show_tab(name_: String) -> void:
 	_tab = name_
 	for tab in tabs.get_children():
@@ -184,6 +277,7 @@ func _show_tab(name_: String) -> void:
 	create_box.visible = name_ == "create"
 	members_box.visible = name_ == "members"
 	chat_box.visible = name_ == "chat"
+	donate_box.visible = name_ == "donate"
 	_fit()
 
 func _request() -> void:
@@ -239,10 +333,11 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	leader_id = int(payload.get("leaderId", 0))
 	members = payload.get("members", [])
 	_render_members()
+	_render_donate(payload)
 	if guild_id <= 0:
 		status.text = "未加入战盟"
 	else:
-		status.text = "%s · %d 人" % [guild_name, members.size()]
+		status.text = "%s · Lv.%d · %d 人" % [guild_name, payload.get("level", 1), members.size()]
 
 func _render_members() -> void:
 	for child in member_rows.get_children():
@@ -288,7 +383,8 @@ func _render_members() -> void:
 func _on_guild_result(payload: Dictionary) -> void:
 	pending = false
 	if bool(payload.get("ok", false)):
-		_request()
+		if _tab != "donate":
+			_request()
 	else:
 		status.text = str(payload.get("msg", "操作失败"))
 

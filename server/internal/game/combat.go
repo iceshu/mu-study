@@ -273,7 +273,7 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 
 func (w *World) effectiveSkillCD(e *Entity, skill SkillTpl) time.Duration {
 	baseMs := skill.CDMs
-	if baseMs <= 0 || skill.ID != 0 || e == nil || e.Kind != "player" {
+	if baseMs <= 0 || skill.ID != 0 || e == nil || !e.characterStats() {
 		return time.Duration(baseMs) * time.Millisecond
 	}
 	weaponSpeed := 0
@@ -306,7 +306,7 @@ func (w *World) rootClassOf(class int) int {
 }
 
 func (w *World) effectiveSkillRange(e *Entity, skill SkillTpl) int {
-	if skill.ID != 0 || e == nil || e.Kind != "player" {
+	if skill.ID != 0 || e == nil || !e.characterStats() {
 		return skill.Range
 	}
 	switch w.rootClassOf(e.Class) {
@@ -363,7 +363,7 @@ func (w *World) strike(attacker, target *Entity, skill SkillTpl, mult float64, n
 	}
 	crit = w.rollCrit(attacker)
 	var amount int
-	isMagic := skill.Kind == "magic" || (skill.ID == 0 && attacker.Kind == "player" && w.rootClassOf(attacker.Class) == classMage)
+	isMagic := skill.Kind == "magic" || (skill.ID == 0 && attacker.characterStats() && w.rootClassOf(attacker.Class) == classMage)
 	if isMagic {
 		amount = magicDamage(attacker.Matk, mult, target.Mdef)
 		if crit {
@@ -421,7 +421,7 @@ func (w *World) splash(e, target *Entity, skill SkillTpl, mult float64, now time
 // applyHeal restores HP. The 1016 that follows uses amount 0 so clients can
 // tell it from damage; AttrSync carries the new HP. See proto.Damage.
 func (w *World) applyHeal(caster, target *Entity, skillID, amount int) {
-	if target == nil || target.Dead || target.Kind != "player" {
+	if target == nil || target.Dead || !target.characterStats() {
 		return
 	}
 	if amount > 0 {
@@ -557,6 +557,10 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 		if target.Kind == "monster" {
 			w.aggro(target, attacker)
 		}
+		return
+	}
+	if w.duel != nil {
+		w.finishArena(target == w.duel.bot, now)
 		return
 	}
 	if target.Kind == "monster" {
@@ -767,6 +771,11 @@ func (w *World) grantExp(e *Entity, gain int) {
 	if e == nil || e.Kind != "player" || e.Dead || gain <= 0 {
 		return
 	}
+	if w.realm != nil && w.realm.guilds != nil {
+		if pct := w.realm.guilds.bonusPct(e.AccountID); pct > 0 {
+			gain += gain * pct / 100
+		}
+	}
 	leveled := w.applyExp(e, gain)
 	if leveled {
 		w.savePlayer(e)
@@ -798,6 +807,9 @@ func (w *World) applyExp(e *Entity, gain int) bool {
 }
 
 func (w *World) sendExpGain(e *Entity, leveled bool) {
+	if leveled {
+		w.publishDefense(e)
+	}
 	w.send(e, proto.CmdS2CExpGain, 0, proto.ExpGain{
 		EntityID:   e.ID,
 		Exp:        e.Exp,

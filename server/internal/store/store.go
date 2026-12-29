@@ -103,6 +103,7 @@ type PlayerData struct {
 	Equipment   []EquipSlot           `json:"equipment"`
 	SkillLevels map[int]int           `json:"skillLevels,omitempty"`
 	SkillExp    map[int]int           `json:"skillExp,omitempty"`
+	Arena       TowerProgress         `json:"arena"`
 	Tower       TowerProgress         `json:"tower"`
 	Daily       DailyProgress         `json:"daily"`
 	Quests      map[int]QuestProgress `json:"quests,omitempty"`

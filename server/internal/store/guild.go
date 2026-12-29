@@ -6,6 +6,7 @@ import (
 )
 
 var (
+	ErrGuildDonateLimit = errors.New("donate limit")
 	// ErrGuildExists means the guild name is already taken.
 	ErrGuildExists = errors.New("guild name exists")
 	// ErrGuildNotFound means the guild id is missing.
@@ -26,6 +27,7 @@ const (
 
 // Guild is one row of the guilds table.
 type Guild struct {
+	Exp             int    `json:"exp"`
 	ID              int64  `json:"id"`
 	Name            string `json:"name"`
 	LeaderAccountID int64  `json:"leaderAccountId"`
@@ -35,14 +37,17 @@ type Guild struct {
 // GuildMember is one row of guild_members. Online is not stored; callers
 // derive it from the live session book.
 type GuildMember struct {
-	AccountID  int64  `json:"accountId"`
-	GuildID    int64  `json:"guildId"`
-	Role       string `json:"role"`
-	Name       string `json:"name"`
-	Class      int    `json:"class"`
-	Level      int    `json:"level"`
-	JoinedAt   string `json:"joinedAt"`
-	LastOnline string `json:"lastOnline"`
+	Contribution int    `json:"contribution"`
+	DonateDay    string `json:"donateDay"`
+	DonateCount  int    `json:"donateCount"`
+	AccountID    int64  `json:"accountId"`
+	GuildID      int64  `json:"guildId"`
+	Role         string `json:"role"`
+	Name         string `json:"name"`
+	Class        int    `json:"class"`
+	Level        int    `json:"level"`
+	JoinedAt     string `json:"joinedAt"`
+	LastOnline   string `json:"lastOnline"`
 }
 
 // GuildCreate is the input for creating a guild with its founding leader.
@@ -67,6 +72,7 @@ type GuildAddMember struct {
 
 // GuildStore persists guilds and members. Offline members stay in the table.
 type GuildStore interface {
+	Donate(ctx context.Context, accountID, guildID int64, day string, dailyMax, expGain int) (int, int, int, error)
 	CreateGuild(ctx context.Context, in GuildCreate) (Guild, error)
 	GetGuild(ctx context.Context, guildID int64) (Guild, error)
 	GetGuildByName(ctx context.Context, name string) (Guild, error)

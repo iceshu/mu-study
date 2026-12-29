@@ -8,11 +8,11 @@ import (
 )
 
 const (
-	msgSkillNotLearned  = "skill not learned"
-	msgLevelTooLow      = "level too low"
-	msgAlreadyLearned   = "already learned"
-	msgBadSkillLevel    = "bad skill level"
-	msgSkillMaxed       = "skill maxed"
+	msgSkillNotLearned = "skill not learned"
+	msgLevelTooLow     = "level too low"
+	msgAlreadyLearned  = "already learned"
+	msgBadSkillLevel   = "bad skill level"
+	msgSkillMaxed      = "skill maxed"
 )
 
 // innateSkillIDs are always usable without learning (普攻 / 突进).
@@ -82,6 +82,7 @@ func (w *World) handleLearnSkill(sess *net.Session, seq uint32, skillID, targetL
 	res := w.tryLearnSkill(e, skillID, targetLevel)
 	if res.OK {
 		w.savePlayer(e)
+		w.publishDefense(e)
 	}
 	if sess != nil {
 		_ = sess.Send(proto.CmdS2CLearnSkillResult, seq, res)

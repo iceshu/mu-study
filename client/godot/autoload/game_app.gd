@@ -155,6 +155,8 @@ var boss_clock_offset_ms := 0
 var boss_reminders := true
 
 signal event_schedule_changed(events: Array)
+signal arena_changed(state: Dictionary)
+var arena_state: Dictionary = {}
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
 signal event_state_changed(state: Dictionary)
@@ -626,6 +628,17 @@ func send_trade_cancel() -> bool:
 func quest_id_payload(quest_id: int) -> Dictionary:
 	return _social_handler.quest_id_payload(quest_id)
 
+func set_arena_state(data: Dictionary) -> void:
+	arena_state = data
+	arena_changed.emit(data)
+
+func arena_action(action: String, target := 0) -> void:
+	if offline or not client.is_open():
+		if action != "info":
+			toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_ARENA, {"action": action, "target": target, "fee": int(arena_state.get("fee", 0))})
+
 func tower_action(action: String) -> void:
 	if offline or not client.is_open():
 		if action != "info":
@@ -646,6 +659,9 @@ func send_mail_list() -> bool:
 
 func send_mail_claim(mail_id: int) -> bool:
 	return _social_handler.send_mail_claim(mail_id)
+
+func send_guild_donate(gold: int) -> bool:
+	return _social_handler.send_guild_donate(gold)
 
 func send_guild_query() -> bool:
 	return _social_handler.send_guild_query()
@@ -953,6 +969,7 @@ func _apply_vitals(p: Dictionary) -> void:
 	_combat_handler.apply_vitals(p)
 
 func end_session() -> void:
+	set_arena_state({})
 	tower_state = {}
 	tower_changed.emit(tower_state)
 	set_daily_state({})
@@ -1007,6 +1024,7 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	set_arena_state({})
 	tower_state = {}
 	tower_changed.emit(tower_state)
 	set_daily_state({})

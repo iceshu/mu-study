@@ -2,10 +2,10 @@ package game
 
 // CombatRules holds tunable hit/crit knobs from configs/combat.yaml.
 type CombatRules struct {
-	HitChanceFloor   float64 `yaml:"hitChanceFloor" json:"hitChanceFloor"`
-	CritRatePct      int     `yaml:"critRatePct" json:"critRatePct"`
-	LuckDropPct      int     `yaml:"luckDropPct" json:"luckDropPct"`
-	LuckDropPctBoss  int     `yaml:"luckDropPctBoss" json:"luckDropPctBoss"`
+	HitChanceFloor  float64 `yaml:"hitChanceFloor" json:"hitChanceFloor"`
+	CritRatePct     int     `yaml:"critRatePct" json:"critRatePct"`
+	LuckDropPct     int     `yaml:"luckDropPct" json:"luckDropPct"`
+	LuckDropPctBoss int     `yaml:"luckDropPctBoss" json:"luckDropPctBoss"`
 }
 
 func defaultCombatRules() CombatRules {
@@ -62,17 +62,22 @@ func getHitChanceTo(attackRate, defenseRate, floor float64) float64 {
 	return floor
 }
 
+// Arena mirrors are hostile for targeting, but use character combat rules.
+func (e *Entity) characterStats() bool {
+	return e.Kind == "player" || (e.Kind == "monster" && e.TplID == arenaTpl)
+}
+
 func (w *World) attackRateOf(e *Entity, pvp bool) float64 {
 	if e == nil {
 		return 0
 	}
-	if e.Kind == "monster" {
+	if e.Kind == "monster" && !e.characterStats() {
 		if w == nil || w.content == nil {
 			return 0
 		}
 		return float64(w.content.Monsters[e.TplID].AttackRate)
 	}
-	if e.Kind != "player" {
+	if !e.characterStats() {
 		return 0
 	}
 	agi, str, lv := float64(max(e.Agi, 0)), float64(max(e.Str, 0)), float64(max(e.Level, 1))
@@ -99,13 +104,13 @@ func (w *World) defenseRateOf(e *Entity, pvp bool) float64 {
 	if e == nil {
 		return 0
 	}
-	if e.Kind == "monster" {
+	if e.Kind == "monster" && !e.characterStats() {
 		if w == nil || w.content == nil {
 			return 0
 		}
 		return float64(w.content.Monsters[e.TplID].DefenseRate)
 	}
-	if e.Kind != "player" {
+	if !e.characterStats() {
 		return 0
 	}
 	agi, lv := float64(max(e.Agi, 0)), float64(max(e.Level, 1))
@@ -139,7 +144,7 @@ func (w *World) rollHit(attacker, target *Entity) bool {
 	if attacker == nil || target == nil {
 		return true
 	}
-	pvp := attacker.Kind == "player" && target.Kind == "player"
+	pvp := attacker.characterStats() && target.characterStats()
 	atk := w.attackRateOf(attacker, pvp)
 	def := w.defenseRateOf(target, pvp)
 	// Preserve the legacy zero-attack fallback; attacking monsters have positive rates.
@@ -157,7 +162,7 @@ func (w *World) rollHit(attacker, target *Entity) bool {
 
 func (w *World) critRatePct(attacker *Entity) int {
 	// Only lucky-equipped players may crit; monsters never crit.
-	if attacker == nil || attacker.Kind != "player" || attacker.Gear.Luck <= 0 {
+	if attacker == nil || !attacker.characterStats() || attacker.Gear.Luck <= 0 {
 		return 0
 	}
 	pct := w.content.combatRules().CritRatePct

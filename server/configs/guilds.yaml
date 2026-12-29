@@ -2,3 +2,9 @@
 maxMembers: 50
 createGold: 1000000
 createLevel: 100
+donateOptions: [10000, 50000, 200000]
+donateDailyMax: 3 # Asia/Shanghai
+donateExpPerGold: 1000 # gold per guild exp and contribution point
+levelExp: [100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5500]
+memberCapPerLevel: 5
+expBonusPctPerLevel: 1
