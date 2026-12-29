@@ -13,6 +13,7 @@ func routes() -> Dictionary:
 		Proto.S2C_ENTITY_DIE: handle_entity_die,
 		Proto.S2C_EXP_GAIN: handle_exp_gain,
 		Proto.S2C_ATTR_SYNC: handle_attr_sync,
+		Proto.S2C_REBIRTH_RESULT: handle_rebirth,
 		Proto.S2C_DROP_SPAWN: handle_drop_spawn,
 		Proto.S2C_DROP_DESPAWN: handle_drop_despawn,
 		Proto.S2C_SKILL_LEVEL_UP: handle_skill_level_up,
@@ -47,6 +48,11 @@ func handle_attr_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	apply_vitals(pa)
 	app.latest_attrs = pa.duplicate(true)
 	app.attr_sync.emit(pa)
+
+func handle_rebirth(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.rebirth_result.emit(payload)
+		app.toast.emit(str(payload.get("msg", "")))
 
 func handle_drop_spawn(_cmd: int, _seq: int, payload: Variant) -> void:
 	var pdrop: Dictionary = payload if payload is Dictionary else {}

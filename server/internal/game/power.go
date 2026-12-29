@@ -13,7 +13,7 @@ import (
 // option and 300/wing generation. Display only; not a damage multiplier.
 func (w *World) combatPower(e *Entity) int {
 	g := e.Gear
-	return 50*e.Level + 10*(e.Atk+e.Matk) + 8*(e.Def+e.Mdef) + 2*e.MaxHP + e.MaxMP +
+	return 1000*e.Rebirth + 50*e.Level + 10*(e.Atk+e.Matk) + 8*(e.Def+e.Mdef) + 2*e.MaxHP + e.MaxMP +
 		20*w.critRatePct(e) + 30*g.ExcRate + 15*g.EnhanceSum + 60*g.ExcellentCount + 300*g.WingTier
 }
 

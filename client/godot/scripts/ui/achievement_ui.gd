@@ -4,7 +4,7 @@ const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const GOLD := Color("f6cb77")
 const PAPER := Color("f8edd8")
 const DIM := Color("b7aa94")
-const METRICS := {"level":"角色等级", "kills":"击杀怪物", "boss":"击杀首领", "enhance":"强化等级", "excellent":"穿戴卓越词条", "tower":"万魔塔层数", "wins":"竞技场获胜", "rank":"获胜后排名", "market":"交易行购买", "guild":"战盟贡献", "dungeon":"组队通关", "signin":"累计签到", "gold":"赚取金币", "wings":"穿戴翅膀阶数"}
+const METRICS := {"rebirth":"转生次数", "level":"角色等级", "kills":"击杀怪物", "boss":"击杀首领", "enhance":"强化等级", "excellent":"穿戴卓越词条", "tower":"万魔塔层数", "wins":"竞技场获胜", "rank":"获胜后排名", "market":"交易行购买", "guild":"战盟贡献", "dungeon":"组队通关", "signin":"累计签到", "gold":"赚取金币", "wings":"穿戴翅膀阶数"}
 var panel: Control
 var scroll: ScrollContainer
 var list: VBoxContainer
@@ -137,7 +137,7 @@ func _paint_row(c: Control, r: Dictionary) -> void:
 	if r.metric == "rank": ratio = minf(1.0, float(goal)/count) if count else 0.0
 	c.draw_rect(Rect2(63,53,195,4), Color("504537"))
 	c.draw_rect(Rect2(63,53,195*ratio,4), GOLD if done else Color("c38b42"))
-	var reward := "金币 +%d" % int(r.gold)
+	var reward := "转生专属称号" if r.metric == "rebirth" else "金币 +%d" % int(r.gold)
 	if r.gems: reward += "   祝福宝石 ×%d" % int(r.gems)
 	_text(c, 278, 26 if r.title else 38, reward, PAPER, 14)
 	if r.title:

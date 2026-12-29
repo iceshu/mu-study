@@ -68,6 +68,7 @@ type Entity struct {
 	Vit        int
 	Ene        int
 	FreePoints int
+	Rebirth    int
 	Dead       bool
 	// Invulnerable targets cannot be attacked (an event gate before its phase).
 	Invulnerable bool

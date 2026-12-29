@@ -318,6 +318,7 @@ type Content struct {
 	NPCs         map[int]NpcTpl
 	Shops        map[int]ShopTpl
 	Quests       map[int]QuestTpl
+	Rebirth      RebirthRules
 	Exp          ExpCurve
 	Combat       CombatRules
 	// Version is a hash of the published catalog; clients refetch on change.
@@ -613,6 +614,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadDaily(filepath.Join(dir, "daily.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadRebirth(filepath.Join(dir, "rebirth.yaml")); err != nil {
 		return nil, err
 	}
 	return c, nil

@@ -7,7 +7,7 @@ const PanelStyle = preload("res://scripts/ui/hud_panel_style.gd")
 const MEDALS := [Color("ffda74"), Color("d3e2ef"), Color("efa575")]
 const TINTS := [Color("3b2c14"), Color("222932"), Color("35221a")]
 const HEADINGS := ["名次", "角色", "等级", "经验", "职业", "战力"]
-const WIDTHS := [58, 0, 56, 126, 116, 88]
+const WIDTHS := [58, 0, 108, 98, 92, 88]
 
 var panel: Control
 var rows: VBoxContainer
@@ -183,6 +183,8 @@ func _render(payload: Dictionary) -> void:
 		var class_id := int(entry.get("class", 0))
 		var job := ServerRules.class_name_of(class_id)
 		var values := [str(rank), player, str(int(entry.get("level", 0))), str(int(entry.get("exp", 0))), job if job else str(class_id)]
+		if int(entry.get("rebirth", 0)) > 0:
+			values[2] = "转生%d · %s" % [int(entry.rebirth), values[2]]
 		if tower:
 			values[3] = "%d 层" % int(entry.best)
 		if arena:

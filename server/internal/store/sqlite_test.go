@@ -19,6 +19,7 @@ func openTemp(t *testing.T, path string) *SQLiteStore {
 
 func samplePlayer(accountID int64) PlayerData {
 	return PlayerData{
+		Rebirth:   3,
 		Mounts:    Mounts{Owned: 9, Equipped: 4},
 		Sprites:   Sprites{Levels: [4]int{1, 0, 20, 4}, Active: 3},
 		Tower:     TowerProgress{Best: 38, Day: "2026-01-02", Used: 2, Swept: true},

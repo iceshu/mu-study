@@ -713,6 +713,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			snap.Mount = e.riding
 			snap.Sprite = w.activeSprite(e)
 			snap.Class = e.Class
+			snap.Rebirth = e.Rebirth
 			snap.Title = w.title(e.ach).Title
 			snap.Wings = e.Equip["wings"].TplID
 			snap.PK = pkLevel(e.PKCount)

@@ -47,6 +47,7 @@ var _model: Node3D
 var _label: Label3D
 var _title_label: Label3D
 var plate_title := ""
+var plate_rebirth := 0
 var _hp_bar: Label3D
 var _track: Sprite3D
 var _fill: Sprite3D
@@ -1331,8 +1332,10 @@ func set_mount(tier: int) -> void:
 		if _moving: _play_walk()
 		else: _play_idle()
 
-func _title_changed(id: int, title: String) -> void:
-	if id == entity_id: plate_title = title
+func _title_changed(id: int, title: String, rebirth: int) -> void:
+	if id == entity_id:
+		plate_title = title
+		plate_rebirth = rebirth
 
 func _build_label() -> void:
 	_label = Label3D.new()
@@ -1437,8 +1440,10 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	var width := maxf(76.0 if bar else 0.0, _plate_width * font_px / _label.font_size) + 8.0
 	var rect := Rect2(anchor - Vector2(width * 0.5, font_px * 0.66 + lift) / px, Vector2(width, font_px * (1.96 if bar else 1.32)) / px)
 	if _title_label:
-		if entity_id == GameApp.my_entity_id: plate_title = str(GameApp.achievements.get("title", ""))
-		_title_label.visible = not plate_title.is_empty()
+		if entity_id == GameApp.my_entity_id:
+			plate_title = str(GameApp.achievements.get("title", ""))
+			plate_rebirth = int(GameApp.latest_attrs.get("rebirth", 0))
+		_title_label.visible = plate_rebirth > 0 or not plate_title.is_empty()
 		if _title_label.visible:
 			rect = rect.grow_individual(0, font_px * 1.2 / px, 0, 0)
 	if not rect.intersects(cam.get_viewport().get_visible_rect()):
@@ -1455,7 +1460,7 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	_label.outline_modulate.a = alpha
 	_label.visible = true
 	if _title_label and _title_label.visible:
-		_title_label.text = "〈%s〉" % plate_title
+		_title_label.text = ("转生%d" % plate_rebirth if plate_rebirth > 0 else "") + ("〈%s〉" % plate_title if plate_title else "")
 		_title_label.pixel_size = _label.pixel_size
 		_title_label.offset.y = _label.offset.y + 43
 		_title_label.modulate.a = alpha

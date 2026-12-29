@@ -188,6 +188,16 @@ func (w *World) recompute(e *Entity, fill bool) {
 	matk += matk * atkPct / 100
 	def += def * defPct / 100
 	mdef += mdef * defPct / 100
+	if e.Rebirth > 0 && w.catalog() != nil {
+		pct := e.Rebirth * w.content.Rebirth.Percent
+		hp += hp * pct / 100
+		mp += mp * pct / 100
+		dmgMin += dmgMin * pct / 100
+		dmgMax += dmgMax * pct / 100
+		matk += matk * pct / 100
+		def += def * pct / 100
+		mdef += mdef * pct / 100
+	}
 	if dmgMax < dmgMin {
 		dmgMax = dmgMin
 	}
@@ -747,6 +757,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Class:        e.Class,
 		Power:        w.combatPower(e),
 		Level:        e.Level,
+		Rebirth:      e.Rebirth,
 		Exp:          e.Exp,
 		Str:          e.Str,
 		Agi:          e.Agi,
@@ -930,6 +941,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		}
 		e.Quests[id] = st
 	}
+	e.Rebirth = min(max(data.Rebirth, 0), maxRebirth)
 	e.Level = data.Level
 	if e.Level < 1 {
 		e.Level = 1

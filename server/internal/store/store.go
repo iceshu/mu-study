@@ -105,6 +105,7 @@ type PlayerData struct {
 	Agi          int                   `json:"agi"`
 	Vit          int                   `json:"vit"`
 	Ene          int                   `json:"ene"`
+	Rebirth      int                   `json:"rebirth"`
 	FreePoints   int                   `json:"freePoints"`
 	HP           int                   `json:"hp"`
 	MP           int                   `json:"mp"`

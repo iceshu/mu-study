@@ -161,7 +161,8 @@ signal event_schedule_changed(events: Array)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
 signal achievements_changed(state: Dictionary)
-signal title_changed(id: int, title: String)
+signal title_changed(id: int, title: String, rebirth: int)
+signal rebirth_result(payload: Dictionary)
 var achievements: Dictionary = {}
 signal sprites_changed(state: Dictionary)
 signal companion_changed(id: int, tier: int)
@@ -798,6 +799,12 @@ func send_shop_sell(bag_slot: int, count: int) -> bool:
 
 func add_stat_payload(stat: String) -> Dictionary:
 	return _inventory_handler.add_stat_payload(stat)
+
+func request_rebirth(quote: Dictionary) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_REBIRTH, quote)
 
 func request_add_stat(stat: String) -> bool:
 	return _inventory_handler.request_add_stat(stat)

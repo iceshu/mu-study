@@ -20,6 +20,7 @@ const (
 // rankCandidate is one character considered for the level board. AccountID
 // dedupes online overlays against the persisted row.
 type rankCandidate struct {
+	Rebirth   int
 	Best      int
 	Power     int
 	AccountID int64
@@ -51,8 +52,8 @@ func newRankBoard() *rankBoard {
 	}
 }
 
-// buildLevelBoard sorts by level↓, exp↓, name↑ and assigns competition ranks
-// (ties on level+exp share a rank; the next distinct score skips). At most
+// buildLevelBoard sorts by rebirth↓, level↓, exp↓, name↑ and assigns competition ranks
+// (ties on rebirth+level+exp share a rank; the next distinct score skips). At most
 // limit rows are returned.
 func buildLevelBoard(cands []rankCandidate, limit int) []proto.RankEntry {
 	if limit <= 0 {
@@ -60,6 +61,9 @@ func buildLevelBoard(cands []rankCandidate, limit int) []proto.RankEntry {
 	}
 	sorted := slices.Clone(cands)
 	slices.SortStableFunc(sorted, func(a, b rankCandidate) int {
+		if a.Rebirth != b.Rebirth {
+			return b.Rebirth - a.Rebirth
+		}
 		if a.Level != b.Level {
 			return b.Level - a.Level
 		}
@@ -88,17 +92,18 @@ func buildLevelBoard(cands []rankCandidate, limit int) []proto.RankEntry {
 		rank := i + 1
 		if i > 0 {
 			prev := sorted[i-1]
-			if c.Level == prev.Level && c.Exp == prev.Exp {
+			if c.Rebirth == prev.Rebirth && c.Level == prev.Level && c.Exp == prev.Exp {
 				rank = out[i-1].Rank
 			}
 		}
 		out = append(out, proto.RankEntry{
-			Rank:  rank,
-			Name:  c.Name,
-			Level: c.Level,
-			Exp:   c.Exp,
-			Class: c.Class,
-			Power: c.Power,
+			Rank:    rank,
+			Name:    c.Name,
+			Level:   c.Level,
+			Rebirth: c.Rebirth,
+			Exp:     c.Exp,
+			Class:   c.Class,
+			Power:   c.Power,
 		})
 	}
 	return out
@@ -121,7 +126,7 @@ func buildTowerBoard(cands []rankCandidate) []proto.RankEntry {
 		if i > 0 && rows[i-1].Best == c.Best {
 			rank = rows[i-1].Rank
 		}
-		rows = append(rows, proto.RankEntry{Rank: rank, Name: c.Name, Best: c.Best, Level: c.Level, Class: c.Class, Power: c.Power})
+		rows = append(rows, proto.RankEntry{Rank: rank, Name: c.Name, Best: c.Best, Rebirth: c.Rebirth, Level: c.Level, Class: c.Class, Power: c.Power})
 	}
 	return rows
 }
@@ -136,6 +141,7 @@ func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
 			AccountID: p.AccountID,
 			Name:      p.Name,
 			Level:     p.Level,
+			Rebirth:   p.Rebirth,
 			Exp:       p.Exp,
 			Class:     p.Class,
 			Best:      p.Tower.Best,
@@ -243,6 +249,7 @@ func (r *Realm) onlineRankCandidates() []rankCandidate {
 					AccountID: e.AccountID,
 					Name:      e.Name,
 					Level:     e.Level,
+					Rebirth:   e.Rebirth,
 					Exp:       e.Exp,
 					Class:     e.Class,
 					Best:      e.tower.Best,

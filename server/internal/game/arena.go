@@ -47,7 +47,7 @@ func (c ArenaConfig) reward(rank int) int {
 }
 func arenaEntry(a store.ArenaRow, i int) proto.RankEntry {
 	p := a.Defense
-	return proto.RankEntry{Rank: i + 1, Points: a.Points, Name: p.Name, Class: p.Class, Power: p.Power, Level: p.Level}
+	return proto.RankEntry{Rank: i + 1, Points: a.Points, Name: p.Name, Class: p.Class, Power: p.Power, Level: p.Level, Rebirth: p.Rebirth}
 }
 func (r *Realm) arenaBoard(now time.Time) []proto.RankEntry {
 	db, ok := r.players.(*store.SQLiteStore)

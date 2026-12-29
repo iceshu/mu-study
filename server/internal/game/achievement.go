@@ -52,6 +52,8 @@ func (c *Content) loadAchievements(path string) error {
 func (a Achievement) count(e *Entity) int {
 	p := &e.ach
 	switch a.Metric {
+	case "rebirth":
+		return e.Rebirth
 	case "level":
 		return e.Level
 	case "kills":
@@ -110,11 +112,15 @@ func (w *World) equipTitle(e *Entity, id int) string {
 	}
 	*e = next
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
-	change := map[string]any{"id": e.ID, "title": w.title(e.ach).Title}
+	w.broadcastTitle(e)
+	return ""
+}
+
+func (w *World) broadcastTitle(e *Entity) {
+	change := map[string]any{"id": e.ID, "title": w.title(e.ach).Title, "rebirth": e.Rebirth}
 	for _, id := range w.othersNear(e.X, e.Y, e.ID) {
 		w.sendID(id, proto.CmdS2CTitle, 0, change)
 	}
-	return ""
 }
 
 func (w *World) onAchievement(s *net.Session, f proto.Frame) {

@@ -151,6 +151,8 @@ const (
 	CmdC2SSprite             uint16 = 1129
 	CmdS2CSpriteState        uint16 = 1130
 	CmdS2CSpriteChange       uint16 = 1131
+	CmdC2SRebirth            uint16 = 1132
+	CmdS2CRebirthResult      uint16 = 1133
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 
@@ -261,19 +263,20 @@ type EntityMove struct {
 // it is omitted for monsters, npcs and drops. Wings is the worn wings tplId
 // (401-403/411-413), omitted when none.
 type AOIEntity struct {
-	Mount  int    `json:"mount,omitempty"`
-	Sprite int    `json:"sprite,omitempty"`
-	Title  string `json:"title,omitempty"`
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	X      int    `json:"x"`
-	Y      int    `json:"y"`
-	Kind   string `json:"kind"`
-	TplID  int    `json:"tplId"`
-	HP     int    `json:"hp"`
-	MaxHP  int    `json:"maxHp"`
-	Class  int    `json:"class,omitempty"`
-	Wings  int    `json:"wings,omitempty"`
+	Rebirth int    `json:"rebirth,omitempty"`
+	Mount   int    `json:"mount,omitempty"`
+	Sprite  int    `json:"sprite,omitempty"`
+	Title   string `json:"title,omitempty"`
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	X       int    `json:"x"`
+	Y       int    `json:"y"`
+	Kind    string `json:"kind"`
+	TplID   int    `json:"tplId"`
+	HP      int    `json:"hp"`
+	MaxHP   int    `json:"maxHp"`
+	Class   int    `json:"class,omitempty"`
+	Wings   int    `json:"wings,omitempty"`
 	// PK is the name colour of a player: 0 normal, 1 warned, 2 murderer.
 	PK int `json:"pk,omitempty"`
 }
@@ -391,28 +394,47 @@ type BuffState struct {
 	RemainMs int `json:"remainMs"`
 }
 
+type RebirthRequest struct {
+	Next int `json:"next"`
+	Gold int `json:"gold"`
+	Gems int `json:"gems"`
+}
+
+type RebirthOffer struct {
+	Max     int    `json:"max"`
+	Level   int    `json:"level"`
+	Points  int    `json:"points"`
+	Percent int    `json:"percent"`
+	Gold    int    `json:"gold"`
+	Gems    int    `json:"gems"`
+	GemID   int    `json:"gemId"`
+	Title   string `json:"title"`
+}
+
 // AttrSync is S2C_AttrSync (1024). Combat stats include worn gear.
 // Buffs is always present (empty when none) so clients can tell a server that
 // syncs buffs from an old one; it lists only the owner's active buffs.
 type AttrSync struct {
-	Power      int         `json:"power"`
-	EntityID   int64       `json:"entityId"`
-	HP         int         `json:"hp"`
-	MaxHP      int         `json:"maxHp"`
-	MP         int         `json:"mp"`
-	MaxMP      int         `json:"maxMp"`
-	Level      int         `json:"level"`
-	Exp        int         `json:"exp"`
-	Atk        int         `json:"atk"`
-	Def        int         `json:"def"`
-	Matk       int         `json:"matk"`
-	Mdef       int         `json:"mdef"`
-	Str        int         `json:"str"`
-	Agi        int         `json:"agi"`
-	Vit        int         `json:"vit"`
-	Ene        int         `json:"ene"`
-	FreePoints int         `json:"freePoints"`
-	Buffs      []BuffState `json:"buffs"`
+	Rebirth      int           `json:"rebirth"`
+	RebirthOffer *RebirthOffer `json:"rebirthOffer,omitempty"`
+	Power        int           `json:"power"`
+	EntityID     int64         `json:"entityId"`
+	HP           int           `json:"hp"`
+	MaxHP        int           `json:"maxHp"`
+	MP           int           `json:"mp"`
+	MaxMP        int           `json:"maxMp"`
+	Level        int           `json:"level"`
+	Exp          int           `json:"exp"`
+	Atk          int           `json:"atk"`
+	Def          int           `json:"def"`
+	Matk         int           `json:"matk"`
+	Mdef         int           `json:"mdef"`
+	Str          int           `json:"str"`
+	Agi          int           `json:"agi"`
+	Vit          int           `json:"vit"`
+	Ene          int           `json:"ene"`
+	FreePoints   int           `json:"freePoints"`
+	Buffs        []BuffState   `json:"buffs"`
 	// Rounded PvE ratings (not target-specific chances) and on-hit percentages.
 	// Send zero explicitly. No leadership stat or rebirth counter exists yet.
 	AttackRate  int `json:"attackRate"`
@@ -974,18 +996,19 @@ type ArenaState struct {
 	Msg     string      `json:"msg"`
 }
 
-// RankEntry is one row of S2C_RankResult (1081). Equal level+exp share a
+// RankEntry is one row of S2C_RankResult (1081). Equal rebirth+level+exp share a
 // competition rank; arena ties are broken by character ID.
 type RankEntry struct {
-	ID     int64  `json:"id,omitempty"`
-	Points int    `json:"points,omitempty"`
-	Best   int    `json:"best,omitempty"`
-	Power  int    `json:"power,omitempty"` // absent on legacy offline snapshots
-	Rank   int    `json:"rank"`
-	Name   string `json:"name"`
-	Level  int    `json:"level"`
-	Exp    int    `json:"exp"`
-	Class  int    `json:"class"`
+	Rebirth int    `json:"rebirth"`
+	ID      int64  `json:"id,omitempty"`
+	Points  int    `json:"points,omitempty"`
+	Best    int    `json:"best,omitempty"`
+	Power   int    `json:"power,omitempty"` // absent on legacy offline snapshots
+	Rank    int    `json:"rank"`
+	Name    string `json:"name"`
+	Level   int    `json:"level"`
+	Exp     int    `json:"exp"`
+	Class   int    `json:"class"`
 }
 
 // RankResult is S2C_RankResult (1081). Updated is the snapshot unix ms.

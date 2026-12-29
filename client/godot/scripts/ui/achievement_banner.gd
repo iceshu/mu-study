@@ -23,7 +23,7 @@ func _changed(data: Dictionary) -> void:
 	if not data.get("unlocks") is Array: return
 	for row in data.rows:
 		if not data.unlocks.has(row.id): continue
-		var reward := "金币 +%d" % int(row.gold)
+		var reward := "转生专属" if row.get("metric") == "rebirth" else "金币 +%d" % int(row.gold)
 		if row.gems: reward += "   祝福宝石 ×%d" % int(row.gems)
 		if row.title: reward += "   称号「%s」" % row.title
 		if row.gems and data.get("pending", 0): reward += " · 待发"

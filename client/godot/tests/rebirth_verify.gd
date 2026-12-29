@@ -1,0 +1,75 @@
+extends SceneTree
+
+# Run with Xvfb and GL Compatibility after --import. Optional -- <output directory>.
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	print(("PASS: " if ok else "FAIL: ") + message)
+	if not ok: failures += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func click(button: Button) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = button.get_global_rect().get_center()
+		root.push_input(event, true)
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out := args[0] if args.size() else ProjectSettings.globalize_path("user://rebirth")
+	DirAccess.make_dir_recursive_absolute(out)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app := root.get_node("GameApp")
+	app.offline = true
+	app.my_entity_id = 1
+	app.my_name = "星辰"
+	app.my_class = 1
+	app.map_id = "lorencia"
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	await process_frame
+	var hud = world._hud
+	hud._ensure_hud_phase2()
+	await process_frame
+	var panel = hud.get_node("CharacterPanel")
+	var attrs := {"level":399, "rebirth":3, "power":48270, "rebirthOffer":{"level":400,"max":10,"points":100,"percent":5,"gold":2000000,"gems":12,"gemId":201,"title":"苍穹守望"}}
+	app._dispatch_frame(1024, 0, attrs)
+	panel.open()
+	await process_frame
+	check(panel.visible and panel.entry.text.contains("转生3"), "character entry reflects AttrSync")
+	click(panel.entry)
+	check(panel.ritual and panel.action.disabled, "low level")
+	attrs.level = 400
+	app._dispatch_frame(1024, 0, attrs)
+	check(panel.action.disabled, "insufficient resources")
+	app.inventory.apply_sync({"gold":2200000,"slots":[{"slot":0,"tplId":201,"count":12}]})
+	check(not panel.action.disabled, "eligible")
+	for vp in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = vp
+		await process_frame
+		await process_frame
+		panel._layout()
+		for step in ["panel", "confirm"]:
+			if step == "confirm": click(panel.action)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			check(Rect2(Vector2.ZERO,Vector2(vp)).encloses(panel.get_global_rect()), "%s fits %s" % [step,vp])
+			var im := root.get_texture().get_image()
+			check(im.get_size() == vp and im.save_png(out.path_join("%s-%dx%d.png" % [step,vp.x,vp.y])) == OK, "capture " + step)
+		check(panel.quote == {"next":4,"gold":2000000,"gems":12}, "confirmation pins tier and cost")
+		click(panel.back)
+		check(panel.ritual and panel.quote.is_empty(), "cancel without sending")
+	attrs.rebirth = 10
+	app._dispatch_frame(1024, 0, attrs)
+	check(panel.action.disabled, "cap blocks confirmation")
+	app._dispatch_frame(1133, 1, {"ok":true,"msg":"转生成功"})
+	check(not panel.ritual, "success returns to character sheet")
+	world.queue_free()
+	await process_frame
+	print("rebirth_verify: ", "FAIL" if failures else "PASS")
+	quit(1 if failures else 0)

@@ -81,7 +81,7 @@ func handle_rider(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_title(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.title_changed.emit(int(payload.id), str(payload.title))
+		app.title_changed.emit(int(payload.id), str(payload.title), int(payload.get("rebirth", 0)))
 
 func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return

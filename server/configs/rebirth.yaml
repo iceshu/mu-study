@@ -1,0 +1,9 @@
+# Sync with the server binary before restart. No global level cap in exp.yaml.
+# Costs are multiplied by the upcoming rebirth number. Gems = Bless (201).
+level: 400
+gold: 500000
+gems: 3
+points: 100
+percent: 5
+# Permanent achievement IDs 41..50 in this order; never reorder.
+titles: [浴火新生, 星火行者, 黎明之翼, 苍穹守望, 圣焰领主, 星界先驱, 永夜破晓, 天命之魂, 不灭王者, 轮回之神]
