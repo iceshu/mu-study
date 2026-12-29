@@ -159,6 +159,7 @@ var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
 var _logout_button: Button               ## 菜单面板内「返回登录」
 var _daily_button: Button
+var _journey_button: Button
 var _seven_button: Button
 var _pass_button: Button
 var _achievement_button: Button
@@ -545,6 +546,8 @@ func _build_hud_phase2() -> void:
 	_red_dots = load("res://scripts/ui/red_dot_registry.gd").new(self)
 	_red_dots.attach(self)
 	_ensure_lowest_z()
+	GameApp.journey_changed.connect(_refresh_journey)
+	_refresh_journey()
 	GameApp.offline_rewards_changed.connect(_refresh_offline_rewards)
 	_refresh_offline_rewards()
 
@@ -571,6 +574,7 @@ func _open_offline_rewards() -> void:
 		_offline_popup = preload("res://scripts/ui/offline_rewards.gd").new()
 		add_child(_offline_popup)
 		_wire_overlay_chrome(_offline_popup)
+		_offline_popup.visibility_changed.connect(_welcome_back, CONNECT_DEFERRED)
 	_offline_popup.show()
 	_offline_popup.queue_redraw()
 
@@ -903,6 +907,43 @@ func open_pass() -> Control:
 	add_child(ui)
 	_wire_overlay_chrome(ui)
 	return ui
+
+func _refresh_journey() -> void:
+	if GameApp.journey.is_empty(): return
+	var state := GameApp.journey
+	var ready: bool = (state.daily + state.guide).any(func(row): return row.ready)
+	if _journey_button:
+		_journey_button.text = ("回归礼包" if state.day else "新手引导") + ("  ◆" if ready else "")
+	if int(state.start) > 0 and GameApp.journey_seen != int(state.start):
+		call_deferred("_welcome_back")
+
+func _welcome_back() -> void:
+	var start := int(GameApp.journey.get("start", 0))
+	if start == 0 or GameApp.journey_seen == start or not is_inside_tree(): return
+	if _offline_popup and _offline_popup.visible: return
+	GameApp.journey_seen = start
+	open_journey()
+
+func open_journey() -> void:
+	close_panel()
+	if get_node_or_null("JourneyUI"): return
+	var ui := preload("res://scripts/ui/journey_ui.gd").new()
+	ui.name = "JourneyUI"
+	ui.travel.connect(_journey_travel)
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+
+func _journey_travel(step: int) -> void:
+	match step:
+		0:
+			var world := _map_world()
+			if not world or not world._adventure.navigate_to(world._adventure._monster_destination(1)):
+				GameApp.toast.emit("请前往勇者大陆猎杀怪物")
+		1: open_bag()
+		2: open_skills()
+		3: open_guild()
+		4: open_market()
+		5: open_tower()
 
 func open_sevenday() -> Control:
 	close_panel()
@@ -1357,6 +1398,13 @@ func _build_touch_ui_secondary() -> void:
 	_tower_button.pressed.connect(open_tower)
 	_panel_host.add_child(_tower_button)
 	_wire_press_scale(_tower_button)
+	_journey_button = Button.new()
+	_journey_button.name = "JourneyEntry"
+	_journey_button.text = "新手引导"
+	_journey_button.pressed.connect(open_journey)
+	_panel_host.add_child(_journey_button)
+	PanelSkin.chip(_journey_button, true)
+	_refresh_journey()
 	_seven_button = Button.new()
 	_seven_button.name = "FnButton_sevenday"
 	_seven_button.text = "七日目标"
@@ -2132,6 +2180,10 @@ func _layout_menu_items() -> void:
 	if _logout_button:
 		items.append(_logout_button)
 	var open := (_panel == "menu")
+	if _journey_button:
+		_journey_button.visible = open
+		_journey_button.position = rect.position + Vector2(104, 9)
+		_journey_button.size = Vector2(148, 44)
 	for i in range(items.size()):
 		var b: Button = items[i]
 		var cell := _menu_item_rect(rect, i)

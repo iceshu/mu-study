@@ -317,6 +317,7 @@ type Content struct {
 	Farm         FarmConfig
 	Codex        CodexConfig
 	Achievements []Achievement
+	Comeback     ComebackConfig
 	Seven        SevenConfig
 	Pass         PassConfig
 	Mentor       MentorConfig
@@ -681,6 +682,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadRebirth(filepath.Join(dir, "rebirth.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadComeback(filepath.Join(dir, "comeback.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSeven(filepath.Join(dir, "sevenday.yaml")); err != nil {

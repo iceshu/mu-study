@@ -402,6 +402,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SArena:         (*World).onArena,
 		proto.CmdC2SCodex:         (*World).onCodex,
 		proto.CmdC2SAchievement:   (*World).onAchievement,
+		proto.CmdC2SJourney:       (*World).onJourney,
 		proto.CmdC2SSevenDay:      (*World).onSevenDay,
 		proto.CmdC2SPass:          (*World).onPass,
 		proto.CmdC2SMount:         (*World).onMount,

@@ -826,6 +826,9 @@ func (w *World) grantExp(e *Entity, gain int) {
 		return
 	}
 	gain *= w.timedMultiplier("exp")
+	if w.comebackDay(e, time.Now()) > 0 {
+		gain += gain * w.content.Comeback.ExpPct / 100
+	}
 	if w.realm != nil && w.realm.guilds != nil {
 		if pct := w.realm.guilds.bonusPct(e.AccountID); pct > 0 {
 			gain += gain * pct / 100

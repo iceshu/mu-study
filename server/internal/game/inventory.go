@@ -592,6 +592,7 @@ func (w *World) tryEquip(e *Entity, slot int) (ok bool, msg, equipSlot string) {
 	}
 	e.Inv[slot] = old
 	e.Equip[tpl.Slot] = sl
+	e.markGuide(guideWear)
 	w.recompute(e, false)
 	return true, msgOK, tpl.Slot
 }

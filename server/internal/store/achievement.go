@@ -9,6 +9,8 @@ type Treasure struct {
 // Value-only so staged bag/market transactions cannot mutate live progress.
 // Bit n-1 belongs to achievement id n forever, independent of config order.
 type Achievements struct {
+	ComebackStart                                           int64
+	ComebackClaims, GuideDone, GuideClaims                  uint8
 	EscortDay                                               string
 	EscortUsed, EscortTier, EscortShares                    int
 	Treasure                                                Treasure

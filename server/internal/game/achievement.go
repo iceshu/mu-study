@@ -185,6 +185,7 @@ func (w *World) tickAchievements(now time.Time) {
 		if e := w.entities[id]; e != nil {
 			w.grantCodex(e)
 			w.grantAchievements(e)
+			w.syncJourney(e, now, false, 0, "")
 			w.syncSeven(e, now, false, 0, "")
 			w.syncPass(e, now, false, 0, "")
 		}

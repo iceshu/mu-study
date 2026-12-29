@@ -147,6 +147,8 @@ const (
 	CmdC2SGuildDonate        uint16 = 1120
 	CmdC2SPass               uint16 = 1150 // {action:info|unlock|claim|all, season, tier?, track?:free|elite}
 	CmdS2CPass               uint16 = 1151 // {season,end,xp,step,tier,cost,elite,rows,claimable,msg}
+	CmdC2SJourney            uint16 = 1167 // {action:info|daily|guide,id?:1-based,start?:daily cycle}
+	CmdS2CJourney            uint16 = 1168 // {start,day,expPct,daily,guide,level,msg}
 	CmdC2SSevenDay           uint16 = 1148 // {action:info|claim,id?:1..36}
 	CmdS2CSevenDay           uint16 = 1149 // {day,rows,claimable,msg}
 	CmdC2SAchievement        uint16 = 1123

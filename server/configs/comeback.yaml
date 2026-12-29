@@ -1,0 +1,13 @@
+# Per character. Each daily window lasts 24 hours from the qualifying login.
+offline_days: 3
+cooldown_days: 30
+exp_pct: 50
+daily: [5000, 6000, 7000, 8000, 9000, 10000, 20000]
+# Stable order: kill, equip, learn, guild query, market browse, tower clear.
+guide:
+  - {level: 1, name: 击败一只怪物, gold: 500}
+  - {level: 3, name: 穿戴一件装备, gold: 1000}
+  - {level: 5, name: 学习职业技能, gold: 1500}
+  - {level: 10, name: 查看战盟信息, gold: 2000}
+  - {level: 20, name: 浏览交易行, gold: 3000}
+  - {level: 30, name: 通关万魔塔一层, gold: 5000}

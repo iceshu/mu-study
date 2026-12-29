@@ -695,6 +695,7 @@ func (w *World) onGuildQuery(sess *net.Session, f proto.Frame) {
 			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: msgNotInGame})
 			return
 		}
+		e.markGuide(guideGuild)
 		if w.realm == nil || w.realm.guilds == nil {
 			_ = sess.Send(proto.CmdS2CGuildSync, seq, proto.GuildSync{Members: []proto.GuildMemberRow{}})
 			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})

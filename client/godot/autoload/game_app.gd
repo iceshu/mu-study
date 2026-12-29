@@ -188,6 +188,9 @@ signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
 signal pass_changed
 var season_pass: Dictionary = {}
+signal journey_changed
+var journey: Dictionary = {}
+var journey_seen := 0
 signal sevenday_changed
 var sevenday: Dictionary = {}
 signal codex_changed(state: Dictionary)
@@ -787,6 +790,12 @@ func pass_action(action := "info", tier := 0, track := "") -> void:
 		return
 	client.send_cmd(Proto.C2S_PASS, {"action":action, "season":int(season_pass.get("season", 0)), "tier":tier, "track":track})
 
+func journey_action(action := "info", id := 0) -> void:
+	if offline or not client.is_open():
+		if id: toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_JOURNEY, {"action":action, "id":id, "start":int(journey.get("start", 0))})
+
 func sevenday_action(id := 0) -> void:
 	if offline or not client.is_open():
 		if id: toast.emit("请连接服务器")
@@ -1190,6 +1199,9 @@ func end_session(keep_connection := false) -> void:
 	war_state = {}
 	roster = []
 	client.game_commands_enabled = false
+	journey = {}
+	journey_seen = 0
+	journey_changed.emit()
 	season_pass = {}
 	pass_changed.emit()
 	sevenday = {}
@@ -1259,6 +1271,9 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	journey = {}
+	journey_seen = 0
+	journey_changed.emit()
 	season_pass = {}
 	pass_changed.emit()
 	sevenday = {}

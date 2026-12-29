@@ -519,6 +519,7 @@ func (w *World) place(e *Entity) {
 	w.sendSprites(e, 0, "")
 	if w.content != nil && len(w.content.Achievements) > 0 {
 		w.sendAchievements(e, 0, nil, "")
+		w.syncJourney(e, time.Now(), true, 0, "")
 		w.syncSeven(e, time.Now(), true, 0, "")
 		w.syncPass(e, time.Now(), true, 0, "")
 	}

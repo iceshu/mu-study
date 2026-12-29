@@ -118,6 +118,7 @@ type Entity struct {
 	codex          store.Codex
 	ach            store.Achievements
 	sevenSent      sevenProgress
+	journeySent    journeyProgress
 	pass, passSent store.PassProgress
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64

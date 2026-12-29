@@ -84,6 +84,9 @@ func (w *World) onMarket(sess *net.Session, f proto.Frame) {
 	w.post(func(w *World) {
 		e := w.playerOf(sess)
 		out := w.market(e, q)
+		if out.OK && q.Action == "browse" {
+			e.markGuide(guideMarket)
+		}
 		if out.OK && q.Action != "browse" && q.Action != "watch" {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		}

@@ -34,9 +34,14 @@ func (w *World) bankOffline(e *Entity, now time.Time) error {
 	p.Capped = p.Capped || gain.Capped
 	data := w.snapshotPlayer(e)
 	data.Pending, data.LastSeen = p, now.Unix()
+	if w.comebackEligible(e, now) {
+		data.Achievements.ComebackStart = now.Unix()
+		data.Achievements.ComebackClaims = 0
+	}
 	if err := w.players.SavePlayer(context.Background(), data); err != nil {
 		return err
 	}
+	e.ach = data.Achievements
 	e.pendingOffline, e.lastSeen = p, data.LastSeen
 	return nil
 }
