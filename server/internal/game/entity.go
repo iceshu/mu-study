@@ -123,7 +123,9 @@ type Entity struct {
 	// persists dirty players every playerDirtySaveEvery instead of playerSaveEvery.
 	dirty bool
 	// Vault is the account's storage (仓库), opened at a vault NPC.
-	Vault [vaultSize]Item
+	Vault                    [vaultSize]Item
+	VaultCapacity, VaultGold int
+	VaultRevision            int64
 
 	// PKCount is the murderer counter (see pk.go); PKMode lets this player
 	// attack other players. pkClock counts online seconds toward the next

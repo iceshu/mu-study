@@ -85,6 +85,7 @@ const (
 	CmdS2CTradeResult     uint16 = 1070
 	CmdC2SPkMode          uint16 = 1071
 	CmdS2CPkState         uint16 = 1072
+	CmdC2SWarehouse       uint16 = 1143 // {npcId, action: deposit|withdraw|expand, amount?}; response 1076
 	CmdC2SVaultOpen       uint16 = 1073
 	CmdC2SVaultPut        uint16 = 1074
 	CmdC2SVaultTake       uint16 = 1075
@@ -975,16 +976,24 @@ type PkState struct {
 // VaultReq is C2S_VaultOpen (1073), C2S_VaultPut (1074, Slot = bag slot),
 // and C2S_VaultTake (1075, Slot = vault slot).
 type VaultReq struct {
-	NpcID int `json:"npcId"`
-	Slot  int `json:"slot"`
+	Action string `json:"action,omitempty"`
+	Amount int    `json:"amount,omitempty"`
+	NpcID  int    `json:"npcId"`
+	Slot   int    `json:"slot"`
 }
 
 // VaultSync is S2C_VaultSync (1076): the whole vault after open/put/take,
 // or OK false with a reason. A successful put/take also pushes 1026.
 type VaultSync struct {
-	OK    bool      `json:"ok"`
-	Msg   string    `json:"msg"`
-	Slots []InvSlot `json:"slots"`
+	Capacity   int       `json:"capacity"`
+	Maximum    int       `json:"maximum"`
+	ExpandStep int       `json:"expandStep"`
+	ExpandCost int       `json:"expandCost"`
+	Gold       int       `json:"gold"`
+	GoldCap    int       `json:"goldCap"`
+	OK         bool      `json:"ok"`
+	Msg        string    `json:"msg"`
+	Slots      []InvSlot `json:"slots"`
 }
 
 // ArenaRequest accepts info, refresh, challenge (offered target and quoted fee), or leave.

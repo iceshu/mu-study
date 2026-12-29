@@ -370,6 +370,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2STradeLock:     (*World).onTradeLock,
 		proto.CmdC2STradeCancel:   (*World).onTradeCancel,
 		proto.CmdC2SPkMode:        (*World).onPkMode,
+		proto.CmdC2SWarehouse:     (*World).onWarehouse,
 		proto.CmdC2SVaultOpen:     (*World).onVaultOpen,
 		proto.CmdC2SVaultPut:      (*World).onVaultPut,
 		proto.CmdC2SVaultTake:     (*World).onVaultTake,

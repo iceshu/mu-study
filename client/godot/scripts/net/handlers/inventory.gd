@@ -239,7 +239,7 @@ func apply_vault_sync(payload: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var index := int(item.get("slot", -1))
-		if index >= 0 and index < app.inventory.BAG_SIZE and int(item.get("tplId", 0)) > 0 and int(item.get("count", 0)) > 0:
+		if index >= 0 and index < clampi(int(payload.get("capacity", 40)), 40, 120) and int(item.get("tplId", 0)) > 0 and int(item.get("count", 0)) > 0:
 			app.vault_slots[index] = item.duplicate(true)
 	app.vault_sync.emit(payload)
 

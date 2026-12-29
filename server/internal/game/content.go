@@ -313,6 +313,7 @@ type Content struct {
 	Friends      FriendConfig
 	Daily        DailyConfig
 	Bag          BagConfig
+	Warehouse    WarehouseConfig
 	Upgrades     map[int]UpgradeRule
 	Sets         map[int]SetRule
 	Recipes      map[int]ChaosRecipe
@@ -613,6 +614,9 @@ func LoadContent(dir string) (*Content, error) {
 	c.Bag, bagErr = loadBagConfig(filepath.Join(dir, "bag.yaml"))
 	if bagErr != nil {
 		return nil, bagErr
+	}
+	if err := c.loadWarehouse(filepath.Join(dir, "warehouse.yaml")); err != nil {
+		return nil, err
 	}
 	if err := c.loadArena(filepath.Join(dir, "arena.yaml")); err != nil {
 		return nil, err

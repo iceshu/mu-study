@@ -63,6 +63,23 @@ func (m *MemoryStore) SavePlayer(ctx context.Context, data PlayerData) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	old := m.players[data.AccountID]
+	data.Vault, data.VaultCapacity, data.VaultGold, data.VaultRevision = old.Vault, old.VaultCapacity, old.VaultGold, old.VaultRevision
+	m.players[data.AccountID] = clonePlayer(data)
+	return nil
+}
+
+// SaveWarehouse mirrors SQLite's atomic account update under the memory store lock.
+func (m *MemoryStore) SaveWarehouse(ctx context.Context, data PlayerData) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if data.AccountID == 0 || m.players[data.AccountID].VaultRevision != data.VaultRevision {
+		return errors.New("invalid or stale warehouse")
+	}
+	data.VaultRevision++
 	m.players[data.AccountID] = clonePlayer(data)
 	return nil
 }

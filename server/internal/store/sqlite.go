@@ -98,6 +98,11 @@ var migrations = []string{
 	CREATE TABLE whispers(id INTEGER PRIMARY KEY, lo INTEGER NOT NULL, hi INTEGER NOT NULL,
 		sender INTEGER NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL, unread INTEGER NOT NULL DEFAULT 1);
 	CREATE INDEX whispers_pair ON whispers(lo,hi,id);`,
+	// v17: preserve legacy cells and separate ownership from character saves.
+	`CREATE TABLE warehouse(account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+		capacity INTEGER NOT NULL, gold INTEGER NOT NULL CHECK(gold>=0), slots TEXT NOT NULL, revision INTEGER NOT NULL);
+	INSERT INTO warehouse SELECT account_id,40,0,json_extract(data,'$.vault'),1 FROM player_data WHERE json_type(data,'$.vault')='array';
+	UPDATE player_data SET data=json_remove(data,'$.vault') WHERE json_type(data,'$.vault') IS NOT NULL;`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character
@@ -220,10 +225,11 @@ func (s *SQLiteStore) SavePlayer(ctx context.Context, data PlayerData) error {
 
 // LoadPlayer reads one character document, or ErrNotFound when it is missing.
 func (s *SQLiteStore) LoadPlayer(ctx context.Context, accountID int64) (PlayerData, error) {
-	var blob string
+	var blob, slots string
 	var data PlayerData
 	err := s.db.QueryRowContext(ctx,
-		`SELECT data, last_seen FROM player_data WHERE account_id = ?`, accountID).Scan(&blob, &data.LastSeen)
+		`SELECT p.data, p.last_seen, coalesce(w.capacity,0), coalesce(w.gold,0), coalesce(w.slots,'null'), coalesce(w.revision,0)
+		FROM player_data p LEFT JOIN warehouse w USING(account_id) WHERE p.account_id = ?`, accountID).Scan(&blob, &data.LastSeen, &data.VaultCapacity, &data.VaultGold, &slots, &data.VaultRevision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PlayerData{}, ErrNotFound
 	}
@@ -233,7 +239,38 @@ func (s *SQLiteStore) LoadPlayer(ctx context.Context, accountID int64) (PlayerDa
 	if err := json.Unmarshal([]byte(blob), &data); err != nil {
 		return PlayerData{}, fmt.Errorf("player %d: %w", accountID, err)
 	}
+	if err := json.Unmarshal([]byte(slots), &data.Vault); err != nil {
+		return PlayerData{}, err
+	}
 	return data, nil
+}
+
+// SaveWarehouse commits both sides before acknowledging a move. Reject stale snapshots
+// even when the account row was absent when the character entered the world.
+func (s *SQLiteStore) SaveWarehouse(ctx context.Context, p PlayerData) error {
+	b, err := json.Marshal(p.Vault)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	r, err := tx.ExecContext(ctx, `INSERT INTO warehouse(account_id,capacity,gold,slots,revision)
+		VALUES(?,?,?,?,1) ON CONFLICT(account_id) DO UPDATE SET capacity=excluded.capacity,
+		gold=excluded.gold, slots=excluded.slots, revision=warehouse.revision+1 WHERE warehouse.revision=?`,
+		p.AccountID, p.VaultCapacity, p.VaultGold, string(b), p.VaultRevision)
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n != 1 {
+		return errors.New("stale warehouse")
+	}
+	if err := savePlayerTx(ctx, tx, p); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ListPlayers reads every character document. Broken rows are skipped with a

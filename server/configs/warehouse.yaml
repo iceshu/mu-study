@@ -1,0 +1,6 @@
+# Deploy alongside bag.yaml before starting the G22 server (SQLite v17).
+initial: 40
+step: 20
+maximum: 120
+cost: 100000
+gold_cap: 2000000000

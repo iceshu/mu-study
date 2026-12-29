@@ -817,9 +817,10 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data.SkillExp = copyIntMap(e.SkillExp)
 	data.Quests = questSnapshot(e)
 	data.PKCount = e.PKCount
+	data.VaultCapacity, data.VaultGold, data.VaultRevision = e.VaultCapacity, e.VaultGold, e.VaultRevision
 	for i, s := range e.Vault {
 		if !slotEmpty(s) {
-			data.Vault = append(data.Vault, store.InvSlot{Slot: i, TplID: s.TplID, Count: s.Count, Level: s.Level, Exc: s.Exc})
+			data.Vault = append(data.Vault, store.InvSlot{Slot: i, TplID: s.TplID, Count: s.Count, Level: s.Level, Exc: s.Exc, Luck: s.Luck})
 		}
 	}
 	return data
@@ -988,6 +989,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		}
 		e.Equip[s.Slot] = w.storedItem(s.TplID, 1, s.Level, s.Exc, s.Luck)
 	}
+	e.VaultCapacity, e.VaultGold, e.VaultRevision = data.VaultCapacity, data.VaultGold, data.VaultRevision
 	e.Vault = [vaultSize]Item{}
 	for _, s := range data.Vault {
 		if s.Slot < 0 || s.Slot >= vaultSize || s.TplID <= 0 || s.Count <= 0 {

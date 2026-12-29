@@ -126,7 +126,11 @@ type PlayerData struct {
 	// online time takes it back down.
 	PKCount int `json:"pkCount,omitempty"`
 	// Vault is the account's storage at the vault keeper (仓库), occupied slots only.
-	Vault []InvSlot `json:"vault,omitempty"`
+	// SQLite hydrates these separately; ordinary character saves must never replace account storage.
+	Vault         []InvSlot `json:"-"`
+	VaultCapacity int       `json:"-"`
+	VaultGold     int       `json:"-"`
+	VaultRevision int64     `json:"-"`
 }
 
 // AccountStore persists accounts and player rows.

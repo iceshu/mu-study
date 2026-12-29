@@ -57,7 +57,7 @@ func scanListing(row interface{ Scan(...any) error }) (Listing, error) {
 	return l, err
 }
 
-func saveMarketPlayer(ctx context.Context, tx *sql.Tx, p PlayerData) error {
+func savePlayerTx(ctx context.Context, tx *sql.Tx, p PlayerData) error {
 	b, err := json.Marshal(p)
 	if err != nil {
 		return err
@@ -88,7 +88,7 @@ func (s *SQLiteStore) ListMarket(ctx context.Context, l Listing, limit int, p Pl
 	if n == 0 {
 		return ErrLimit
 	}
-	if err = saveMarketPlayer(ctx, tx, p); err != nil {
+	if err = savePlayerTx(ctx, tx, p); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -119,7 +119,7 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 		return nil, err
 	}
 	if st.Player != nil {
-		if err = saveMarketPlayer(ctx, tx, *st.Player); err != nil {
+		if err = savePlayerTx(ctx, tx, *st.Player); err != nil {
 			return nil, err
 		}
 	}

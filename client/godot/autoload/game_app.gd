@@ -850,6 +850,9 @@ func apply_add_stat_result(payload: Dictionary) -> void:
 func vault_req_payload(npc_id: int, slot: int = 0) -> Dictionary:
 	return _inventory_handler.vault_req_payload(npc_id, slot)
 
+func request_warehouse(action: String, amount: int) -> bool:
+	return _inventory_handler.send_vault_cmd(Proto.C2S_WAREHOUSE, {"npcId": vault_npc_id, "action": action, "amount": amount})
+
 func request_vault_open(npc_id: int) -> bool:
 	return _inventory_handler.request_vault_open(npc_id)
 
