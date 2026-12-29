@@ -131,6 +131,7 @@ const C2S_GUILD_WAR := 1134
 const S2C_GUILD_WAR := 1135
 const C2S_FRIEND := 1140
 const S2C_FRIEND := 1141
+const S2C_TIMED := 1142
 const C2S_MENTOR := 1136
 const S2C_MENTOR := 1137
 const C2S_MOUNT := 1126

@@ -26,6 +26,8 @@ const worldTick = 100 * time.Millisecond
 // All entity, AOI, and path mutations run on its goroutine. A Realm owns
 // several worlds; a World built with NewWorld stands alone (tests).
 type World struct {
+	clock     *timedManager // only installed on default world after shared maps start
+	timedMobs map[string][]int64
 	mapID     string
 	terrain   *gamemap.Map
 	grid      *aoi.Grid
@@ -282,6 +284,9 @@ func (w *World) tick(dt float64) {
 		r.nextExpiry = now.Add(10 * time.Second)
 		w.expireMarket()
 	}
+	if w.clock != nil {
+		w.clock.tick(now)
+	}
 	w.tickMove(dt)
 	w.tickRegen(dt)
 	w.tickBuffs(dt, now)
@@ -506,6 +511,9 @@ func (w *World) place(e *Entity) {
 	_ = sess.Send(proto.CmdS2CPkState, 0, pkStateOf(e))
 	// A member who changed map: the roster shows the new map and session now.
 	if w.realm != nil {
+		if m := w.realm.timed; m != nil {
+			_ = sess.Send(proto.CmdS2CTimed, 0, m.snapshot(time.Now()))
+		}
 		_ = sess.Send(proto.CmdS2CBossSchedule, 0, w.realm.schedule.snapshot(""))
 		w.realm.parties.report(e, w.mapID)
 		w.realm.friends.presence(e, w.mapID)

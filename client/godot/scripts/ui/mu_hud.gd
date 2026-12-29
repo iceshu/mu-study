@@ -193,6 +193,7 @@ var _vitals
 var _skill_pad
 var _top_bar
 var _offline_entry: Button
+var _timed := preload("res://scripts/ui/timed_ui.gd").new()
 var _offline_popup: Control
 var _bag_panel
 var _equip_panel
@@ -358,6 +359,7 @@ func _ready() -> void:
 	_vitals = HudVitals.new(self)
 	_skill_pad = HudSkillPad.new(self)
 	_top_bar = HudTopBar.new(self)
+	add_child(_timed)
 	# Bag/equip/npc panels + theme load move to phase 2 (O11).
 	_static_skills = Control.new()
 	_static_skills.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1019,6 +1021,9 @@ func _is_detail_open() -> bool:
 	return item_detail != null and int(item_detail.selected) >= 0
 
 func dismiss_front() -> bool:
+	if is_instance_valid(_timed.overlay):
+		_timed.overlay.queue_free()
+		return true
 	if not _is_detail_open():
 		return false
 	item_detail.close()
@@ -1835,6 +1840,7 @@ func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	var show_chrome := (_panel == "") and not _has_blocking_overlay()
+	_timed.visible = show_chrome and not GameApp.timed_rows.is_empty()
 	var arena := get_node_or_null("ArenaBanner") as Control
 	if arena:
 		arena.visible = show_chrome and GameApp.arena_state.get("active", false)
@@ -2148,6 +2154,9 @@ func _position_tracker() -> void:
 		_tracker_party_btn.position.x = left + 72
 		_tracker_toggle_btn.position.x = left + 144
 		quest_tracker.position.x = left
+	if quest_tracker:
+		# On phones the tracker itself shifts right to clear the stick.
+		_timed.position = quest_tracker.position + Vector2(0, quest_tracker.size.y + 5) if safe.size.y < 520 else _tracker_toggle_btn.position + Vector2(52, 0)
 
 func _vitals_block_rect(vp: Vector2) -> Rect2:
 	return _vitals._vitals_block_rect(vp)

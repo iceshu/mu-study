@@ -44,6 +44,7 @@ type RealmOptions struct {
 	Market      MarketConfig
 	Content     *Content
 	Events      []EventDef
+	Timed       []TimedDef
 	WorldBosses []WorldBossDef
 	Log         *slog.Logger
 }
@@ -69,6 +70,7 @@ type Realm struct {
 	ids        atomic.Int64
 	events     *eventManager
 	bosses     *worldBossManager
+	timed      *timedManager
 	schedule   bossSchedule
 	mentors    *mentorBook
 	friends    *friendBook
@@ -164,6 +166,13 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 	if def, ok := r.defs[r.defaultMap]; !ok || def.Instance {
 		return nil, fmt.Errorf("default map %q is not a shared map", r.defaultMap)
 	}
+	if len(opt.Timed) > 0 {
+		m, err := newTimedManager(r, opt.Timed)
+		if err != nil {
+			return nil, err
+		}
+		r.timed = m
+	}
 	if opt.GuildWar.Start != "" {
 		if err := r.startWar(opt.GuildWar); err != nil {
 			return nil, err
@@ -229,6 +238,9 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 			<-done
 		}
 		go r.bosses.loop()
+	}
+	if r.timed != nil {
+		r.worlds[r.defaultMap].post(func(w *World) { w.clock = r.timed; w.clock.tick(time.Now()) })
 	}
 	r.startRankBoard()
 	return r, nil

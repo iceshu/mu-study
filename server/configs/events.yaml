@@ -4,6 +4,25 @@
 # entryX/entryY 是进入后的落点，见 tools/mapgen 的 bloodcastle / devilsquare。
 # 血色城堡：杀够 kills 只怪 → 打破城门 → 击败血色巫师长 → 打碎大天使水晶。
 # 恶魔广场：限时刷怪，按杀怪分数（首领 10 分）排名发奖。
+# G21: Asia/Shanghai. Sync events.yaml AND monsters.yaml with server and restart.
+# 每日时段（左闭右开）；weekend 从周六零时持续到周一零时。
+timed:
+  - {kind: exp, name: 双倍经验, windows: ['12:00-13:00', '19:00-21:00']}
+  - {kind: loot, name: 双倍掉落与金币, weekend: true}
+  - kind: rush
+    name: 首领突袭
+    windows: ['12:30-12:50', '20:00-20:20']
+    sites:
+      - {map: lorencia, x: 50, y: 86, tpl: 13}
+      - {map: lorencia, x: 36, y: 84, tpl: 18}
+  - kind: hunt
+    name: 黄金哥布林追猎
+    windows: ['12:10-12:25', '19:30-19:45', '20:30-20:45']
+    sites:
+      - {map: lorencia, x: 50, y: 68, tpl: 110}
+      - {map: noria, x: 24, y: 26, tpl: 110}
+      - {map: devias, x: 32, y: 35, tpl: 110}
+
 events:
   - id: bloodcastle
     name: 血色城堡

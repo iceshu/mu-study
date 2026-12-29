@@ -179,6 +179,9 @@ func monster_spec() -> Dictionary:
 	return _icewind_spec()
 
 func _icewind_spec() -> Dictionary:
+	# Both goblins share a compact version of the existing troll rig.
+	if kind == 1 and display_name in ["哥布林", "黄金哥布林"]:
+		return {"model": MU_CHAR_DIR + "mu_raklion_troll.glb", "scale": 2.2 if display_name == "黄金哥布林" else 1.8, "yOffset": 0.07}
 	var data: Dictionary = {}
 	if GameApp.map_id == "devias":
 		data = preload("res://scripts/game/icewind_region.gd").read_data()
@@ -920,7 +923,8 @@ func _enhance_mesh_instance(mi: MeshInstance3D, fallback_tex: Texture2D) -> void
 
 func _enhance_mesh_surface(mi: MeshInstance3D, i: int, fallback_tex: Texture2D) -> void:
 	var orig_mat := mi.get_active_material(i)
-	var cache_key := [orig_mat, fallback_tex, kind, _class_id, enhance_level, _model.has_meta("mu_generated")]
+	var golden := kind == 1 and display_name == "黄金哥布林"
+	var cache_key := [orig_mat, fallback_tex, kind, _class_id, enhance_level, _model.has_meta("mu_generated"), golden]
 	if _material_templates.has(cache_key):
 		mi.set_surface_override_material(i, _material_templates[cache_key])
 		return
@@ -975,6 +979,10 @@ func _enhance_mesh_surface(mi: MeshInstance3D, i: int, fallback_tex: Texture2D) 
 	mat.rim_enabled = true
 	mat.rim = 0.45
 	mat.rim_tint = 0.3
+	if golden:
+		mat.albedo_color *= Color(1.8, 1.15, 0.18)
+		mat.emission = Color("ffae22")
+		mat.emission_energy_multiplier = 1.2
 
 	mi.set_surface_override_material(i, mat)
 	_material_templates[cache_key] = mat

@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const catalogSize = 110 // through Loren (109) + timed golden goblin
+
 func TestLoadContentStats(t *testing.T) {
 	c := loadTestContent(t)
 	m1 := c.Monsters[1]

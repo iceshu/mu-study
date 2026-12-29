@@ -63,7 +63,6 @@ func TestLorenRealmAndSpawns(t *testing.T) {
 	if !found {
 		t.Fatal("missing/incorrect loren teleport destination from darkforest")
 	}
-	const catalogSize = 109 // 1-103 existing templates + 104-109 Loren
 	if len(c.Monsters) != catalogSize {
 		t.Fatalf("catalog size %d want %d unique templates", len(c.Monsters), catalogSize)
 	}

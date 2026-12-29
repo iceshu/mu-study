@@ -31,6 +31,7 @@ func routes() -> Dictionary:
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
+		Proto.S2C_TIMED: handle_timed,
 		Proto.S2C_BOSS_SCHEDULE: handle_boss_schedule,
 		Proto.S2C_AOI_SPAWN: handle_aoi_spawn,
 		Proto.S2C_AOI_DESPAWN: handle_aoi_despawn,
@@ -99,6 +100,12 @@ func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_event_state(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		apply_event_state(payload)
+
+func handle_timed(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.get("rows") is Array and payload.has("serverMs"):
+		app.timed_offset_ms = int(payload.serverMs) - Time.get_ticks_msec()
+		app.timed_rows = payload.rows
+		app.timed_changed.emit()
 
 func handle_boss_schedule(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("bosses") is Array:

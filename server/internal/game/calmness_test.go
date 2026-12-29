@@ -42,10 +42,10 @@ func TestCalmnessRealmAndSpawns(t *testing.T) {
 	if !found {
 		t.Fatal("missing/incorrect calmness teleport destination")
 	}
-	if len(c.Monsters) != 109 {
-		t.Fatalf("catalog size %d want 109 unique templates", len(c.Monsters))
+	if len(c.Monsters) != catalogSize {
+		t.Fatalf("catalog size %d want %d unique templates", len(c.Monsters), catalogSize)
 	}
-	for id := 1; id <= 109; id++ {
+	for id := 1; id <= catalogSize; id++ {
 		if c.Monsters[id].TplID != id {
 			t.Fatalf("missing/colliding tpl %d", id)
 		}

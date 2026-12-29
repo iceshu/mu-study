@@ -802,6 +802,7 @@ func (w *World) grantExp(e *Entity, gain int) {
 	if e == nil || e.Kind != "player" || e.Dead || gain <= 0 {
 		return
 	}
+	gain *= w.timedMultiplier("exp")
 	if w.realm != nil && w.realm.guilds != nil {
 		if pct := w.realm.guilds.bonusPct(e.AccountID); pct > 0 {
 			gain += gain * pct / 100
@@ -880,6 +881,22 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 	add := func(it Item) {
 		spawned = append(spawned, w.spawnDrop(e.X, e.Y, it, now))
 	}
+	loot := w.timedMultiplier("loot")
+	for range loot {
+		w.rollItems(tpl, killer, add)
+	}
+	if gold := w.rollGold(tpl) * loot; gold > 0 {
+		if killer != nil {
+			gold = gold * (100 + killer.Gear.GoldKill) / 100
+		}
+		add(Item{TplID: 0, Count: gold})
+	}
+	if len(spawned) > 0 {
+		w.broadcastAt(e.X, e.Y, proto.CmdS2CDropSpawn, proto.DropSpawn{Drops: spawned})
+	}
+}
+
+func (w *World) rollItems(tpl MonsterTpl, killer *Entity, add func(Item)) {
 	for _, d := range tpl.Drops {
 		if d.Count <= 0 || d.Chance <= 0 {
 			continue
@@ -916,16 +933,6 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 			}
 		}
 	}
-	if gold := w.rollGold(tpl); gold > 0 {
-		if killer != nil {
-			gold = gold * (100 + killer.Gear.GoldKill) / 100
-		}
-		add(Item{TplID: 0, Count: gold})
-	}
-	if len(spawned) == 0 {
-		return
-	}
-	w.broadcastAt(e.X, e.Y, proto.CmdS2CDropSpawn, proto.DropSpawn{Drops: spawned})
 }
 
 // spawnDrop puts it on the ground near (x, y) and returns what clients see.

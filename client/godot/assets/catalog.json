@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "1a935701e26fa97f",
+  "version": "b08cbf928af3e20a",
   "classes": [
     {
       "advanceFrom": 0,
@@ -3566,6 +3566,7 @@
     "108": "熔岩巨魔",
     "109": "炼狱魔王",
     "11": "黑熊",
+    "110": "黄金哥布林",
     "12": "食人花",
     "13": "哥布林王",
     "14": "雪虫",
@@ -3715,6 +3716,10 @@
     "11": {
       "attackRate": 83,
       "defenseRate": 19
+    },
+    "110": {
+      "attackRate": 60,
+      "defenseRate": 12
     },
     "12": {
       "attackRate": 102,

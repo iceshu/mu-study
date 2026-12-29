@@ -50,6 +50,11 @@ func run() int {
 		logger.Error("events", "err", err)
 		return 1
 	}
+	timed, err := game.LoadTimed("configs/events.yaml")
+	if err != nil {
+		logger.Error("timed events", "err", err)
+		return 1
+	}
 	bosses, err := game.LoadWorldBosses("configs/events.yaml")
 	if err != nil {
 		logger.Error("world bosses", "err", err)
@@ -83,7 +88,7 @@ func run() int {
 	realm, err := game.NewRealm(game.RealmOptions{
 		Maps: maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
 		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, GuildWar: warCfg, Market: market,
-		Content: content, Events: events, WorldBosses: bosses, Log: logger,
+		Content: content, Events: events, Timed: timed, WorldBosses: bosses, Log: logger,
 	})
 	if err != nil {
 		logger.Error("realm", "err", err)

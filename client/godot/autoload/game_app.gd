@@ -158,6 +158,9 @@ const CHAT_MIN_INTERVAL_MS := 1000
 var chat_messages: Array = []
 var _chat_last_sent_ms: int = 0
 ## G1 活动：1055 日程（服务端 unix ms），1054 副本内状态（离开副本即清空）。
+signal timed_changed
+var timed_rows: Array = []
+var timed_offset_ms := 0
 signal boss_schedule_changed
 var boss_schedule: Array = []
 var boss_clock_offset_ms := 0
@@ -1082,6 +1085,8 @@ func end_session() -> void:
 	vault_npc_id = 0
 	latest_attrs.clear()
 	boss_schedule.clear()
+	timed_rows.clear()
+	timed_changed.emit()
 	event_schedule.clear()
 	event_state.clear()
 	_clear_party_pk_state()

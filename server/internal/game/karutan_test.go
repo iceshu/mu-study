@@ -61,7 +61,6 @@ func TestKarutanRealmAndSpawns(t *testing.T) {
 	if !found {
 		t.Fatal("missing/incorrect karutan teleport destination from darkforest")
 	}
-	const catalogSize = 109 // 1-59 map/event + 60 world boss + 61-67 DF + 68-78 Crywolf + 79-87 Kanturu + 88-95 Kalima + 96-103 Karutan
 	if len(c.Monsters) != catalogSize {
 		t.Fatalf("catalog size %d want %d unique templates", len(c.Monsters), catalogSize)
 	}

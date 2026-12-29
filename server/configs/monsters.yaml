@@ -190,6 +190,22 @@ monsters:
       - {tplId: 32, count: 1, chance: 0.04}
 
   # ---- 仙踪林 ----
+  - id: golden_goblin
+    tplId: 110
+    name: 黄金哥布林
+    event: true
+    hp: 1800
+    def: 10
+    attackRate: 60
+    defenseRate: 12
+    damageMin: 12
+    damageMax: 20
+    aggroRange: 6
+    speed: 10
+    respawnSec: 60
+    exp: 500
+    goldMin: 50000
+    goldMax: 50000
   - id: goblin
     tplId: 9
     attackRate: 55
