@@ -318,6 +318,7 @@ type Content struct {
 	Escort       EscortConfig
 	Treasure     TreasureConfig
 	Mining       MiningConfig
+	Craft        CraftConfig
 	Fishing      FishingConfig
 	Farm         FarmConfig
 	Codex        CodexConfig
@@ -660,6 +661,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadFishing(filepath.Join(dir, "fishing.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadCraft(filepath.Join(dir, "craft.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {

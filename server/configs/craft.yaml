@@ -1,0 +1,10 @@
+# Stable recipe IDs. Ore and fish use 1-based mining/fishing stock slots.
+# Each paid attempt grants 1 XP. Success and conditional critical % gain 1 per extra level.
+levelup: 4
+recipes:
+  - {id: 1, level: 1, item: 35, count: 1, success: 90, crit: 12, ore: 1, ores: 5, herbs: 2}
+  - {id: 2, level: 1, item: 101, count: 4, success: 100, crit: 20, herbs: 3, fish: 1, fishqty: 1}
+  # Item 0: immediate farm food buff, count in units of farm.seconds.
+  - {id: 3, level: 2, item: 0, count: 2, success: 95, crit: 15, herbs: 3, fish: 2, fishqty: 1}
+  - {id: 4, level: 3, item: 204, count: 1, success: 83, crit: 8, ore: 2, ores: 6, herbs: 4, fish: 1, fishqty: 2}
+  - {id: 5, level: 4, item: 36, count: 1, success: 76, crit: 15, ore: 3, ores: 8, herbs: 6, fish: 3, fishqty: 1}

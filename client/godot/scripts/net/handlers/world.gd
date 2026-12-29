@@ -35,6 +35,7 @@ func routes() -> Dictionary:
 		Proto.S2C_SWEEP: handle_sweep,
 		Proto.S2C_FISHING: handle_fishing,
 		Proto.S2C_MINING: handle_mining,
+		Proto.S2C_CRAFT: handle_craft,
 		Proto.S2C_ESCORT: handle_escort,
 		Proto.S2C_TREASURE: handle_treasure,
 		Proto.S2C_FARM: handle_farm,
@@ -127,6 +128,10 @@ func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_farm(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.farm_changed.emit(payload)
+
+func handle_craft(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.craft_changed.emit(payload)
 
 func handle_mining(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("map") == app.map_id:

@@ -73,6 +73,12 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
 	panel.add_child(b)
 
+func open_craft() -> void:
+	var ui := preload("res://scripts/ui/craft_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_mining() -> void:
 	var ui := preload("res://scripts/ui/mining_ui.gd").new()
 	panel.hide()
@@ -106,17 +112,17 @@ func refresh() -> void:
 	_label("日常任务", Rect2(26, 7, 160, 38), GOLD, 21)
 	var sweep := Button.new()
 	sweep.name = "Sweep"
-	sweep.text = "副本扫荡  /  一键领取"
+	sweep.text = "副本扫荡"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(sweep, true)
 	sweep.position = Vector2(132, 4)
-	sweep.size = Vector2(207, 44)
+	sweep.size = Vector2(121, 44)
 	sweep.pressed.connect(open_sweep)
 	panel.add_child(sweep)
 	var farm := Button.new()
 	farm.name = "Farm"
 	farm.text = "家园种植"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(farm, true)
-	farm.position = Vector2(349, 4)
+	farm.position = Vector2(263, 4)
 	farm.size = Vector2(116, 44)
 	farm.pressed.connect(open_farm)
 	panel.add_child(farm)
@@ -124,7 +130,7 @@ func refresh() -> void:
 	fishing.name = "Fishing"
 	fishing.text = "钓鱼"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(fishing, true)
-	fishing.position = Vector2(474, 4)
+	fishing.position = Vector2(388, 4)
 	fishing.size = Vector2(78, 44)
 	fishing.pressed.connect(open_fishing)
 	panel.add_child(fishing)
@@ -132,10 +138,18 @@ func refresh() -> void:
 	mining.name = "Mining"
 	mining.text = "挖矿"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(mining, true)
-	mining.position = Vector2(560, 4)
+	mining.position = Vector2(474, 4)
 	mining.size = Vector2(78, 44)
 	mining.pressed.connect(open_mining)
 	panel.add_child(mining)
+	var craft := Button.new()
+	craft.name = "Craft"
+	craft.text = "锻造"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(craft, true)
+	craft.position = Vector2(560, 4)
+	craft.size = Vector2(78, 44)
+	craft.pressed.connect(open_craft)
+	panel.add_child(craft)
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
