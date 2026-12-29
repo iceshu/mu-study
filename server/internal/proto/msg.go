@@ -1052,8 +1052,23 @@ type RankEntry struct {
 	Class   int    `json:"class"`
 }
 
+type HallChampion struct {
+	Board string `json:"board"`
+	Name  string `json:"name"`
+	Score string `json:"score"`
+	Title string `json:"title"`
+}
+
+type HallWeek struct {
+	Week      string         `json:"week"`
+	Baseline  bool           `json:"baseline"`
+	Until     int64          `json:"until"` // exclusive Unix seconds, Shanghai Monday
+	Champions []HallChampion `json:"champions"`
+}
+
 // RankResult is S2C_RankResult (1081). Updated is the snapshot unix ms.
 type RankResult struct {
+	Hall    []HallWeek  `json:"hall,omitempty"`
 	OK      bool        `json:"ok"`
 	Msg     string      `json:"msg,omitempty"`
 	Updated int64       `json:"updated"`

@@ -308,6 +308,7 @@ type Content struct {
 	WingRecipe   AdvanceRule
 	Sprites      []Sprite
 	Arena        ArenaConfig
+	Hall         HallConfig
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
 	Sweep        SweepConfig
@@ -627,6 +628,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, bagErr
 	}
 	if err := c.loadWarehouse(filepath.Join(dir, "warehouse.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadHall(filepath.Join(dir, "hall.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadArena(filepath.Join(dir, "arena.yaml")); err != nil {

@@ -1,0 +1,7 @@
+# Sync this file alongside arena.yaml before restarting the server.
+# Shanghai Monday 00:00. One gold mail per board; guild EXP winner pays leader.
+gold: 100000
+# Latest weeks sent with RankResult (2..26); SQLite retains the full archive.
+history: 12
+# Without last Monday's snapshot, record a baseline only (no titles/mail).
+reward_first: false

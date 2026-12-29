@@ -164,6 +164,13 @@ func (w *World) sendAchievements(e *Entity, seq uint32, unlocks []int, msg strin
 		rows = append(rows, achievementRow{a, count, e.ach.Unlocked&a.bit() != 0})
 	}
 	t := w.title(e.ach)
+	// The local nameplate reads this field, while peers use S2C_Title.
+	// Keep equipped ID and achievement stats intact under the weekly overlay.
+	if w.realm != nil {
+		if champion := w.realm.ranks.hallTitle(e.AccountID, time.Now()); champion != "" {
+			t.Title = champion
+		}
+	}
 	w.send(e, proto.CmdS2CAchievements, seq, map[string]any{"rows": rows, "equipped": t.ID, "title": t.Title, "unlocks": unlocks, "pending": e.ach.PendingGems, "msg": msg})
 }
 

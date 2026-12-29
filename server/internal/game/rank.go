@@ -38,6 +38,8 @@ type rankBoard struct {
 	entries []proto.RankEntry
 	arena   []proto.RankEntry
 	tower   []proto.RankEntry
+	hall    []proto.HallWeek
+	titles  map[int64]string
 
 	stop     chan struct{}
 	stopOnce sync.Once
@@ -60,30 +62,36 @@ func buildLevelBoard(cands []rankCandidate, limit int) []proto.RankEntry {
 		return []proto.RankEntry{}
 	}
 	sorted := slices.Clone(cands)
-	slices.SortStableFunc(sorted, func(a, b rankCandidate) int {
-		if a.Rebirth != b.Rebirth {
-			return b.Rebirth - a.Rebirth
-		}
-		if a.Level != b.Level {
-			return b.Level - a.Level
-		}
-		if a.Exp != b.Exp {
-			return b.Exp - a.Exp
-		}
-		if a.Name != b.Name {
-			if a.Name < b.Name {
-				return -1
-			}
-			return 1
-		}
-		if a.AccountID < b.AccountID {
+	slices.SortStableFunc(sorted, compareLevel)
+	return levelEntries(sorted, limit)
+}
+
+func compareLevel(a, b rankCandidate) int {
+	if a.Rebirth != b.Rebirth {
+		return b.Rebirth - a.Rebirth
+	}
+	if a.Level != b.Level {
+		return b.Level - a.Level
+	}
+	if a.Exp != b.Exp {
+		return b.Exp - a.Exp
+	}
+	if a.Name != b.Name {
+		if a.Name < b.Name {
 			return -1
 		}
-		if a.AccountID > b.AccountID {
-			return 1
-		}
-		return 0
-	})
+		return 1
+	}
+	if a.AccountID < b.AccountID {
+		return -1
+	}
+	if a.AccountID > b.AccountID {
+		return 1
+	}
+	return 0
+}
+
+func levelEntries(sorted []rankCandidate, limit int) []proto.RankEntry {
 	if len(sorted) > limit {
 		sorted = sorted[:limit]
 	}
@@ -182,11 +190,12 @@ func (r *Realm) startRankBoard() {
 
 func (b *rankBoard) loop(r *Realm) {
 	defer close(b.done)
-	t := time.NewTicker(rankSnapshotEvery)
-	defer t.Stop()
 	for {
+		now := time.Now()
+		t := time.NewTimer(min(rankSnapshotEvery, hallMonday(now).AddDate(0, 0, 7).Sub(now)))
 		select {
 		case <-b.stop:
+			t.Stop()
 			return
 		case <-t.C:
 			r.refreshRankSnapshot()
@@ -203,19 +212,22 @@ func (b *rankBoard) stopBoard() {
 }
 
 // refreshRankSnapshot rebuilds the cached top-50 from player_data, overlaying
-// online memory state when available. It never persists.
+// online memory state. Only complete reads qualify for weekly settlement.
 func (r *Realm) refreshRankSnapshot() {
 	if r == nil || r.ranks == nil {
 		return
 	}
 	var base []rankCandidate
+	complete := false
 	if r.players != nil {
 		rows, err := r.players.ListPlayers(context.Background())
 		if err == nil {
 			base = candidatesFromPlayers(rows)
+			complete = true
 		}
 	}
-	cands := mergeOnline(base, r.onlineRankCandidates())
+	online, liveOK := r.onlineRankCandidates()
+	cands := mergeOnline(base, online)
 	entries := buildLevelBoard(cands, rankBoardLimit)
 	tower := buildTowerBoard(cands)
 	now := time.Now()
@@ -226,16 +238,15 @@ func (r *Realm) refreshRankSnapshot() {
 	r.ranks.tower = tower
 	r.ranks.updated = now
 	r.ranks.mu.Unlock()
+	if complete && liveOK {
+		if err := r.refreshHall(now, cands); err != nil {
+			r.log.Error("hall settlement", "err", err)
+		}
+	}
 }
 
-func (r *Realm) onlineRankCandidates() []rankCandidate {
-	if r == nil {
-		return nil
-	}
+func (r *Realm) onlineRankCandidates() ([]rankCandidate, bool) {
 	worlds := r.allWorlds()
-	if len(worlds) == 0 {
-		return nil
-	}
 	type batch struct{ rows []rankCandidate }
 	ch := make(chan batch, len(worlds))
 	for _, w := range worlds {
@@ -266,10 +277,10 @@ func (r *Realm) onlineRankCandidates() []rankCandidate {
 		case b := <-ch:
 			out = append(out, b.rows...)
 		case <-timeout:
-			return out
+			return out, false
 		}
 	}
-	return out
+	return out, true
 }
 
 func (r *Realm) rankResult() proto.RankResult {
@@ -286,7 +297,7 @@ func (r *Realm) rankResult() proto.RankResult {
 	if !r.ranks.updated.IsZero() {
 		updated = r.ranks.updated.UnixMilli()
 	}
-	return proto.RankResult{OK: true, Msg: msgOK, Updated: updated, Entries: entries, Arena: slices.Clone(r.ranks.arena), Tower: slices.Clone(r.ranks.tower)}
+	return proto.RankResult{OK: true, Msg: msgOK, Updated: updated, Hall: r.ranks.hall, Entries: entries, Arena: slices.Clone(r.ranks.arena), Tower: slices.Clone(r.ranks.tower)}
 }
 
 func (w *World) onRankQuery(sess *net.Session, f proto.Frame) {

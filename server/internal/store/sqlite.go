@@ -127,6 +127,7 @@ var migrations = []string{
 	`CREATE TABLE farms(owner INTEGER PRIMARY KEY REFERENCES characters(id), plots TEXT NOT NULL);`,
 	// v25: seed missing ledgers; game load backfills quest evidence and holdings.
 	`UPDATE player_data SET data=json_insert(data,'$.codex',json('{}')) WHERE json_type(data,'$.codex') IS NULL;`,
+	`CREATE TABLE hall_weeks(week TEXT PRIMARY KEY, snapshot TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

@@ -21,6 +21,10 @@ var snapshot: Dictionary = {}
 var headings: MarginContainer
 var level_tab: Button
 var tower_tab: Button
+var hall_tab: Button
+var hall := false
+var week := 0
+var scroll: ScrollContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -59,6 +63,7 @@ func _ready() -> void:
 	level_tab = _button(header, "等级排行", _switch.bind(false))
 	tower_tab = _button(header, "万魔塔", _switch.bind(true))
 	arena_tab = _button(header, "竞技场", _switch.bind(false, true))
+	hall_tab = _button(header, "名人堂", _switch.bind(false, false, true))
 	status = _label("加载中…", Color("c4af8a"), MuTheme.FS_SMALL)
 	status.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -70,7 +75,7 @@ func _ready() -> void:
 	headings = MarginContainer.new()
 	layout.add_child(headings)
 	_switch(false)
-	var scroll := ScrollContainer.new()
+	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	layout.add_child(scroll)
@@ -123,6 +128,8 @@ func _fit() -> void:
 	panel.size = Vector2(minf(size.x - 24, 744), minf(size.y - 24, 580))
 	panel.position = (size - panel.size) / 2
 	panel.queue_redraw()
+	if hall and not snapshot.is_empty():
+		_render(snapshot)
 
 func _request() -> void:
 	if pending:
@@ -133,11 +140,16 @@ func _request() -> void:
 		pending = false
 		status.text = "未连接服务器"
 
-func _switch(show_tower: bool, show_arena := false) -> void:
+func _switch(show_tower: bool, show_arena := false, show_hall := false) -> void:
+	hall = show_hall
+	week = 0
+	if scroll:
+		scroll.scroll_vertical = 0
+	PanelStyle.chip(hall_tab, hall)
 	arena = show_arena
 	tower = show_tower
 	PanelStyle.chip(arena_tab, arena)
-	PanelStyle.chip(level_tab, not tower and not arena)
+	PanelStyle.chip(level_tab, not tower and not arena and not hall)
 	PanelStyle.chip(tower_tab, tower)
 	for child in headings.get_children():
 		headings.remove_child(child)
@@ -147,12 +159,14 @@ func _switch(show_tower: bool, show_arena := false) -> void:
 		names[3] = "最高层"
 	if arena:
 		names[3] = "积分"
-	headings.add_child(_card(names))
+	if not hall:
+		headings.add_child(_card(names))
 	if not snapshot.is_empty():
 		_render(snapshot)
 
 func _on_rank_result(payload: Dictionary) -> void:
 	pending = false
+	week = 0
 	snapshot = payload
 	_render(payload)
 
@@ -162,8 +176,15 @@ func _render(payload: Dictionary) -> void:
 			band.remove_child(child)
 			child.queue_free()
 	footer.hide()
+	if hall:
+		for child in headings.get_children():
+			headings.remove_child(child)
+			child.queue_free()
 	if not bool(payload.get("ok", false)):
 		status.text = str(payload.get("msg", "查询失败"))
+		return
+	if hall:
+		_render_hall(payload.get("hall", []))
 		return
 	var entries: Array = payload.get("arena" if arena else ("tower" if tower else "entries"), [])
 	var updated := int(payload.get("updated", 0))
@@ -199,6 +220,55 @@ func _render(payload: Dictionary) -> void:
 	if not footer.visible and not GameApp.my_name.is_empty():
 		footer.add_child(_label("我的排名   ·   本次榜单未收录", MuTheme.TEXT_SUB, MuTheme.FS_SMALL))
 		footer.show()
+
+func _change_week(delta: int) -> void:
+	week += delta
+	scroll.scroll_vertical = 0
+	_render(snapshot)
+
+func _render_hall(history: Array) -> void:
+	status.text = "每周一 00:00 · 北京时间"
+	if history.is_empty():
+		rows.add_child(_label("暂无名人堂记录"))
+		return
+	week = clampi(week, 0, history.size() - 1)
+	var record: Dictionary = history[week]
+	var nav := HBoxContainer.new()
+	headings.add_child(nav)
+	var older := _button(nav, "‹ 往期", _change_week.bind(1))
+	PanelStyle.chip(older)
+	older.disabled = week == history.size() - 1
+	var period := "本周冠军" if week == 0 else "历届冠军"
+	if record.get("baseline", false):
+		period = "基准快照 · 无奖励"
+	var date := _label("%s     /     %s" % [period, record.week], MuTheme.GOLD_HI, 19)
+	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	date.size_flags_horizontal = SIZE_EXPAND_FILL
+	nav.add_child(date)
+	var newer := _button(nav, "近期 ›", _change_week.bind(-1))
+	PanelStyle.chip(newer)
+	newer.disabled = week == 0
+	for winner in record.champions:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", MuTheme._flat_box(Color("211b12"), Color("68502b"), 1, 4, 14, 1))
+		rows.add_child(card)
+		var line := HBoxContainer.new()
+		line.custom_minimum_size.y = clampf((panel.size.y - 162) / 5, 36, 68)
+		card.add_child(line)
+		var values := [winner.board, winner.name, winner.score, "—" if record.baseline else winner.title]
+		for i in values.size():
+			var cell := _label(values[i], [MuTheme.GOLD, MuTheme.TEXT_MAIN, MuTheme.TEXT_SUB, MuTheme.GOLD_HI][i], 18 if i == 1 else 16)
+			cell.custom_minimum_size.x = [98, 0, 155, 122][i]
+			cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			cell.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			if i == 1:
+				cell.size_flags_horizontal = SIZE_EXPAND_FILL
+			if i == 3:
+				cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				cell.add_theme_stylebox_override("normal", PanelStyle.face(true))
+			line.add_child(cell)
+	if record.champions.is_empty():
+		rows.add_child(_label("本期暂无上榜记录"))
 
 func _card(values: Array, rank := -1, class_id := 0, mine := false) -> PanelContainer:
 	var heading := rank == -1
