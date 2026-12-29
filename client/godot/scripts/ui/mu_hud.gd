@@ -160,6 +160,7 @@ var _menu_button: Button                 ## 右上单一菜单钮
 var _logout_button: Button               ## 菜单面板内「返回登录」
 var _daily_button: Button
 var _seven_button: Button
+var _pass_button: Button
 var _achievement_button: Button
 var _friend_button: Button
 var _friend_badge := Label.new()
@@ -889,6 +890,14 @@ func open_arena() -> Control:
 	_wire_overlay_chrome(ui)
 	return ui
 
+func open_pass() -> Control:
+	close_panel()
+	var ui := preload("res://scripts/ui/pass_ui.gd").new()
+	ui.name = "PassUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+	return ui
+
 func open_sevenday() -> Control:
 	close_panel()
 	var ui := preload("res://scripts/ui/sevenday_ui.gd").new()
@@ -1349,6 +1358,13 @@ func _build_touch_ui_secondary() -> void:
 	_seven_button.pressed.connect(open_sevenday)
 	_panel_host.add_child(_seven_button)
 	_wire_press_scale(_seven_button)
+	_pass_button = Button.new()
+	_pass_button.name = "FnButton_pass"
+	_pass_button.text = "通行证"
+	_pass_button.focus_mode = Control.FOCUS_NONE
+	_pass_button.pressed.connect(open_pass)
+	_panel_host.add_child(_pass_button)
+	_wire_press_scale(_pass_button)
 	_achievement_button = Button.new()
 	_achievement_button.name = "FnButton_achievement"
 	_achievement_button.text = "成就"
@@ -1596,7 +1612,7 @@ func _apply_menu_chrome_style(b: Button) -> void:
 	_top_bar._apply_menu_chrome_style(b)
 
 func _apply_menu_row_style(b: Button, destructive: bool = false) -> void:
-	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _seven_button or b == _achievement_button or b == _friend_button or b == _mentor_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
+	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _pass_button or b == _seven_button or b == _achievement_button or b == _friend_button or b == _mentor_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
 		PanelSkin.chip(b, false, destructive)
 		return
 	var kind := "destructive" if destructive else "secondary"
@@ -1952,6 +1968,8 @@ func _sync_panel_chrome_visibility() -> void:
 				_tower_button.move_to_front()
 			if _seven_button and _seven_button.visible:
 				_seven_button.move_to_front()
+			if _pass_button and _pass_button.visible:
+				_pass_button.move_to_front()
 			if _achievement_button and _achievement_button.visible:
 				_achievement_button.move_to_front()
 			if _mentor_button and _mentor_button.visible:
@@ -2015,6 +2033,8 @@ func _refresh_panels() -> void:
 		_apply_menu_row_style(_achievement_button)
 	if _seven_button:
 		_apply_menu_row_style(_seven_button)
+	if _pass_button:
+		_apply_menu_row_style(_pass_button)
 	if _boss_button:
 		_apply_menu_row_style(_boss_button, false)
 	if _settings_button:
@@ -2080,6 +2100,8 @@ func _layout_menu_items() -> void:
 		items.append(_daily_button)
 	if _seven_button:
 		items.append(_seven_button)
+	if _pass_button:
+		items.append(_pass_button)
 	if _boss_button:
 		items.append(_boss_button)
 	if _market_button:

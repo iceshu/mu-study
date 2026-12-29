@@ -277,6 +277,7 @@ func (w *World) onEventEnter(sess *net.Session, f proto.Frame) {
 		if res.OK {
 			res.Msg = msgOK
 			w.advanceGuide(e, guideEvent)
+			w.gainPass(e, time.Now(), "event", 1)
 		}
 		_ = sess.Send(proto.CmdS2CEventEnter, seq, res)
 		if run != nil {

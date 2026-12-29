@@ -206,6 +206,7 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 	next := *e
 	next.Gold -= s.Fee
 	next.arenaUsage.Used++
+	w.gainPass(&next, time.Now(), "arena", 1)
 	if err := w.persistBag(&next); err != nil {
 		w.realm.DestroyInstance(a)
 		reply("保存失败")

@@ -1,0 +1,19 @@
+# Deploy alongside the server binary. Keep reward cycles stable across rollover:
+# expired elite tracks are settled against this table. Gold only, per character.
+step: 100
+cost: 150000
+gain: {daily: 1, tower: 15, arena: 10, dungeon: 25, event: 20}
+title: 星辉征服者
+# Repeat these five tiers six times. The free tier 30 also grants the title.
+free:
+  - {gold: 3000}
+  - {potions: 8}
+  - {gold: 5000}
+  - {horn: 1}
+  - {gems: 1}
+elite:
+  - {gems: 1}
+  - {gold: 10000}
+  - {horn: 2}
+  - {potions: 20}
+  - {gems: 2}

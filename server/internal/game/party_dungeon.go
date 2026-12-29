@@ -258,6 +258,7 @@ func (w *World) launchDungeon(team []*Entity, now time.Time) string {
 			v.dungeonUsage = store.TowerProgress{Day: dailyDate(now)}
 		}
 		v.dungeonUsage.Used++
+		w.gainPass(&v, now, "dungeon", 1)
 		v.Gold -= fee
 		if err := w.persistBag(&v); err != nil {
 			for _, prior := range team[:i] {

@@ -240,6 +240,7 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 		next := *e
 		next.Gold -= fee
 		next.tower.Used++
+		w.gainPass(&next, time.Now(), "tower", 1)
 		if err := w.persistBag(&next); err != nil {
 			w.realm.DestroyInstance(arena)
 			return "保存失败，请重试", false

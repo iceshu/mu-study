@@ -42,6 +42,8 @@ type World struct {
 	spawns          []spawnGroup
 	drops           map[int64]*Drop
 	dailyDate       string
+	passSwept       int
+	passRetry       time.Time
 	nextAchievement time.Time
 	players         playerDB
 
@@ -287,6 +289,7 @@ func (w *World) tick(dt float64) {
 	}
 	if r := w.realm; r != nil && !w.instance && w.mapID == r.defaultMap {
 		r.announcements.tick(now, r.Announce)
+		w.sweepPass(now)
 	}
 	if w.clock != nil {
 		w.clock.tick(now)
@@ -503,6 +506,7 @@ func (w *World) place(e *Entity) {
 	if w.content != nil && len(w.content.Achievements) > 0 {
 		w.sendAchievements(e, 0, nil, "")
 		w.syncSeven(e, time.Now(), true, 0, "")
+		w.syncPass(e, time.Now(), true, 0, "")
 	}
 	_ = sess.Send(proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 	_ = sess.Send(proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))

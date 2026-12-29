@@ -23,6 +23,7 @@ func routes() -> Dictionary:
 		Proto.S2C_EVENT_STATE: handle_event_state,
 		Proto.S2C_PARTY_DUNGEON: handle_dungeon,
 		Proto.S2C_SEVENDAY: handle_sevenday,
+		Proto.S2C_PASS: handle_pass,
 		Proto.S2C_ACHIEVEMENTS: handle_achievements,
 		Proto.S2C_TITLE: handle_title,
 		Proto.S2C_MOUNT_STATE: handle_mount,
@@ -85,6 +86,12 @@ func handle_title(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		if payload.has("spouse"): app.spouse_changed.emit(int(payload.id), str(payload.spouse))
 		app.title_changed.emit(int(payload.id), str(payload.title), int(payload.get("rebirth", 0)))
+
+func handle_pass(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not payload is Dictionary: return
+	app.season_pass = payload
+	app.pass_changed.emit()
+	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
 
 func handle_sevenday(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary: return

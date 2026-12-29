@@ -111,6 +111,8 @@ var migrations = []string{
 	// Leave missing timestamps for first login. Preserve player JSON verbatim.
 	`ALTER TABLE characters ADD COLUMN seven_start INTEGER NOT NULL DEFAULT 0;
 	UPDATE characters SET seven_start=coalesce(unixepoch(created_at),0);`,
+	`UPDATE player_data SET data=json_insert(data,'$.pass',json('{}')) WHERE json_type(data,'$.pass') IS NULL;
+	CREATE TABLE pass_mail(account_id INTEGER NOT NULL, season INTEGER NOT NULL, PRIMARY KEY(account_id,season));`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

@@ -145,6 +145,8 @@ const (
 	CmdC2SArena              uint16 = 1118
 	CmdS2CArenaState         uint16 = 1119
 	CmdC2SGuildDonate        uint16 = 1120
+	CmdC2SPass               uint16 = 1150 // {action:info|unlock|claim|all, season, tier?, track?:free|elite}
+	CmdS2CPass               uint16 = 1151 // {season,end,xp,step,tier,cost,elite,rows,claimable,msg}
 	CmdC2SSevenDay           uint16 = 1148 // {action:info|claim,id?:1..36}
 	CmdS2CSevenDay           uint16 = 1149 // {day,rows,claimable,msg}
 	CmdC2SAchievement        uint16 = 1123

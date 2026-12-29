@@ -217,7 +217,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	}
 	e.Gold, e.Inv, e.ach = next.Gold, next.Inv, next.ach
 	out.OK = true
-	w.realm.notifyMarket(sent)
+	w.realm.notifyMails(sent)
 	return out
 }
 
@@ -244,11 +244,11 @@ func (w *World) expireMarket() {
 			w.log.Error("market return", "err", err)
 			continue
 		}
-		w.realm.notifyMarket(sent)
+		w.realm.notifyMails(sent)
 	}
 }
 
-func (r *Realm) notifyMarket(sent []store.Mail) {
+func (r *Realm) notifyMails(sent []store.Mail) {
 	for _, m := range sent {
 		sid, online := r.activeCharacters.Load(m.AccountID)
 		if !online {

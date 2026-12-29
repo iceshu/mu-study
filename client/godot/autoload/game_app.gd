@@ -181,6 +181,8 @@ var friend_state: Dictionary = {}
 signal mentor_changed(state: Dictionary)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
+signal pass_changed
+var season_pass: Dictionary = {}
 signal sevenday_changed
 var sevenday: Dictionary = {}
 signal achievements_changed(state: Dictionary)
@@ -768,6 +770,12 @@ func set_dungeon_state(data: Dictionary) -> void:
 	dungeon_state = data
 	dungeon_changed.emit(data)
 
+func pass_action(action := "info", tier := 0, track := "") -> void:
+	if offline or not client.is_open():
+		if action != "info": toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_PASS, {"action":action, "season":int(season_pass.get("season", 0)), "tier":tier, "track":track})
+
 func sevenday_action(id := 0) -> void:
 	if offline or not client.is_open():
 		if id: toast.emit("请连接服务器")
@@ -1138,6 +1146,8 @@ func end_session(keep_connection := false) -> void:
 	war_state = {}
 	roster = []
 	client.game_commands_enabled = false
+	season_pass = {}
+	pass_changed.emit()
 	sevenday = {}
 	sevenday_changed.emit()
 	achievements = {}
@@ -1203,6 +1213,8 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	season_pass = {}
+	pass_changed.emit()
 	sevenday = {}
 	sevenday_changed.emit()
 	achievements = {}

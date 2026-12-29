@@ -115,6 +115,7 @@ type Entity struct {
 	riding         int
 	ach            store.Achievements
 	sevenSent      sevenProgress
+	pass, passSent store.PassProgress
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64
 	dungeonUsage   store.TowerProgress

@@ -193,6 +193,7 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 			if req.ID == t.ID && !t.Claimed && t.Count >= t.Target {
 				d.Claimed[t.ID-1] = true
 				d.Points += t.Points
+				w.gainPass(&next, now, "daily", t.Points)
 				gold, exp = t.Gold, t.Exp
 				break
 			}

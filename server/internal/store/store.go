@@ -91,6 +91,7 @@ type OfflineEarnings struct {
 type PlayerData struct {
 	Sprites      Sprites               `json:"sprites"`
 	Mounts       Mounts                `json:"mounts"`
+	Pass         PassProgress          `json:"pass"`
 	Achievements Achievements          `json:"achievements"`
 	Power        int                   `json:"power,omitempty"` // last saved rank display only; never restore into combat stats
 	LastSeen     int64                 `json:"-"`               // Unix seconds in player_data.last_seen; zero before first G2 save.
