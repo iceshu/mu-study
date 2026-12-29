@@ -478,6 +478,7 @@ func (w *World) place(e *Entity) {
 	_ = sess.Send(proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	_ = sess.Send(proto.CmdS2CQuestSync, 0, questSyncOf(e))
 	w.sendDaily(e)
+	w.sendMounts(e, 0, "")
 	if w.content != nil && len(w.content.Achievements) > 0 {
 		w.sendAchievements(e, 0, nil, "")
 	}
@@ -708,6 +709,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			Kind: e.Kind, TplID: e.TplID, HP: e.HP, MaxHP: e.MaxHP,
 		}
 		if e.Kind == "player" || (w.duel != nil && e == w.duel.bot) {
+			snap.Mount = e.riding
 			snap.Class = e.Class
 			snap.Title = w.title(e.ach).Title
 			snap.Wings = e.Equip["wings"].TplID

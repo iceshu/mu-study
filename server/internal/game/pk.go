@@ -178,6 +178,9 @@ func (w *World) onPkMode(sess *net.Session, f proto.Frame) {
 			return
 		}
 		e.PKMode = req.On
+		if req.On {
+			w.dismount(e)
+		}
 		_ = sess.Send(proto.CmdS2CPkState, seq, pkStateOf(e))
 	})
 }

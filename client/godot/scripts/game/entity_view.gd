@@ -249,6 +249,8 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 	kind = entity_kind
 	if kind == 0 and not GameApp.title_changed.is_connected(_title_changed):
 		GameApp.title_changed.connect(_title_changed)
+		GameApp.rider_changed.connect(_on_rider)
+		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)))
 	_class_id = class_id
 	tile = Vector2i(x, y)
 	position = Vector3(float(x) * GameConfig.TILE, _sample_height(float(x), float(y)), float(y) * GameConfig.TILE)
@@ -360,6 +362,10 @@ func _process(delta: float) -> void:
 	if _model:
 		_model.rotation.y = lerp_angle(_model.rotation.y, _target_yaw + _yaw_offset, clampf(delta * 14.0, 0.0, 1.0))
 	_update_region_grounding()
+	if _mount and _model:
+		_mount.rotation.y = _model.rotation.y
+		_model.position.y = _seat_height
+		_mount.update_pose(_model, _moving, delta)
 	# 让脚底光环轻微呼吸旋转
 	if _foot_ring:
 		_foot_ring.rotation.y += delta * 1.2
@@ -585,6 +591,10 @@ func _play_idle() -> void:
 		_anim.seek(from_t, true)
 
 func _play_walk() -> void:
+	if _mount:
+		_play_idle()
+		_moving = true
+		return
 	_moving = true
 	var prev := ""
 	if _anim:
@@ -1264,6 +1274,45 @@ func _visual_top_y() -> float:
 
 func _nameplate_label_y() -> float:
 	return maxf(_visual_top_y() + NAMEPLATE_PAD, NAMEPLATE_MIN_Y)
+
+var mount_tier := 0
+const WarWolf = preload("res://scripts/game/war_wolf.gd")
+var _mount: WarWolf
+var _seat_height := 0.0
+
+func _on_rider(id: int, tier: int) -> void:
+	if entity_id == id: set_mount(tier)
+
+func set_mount(tier: int) -> void:
+	if kind != 0 or tier == mount_tier or tier < 0 or tier > 4: return
+	mount_tier = tier
+	if _mount:
+		_mount.queue_free()
+		_mount = null
+		var skeleton := _weapon_skeleton(_model) if _model else null
+		if skeleton: skeleton.clear_bones_global_pose_override()
+	_seat_height = 0.0
+	if tier:
+		_mount = WarWolf.new()
+		add_child(_mount)
+		_hide_tripo_helpers(_mount)
+		var factor := 3.15 + tier * 0.16
+		_mount.scale = Vector3.ONE * factor
+		_seat_height = factor * 0.46 - 1.05
+		var tint: Color = [Color("d39a76"), Color("92deff"), Color("cf94ff"), Color("ffbd4d")][tier - 1]
+		for mesh in _mount.find_children("*", "MeshInstance3D"):
+			for i in mesh.mesh.get_surface_count():
+				var mat := mesh.get_active_material(i) as StandardMaterial3D
+				if mat:
+					mat = mat.duplicate()
+					mat.albedo_color = tint
+					mat.emission_enabled = true
+					mat.emission = tint * 0.055
+					mesh.set_surface_override_material(i, mat)
+	if _model: _model.position.y = _seat_height
+	if _anim:
+		if _moving: _play_walk()
+		else: _play_idle()
 
 func _title_changed(id: int, title: String) -> void:
 	if id == entity_id: plate_title = title

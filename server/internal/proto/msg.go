@@ -145,6 +145,9 @@ const (
 	CmdC2SAchievement        uint16 = 1123
 	CmdS2CAchievements       uint16 = 1124
 	CmdS2CTitle              uint16 = 1125
+	CmdC2SMount              uint16 = 1126
+	CmdS2CMountState         uint16 = 1127
+	CmdS2CRider              uint16 = 1128
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 
@@ -255,6 +258,7 @@ type EntityMove struct {
 // it is omitted for monsters, npcs and drops. Wings is the worn wings tplId
 // (401-403/411-413), omitted when none.
 type AOIEntity struct {
+	Mount int    `json:"mount,omitempty"`
 	Title string `json:"title,omitempty"`
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`

@@ -1,0 +1,104 @@
+extends Control
+
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const GOLD := Color("ffd387")
+const INK := Color("f3e5ca")
+const DIM := Color("c4b395")
+const COLORS := [Color("d4c5ae"), Color("79ceff"), Color("d59eff"), Color("ffbf50")]
+const TIERS := ["普通", "稀有", "史诗", "传说"]
+var panel := Control.new()
+var buttons: Array[Button] = []
+var state: Dictionary
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	z_index = 22
+	var shade := ColorRect.new()
+	shade.color = MuTheme.PANEL_SHADE
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed: queue_free())
+	add_child(panel)
+	panel.size = Vector2(746, 366)
+	panel.draw.connect(_paint)
+	var close := Button.new()
+	panel.add_child(close)
+	close.position = Vector2(686, 7)
+	close.size = Vector2(44, 44)
+	close.text = "✕"
+	MuTheme.apply_close_button(close)
+	close.pressed.connect(queue_free)
+	resized.connect(_fit)
+	_fit()
+	GameApp.mounts_changed.connect(_update)
+	_update(GameApp.mounts)
+	GameApp.mount_action()
+
+func _fit() -> void:
+	panel.scale = Vector2.ONE * minf(1.0, minf((size.x-16)/746, (size.y-12)/366))
+	panel.position = ((size - panel.size * panel.scale) * 0.5).floor()
+
+func _update(data: Dictionary) -> void:
+	state = data
+	for b in buttons: b.queue_free()
+	buttons.clear()
+	for row in data.get("rows", []):
+		var id := int(row.id)
+		var b := Button.new()
+		buttons.append(b)
+		panel.add_child(b)
+		PanelSkin.chip(b)
+		b.position = Vector2(603, 63 + (id-1)*66)
+		b.size = Vector2(112,44)
+		b.add_theme_font_override("font", MuTheme.body_font())
+		b.add_theme_font_size_override("font_size", 17)
+		var action := "unlock"
+		b.text = "购买" if row.gate == "gold" else "解锁"
+		if id == int(data.mount):
+			action = "dismiss"
+			b.text = "下骑"
+		elif id == int(data.equipped):
+			action = "summon"
+			b.text = "召唤"
+		elif row.owned:
+			action = "equip"
+			b.text = "装备"
+		elif not row.ready:
+			b.disabled = true
+			b.text = "未达成"
+		b.pressed.connect(GameApp.mount_action.bind(action, id, int(row.goal)))
+	panel.queue_redraw()
+
+func _text(x: int, y: int, s: String, color: Color, px := 16) -> void:
+	panel.draw_string(MuTheme.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+
+func _paint() -> void:
+	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO,panel.size))
+	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size-Vector2(10,10)))
+	_text(24,38,"战狼坐骑",GOLD,23)
+	_text(163,36,"装备获得防御加成   /   召唤后提升移动速度",DIM)
+	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
+	for r in state.get("rows", []):
+		var i := int(r.id)-1
+		var ink: Color = COLORS[i]
+		var y := 85+i*66
+		var equipped := int(state.equipped) == i+1
+		var rect := Rect2(17,y-30,712,60)
+		panel.draw_rect(rect, Color("49321c") if equipped else Color("201d1c"))
+		panel.draw_rect(rect, GOLD if equipped else Color("554333"),false,1)
+		panel.draw_rect(Rect2(18,y-29,4,58), ink)
+		for j in i+1:
+			var p := Vector2(43+j*11-i*5.5,y+12)
+			panel.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*4,p+Vector2.DOWN*6,p+Vector2.LEFT*4]),ink)
+		_text(29,y-3,TIERS[i],ink,15)
+		_text(85,y+7,r.name,ink,20)
+		_text(204,y+6,"移速 +%d%%" % int(r.speed),INK)
+		_text(307,y+6,"防御 +%d" % int(r.defense),INK)
+		var status := str(r.requirement)
+		if r.owned: status = "已拥有"
+		if equipped: status = "已装备"
+		if int(state.mount) == i+1: status = "骑乘中"
+		_text(410,y+6,status,GOLD if equipped else DIM)
+	_text(24,345,"战斗、PK 或进入副本时自动下骑",DIM,15)
+	_text(425,345,str(state.get("msg", "")),GOLD,15)

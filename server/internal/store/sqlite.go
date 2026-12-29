@@ -85,6 +85,7 @@ var migrations = []string{
 	ALTER TABLE guild_members ADD donate_count INTEGER NOT NULL DEFAULT 0;`,
 	// v10: lifetime progress and title ownership share the player transaction.
 	`UPDATE player_data SET data=json_insert(data,'$.achievements',json('{}')) WHERE json_type(data,'$.achievements') IS NULL;`,
+	`UPDATE player_data SET data=json_insert(data,'$.mounts',json('{}')) WHERE json_type(data,'$.mounts') IS NULL;`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

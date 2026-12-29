@@ -245,6 +245,10 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	}
 	e.MP -= skill.MP
 	e.SkillCD[skill.ID] = now
+	if skill.Kind != "heal" && skill.Kind != "buff" {
+		e.LastCombatAt = now
+		w.dismount(e)
+	}
 	mult := effectiveMult(skill.Mult, skillLevel(e, skill.ID))
 	switch skill.Kind {
 	case "buff":
@@ -535,12 +539,14 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 	}
 	if attacker != nil && attacker.Kind == "player" {
 		attacker.LastCombatAt = now
+		w.dismount(attacker)
 		if target.Kind == "player" {
 			w.notePlayerHit(attacker, target, now)
 		}
 	}
 	if target.Kind == "player" {
 		target.LastCombatAt = now
+		w.dismount(target)
 	}
 	target.HP -= amount
 	if target.HP < 0 {
@@ -575,6 +581,10 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 func (w *World) broadcastDamage(attacker, target *Entity, skillID, amount int, exc, crit, miss bool) {
 	if target == nil {
 		return
+	}
+	if miss && target.Kind == "player" {
+		target.LastCombatAt = time.Now()
+		w.dismount(target)
 	}
 	msg := proto.Damage{
 		AttackerID:  idOf(attacker),
@@ -1245,6 +1255,8 @@ func (w *World) tryDash(e *Entity, skill SkillTpl, direction *proto.Point, now t
 		e.SkillCD = make(map[int]time.Time)
 	}
 	e.SkillCD[skill.ID] = now
+	e.LastCombatAt = now
+	w.dismount(e)
 	e.DashUntil = now.Add(200 * time.Millisecond)
 	e.Facing = dir
 	e.setPath(nil, false)

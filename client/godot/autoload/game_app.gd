@@ -163,6 +163,19 @@ var arena_state: Dictionary = {}
 signal achievements_changed(state: Dictionary)
 signal title_changed(id: int, title: String)
 var achievements: Dictionary = {}
+signal mounts_changed(state: Dictionary)
+signal rider_changed(id: int, tier: int)
+var mounts: Dictionary = {}
+
+func walk_speed() -> float:
+	return float(mounts.get("speed", GameConfig.MOVE_SPEED))
+
+func mount_action(action := "info", id := 0, fee := 0) -> void:
+	if offline or not client.is_open():
+		if action != "info": toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee})
+
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
 signal event_state_changed(state: Dictionary)
@@ -1001,6 +1014,7 @@ func end_session() -> void:
 	tower_changed.emit(tower_state)
 	set_daily_state({})
 	set_offline_rewards({})
+	mounts = {}
 	client.close()
 	_pending.clear()
 	my_entity_id = 0
@@ -1059,6 +1073,7 @@ func _on_disconnected() -> void:
 	tower_changed.emit(tower_state)
 	set_daily_state({})
 	set_offline_rewards({})
+	mounts = {}
 	_clear_party_pk_state()
 	event_state.clear()
 	var had_session := session_state != SessionState.LOGGED_OUT

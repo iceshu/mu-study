@@ -279,6 +279,7 @@ func _on_aoi_spawn(entities: Array) -> void:
 			ev.set_meta("npc_tpl_id", int(d.get("tplId", id)))
 			ev.set_wings_item(int(d.get("wings", 0)))
 			ev.plate_title = str(d.get("title", ""))
+			if kind == 0: ev.set_mount(int(d.get("mount", 0)))
 			if kind == 1 and int(d.get("level", 0)) > 0:
 				ev.set_meta("level", int(d.level))
 			ev.set_server_hp(int(d.get("hp", 0)), int(d.get("maxHp", 0)))

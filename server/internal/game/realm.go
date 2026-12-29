@@ -336,6 +336,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SVaultTake:     (*World).onVaultTake,
 		proto.CmdC2SArena:         (*World).onArena,
 		proto.CmdC2SAchievement:   (*World).onAchievement,
+		proto.CmdC2SMount:         (*World).onMount,
 		proto.CmdC2STower:         (*World).onTower,
 		proto.CmdC2SPartyDungeon:  (*World).onDungeon,
 		proto.CmdC2SRankQuery:     (*World).onRankQuery,

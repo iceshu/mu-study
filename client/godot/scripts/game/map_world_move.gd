@@ -11,7 +11,7 @@ func _follow_local_path(path: Array) -> void:
 		return
 	if path.is_empty():
 		return
-	world._me.follow_path(path, GameConfig.MOVE_SPEED)
+	world._me.follow_path(path, GameApp.walk_speed())
 	send_predicted_move(path)
 
 

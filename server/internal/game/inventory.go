@@ -181,7 +181,7 @@ func (w *World) recompute(e *Entity, fill bool) {
 	hp, mp, dmgMin, dmgMax, def, matk, mdef, e.Gear = w.gearTotals(e, hp, mp, dmgMin, dmgMax, def, matk, mdef)
 	e.ach.Wings = max(e.ach.Wings, e.Gear.WingTier)
 	e.ach.Excellent = max(e.ach.Excellent, e.Gear.ExcellentCount)
-	def += w.title(e.ach).Defense
+	def += w.title(e.ach).Defense + w.equippedMount(e).Defense
 	if dmgMax < dmgMin {
 		dmgMax = dmgMin
 	}
@@ -731,6 +731,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Achievements: e.ach,
 		Arena:        e.arenaUsage,
 		Dungeon:      e.dungeonUsage,
+		Mounts:       e.mounts,
 		Tower:        e.tower,
 		Daily:        e.daily,
 		Pending:      e.pendingOffline,
@@ -868,6 +869,8 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.ach = data.Achievements
 	e.arenaUsage = data.Arena
 	e.dungeonUsage = data.Dungeon
+	e.mounts = data.Mounts
+	e.riding = 0
 	e.tower = data.Tower
 	e.daily = data.Daily
 	e.lastSeen, e.pendingOffline = data.LastSeen, data.Pending

@@ -201,12 +201,12 @@ func _physics_process(delta: float) -> void:
 
 	# 根据直线(1.0)还是斜角(1.414)动态计算步长耗时，杜绝 Tween 被提前打断造成鬼畜
 	var step_dist := Vector2(float(dx), float(dz)).length() * GameConfig.TILE
-	_step_wait = step_dist / maxf(GameConfig.MOVE_SPEED, 1.0)
+	_step_wait = step_dist / maxf(GameApp.walk_speed(), 1.0)
 	_acc = 0.0
 
 	var path := [{"x": next.x, "y": next.y}]
 	# Preserve the clip through tile boundaries and a full missing-input interval.
-	player.follow_path(path, GameConfig.MOVE_SPEED, _step_wait)
+	player.follow_path(path, GameApp.walk_speed(), _step_wait)
 	GameApp.my_pos = next
 	if map_world.has_method("send_predicted_move"):
 		map_world.send_predicted_move(path)

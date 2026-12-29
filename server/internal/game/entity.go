@@ -12,13 +12,13 @@ import (
 )
 
 const (
-	// tilePerSec is the authoritative walk speed. A path cannot finish sooner
-	// than pathLength/tilePerSec; the world tick is what enforces that.
+	// Base walk speed. The world tick enforces pathLength / walkSpeed(),
+	// including the server-selected mount bonus.
 	tilePerSec = 8.0
 
 	// moveMinInterval 是平均每条移动请求至少间隔多久；moveBurst 允许网络抖动把几条请求挤在一起到达，
 	// 不至于把正常走路的包当成刷屏拒掉（以前硬性拒绝 100ms 内的第二条，客户端就会被拉回一格）。
-	// 速度不靠这里限制：advance 按 tilePerSec 走，换路径也不会走得更快。
+	// 速度不靠这里限制：advance 按服务端速度走，换路径也不会走得更快。
 	moveMinInterval = 100 * time.Millisecond
 	moveBurst       = 4
 	chatMinInterval = time.Second
@@ -107,6 +107,8 @@ type Entity struct {
 	Gear           gearBonus
 	lastSave       time.Time
 	lastSeen       int64
+	mounts         store.Mounts
+	riding         int
 	ach            store.Achievements
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64
@@ -229,7 +231,9 @@ func (e *Entity) takeMoveToken(now time.Time) bool {
 	if e.lastMoveReq.IsZero() {
 		e.moveTokens = moveBurst
 	} else {
-		e.moveTokens += float64(now.Sub(e.lastMoveReq)) / float64(moveMinInterval)
+		// Joystick clients submit one tile per request; allow the same
+		// jitter margin at mounted speed. advance still caps distance.
+		e.moveTokens += float64(now.Sub(e.lastMoveReq)) / float64(moveMinInterval) * (e.walkSpeed() / tilePerSec)
 		if e.moveTokens > moveBurst {
 			e.moveTokens = moveBurst
 		}
@@ -280,7 +284,7 @@ func (e *Entity) setPath(path []Point, keepStep bool) {
 	if !keepStep {
 		e.frac = 0
 	}
-	e.Speed = tilePerSec
+	e.Speed = e.walkSpeed()
 }
 
 // acceptChat applies the world-chat length and 1 message/second limits.
