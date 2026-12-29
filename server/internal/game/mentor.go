@@ -360,6 +360,14 @@ func (w *World) onMentor(s *net.Session, f proto.Frame) {
 		}
 		b.Lock()
 		defer b.Unlock()
+		if q.Action == "invite" || q.Action == "accept" {
+			for id, v := range b.online {
+				if v.name == strings.TrimSpace(q.Name) && w.blocked(e.AccountID, id) {
+					b.push(e.AccountID, f.Seq, "无法与该角色互动")
+					return
+				}
+			}
+		}
 		msg := b.action(e.AccountID, q.Action, strings.TrimSpace(q.Name), time.Now())
 		if q.Action != "accept" || msg != "" { // successful accept already pushed both snapshots
 			b.push(e.AccountID, f.Seq, msg)

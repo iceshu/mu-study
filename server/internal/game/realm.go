@@ -71,6 +71,7 @@ type Realm struct {
 	bosses     *worldBossManager
 	schedule   bossSchedule
 	mentors    *mentorBook
+	friends    *friendBook
 	parties    *partyBook
 	guilds     *guildBook
 	war        *guildWar
@@ -138,6 +139,13 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		r.defs[m.Def.ID] = m.Def
 		r.order = append(r.order, m.Def.ID)
 		r.terrains[m.Def.ID] = m.Terrain
+	}
+	if db, ok := opt.Players.(*store.SQLiteStore); ok && db != nil && opt.Content != nil && opt.Content.Friends.Seconds > 0 {
+		book, err := newFriendBook(db, opt.Content.Friends)
+		if err != nil {
+			return nil, err
+		}
+		r.friends = book
 	}
 	if db, ok := opt.Players.(*store.SQLiteStore); ok && db != nil && opt.Content != nil && opt.Content.Mentor.Capacity > 0 {
 		book, err := newMentorBook(db, opt.Content.Mentor)
@@ -337,6 +345,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SUnsocket:      (*World).onUnsocket,
 		proto.CmdC2SChaosCombine:  (*World).onChaos,
 		proto.CmdC2SEventEnter:    (*World).onEventEnter,
+		proto.CmdC2SFriend:        (*World).onFriend,
 		proto.CmdC2SMentor:        (*World).onMentor,
 		proto.CmdC2SPartyInvite:   (*World).onPartyInvite,
 		proto.CmdC2SPartyReply:    (*World).onPartyReply,

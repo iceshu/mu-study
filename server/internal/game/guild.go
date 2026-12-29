@@ -279,7 +279,7 @@ func (b *guildBook) sendEmpty(accountID int64) {
 	}
 }
 
-func (b *guildBook) broadcastChat(guildID int64, msg proto.ChatMsg) {
+func (b *guildBook) broadcastChat(guildID int64, msg proto.ChatMsg, skip map[int64]bool) {
 	if b == nil || guildID == 0 {
 		return
 	}
@@ -290,7 +290,7 @@ func (b *guildBook) broadcastChat(guildID int64, msg proto.ChatMsg) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, m := range members {
-		if sess := b.online[m.AccountID]; sess != nil {
+		if sess := b.online[m.AccountID]; sess != nil && !skip[m.AccountID] {
 			_ = sess.Send(proto.CmdS2CChat, 0, msg)
 		}
 	}
@@ -422,6 +422,9 @@ func (w *World) guildInvite(e *Entity, targetID int64, now time.Time) string {
 		return msgInvalidTarget
 	}
 	b := w.realm.guilds
+	if w.blocked(e.AccountID, t.AccountID) {
+		return msgInvalidTarget
+	}
 	from, err := b.db.GetMember(context.Background(), e.AccountID)
 	if errors.Is(err, store.ErrGuildMemberNotFound) {
 		return msgNotInGuild
@@ -480,6 +483,9 @@ func (w *World) guildReply(e *Entity, fromID int64, accept bool, now time.Time) 
 			w.send(from, proto.CmdS2CGuildResult, 0, proto.GuildResult{Msg: msgGuildDeclined})
 		}
 		return msgOK
+	}
+	if w.blocked(e.AccountID, from.AccountID) {
+		return msgNoGuildInvite
 	}
 	inv, ok := b.takeInvite(e.AccountID, from.AccountID, now)
 	if !ok {

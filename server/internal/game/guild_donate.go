@@ -92,7 +92,7 @@ func (w *World) guildDonate(e *Entity, gold int) proto.GuildResult {
 	old, _, _ := guildLevel(total-gain, cfg)
 	level, _, _ := guildLevel(total, cfg)
 	if level > old {
-		b.broadcastChat(m.GuildID, proto.ChatMsg{FromName: "系统", Channel: "guild", Text: fmt.Sprintf("战盟升至 Lv.%d！", level)})
+		b.broadcastChat(m.GuildID, proto.ChatMsg{FromName: "系统", Channel: "guild", Text: fmt.Sprintf("战盟升至 Lv.%d！", level)}, nil)
 	}
 	return proto.GuildResult{OK: true, Msg: "donated", Gold: e.Gold}
 }

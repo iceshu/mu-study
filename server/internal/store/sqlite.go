@@ -91,6 +91,13 @@ var migrations = []string{
 	`CREATE TABLE castle_lords(day TEXT PRIMARY KEY, guild_id INTEGER NOT NULL, name TEXT NOT NULL);`,
 	// v15: one lifetime ledger per account, independent of player autosave.
 	`CREATE TABLE mentorship(account_id INTEGER PRIMARY KEY REFERENCES accounts(id), data TEXT NOT NULL);`,
+	// v16: one canonical row per pair. Blocks can coexist in both directions.
+	`CREATE TABLE friend_pair(lo INTEGER REFERENCES accounts(id), hi INTEGER REFERENCES accounts(id),
+		sender INTEGER NOT NULL, blocks INTEGER NOT NULL, points INTEGER NOT NULL,
+		PRIMARY KEY(lo,hi), CHECK(lo < hi));
+	CREATE TABLE whispers(id INTEGER PRIMARY KEY, lo INTEGER NOT NULL, hi INTEGER NOT NULL,
+		sender INTEGER NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL, unread INTEGER NOT NULL DEFAULT 1);
+	CREATE INDEX whispers_pair ON whispers(lo,hi,id);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

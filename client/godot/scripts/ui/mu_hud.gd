@@ -160,6 +160,8 @@ var _menu_button: Button                 ## 右上单一菜单钮
 var _logout_button: Button               ## 菜单面板内「返回登录」
 var _daily_button: Button
 var _achievement_button: Button
+var _friend_button: Button
+var _friend_badge := Label.new()
 var _mentor_button: Button
 var _arena_button: Button
 var _tower_button: Button
@@ -517,7 +519,9 @@ func _build_hud_phase2() -> void:
 	add_child(preload("res://scripts/ui/buff_bar.gd").new())
 	add_child(preload("res://scripts/ui/better_gear_prompt.gd").new())
 	add_child(preload("res://scripts/ui/party_roster.gd").new())
-	add_child(preload("res://scripts/ui/chat_box.gd").new())
+	var chat := preload("res://scripts/ui/chat_box.gd").new()
+	chat.private_requested.connect(open_friends)
+	add_child(chat)
 	add_child(preload("res://scripts/ui/skill_levelup_float.gd").new())
 	item_detail = preload("res://scripts/ui/item_detail.gd").new()
 	item_detail.hud = self
@@ -849,6 +853,22 @@ func open_bosses() -> Control:
 func _on_tower_changed(_data: Dictionary) -> void:
 	_refresh_map_title()
 	_sync_panel_chrome_visibility()
+
+func _friend_alert(data: Dictionary) -> void:
+	var count := 0
+	for row in data.get("rows", []):
+		count += int(row.get("unread", 0)) + int(row.kind == "request")
+	_friend_badge.visible = count > 0
+	_friend_badge.text = str(count) if count < 100 else "99+"
+	_friend_button.text = "好友" if not count else "好友 · " + _friend_badge.text
+
+func open_friends() -> Control:
+	close_panel()
+	var ui := preload("res://scripts/ui/friend_ui.gd").new()
+	ui.name = "FriendUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+	return ui
 
 func open_mentor() -> Control:
 	close_panel()
@@ -1315,6 +1335,12 @@ func _build_touch_ui_secondary() -> void:
 	_achievement_button.pressed.connect(open_achievements)
 	_panel_host.add_child(_achievement_button)
 	_wire_press_scale(_achievement_button)
+	_friend_button = Button.new()
+	_friend_button.name = "FnButton_friend"
+	_friend_button.focus_mode = Control.FOCUS_NONE
+	_friend_button.pressed.connect(open_friends)
+	_panel_host.add_child(_friend_button)
+	_wire_press_scale(_friend_button)
 	_mentor_button = Button.new()
 	_mentor_button.name = "FnButton_mentor"
 	_mentor_button.text = "师徒"
@@ -1364,6 +1390,18 @@ func _build_touch_ui_secondary() -> void:
 	_menu_button.pressed.connect(open_menu)
 	add_child(_menu_button)
 	_wire_press_scale(_menu_button)
+	_menu_button.add_child(_friend_badge)
+	_friend_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_friend_badge.position = Vector2(30, -5)
+	_friend_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_friend_badge.custom_minimum_size = Vector2(19, 19)
+	_friend_badge.add_theme_font_size_override("font_size", 13)
+	var badge_box := StyleBoxFlat.new()
+	badge_box.bg_color = Color("b43225")
+	badge_box.set_corner_radius_all(10)
+	_friend_badge.add_theme_stylebox_override("normal", badge_box)
+	GameApp.friends_changed.connect(_friend_alert)
+	_friend_alert(GameApp.friend_state)
 	_mount_button = Button.new()
 	_mount_button.name = "MountButton"
 	_mount_button.text = "坐骑"
@@ -1537,7 +1575,7 @@ func _apply_menu_chrome_style(b: Button) -> void:
 	_top_bar._apply_menu_chrome_style(b)
 
 func _apply_menu_row_style(b: Button, destructive: bool = false) -> void:
-	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _achievement_button or b == _mentor_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
+	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _achievement_button or b == _friend_button or b == _mentor_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
 		PanelSkin.chip(b, false, destructive)
 		return
 	var kind := "destructive" if destructive else "secondary"
@@ -1889,6 +1927,7 @@ func _sync_panel_chrome_visibility() -> void:
 				_achievement_button.move_to_front()
 			if _mentor_button and _mentor_button.visible:
 				_mentor_button.move_to_front()
+				_friend_button.move_to_front()
 			if _arena_button and _arena_button.visible:
 				_arena_button.move_to_front()
 			if _boss_button and _boss_button.visible:
@@ -1940,6 +1979,7 @@ func _refresh_panels() -> void:
 		_apply_menu_row_style(_tower_button, true)
 	if _mentor_button:
 		_apply_menu_row_style(_mentor_button, true)
+		_apply_menu_row_style(_friend_button, true)
 	if _arena_button:
 		_apply_menu_row_style(_arena_button, true)
 	if _achievement_button:
@@ -2015,6 +2055,7 @@ func _layout_menu_items() -> void:
 		items.append(_tower_button)
 	if _mentor_button:
 		items.append(_mentor_button)
+		items.append(_friend_button)
 	if _arena_button:
 		items.append(_arena_button)
 	if _achievement_button:

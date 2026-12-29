@@ -287,7 +287,7 @@ func (b *partyBook) chatRecipients(account int64) []int64 {
 }
 
 // broadcastChat delivers 1014 to every online member of account's party.
-func (b *partyBook) broadcastChat(account int64, msg proto.ChatMsg) {
+func (b *partyBook) broadcastChat(account int64, msg proto.ChatMsg, skip map[int64]bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	p := b.byAccount[account]
@@ -295,7 +295,7 @@ func (b *partyBook) broadcastChat(account int64, msg proto.ChatMsg) {
 		return
 	}
 	for _, m := range p.members {
-		if m != nil && m.sess != nil {
+		if m != nil && m.sess != nil && !skip[m.accountID] {
 			_ = m.sess.Send(proto.CmdS2CChat, 0, msg)
 		}
 	}
@@ -340,6 +340,9 @@ func (w *World) partyInvite(e *Entity, targetID int64, now time.Time) string {
 	if w.realm == nil || t == nil || t.Kind != "player" || t.ID == e.ID || !w.inView(e.X, e.Y, t.ID) {
 		return msgInvalidTarget
 	}
+	if w.blocked(e.AccountID, t.AccountID) {
+		return msgInvalidTarget
+	}
 	if msg := w.realm.parties.invite(e, t, now); msg != "" {
 		return msg
 	}
@@ -375,6 +378,9 @@ func (w *World) partyReply(e *Entity, fromID int64, accept bool, now time.Time) 
 			w.send(from, proto.CmdS2CPartyResult, 0, proto.PartyResult{Msg: msgPartyDeclined})
 		}
 		return msgOK
+	}
+	if w.blocked(e.AccountID, from.AccountID) {
+		return msgNoInvite
 	}
 	if msg := w.realm.parties.accept(e, from, w.mapID, now); msg != "" {
 		return msg

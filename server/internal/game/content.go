@@ -307,6 +307,7 @@ type Content struct {
 	Tower        TowerConfig
 	Achievements []Achievement
 	Mentor       MentorConfig
+	Friends      FriendConfig
 	Daily        DailyConfig
 	Bag          BagConfig
 	Upgrades     map[int]UpgradeRule
@@ -617,6 +618,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFriends(filepath.Join(dir, "friends.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMentor(filepath.Join(dir, "mentor.yaml")); err != nil {

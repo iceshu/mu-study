@@ -298,6 +298,9 @@ func (w *World) tick(dt float64) {
 	w.tickAutosave(now)
 	w.tickPK(dt)
 	w.tickParty(dt)
+	if r := w.realm; r != nil && r.friends != nil && !w.instance && w.mapID == r.defaultMap {
+		r.friends.tick(r.parties, now)
+	}
 	if w.OnTick != nil {
 		w.OnTick(w, now)
 	}
@@ -505,6 +508,7 @@ func (w *World) place(e *Entity) {
 	if w.realm != nil {
 		_ = sess.Send(proto.CmdS2CBossSchedule, 0, w.realm.schedule.snapshot(""))
 		w.realm.parties.report(e, w.mapID)
+		w.realm.friends.presence(e, w.mapID)
 		if w.realm.guilds != nil {
 			w.realm.guilds.bind(e)
 		}
@@ -563,7 +567,16 @@ func (w *World) handleChat(sess *net.Session, channel, text string) {
 	switch channel {
 	case "world":
 		if w.realm != nil {
-			w.realm.broadcast(proto.CmdS2CChat, msg)
+			skip := w.realm.friends.exclusions(e.AccountID)
+			for _, world := range w.realm.allWorlds() {
+				world.post(func(dest *World) {
+					for _, target := range dest.entities {
+						if target.Kind == "player" && !skip[target.AccountID] {
+							dest.send(target, proto.CmdS2CChat, 0, msg)
+						}
+					}
+				})
+			}
 			return
 		}
 		w.sendAll(proto.CmdS2CChat, msg)
@@ -586,7 +599,7 @@ func (w *World) handleGuildChat(e *Entity, msg proto.ChatMsg) {
 		return
 	}
 	w.dailyAction(e, "guild")
-	w.realm.guilds.broadcastChat(m.GuildID, msg)
+	w.realm.guilds.broadcastChat(m.GuildID, msg, w.realm.friends.exclusions(e.AccountID))
 }
 
 // handlePartyChat delivers 1014 only to online members of the sender's party.
@@ -594,7 +607,7 @@ func (w *World) handlePartyChat(e *Entity, msg proto.ChatMsg) {
 	if e == nil || w.realm == nil || w.realm.parties == nil {
 		return
 	}
-	w.realm.parties.broadcastChat(e.AccountID, msg)
+	w.realm.parties.broadcastChat(e.AccountID, msg, w.realm.friends.exclusions(e.AccountID))
 }
 
 // sendAll sends to every player in this world.
@@ -620,6 +633,7 @@ func (w *World) handleLeave(sessionID string) {
 		w.savePlayer(e)
 		if w.realm != nil && e.AccountID != 0 {
 			defer w.realm.activeCharacters.CompareAndDelete(e.AccountID, sessionID)
+			w.realm.friends.presence(e, "")
 			if w.dungeon != nil && w.dungeon.hasSeat(e.AccountID) {
 				w.disconnectDungeon(e)
 			} else {

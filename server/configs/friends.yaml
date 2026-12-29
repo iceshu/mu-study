@@ -1,0 +1,5 @@
+# Deploy: sync this file into the server configs directory before restarting.
+partySeconds: 60
+intimacyPoints: 1
+chatIntervalMs: 800
+chatRunes: 120

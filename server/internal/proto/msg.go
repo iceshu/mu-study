@@ -155,6 +155,8 @@ const (
 	CmdS2CRebirthResult      uint16 = 1133
 	CmdC2SGuildWar           uint16 = 1134 // {action: query|enter}
 	CmdS2CGuildWar           uint16 = 1135 // schedule, scores, flags, lord and result
+	CmdC2SFriend             uint16 = 1140 // {action:info|request|accept|decline|remove|block|unblock|history|send,name?,text?}
+	CmdS2CFriend             uint16 = 1141 // {rows,limit,msg,peer?,history?}; history marks the thread read
 	CmdC2SMentor             uint16 = 1136 // {action: info|invite|accept|decline|dissolve, name?: string}
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2STower              uint16 = 1114

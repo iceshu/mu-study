@@ -24,12 +24,20 @@ func routes() -> Dictionary:
 		Proto.S2C_MAIL_NOTIFY: handle_mail_notify,
 		Proto.S2C_GUILD_SYNC: handle_guild_sync,
 		Proto.S2C_GUILD_WAR: handle_war,
+		Proto.S2C_FRIEND: handle_friend,
 		Proto.S2C_MENTOR: handle_mentor,
 		Proto.S2C_GUILD_RESULT: handle_guild_result,
 		Proto.S2C_GUILD_INVITE: handle_guild_invite,
 		Proto.S2C_CHAT: handle_chat,
 		Proto.S2C_SYS_NOTICE: handle_sys_notice,
 	}
+
+func handle_friend(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		if payload.has("rows"):
+			app.friend_state = {"rows": payload.rows, "limit": payload.get("limit", 120)}
+			app.friends_changed.emit(payload)
+		if payload.get("msg", "") != "": app.toast.emit(str(payload.msg))
 
 func handle_mentor(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -73,6 +73,8 @@ func (w *World) tradeCheck(e, t *Entity) string {
 		return msgNotInGame
 	case t == nil || t.Kind != "player" || t.ID == e.ID:
 		return msgInvalidTarget
+	case w.blocked(e.AccountID, t.AccountID):
+		return msgInvalidTarget
 	case e.Dead || t.Dead:
 		return msgDead
 	case chebyshevXY(e.X, e.Y, t.X, t.Y) > tradeRange:

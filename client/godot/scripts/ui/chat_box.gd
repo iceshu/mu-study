@@ -11,6 +11,7 @@ const ACCENTS := {
 	"guild": Color("dbafff"), "system": Color("ffcf69"),
 }
 
+signal private_requested
 var _expanded := false
 var _channel := "world"
 var _unread := 0
@@ -91,6 +92,15 @@ func _build() -> void:
 	tabs.add_child(_tab_party)
 	tabs.add_child(_tab_guild)
 	tabs.add_child(_tab_system)
+	var whisper := Button.new()
+	whisper.name = "ChatTabPrivate"
+	whisper.text = "私聊"
+	PanelSkin.chip(whisper,true)
+	whisper.add_theme_font_size_override("font_size",MuTheme.FS_SMALL)
+	whisper.pressed.connect(func():
+		set_expanded(false)
+		private_requested.emit())
+	tabs.add_child(whisper)
 	tabs.add_child(collapse)
 
 	_scroll = ScrollContainer.new()
@@ -199,7 +209,7 @@ func _make_tab(node_name: String, label: String, channel: String) -> Button:
 	b.text = label
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(48, 44)
+	b.custom_minimum_size = Vector2(44, 44)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	var accent: Color = ACCENTS[channel]
