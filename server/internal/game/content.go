@@ -317,6 +317,7 @@ type Content struct {
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
+	Fishing      FishingConfig
 	Farm         FarmConfig
 	Codex        CodexConfig
 	Achievements []Achievement
@@ -652,6 +653,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadEscort(filepath.Join(dir, "escort.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFishing(filepath.Join(dir, "fishing.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {

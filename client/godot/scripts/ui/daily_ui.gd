@@ -73,6 +73,12 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
 	panel.add_child(b)
 
+func open_fishing() -> void:
+	var ui := preload("res://scripts/ui/fishing_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_farm() -> void:
 	var ui := preload("res://scripts/ui/farm_ui.gd").new()
 	panel.hide()
@@ -108,6 +114,14 @@ func refresh() -> void:
 	farm.size = Vector2(116, 44)
 	farm.pressed.connect(open_farm)
 	panel.add_child(farm)
+	var fishing := Button.new()
+	fishing.name = "Fishing"
+	fishing.text = "钓鱼"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(fishing, true)
+	fishing.position = Vector2(474, 4)
+	fishing.size = Vector2(78, 44)
+	fishing.pressed.connect(open_fishing)
+	panel.add_child(fishing)
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
@@ -119,7 +133,7 @@ func refresh() -> void:
 	if s.is_empty():
 		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)
 		return
-	_label("%s   ·   北京时间 00:00 刷新" % s.date, Rect2(488, 7, 250, 38), MuTheme.TEXT_MAIN, 14)
+	_label("%s 北京 0点刷新" % s.date, Rect2(561, 7, 180, 38), MuTheme.TEXT_MAIN, 13)
 	for i in range(s.tasks.size()):
 		var t: Dictionary = s.tasks[i]
 		var y := 50 + i * 46

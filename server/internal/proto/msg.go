@@ -172,6 +172,8 @@ const (
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2SEscort             uint16 = 1165 // {action: info|refresh|accept}
 	CmdS2CEscort             uint16 = 1166 // offer, active cart snapshot or settlement
+	CmdC2SFishing            uint16 = 1171 // {action: info|cast|reel|upgrade|sell|cook, species?:1..4}
+	CmdS2CFishing            uint16 = 1172 // timing, stock, records and leaderboard
 	CmdC2STreasure           uint16 = 1163 // {action: info|dig}
 	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush}
 	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep, kind?, fee?}

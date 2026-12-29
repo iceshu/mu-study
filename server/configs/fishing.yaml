@@ -1,0 +1,16 @@
+cap: 20
+levelup: 4
+window: 650
+upgrade: 1500
+chestpct: 4
+chestgold: 5000
+spots:
+  - {map: lorencia, x: 52, y: 55, name: 勇者大陆·喷泉}
+  - {map: karutan, x: 12, y: 49, name: 卡伦特·西绿洲}
+  - {map: karutan, x: 68, y: 49, name: 卡伦特·东绿洲}
+# Permanent slots in save data; grams inclusive, sale price per fish.
+species:
+  - {name: 银鳞鲫, min: 150, max: 850, price: 150}
+  - {name: 蓝尾鳟, min: 600, max: 2400, price: 320}
+  - {name: 赤金鲤, min: 1800, max: 5800, price: 600}
+  - {name: 星辉鲟, min: 4200, max: 13500, price: 1200}

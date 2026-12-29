@@ -117,6 +117,7 @@ type Entity struct {
 	sprites        store.Sprites
 	riding         int
 	codex          store.Codex
+	cast           fishingCast
 	ach            store.Achievements
 	sevenSent      sevenProgress
 	journeySent    journeyProgress

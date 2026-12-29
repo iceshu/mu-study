@@ -6,9 +6,16 @@ type Treasure struct {
 	Used, X, Y, Stage, Stages int
 }
 
+type Fishing struct {
+	Day                string
+	Used, Catches, Rod int
+	Best, Stock        [4]int
+}
+
 // Value-only so staged bag/market transactions cannot mutate live progress.
 // Bit n-1 belongs to achievement id n forever, independent of config order.
 type Achievements struct {
+	Fishing                                                 Fishing
 	ComebackStart                                           int64
 	ComebackClaims, GuideDone, GuideClaims                  uint8
 	EscortDay                                               string

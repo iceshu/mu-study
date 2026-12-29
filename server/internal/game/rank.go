@@ -21,6 +21,7 @@ const (
 // dedupes online overlays against the persisted row.
 type rankCandidate struct {
 	Rebirth   int
+	Fish      int
 	Best      int
 	Power     int
 	AccountID int64
@@ -37,6 +38,7 @@ type rankBoard struct {
 	updated time.Time
 	entries []proto.RankEntry
 	arena   []proto.RankEntry
+	fish    []proto.RankEntry
 	tower   []proto.RankEntry
 	hall    []proto.HallWeek
 	titles  map[int64]string
@@ -152,6 +154,7 @@ func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
 			Rebirth:   p.Rebirth,
 			Exp:       p.Exp,
 			Class:     p.Class,
+			Fish:      slices.Max(p.Achievements.Fishing.Best[:]),
 			Best:      p.Tower.Best,
 			Power:     p.Power,
 		})
@@ -232,7 +235,13 @@ func (r *Realm) refreshRankSnapshot() {
 	tower := buildTowerBoard(cands)
 	now := time.Now()
 	arena := r.arenaBoard(now)
+	fish := slices.Clone(cands)
+	for i := range fish {
+		fish[i].Best = fish[i].Fish
+	}
+	board := buildTowerBoard(fish)
 	r.ranks.mu.Lock()
+	r.ranks.fish = board[:min(len(board), 5)]
 	r.ranks.arena = arena
 	r.ranks.entries = entries
 	r.ranks.tower = tower
@@ -263,6 +272,7 @@ func (r *Realm) onlineRankCandidates() ([]rankCandidate, bool) {
 					Rebirth:   e.Rebirth,
 					Exp:       e.Exp,
 					Class:     e.Class,
+					Fish:      slices.Max(e.ach.Fishing.Best[:]),
 					Best:      e.tower.Best,
 					Power:     w.combatPower(e),
 				})
