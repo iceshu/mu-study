@@ -163,6 +163,10 @@ var guild_incoming: Dictionary = {} # Pending 1089 {fromId, fromName, guildId, g
 const CHAT_MAX_MESSAGES := 30
 const CHAT_MAX_RUNES := 140
 const CHAT_MIN_INTERVAL_MS := 1000
+signal emote_received(id: int, text: String)
+signal phrase_saved(slot: int, text: String)
+var emotes: Array = ["★ 赞", "你好", "加油", "收到", "谢谢", "抱歉", "等等", "冲呀"]
+var quick_phrases: Array = ["", "", ""]
 var chat_messages: Array = []
 var announcement_history: Array[Dictionary] = []
 signal announcement(row: Dictionary)
@@ -563,6 +567,9 @@ func _enter_game() -> void:
 				return
 			my_entity_id = int(p.get("entityId", 0))
 			my_account_id = int(p.characterId)
+			quick_phrases = p.get("quickPhrases", ["", "", ""])
+			if p.get("emotes", []).size() == 8:
+				emotes = p.emotes
 			friend_state = {}
 			marriage_state = {}
 			my_name = str(p.get("name", ""))
@@ -1054,6 +1061,9 @@ func chat_rune_count(text: String) -> int:
 
 func request_chat(channel: String, text: String) -> bool:
 	return _social_handler.request_chat(channel, text)
+
+func save_phrase(slot: int, text: String) -> bool:
+	return _social_handler.request_chat("phrase", text, slot)
 
 func apply_chat_msg(payload: Dictionary) -> void:
 	_social_handler.apply_chat_msg(payload)

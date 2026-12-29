@@ -248,15 +248,17 @@ type EnterGameReq struct {
 
 // EnterGameResult is S2C_EnterGameResult (1006).
 type EnterGameResult struct {
-	CharacterID int64  `json:"characterId,omitempty"`
-	OK          bool   `json:"ok"`
-	Msg         string `json:"msg"`
-	EntityID    int64  `json:"entityId"`
-	Name        string `json:"name"`
-	X           int    `json:"x"`
-	Y           int    `json:"y"`
-	MapID       string `json:"mapId"`
-	Class       int    `json:"class"`
+	QuickPhrases [3]string `json:"quickPhrases"`
+	Emotes       []string  `json:"emotes,omitempty"`
+	CharacterID  int64     `json:"characterId,omitempty"`
+	OK           bool      `json:"ok"`
+	Msg          string    `json:"msg"`
+	EntityID     int64     `json:"entityId"`
+	Name         string    `json:"name"`
+	X            int       `json:"x"`
+	Y            int       `json:"y"`
+	MapID        string    `json:"mapId"`
+	Class        int       `json:"class"`
 	// CatalogVersion is the hash of /content/catalog.json; the client
 	// refetches its cached catalog when it differs.
 	CatalogVersion string `json:"catalogVersion,omitempty"`
@@ -628,12 +630,14 @@ type AOIDespawn struct {
 
 // ChatReq is C2S_Chat (1013).
 type ChatReq struct {
+	Slot    int    `json:"slot,omitempty"` // phrase: 1..3
 	Channel string `json:"channel"`
 	Text    string `json:"text"`
 }
 
 // ChatMsg is S2C_Chat (1014).
 type ChatMsg struct {
+	Slot     int    `json:"slot,omitempty"`
 	PacketID int64  `json:"packetId,omitempty"`
 	Horn     bool   `json:"horn,omitempty"`
 	FromID   int64  `json:"fromId"`

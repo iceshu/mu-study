@@ -794,6 +794,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		MP:           e.MP,
 		Gold:         e.Gold,
 		HornReadyMS:  e.HornReadyMS,
+		QuickPhrases: e.QuickPhrases,
 		BagCapacity:  bagCapacity(e),
 		X:            e.X,
 		Y:            e.Y,
@@ -992,6 +993,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	}
 	e.bagConfig = w.bagConfig()
 	e.HornReadyMS = data.HornReadyMS
+	e.QuickPhrases = data.QuickPhrases
 	e.BagCapacity = max(data.BagCapacity, w.bagConfig().Initial)
 	// Never destroy bought slots when an operator lowers the configured maximum.
 	e.BagCapacity = min(e.BagCapacity, bagSize)

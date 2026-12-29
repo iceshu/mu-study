@@ -705,6 +705,11 @@ func _input(event: InputEvent) -> void:
 	var chat := get_node_or_null("ChatBox")
 	if chat:
 		chat.handle_outside(event)
+		if event is InputEventKey and chat.wheel.visible:
+			if event.keycode == KEY_ESCAPE and event.pressed:
+				chat.wheel.hide()
+				get_viewport().set_input_as_handled()
+			return
 		if event is InputEventKey and chat.is_expanded() and get_viewport().gui_get_focus_owner() is LineEdit: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var market := get_node_or_null("MarketUI")

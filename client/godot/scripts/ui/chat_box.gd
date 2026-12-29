@@ -21,6 +21,8 @@ var _times: Array[String] = []
 var _panel: PanelContainer
 var _collapsed_btn: Button
 var _badge: Label
+var wheel := preload("res://scripts/ui/emote_wheel.gd").new()
+var emote_button := Button.new()
 var _tab_world: Button
 var _tab_party: Button
 var _tab_guild: Button
@@ -207,6 +209,17 @@ func _build() -> void:
 		_collapsed_btn.add_theme_stylebox_override(state, face)
 	_collapsed_btn.pressed.connect(func() -> void: set_expanded(true))
 	add_child(_collapsed_btn)
+	emote_button.text = "表情"
+	emote_button.position = Vector2(92, 0)
+	emote_button.size = Vector2(62, 44)
+	emote_button.focus_mode = FOCUS_NONE
+	PanelSkin.chip(emote_button, true)
+	emote_button.pressed.connect(func():
+		wheel._select("guild" if _channel == "guild" else "party")
+		wheel.visible = not wheel.visible)
+	_collapsed_btn.add_child(emote_button)
+	wheel.hide()
+	add_child(wheel)
 
 	_badge = Label.new()
 	_badge.name = "ChatUnreadBadge"
@@ -288,6 +301,8 @@ func set_expanded(on: bool) -> void:
 	_layout()
 
 func handle_outside(event: InputEvent) -> void:
+	if wheel.visible and PanelSkin.outside_press(wheel, event) and not emote_button.get_global_rect().has_point(event.position):
+		wheel.hide()
 	if _expanded and PanelSkin.outside_press(self, event):
 		# Keep both HUD panels open regardless of which one was opened first.
 		for path in ["../PartyRoster", "../TrackerPartyTab"]:
@@ -360,6 +375,8 @@ func _layout() -> void:
 	var safe := Rect2(Vector2.ZERO, get_viewport_rect().size)
 	if hud != null and hud.has_method("_safe_rect"):
 		safe = hud._safe_rect()
+	if wheel.visible:
+		wheel.global_position = safe.get_center() - wheel.size * 0.5
 	var short_screen := safe.size.y < 520.0
 	var bottom_gap := 120.0 if short_screen else 150.0
 	if _expanded:

@@ -105,6 +105,7 @@ type Entity struct {
 	warGuild       int64
 	Class          int
 	Gold           int
+	QuickPhrases   [3]string
 	HornReadyMS    int64
 	BagCapacity    int
 	bagConfig      BagConfig

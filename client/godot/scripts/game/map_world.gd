@@ -142,6 +142,7 @@ func _ready() -> void:
 	Icewind.place_portals(self, _region_data.get("portals", []))
 	_entry_step("portals")
 	_spawn_self()
+	GameApp.emote_received.connect(_show_emote)
 	_entry_step("player")
 	_spawn_placeholders_if_offline()
 	_entry_step("offline_entities")
@@ -418,7 +419,47 @@ func _scan_wild() -> void:
 		_capture_button.visible = _hud.get_node_or_null("MountUI") == null
 		return
 
+var _bubbles := {}
+
+func _show_emote(id: int, text: String) -> void:
+	var actor: EntityView = _me if id == GameApp.my_entity_id else _entities.get(id)
+	if not is_instance_valid(actor):
+		return
+	if _bubbles.has(id):
+		_bubbles[id].queue_free()
+	var bubble := Label.new()
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.text = text
+	bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bubble.add_theme_font_size_override("font_size", 18)
+	bubble.add_theme_color_override("font_color", Color("ffe7ac"))
+	bubble.add_theme_stylebox_override("normal", preload("res://scripts/ui/mu_theme.gd")._flat_box(Color("13141bf5"), Color("e7b765"), 2, 15, 14, 5))
+	_hud.add_child(bubble)
+	_bubbles[id] = bubble
+	var tween := bubble.create_tween()
+	tween.tween_interval(2.6)
+	tween.tween_property(bubble, "modulate:a", 0.0, 0.4)
+	tween.tween_callback(func():
+		_bubbles.erase(id)
+		bubble.queue_free())
+
+func _position_bubbles() -> void:
+	var cam := get_viewport().get_camera_3d()
+	for id in _bubbles.keys():
+		var actor: EntityView = _me if id == GameApp.my_entity_id else _entities.get(id)
+		var bubble: Label = _bubbles[id]
+		if not is_instance_valid(actor):
+			_bubbles.erase(id)
+			bubble.queue_free()
+			continue
+		var anchor := actor._label.global_position if actor._label else actor.global_position + Vector3.UP * 2.5
+		bubble.visible = cam != null and not cam.is_position_behind(anchor) and actor.is_visible_in_tree()
+		if bubble.visible:
+			bubble.global_position = cam.unproject_position(anchor) - Vector2(bubble.size.x * 0.5, bubble.size.y + 42)
+
 func _process(d: float) -> void:
+	if not _bubbles.is_empty():
+		_position_bubbles()
 	_plate_elapsed += d
 	if _plate_elapsed >= 0.1:
 		_plate_elapsed = 0.0

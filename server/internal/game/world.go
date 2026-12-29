@@ -375,8 +375,13 @@ func (w *World) onChat(sess *net.Session, f proto.Frame) {
 	if err := json.Unmarshal(f.Payload, &req); err != nil {
 		return
 	}
-	channel, text := req.Channel, req.Text
-	w.post(func(w *World) { w.handleChat(sess, channel, text) })
+	w.post(func(w *World) {
+		if req.Channel == "phrase" {
+			w.savePhrase(w.playerOf(sess), req, time.Now())
+			return
+		}
+		w.handleChat(sess, req.Channel, req.Text)
+	})
 }
 
 func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
@@ -464,6 +469,7 @@ func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, acco
 		e.X, e.Y = 20, 7
 	}
 	_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{
+		QuickPhrases: e.QuickPhrases, Emotes: w.emoteConfig().Wheel,
 		OK: true, CharacterID: accountID, Msg: "ok", EntityID: e.ID, Name: e.Name, X: e.X, Y: e.Y, MapID: w.mapID, Class: e.Class,
 		CatalogVersion: w.catalog().CatalogVersion(),
 	})
@@ -604,6 +610,10 @@ func (w *World) handleChat(sess *net.Session, channel, text string) {
 		return
 	}
 	now := time.Now()
+	cfg := w.emoteConfig()
+	if channel == "emote" && !cfg.allowed(text) {
+		return
+	}
 	horn := channel == "horn"
 	if horn {
 		text = strings.TrimSpace(text)
@@ -613,6 +623,10 @@ func (w *World) handleChat(sess *net.Session, channel, text string) {
 	}
 	if w.realm != nil && w.realm.announcements.muted(e.AccountID) {
 		w.chatError(e, "角色已被禁言")
+		return
+	}
+	if cfg.blocked(text) {
+		w.chatError(e, "消息包含屏蔽词")
 		return
 	}
 	if horn {
@@ -632,6 +646,10 @@ func (w *World) handleChat(sess *net.Session, channel, text string) {
 
 func (w *World) broadcastChat(e *Entity, msg proto.ChatMsg) {
 	switch msg.Channel {
+	case "emote":
+		for _, target := range w.emoteRecipients(e) {
+			w.send(target, proto.CmdS2CChat, 0, msg)
+		}
 	case "world":
 		if w.realm != nil {
 			skip := w.realm.friends.exclusions(e.AccountID)

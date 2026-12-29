@@ -1,0 +1,4 @@
+# Eight clockwise labels, starting at twelve o'clock. Shared chat throttle: 1/s.
+wheel: ["★ 赞", "你好", "加油", "收到", "谢谢", "抱歉", "等等", "冲呀"]
+# Case-insensitive substring rejection before delivery or horn consumption.
+blocked: ["代练广告", "金币私售", "spamlink"]

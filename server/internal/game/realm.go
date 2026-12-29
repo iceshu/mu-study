@@ -44,6 +44,7 @@ type RealmOptions struct {
 	GuildWar    GuildWarConfig
 	Market      MarketConfig
 	Packets     store.PacketRules
+	Emotes      EmoteConfig
 	Content     *Content
 	Events      []EventDef
 	Timed       []TimedDef
@@ -69,6 +70,7 @@ type Realm struct {
 	mails       mailDB
 	market      MarketConfig
 	packets     store.PacketRules
+	emotes      EmoteConfig
 	marketDB    *store.SQLiteStore
 	nextExpiry  time.Time // default world goroutine only
 	content     *Content
@@ -172,6 +174,7 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		r.mentors = book
 	}
 	r.packets = opt.Packets
+	r.emotes = opt.Emotes
 	if opt.Market.Limit > 0 || opt.Packets.MinLevel > 0 {
 		db, ok := opt.Mails.(*store.SQLiteStore)
 		if !ok || db == nil || opt.Players != db {

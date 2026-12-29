@@ -415,6 +415,10 @@ func (w *World) onFriend(s *net.Session, f proto.Frame) {
 		b.Lock()
 		defer b.Unlock()
 		name := strings.TrimSpace(q.Name)
+		if q.Action == "send" && w.emoteConfig().blocked(q.Text) {
+			b.push(e.AccountID, f.Seq, "消息包含屏蔽词", name, nil)
+			return
+		}
 		msg, h := b.action(e.AccountID, q.Action, name, q.Text, time.Now())
 		b.push(e.AccountID, f.Seq, msg, name, h)
 	})

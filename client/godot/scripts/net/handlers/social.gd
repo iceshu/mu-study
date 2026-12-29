@@ -240,6 +240,15 @@ func handle_chat(_cmd: int, _seq: int, payload: Variant) -> void:
 		chat_payload["fromName"] = str(chat_payload.get("fromName", ""))
 		chat_payload["channel"] = str(chat_payload.get("channel", ""))
 		chat_payload["text"] = str(chat_payload.get("text", ""))
+		if chat_payload.channel == "emote":
+			app.emote_received.emit(chat_payload.fromId, chat_payload.text)
+			return
+		if chat_payload.channel == "phrase":
+			var slot := int(chat_payload.get("slot", 0))
+			if slot >= 1 and slot <= 3:
+				app.quick_phrases[slot - 1] = chat_payload.text
+				app.phrase_saved.emit(slot, chat_payload.text)
+			return
 		apply_chat_msg(chat_payload)
 		app.chat_msg.emit(chat_payload)
 
@@ -448,9 +457,9 @@ func chat_rune_count(text: String) -> int:
 ## Send 1013 chat (world / party / guild). Empty / >140 runes / <1s throttle are local rejects (no frame).
 ## Guild send also requires membership (app.guild_id > 0); server silently drops unjoined sends.
 
-func request_chat(channel: String, text: String) -> bool:
+func request_chat(channel: String, text: String, slot := 0) -> bool:
 	var ch := str(channel)
-	if ch not in ["world", "party", "guild", "horn"]:
+	if ch not in ["world", "party", "guild", "horn", "emote", "phrase"]:
 		return false
 	if ch == "guild" and app.guild_id <= 0:
 		app.toast.emit("未加入战盟，无法发言")
@@ -467,6 +476,8 @@ func request_chat(channel: String, text: String) -> bool:
 		app.toast.emit("发言过快，请稍候")
 		return false
 	var payload := chat_payload(ch, trimmed)
+	if ch == "phrase":
+		payload.slot = slot
 	# Local accept refreshes throttle (aligned with server acceptChat); emit happens inside send_chat_cmd.
 	var ok := send_chat_cmd(Proto.C2S_CHAT, payload)
 	app._chat_last_sent_ms = now
