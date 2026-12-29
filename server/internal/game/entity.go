@@ -117,6 +117,7 @@ type Entity struct {
 	mounts         store.Mounts
 	sprites        store.Sprites
 	riding         int
+	race           *raceRun
 	codex          store.Codex
 	cast           fishingCast
 	ach            store.Achievements

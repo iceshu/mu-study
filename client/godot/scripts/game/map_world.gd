@@ -205,6 +205,10 @@ func _ready() -> void:
 	var _hud_script: Script = preload("res://scripts/ui/mu_hud.gd")
 	_entry_step("controller_signals_ui")
 	_ensure_mu_hud(_hud_script)
+	if _is_lorencia():
+		var race_hud := preload("res://scripts/ui/race_hud.gd").new()
+		race_hud.world = self
+		_hud.add_child(race_hud)
 	var war_ui := preload("res://scripts/ui/guild_war.gd").new()
 	war_ui.name = "GuildWar"
 	war_ui.world = self

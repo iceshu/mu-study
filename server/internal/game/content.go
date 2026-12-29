@@ -310,6 +310,7 @@ type Content struct {
 	WingRecipe   AdvanceRule
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
+	Race         RaceConfig
 	SpriteArena  SpriteArenaConfig
 	Arena        ArenaConfig
 	Hall         HallConfig
@@ -687,6 +688,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadWings(filepath.Join(dir, "wings.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadRace(filepath.Join(dir, "race.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {

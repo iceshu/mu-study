@@ -108,6 +108,9 @@ func (w *World) ride(e *Entity, id int) {
 	if e.riding == id {
 		return
 	}
+	if id == 0 {
+		e.race = nil
+	}
 	e.riding = id
 	w.syncRide(e)
 }
@@ -203,6 +206,10 @@ func (w *World) onMount(s *net.Session, f proto.Frame) {
 		if e := w.playerOf(s); e != nil && w.content != nil {
 			var msg string
 			switch q.Action {
+			case "race_start":
+				msg = w.startRace(e, time.Now())
+			case "race_cancel":
+				e.race = nil
 			case "capture", "rename", "release", "saddle":
 				msg = w.tameAction(e, q.Action, q.ID, q.Name, time.Now())
 			default:
@@ -233,5 +240,5 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 		}
 		rows = append(rows, r)
 	}
-	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
+	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"race": w.raceState(e, time.Now()), "rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
 }

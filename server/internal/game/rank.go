@@ -22,6 +22,7 @@ const (
 type rankCandidate struct {
 	Mirror    spriteMirror
 	Rebirth   int
+	RaceMS    int
 	Fish      int
 	Best      int
 	Power     int
@@ -41,6 +42,7 @@ type rankBoard struct {
 	mirrors     []spriteMirror
 	mirrorRanks map[int64]int
 	arena       []proto.RankEntry
+	race        []raceEntry
 	fish        []proto.RankEntry
 	tower       []proto.RankEntry
 	hall        []proto.HallWeek
@@ -158,6 +160,7 @@ func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
 			Rebirth:   p.Rebirth,
 			Exp:       p.Exp,
 			Class:     p.Class,
+			RaceMS:    p.Achievements.Race.BestMS,
 			Fish:      slices.Max(p.Achievements.Fishing.Best[:]),
 			Best:      p.Tower.Best,
 			Power:     p.Power,
@@ -244,6 +247,7 @@ func (r *Realm) refreshRankSnapshot() {
 		fish[i].Best = fish[i].Fish
 	}
 	board := buildTowerBoard(fish)
+	race := raceBoard(cands)
 	mirrors := spriteLadder(cands)
 	positions := make(map[int64]int, len(mirrors))
 	for i, m := range mirrors {
@@ -254,6 +258,7 @@ func (r *Realm) refreshRankSnapshot() {
 		r.ranks.mirrors = mirrors
 		r.ranks.mirrorRanks = positions
 	}
+	r.ranks.race = race
 	r.ranks.fish = board[:min(len(board), 5)]
 	r.ranks.arena = arena
 	r.ranks.entries = entries
@@ -286,6 +291,7 @@ func (r *Realm) onlineRankCandidates() ([]rankCandidate, bool) {
 					Rebirth:   e.Rebirth,
 					Exp:       e.Exp,
 					Class:     e.Class,
+					RaceMS:    e.ach.Race.BestMS,
 					Fish:      slices.Max(e.ach.Fishing.Best[:]),
 					Best:      e.tower.Best,
 					Power:     w.combatPower(e),

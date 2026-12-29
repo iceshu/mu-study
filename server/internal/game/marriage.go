@@ -336,6 +336,10 @@ func (w *World) onMarriage(s *net.Session, f proto.Frame) {
 				w.transfer(e, fx.jump, fx.x, fx.y)
 			} else {
 				e.setPath(nil, false)
+				if e.race != nil { // Same-map teleport bypasses removePlayer.
+					e.race = nil
+					w.sendMounts(e, 0, "传送中止竞速")
+				}
 				e.X, e.Y = fx.x, fx.y
 				entered, left := w.grid.Move(e.ID, e.X, e.Y)
 				w.emitVisibility(e, entered, left)

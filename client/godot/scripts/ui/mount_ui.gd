@@ -9,6 +9,8 @@ const TIERS := ["普通", "稀有", "史诗", "传说"]
 var panel := Control.new()
 var buttons: Array[Button] = []
 var state: Dictionary
+var race := preload("res://scripts/ui/race_ui.gd").new()
+var race_tab := Button.new()
 var advancing := false
 var tab := Button.new()
 var stable_tab := Button.new()
@@ -37,11 +39,25 @@ func _ready() -> void:
 	stable.position = Vector2(17, 58)
 	stable.size = Vector2(712, 294)
 	stable.hide()
+	panel.add_child(race)
+	race.position = Vector2(17, 58)
+	race.size = Vector2(712, 294)
+	race.hide()
+	panel.add_child(race_tab)
+	PanelSkin.chip(race_tab)
+	race_tab.position = Vector2(319, 7)
+	race_tab.size = Vector2(96, 44)
+	race_tab.pressed.connect(func() -> void:
+		race.visible = not race.visible
+		stable.hide()
+		advancing = false
+		_update(state))
 	panel.add_child(stable_tab)
 	PanelSkin.chip(stable_tab)
 	stable_tab.position = Vector2(423, 7)
 	stable_tab.size = Vector2(96, 44)
 	stable_tab.pressed.connect(func() -> void:
+		race.hide()
 		stable.visible = not stable.visible
 		advancing = false
 		_update(state))
@@ -50,6 +66,7 @@ func _ready() -> void:
 	tab.position = Vector2(527, 7)
 	tab.size = Vector2(144, 44)
 	tab.pressed.connect(func() -> void:
+		race.hide()
 		stable.hide()
 		advancing = not advancing
 		_update(state))
@@ -71,6 +88,14 @@ func _update(data: Dictionary) -> void:
 	stable_tab.text = "返回坐骑" if stable.visible else "马厩"
 	stable_tab.visible = int(data.get("stable", {}).get("capacity", 0)) > 0
 	panel.queue_redraw()
+	race_tab.visible = not data.get("race", {}).is_empty() and not stable.visible and not advancing
+	race_tab.text = "返回坐骑" if race.visible else "竞速"
+	if race.visible and race_tab.visible:
+		if int(data.race.next) > 0 and race.pending:
+			queue_free()
+		race.refresh(data)
+		return
+	race.hide()
 	if stable.visible:
 		stable.refresh(data)
 		return
@@ -117,13 +142,17 @@ func _text(x: int, y: int, s: String, color: Color, px := 16) -> void:
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO,panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size-Vector2(10,10)))
+	if race.visible:
+		_text(24,38,"疾风竞速",GOLD,23)
+		_text(150,36,"勇者大陆 · 广场环线",DIM)
+		return
 	if stable.visible:
 		var s: Dictionary = state.stable
 		_text(24,38,"战狼马厩",GOLD,23)
 		_text(147,36,"收容  %d / %d       今日捕捉  %d / %d" % [s.list.size(),int(s.capacity),int(s.used),int(s.daily)],INK)
 		return
 	_text(24,38,"坐骑进阶" if advancing else "战狼坐骑",GOLD,23)
-	_text(149,36,"每星移速 +1%  防御 +1  /  最高 10 星" if advancing else "装备加防御   /   召唤提升移速",DIM)
+	_text(149,36,"每星移速 +1%  防御 +1  /  最高 10 星" if advancing else "召唤提升移速",DIM)
 	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
 	for r in state.get("rows", []):
 		var i := int(r.id)-1

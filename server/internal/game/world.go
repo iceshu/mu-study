@@ -310,6 +310,13 @@ func (w *World) tick(dt float64) {
 		w.clock.tick(now)
 	}
 	w.tickMove(dt)
+	if w.mapID == "lorencia" {
+		for _, e := range w.entities {
+			if e != nil && e.race != nil {
+				w.tickRace(e, now)
+			}
+		}
+	}
 	w.tickEscorts(now)
 	w.tickRegen(dt)
 	w.tickBuffs(dt, now)
@@ -755,6 +762,7 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	if w.realm != nil && w.realm.mentors != nil {
 		w.realm.mentors.leave(e.AccountID)
 	}
+	e.race = nil
 	if r := w.escorts[id]; r != nil {
 		w.finishEscort(e, r, time.Now(), "离开地图，押镖失败")
 	}

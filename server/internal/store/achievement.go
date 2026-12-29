@@ -20,7 +20,14 @@ type Mining struct {
 	Stock             [4]int
 }
 
+type RaceRecord struct {
+	Day          string
+	Used, BestMS int
+	Splits       [12]int
+}
+
 type Achievements struct {
+	Race                                                    RaceRecord
 	Costumes                                                uint64
 	Costume                                                 int
 	CraftXP                                                 int
