@@ -404,6 +404,7 @@ func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, acco
 		}()
 	}
 	classID := w.accounts.ClassByToken(token)
+	var created int64
 	// Recheck after claiming: a delete may have raced map resolution.
 	if db, yes := w.players.(*store.SQLiteStore); yes {
 		c, err := db.SelectCharacter(owner, accountID)
@@ -412,7 +413,7 @@ func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, acco
 			_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{Msg: "角色不可用"})
 			return
 		}
-		username, classID = c.Name, c.Class
+		username, classID, created = c.Name, c.Class, c.Created
 		e.Name = username
 	}
 	loaded, err := w.loadPlayerInto(e)
@@ -427,6 +428,13 @@ func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, acco
 	}
 	if !loaded {
 		w.startCharacter(e, classID)
+	}
+	if w.sevenEnabled() && e.ach.SevenStart == 0 {
+		e.ach.SevenStart = created
+		if created <= 0 {
+			e.ach.SevenStart = time.Now().Unix()
+		}
+		e.dirty = true
 	}
 	if w.dungeon != nil {
 		e.X, e.Y = 20, 7
@@ -490,6 +498,7 @@ func (w *World) place(e *Entity) {
 	w.sendSprites(e, 0, "")
 	if w.content != nil && len(w.content.Achievements) > 0 {
 		w.sendAchievements(e, 0, nil, "")
+		w.syncSeven(e, time.Now(), true, 0, "")
 	}
 	_ = sess.Send(proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 	_ = sess.Send(proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))

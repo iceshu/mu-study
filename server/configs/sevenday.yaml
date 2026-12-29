@@ -1,0 +1,32 @@
+# Sync with the binary before restart. Permanent IDs: four per day, bonuses 29..35, finale 36.
+bonus: {gold: 3000, gems: 1}
+grand: {gold: 50000, gems: 5, title: 七曜先锋}
+goals:
+  - {id: 1, name: 角色升至 5 级, metric: level, goal: 5, gold: 500}
+  - {id: 2, name: 击败 20 只怪物, metric: kills, goal: 20, gold: 500}
+  - {id: 3, name: 完成首次日常签到, metric: signin, goal: 1, gold: 500}
+  - {id: 4, name: 装备强化至 +1, metric: enhance, goal: 1, gold: 1000}
+  - {id: 5, name: 角色升至 10 级, metric: level, goal: 10, gold: 1000}
+  - {id: 6, name: 累计赚取 5000 金币, metric: gold, goal: 5000, gold: 1000}
+  - {id: 7, name: 结交一位好友, metric: friend, goal: 1, gold: 1000}
+  - {id: 8, name: 解锁一只精灵, metric: sprite, goal: 1, gold: 1000}
+  - {id: 9, name: 击败 100 只怪物, metric: kills, goal: 100, gold: 1500}
+  - {id: 10, name: 万魔塔通关第 1 层, metric: tower, goal: 1, gold: 1500}
+  - {id: 11, name: 装备强化至 +3, metric: enhance, goal: 3, gold: 1500}
+  - {id: 12, name: 解锁一匹坐骑, metric: mount, goal: 1, gold: 1500}
+  - {id: 13, name: 击败一名首领, metric: boss, goal: 1, gold: 2000}
+  - {id: 14, name: 竞技场获得首胜, metric: wins, goal: 1, gold: 2000}
+  - {id: 15, name: 交易行购买一次, metric: market, goal: 1, gold: 2000}
+  - {id: 16, name: 累计签到 4 天, metric: signin, goal: 4, gold: 2000}
+  - {id: 17, name: 角色升至 20 级, metric: level, goal: 20, gold: 2500}
+  - {id: 18, name: 万魔塔通关第 5 层, metric: tower, goal: 5, gold: 2500}
+  - {id: 19, name: 镶嵌一颗宝石, metric: gem, goal: 1, gold: 2500}
+  - {id: 20, name: 获得战盟贡献, metric: guild, goal: 1, gold: 2500}
+  - {id: 21, name: 组队副本通关一次, metric: dungeon, goal: 1, gold: 3000}
+  - {id: 22, name: 累计赚取 30000 金币, metric: gold, goal: 30000, gold: 3000}
+  - {id: 23, name: 装备强化至 +5, metric: enhance, goal: 5, gold: 3000}
+  - {id: 24, name: 击败 300 只怪物, metric: kills, goal: 300, gold: 3000}
+  - {id: 25, name: 累计签到 7 天, metric: signin, goal: 7, gold: 3500}
+  - {id: 26, name: 角色升至 30 级, metric: level, goal: 30, gold: 3500}
+  - {id: 27, name: 万魔塔通关第 10 层, metric: tower, goal: 10, gold: 3500}
+  - {id: 28, name: 击败 3 名首领, metric: boss, goal: 3, gold: 3500}

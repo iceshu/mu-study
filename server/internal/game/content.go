@@ -309,6 +309,7 @@ type Content struct {
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
 	Achievements []Achievement
+	Seven        SevenConfig
 	Mentor       MentorConfig
 	Friends      FriendConfig
 	Marriage     MarriageConfig
@@ -650,6 +651,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadRebirth(filepath.Join(dir, "rebirth.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadSeven(filepath.Join(dir, "sevenday.yaml")); err != nil {
 		return nil, err
 	}
 	return c, nil

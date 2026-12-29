@@ -11,7 +11,7 @@ class_name RedDotRegistry
 
 const DOT_COLOR := Color(0.92, 0.18, 0.16, 1.0)
 const DOT_SIZE := Vector2(10, 10)
-const KEYS := ["equip", "mail", "quest", "guild", "event", "daily"]
+const KEYS := ["equip", "mail", "quest", "guild", "event", "daily", "sevenday"]
 
 var hud: Control = null
 var _pending: Dictionary = {} ## key -> bool (visible intent)
@@ -39,6 +39,8 @@ func attach(p_hud: Control) -> void:
 		var key := str(b.name).trim_prefix("FnButton_")
 		if key == "equip" or key == "mail" or key == "guild":
 			_bind_item(key, b)
+	if hud._seven_button:
+		_bind_item("sevenday", hud._seven_button)
 	if hud._daily_button:
 		_bind_item("daily", hud._daily_button)
 	if hud._event_button:
@@ -79,6 +81,7 @@ func _wire_sources() -> void:
 		return
 	_wired = true
 	GameApp.daily_changed.connect(refresh)
+	GameApp.sevenday_changed.connect(refresh)
 	if not GameApp.stat_points_changed.is_connected(_on_stat_points):
 		GameApp.stat_points_changed.connect(_on_stat_points)
 	if not GameApp.attr_sync.is_connected(_on_stat_points):
@@ -155,6 +158,7 @@ func any_pending() -> bool:
 	return false
 
 func refresh() -> void:
+	_pending["sevenday"] = bool(GameApp.sevenday.get("claimable", false))
 	_pending["daily"] = bool(GameApp.daily_state.get("claimable", false))
 	# Re-sync continuous sources in case attach raced ahead of data.
 	_pending["equip"] = GameApp.free_points > 0

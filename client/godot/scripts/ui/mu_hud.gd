@@ -159,6 +159,7 @@ var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
 var _logout_button: Button               ## 菜单面板内「返回登录」
 var _daily_button: Button
+var _seven_button: Button
 var _achievement_button: Button
 var _friend_button: Button
 var _friend_badge := Label.new()
@@ -888,6 +889,14 @@ func open_arena() -> Control:
 	_wire_overlay_chrome(ui)
 	return ui
 
+func open_sevenday() -> Control:
+	close_panel()
+	var ui := preload("res://scripts/ui/sevenday_ui.gd").new()
+	ui.name = "SevenDayUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+	return ui
+
 func open_achievements() -> Control:
 	close_panel()
 	var ui := preload("res://scripts/ui/achievement_ui.gd").new()
@@ -1333,6 +1342,13 @@ func _build_touch_ui_secondary() -> void:
 	_tower_button.pressed.connect(open_tower)
 	_panel_host.add_child(_tower_button)
 	_wire_press_scale(_tower_button)
+	_seven_button = Button.new()
+	_seven_button.name = "FnButton_sevenday"
+	_seven_button.text = "七日目标"
+	_seven_button.focus_mode = Control.FOCUS_NONE
+	_seven_button.pressed.connect(open_sevenday)
+	_panel_host.add_child(_seven_button)
+	_wire_press_scale(_seven_button)
 	_achievement_button = Button.new()
 	_achievement_button.name = "FnButton_achievement"
 	_achievement_button.text = "成就"
@@ -1580,7 +1596,7 @@ func _apply_menu_chrome_style(b: Button) -> void:
 	_top_bar._apply_menu_chrome_style(b)
 
 func _apply_menu_row_style(b: Button, destructive: bool = false) -> void:
-	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _achievement_button or b == _friend_button or b == _mentor_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
+	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _seven_button or b == _achievement_button or b == _friend_button or b == _mentor_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
 		PanelSkin.chip(b, false, destructive)
 		return
 	var kind := "destructive" if destructive else "secondary"
@@ -1927,6 +1943,8 @@ func _sync_panel_chrome_visibility() -> void:
 				_market_button.move_to_front()
 			if _tower_button and _tower_button.visible:
 				_tower_button.move_to_front()
+			if _seven_button and _seven_button.visible:
+				_seven_button.move_to_front()
 			if _achievement_button and _achievement_button.visible:
 				_achievement_button.move_to_front()
 			if _mentor_button and _mentor_button.visible:
@@ -1988,6 +2006,8 @@ func _refresh_panels() -> void:
 		_apply_menu_row_style(_arena_button, true)
 	if _achievement_button:
 		_apply_menu_row_style(_achievement_button)
+	if _seven_button:
+		_apply_menu_row_style(_seven_button)
 	if _boss_button:
 		_apply_menu_row_style(_boss_button, false)
 	if _settings_button:
@@ -2051,6 +2071,8 @@ func _layout_menu_items() -> void:
 		items.append(_event_button)
 	if _daily_button:
 		items.append(_daily_button)
+	if _seven_button:
+		items.append(_seven_button)
 	if _boss_button:
 		items.append(_boss_button)
 	if _market_button:

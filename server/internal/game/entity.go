@@ -113,6 +113,7 @@ type Entity struct {
 	sprites        store.Sprites
 	riding         int
 	ach            store.Achievements
+	sevenSent      sevenProgress
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64
 	dungeonUsage   store.TowerProgress

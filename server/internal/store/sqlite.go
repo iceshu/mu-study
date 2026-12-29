@@ -107,6 +107,10 @@ var migrations = []string{
 	// v19: retain individual cooldowns after separation.
 	`CREATE TABLE marriage(id INTEGER PRIMARY KEY REFERENCES characters(id), spouse INTEGER REFERENCES characters(id), data TEXT NOT NULL, CHECK(id<>spouse));
 	CREATE UNIQUE INDEX marriage_partner ON marriage(spouse);`,
+	// v20: pin the original character creation time, not the account age.
+	// Leave missing timestamps for first login. Preserve player JSON verbatim.
+	`ALTER TABLE characters ADD COLUMN seven_start INTEGER NOT NULL DEFAULT 0;
+	UPDATE characters SET seven_start=coalesce(unixepoch(created_at),0);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

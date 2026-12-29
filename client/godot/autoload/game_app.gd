@@ -179,6 +179,8 @@ var friend_state: Dictionary = {}
 signal mentor_changed(state: Dictionary)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
+signal sevenday_changed
+var sevenday: Dictionary = {}
 signal achievements_changed(state: Dictionary)
 signal title_changed(id: int, title: String, rebirth: int)
 signal rebirth_result(payload: Dictionary)
@@ -764,6 +766,12 @@ func set_dungeon_state(data: Dictionary) -> void:
 	dungeon_state = data
 	dungeon_changed.emit(data)
 
+func sevenday_action(id := 0) -> void:
+	if offline or not client.is_open():
+		if id: toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_SEVENDAY, {"action": "claim" if id else "info", "id": id})
+
 func achievement_action(id := -1) -> void:
 	if offline or not client.is_open():
 		if id >= 0: toast.emit("请连接服务器")
@@ -1128,6 +1136,8 @@ func end_session(keep_connection := false) -> void:
 	war_state = {}
 	roster = []
 	client.game_commands_enabled = false
+	sevenday = {}
+	sevenday_changed.emit()
 	achievements = {}
 	achievements_changed.emit(achievements)
 	set_dungeon_state({})
@@ -1191,6 +1201,8 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	sevenday = {}
+	sevenday_changed.emit()
 	achievements = {}
 	achievements_changed.emit(achievements)
 	set_dungeon_state({})

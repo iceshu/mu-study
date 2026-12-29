@@ -174,6 +174,7 @@ func (w *World) tryGem(e *Entity, q proto.GemReq) proto.GemResult {
 				return fail("宝石不足")
 			}
 			it.Exc = append(slices.Clone(it.Exc), code)
+			next.ach.Socketed = true
 			msg = "镶嵌成功"
 		case "unsocket":
 			if q.Index < 0 || q.Index >= len(indices) || it.Exc[indices[q.Index]] != code {

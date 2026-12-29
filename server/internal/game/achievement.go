@@ -52,6 +52,11 @@ func (c *Content) loadAchievements(path string) error {
 func (a Achievement) count(e *Entity) int {
 	p := &e.ach
 	switch a.Metric {
+	case "sevenday":
+		if p.SevenClaims&sevenBit(36) != 0 {
+			return 1
+		}
+		return 0
 	case "rebirth":
 		return e.Rebirth
 	case "level":
@@ -163,6 +168,7 @@ func (w *World) tickAchievements(now time.Time) {
 	for _, id := range w.bySession {
 		if e := w.entities[id]; e != nil {
 			w.grantAchievements(e)
+			w.syncSeven(e, now, false, 0, "")
 		}
 	}
 }

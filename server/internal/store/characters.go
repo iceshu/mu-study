@@ -28,6 +28,7 @@ INSERT INTO warehouse SELECT * FROM old_warehouse;
 DROP TABLE old_warehouse;`
 
 type Character struct {
+	Created    int64  `json:"-"`
 	ID         int64  `json:"id"`
 	Slot       int    `json:"slot"`
 	Name       string `json:"name"`
@@ -107,6 +108,6 @@ func (s *SQLiteStore) Characters(owner int64, action string, c Character, now ti
 }
 func (s *SQLiteStore) SelectCharacter(owner, id int64) (Character, error) {
 	var c Character
-	err := s.db.QueryRow(`SELECT id,slot,username,class_id FROM characters WHERE owner=? AND id=? AND slot IS NOT NULL AND delete_at=0`, owner, id).Scan(&c.ID, &c.Slot, &c.Name, &c.Class)
+	err := s.db.QueryRow(`SELECT id,slot,username,class_id,coalesce(nullif(seven_start,0),unixepoch(created_at),0) FROM characters WHERE owner=? AND id=? AND slot IS NOT NULL AND delete_at=0`, owner, id).Scan(&c.ID, &c.Slot, &c.Name, &c.Class, &c.Created)
 	return c, err
 }
