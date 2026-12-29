@@ -1,4 +1,7 @@
 extends "res://scripts/ui/gear_panel.gd"
+var summary_scroll: ScrollContainer
+var inheritance: Control
+var inherit_tab: Button
 var reforge: Control
 var forge_tab: Button
 var wing_tab: Button
@@ -16,11 +19,25 @@ func _ready() -> void:
 	unsocket_btn.move_to_front()
 	confirm.move_to_front()
 	var box := confirm.get_parent()
+	# Socketed gear can add nine summary lines. Keep the header and actions
+	# reachable even when the full summary is taller than a phone screen.
+	summary_scroll = ScrollContainer.new()
+	summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(summary_scroll)
+	box.move_child(summary_scroll, summary.get_index())
+	summary.reparent(summary_scroll)
+	summary.size_flags_horizontal = SIZE_EXPAND_FILL
+	summary.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	var header := box.get_child(0)
 	forge_tab = button(header, "  卓越洗练  ", switch_tab)
 	header.move_child(forge_tab, 1)
 	wing_tab = button(header, "  翅膀合成  ", switch_wings)
 	header.move_child(wing_tab, 2)
+	inherit_tab = button(header, "  装备传承  ", switch_inherit)
+	header.move_child(inherit_tab, 3)
+	inheritance = preload("res://scripts/ui/inherit_tab.gd").new()
+	inheritance.hide()
+	box.add_child(inheritance)
 	GameApp.mounts_changed.connect(func(data: Dictionary) -> void:
 		if wings:
 			pending = false
@@ -35,27 +52,36 @@ func _ready() -> void:
 	rebuild()
 
 func fit() -> void:
+	if summary_scroll:
+		summary_scroll.custom_minimum_size.y = minf(summary.get_combined_minimum_size().y, maxf(54, size.y - 320))
 	super.fit()
-	if wings or (reforge and reforge.visible):
+	if wings or (reforge and reforge.visible) or (inheritance and inheritance.visible):
 		panel.size.y = minf(size.y-16,440)
 		panel.position = (size-panel.size)/2
 
 func switch_tab() -> void:
-	if pending or waiting_sync or reforge.busy: return
-	var show_forge := not reforge.visible
-	wing_tab.visible = not show_forge
-	if show_forge:
-		reforge.slot = item_slot
+	toggle_workshop(reforge, forge_tab, "卓越洗练")
+
+func switch_inherit() -> void:
+	toggle_workshop(inheritance, inherit_tab, "装备传承")
+
+func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
+	if pending or waiting_sync or tab.busy: return
+	var opening := not tab.visible
+	for b in [wing_tab, forge_tab, inherit_tab]:
+		b.visible = not opening or b == toggle
+	if opening:
+		tab.slot = item_slot
 	else:
-		item_slot = reforge.slot
+		item_slot = tab.slot
 	for child in confirm.get_parent().get_children():
 		if child.get_index() > 0:
-			child.visible = not show_forge and child != result_icon
-	reforge.visible = show_forge
-	forge_tab.text = "  返回强化  " if show_forge else "  卓越洗练  "
+			child.visible = not opening and child not in [result_icon, reforge, inheritance]
+	tab.visible = opening
+	toggle.text = "  返回强化  " if opening else "  %s  " % title
 	message.text = ""
 	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
-	heading.text = "卓越洗练  /  装备工坊" if show_forge else "装备强化 / 追加 / 镶嵌 · +15"
+	heading.text = title + "  /  装备工坊" if opening else "装备强化 / 追加 / 镶嵌 · +15"
 	heading.add_theme_color_override("font_color",MuTheme.TEXT_GOLD)
 	rebuild()
 	fit.call_deferred()
@@ -64,6 +90,7 @@ func switch_wings() -> void:
 	if pending or waiting_sync or reforge.visible: return
 	wings = not wings
 	forge_tab.visible = not wings
+	inherit_tab.visible = not wings
 	wing_tab.text = "  返回强化  " if wings else "  翅膀合成  "
 	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
 	heading.text = "翅膀合成  /  装备工坊" if wings else "装备强化 / 追加 / 镶嵌 · +15"
@@ -160,6 +187,9 @@ func selected_unsocket_rule(it: Dictionary, jewel: Dictionary) -> Dictionary:
 	return {}
 
 func rebuild() -> void:
+	if inheritance and inheritance.visible:
+		inheritance.refresh()
+		return
 	if reforge and reforge.visible:
 		reforge.refresh()
 		return

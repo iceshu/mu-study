@@ -1,0 +1,8 @@
+# Deploy: sync this required file with the server binary before restart.
+# reset keeps duplicate/overflow options on the donor; consume destroys it.
+source: reset
+excellentCap: 2
+jewel: 202
+# units = levels gained + options moved + gems and seed sockets moved
+goldPerUnit: 2000
+unitsPerJewel: 5

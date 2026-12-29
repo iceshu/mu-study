@@ -376,6 +376,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SQuestComplete: (*World).onQuestComplete,
 		proto.CmdC2SAddStatPoint:  (*World).onAddStat,
 		proto.CmdC2STeleport:      (*World).onTeleport,
+		proto.CmdC2SInherit:       (*World).onInherit,
 		proto.CmdC2SReforge:       (*World).onReforge,
 		proto.CmdC2SEnhance:       (*World).onEnhance,
 		proto.CmdC2SUnsocket:      (*World).onUnsocket,
