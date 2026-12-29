@@ -61,6 +61,7 @@ var war_result_until := 0
 signal guild_sync(payload: Dictionary)        ## S2C_GuildSync 1095
 signal guild_result(payload: Dictionary)      ## S2C_GuildResult 1096
 signal guild_invite(payload: Dictionary)      ## S2C_GuildInvite 1089
+signal packet_result(payload: Dictionary)
 signal chat_msg(payload: Dictionary)          ## S2C_Chat 1014 (guild tab listens)
 var quest_state = preload("res://scripts/game/quest_state.gd").new()
 signal pick_up_result(payload: Dictionary)    ## S2C_PickUpResult 1022
@@ -823,6 +824,9 @@ func tower_action(action: String) -> void:
 
 func send_rank_query() -> bool:
 	return _social_handler.send_rank_query()
+
+func send_packet(request: Dictionary) -> bool:
+	return _social_handler.send_chat_cmd(Proto.C2S_RED_PACKET, request)
 
 func send_market(request: Dictionary) -> int:
 	if offline or not client.is_open():

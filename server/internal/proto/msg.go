@@ -171,6 +171,8 @@ const (
 	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep, kind?, fee?}
 	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed}
 	CmdC2SCodex              uint16 = 1159 // {} read-only
+	CmdC2SRedPacket          uint16 = 1161 // rules | send(channel,total,count) | info(id) | claim(id)
+	CmdS2CRedPacket          uint16 = 1162 // action, id, msg, rules? or packet?
 	CmdS2CCodex              uint16 = 1160 // tabs [monsters,items,maps,titles], pages, defense, rewards
 	CmdC2SFarm               uint16 = 1157 // {action,peer?,plot? (zero-based),seed? (1..3)}
 	CmdS2CFarm               uint16 = 1158 // farm snapshot or {msg}
@@ -607,6 +609,7 @@ type ChatReq struct {
 
 // ChatMsg is S2C_Chat (1014).
 type ChatMsg struct {
+	PacketID int64  `json:"packetId,omitempty"`
 	Horn     bool   `json:"horn,omitempty"`
 	FromID   int64  `json:"fromId"`
 	FromName string `json:"fromName"`

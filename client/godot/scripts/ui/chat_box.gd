@@ -30,6 +30,8 @@ var _scroll: ScrollContainer
 var _input: LineEdit
 var _send: Button
 var _body: VBoxContainer
+var packets := preload("res://scripts/ui/red_packet.gd").new()
+var _gift := Button.new()
 var _horn: Button
 var _history: HBoxContainer
 var _banner := preload("res://scripts/ui/announcement_banner.gd").new()
@@ -41,6 +43,7 @@ func _ready() -> void:
 	z_index = 12
 	_build()
 	add_child(_banner)
+	add_child(packets)
 	GameApp.announcement.connect(_banner.enqueue)
 	_times.resize(GameApp.chat_messages.size())
 	GameApp.chat_changed.connect(_on_chat_changed)
@@ -162,6 +165,11 @@ func _build() -> void:
 	history_btn.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	history_btn.pressed.connect(func(): _show_history(true))
 	row.add_child(history_btn)
+	_gift.text = "红包"
+	PanelSkin.chip(_gift, true)
+	_gift.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_gift.pressed.connect(func(): packets.compose(_channel))
+	row.add_child(_gift)
 	row.add_child(_input)
 	_horn = Button.new()
 	_horn.name = "Horn"
@@ -299,6 +307,7 @@ func set_channel(channel: String) -> void:
 	_refresh_send_state()
 
 func _refresh_send_state() -> void:
+	_gift.visible = _channel in ["world", "guild"]
 	_horn.visible = _channel == "world"
 	var can_send: bool = false
 	if _channel == "world" or _channel == "party":
@@ -429,7 +438,19 @@ func _rebuild_list() -> void:
 	if matched.size() > MAX_VISIBLE:
 		matched = matched.slice(matched.size() - MAX_VISIBLE, matched.size())
 	for index in matched:
-		_list.add_child(_message_line(msgs[index], _times[index]))
+		var entry: Dictionary = msgs[index]
+		if entry.has("packetId"):
+			var card := Button.new()
+			card.text = "◆  " + str(entry.text).replace(" 发出拼手气红包", " 的红包") + "  ›"
+			card.clip_text = true
+			card.custom_minimum_size.y = 42
+			card.add_theme_font_size_override("font_size", 14)
+			card.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+			card.add_theme_stylebox_override("normal", MuTheme._flat_box(Color("771f19"), MuTheme.GOLD, 1, 5, 4, 1))
+			card.pressed.connect(packets.inspect_packet.bind(entry.packetId))
+			_list.add_child(card)
+		else:
+			_list.add_child(_message_line(entry, _times[index]))
 	call_deferred("_scroll_to_bottom")
 
 func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:

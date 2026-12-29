@@ -30,8 +30,13 @@ func routes() -> Dictionary:
 		Proto.S2C_GUILD_RESULT: handle_guild_result,
 		Proto.S2C_GUILD_INVITE: handle_guild_invite,
 		Proto.S2C_CHAT: handle_chat,
+		Proto.S2C_RED_PACKET: handle_packet,
 		Proto.S2C_SYS_NOTICE: handle_sys_notice,
 	}
+
+func handle_packet(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.packet_result.emit(payload)
 
 func handle_marriage(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
@@ -488,6 +493,9 @@ func apply_chat_msg(payload: Dictionary) -> void:
 	}
 	if bool(payload.get("horn", false)) and row.channel == "world":
 		row.kind = "horn"
+	if int(payload.get("packetId", 0)) > 0:
+		row.packetId = int(payload.packetId)
+		if row.channel == "world": row.kind = "announcement"
 	append_chat(row)
 
 func apply_sys_notice(payload: Dictionary) -> void:

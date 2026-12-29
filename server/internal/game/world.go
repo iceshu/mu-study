@@ -286,7 +286,14 @@ func (w *World) tick(dt float64) {
 	now := time.Now()
 	if r := w.realm; r != nil && r.marketDB != nil && w.mapID == r.defaultMap && !w.instance && now.After(r.nextExpiry) {
 		r.nextExpiry = now.Add(10 * time.Second)
-		w.expireMarket()
+		if r.market.Limit > 0 {
+			w.expireMarket()
+		}
+		if sent, err := r.marketDB.ExpirePackets(now); err != nil {
+			w.log.Error("packet expiry", "err", err)
+		} else {
+			r.notifyMails(sent)
+		}
 	}
 	if r := w.realm; r != nil && !w.instance && w.mapID == r.defaultMap {
 		r.announcements.tick(now, r.Announce)
@@ -610,7 +617,11 @@ func (w *World) handleChat(sess *net.Session, channel, text string) {
 		channel = "world"
 	}
 	msg := proto.ChatMsg{FromID: e.ID, FromName: e.Name, Channel: channel, Text: text, Horn: horn}
-	switch channel {
+	w.broadcastChat(e, msg)
+}
+
+func (w *World) broadcastChat(e *Entity, msg proto.ChatMsg) {
+	switch msg.Channel {
 	case "world":
 		if w.realm != nil {
 			skip := w.realm.friends.exclusions(e.AccountID)

@@ -1,0 +1,8 @@
+# Deploy: sync this file to configs/ alongside the binary before restart (SQLite v27).
+# Counts per character, reset at server-local midnight. Remainder returned by mail.
+minLevel: 10
+maxGold: 1000000
+maxCount: 50
+dailySend: 10
+dailyClaim: 30
+minutes: 60

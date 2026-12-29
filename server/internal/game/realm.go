@@ -43,6 +43,7 @@ type RealmOptions struct {
 	GuildCfg    GuildConfig
 	GuildWar    GuildWarConfig
 	Market      MarketConfig
+	Packets     store.PacketRules
 	Content     *Content
 	Events      []EventDef
 	Timed       []TimedDef
@@ -67,6 +68,7 @@ type Realm struct {
 	players     playerDB
 	mails       mailDB
 	market      MarketConfig
+	packets     store.PacketRules
 	marketDB    *store.SQLiteStore
 	nextExpiry  time.Time // default world goroutine only
 	content     *Content
@@ -169,7 +171,8 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		}
 		r.mentors = book
 	}
-	if opt.Market.Limit > 0 {
+	r.packets = opt.Packets
+	if opt.Market.Limit > 0 || opt.Packets.MinLevel > 0 {
 		db, ok := opt.Mails.(*store.SQLiteStore)
 		if !ok || db == nil || opt.Players != db {
 			return nil, fmt.Errorf("market requires shared player/mail database")
@@ -409,6 +412,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2STower:         (*World).onTower,
 		proto.CmdC2SPartyDungeon:  (*World).onDungeon,
 		proto.CmdC2SRankQuery:     (*World).onRankQuery,
+		proto.CmdC2SRedPacket:     (*World).onRedPacket,
 		proto.CmdC2SMarket:        (*World).onMarket,
 		proto.CmdC2SMailList:      (*World).onMailList,
 		proto.CmdC2SMailClaim:     (*World).onMailClaim,
