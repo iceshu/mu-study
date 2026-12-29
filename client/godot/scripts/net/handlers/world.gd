@@ -24,6 +24,7 @@ func routes() -> Dictionary:
 		Proto.S2C_PARTY_DUNGEON: handle_dungeon,
 		Proto.S2C_SEVENDAY: handle_sevenday,
 		Proto.S2C_PASS: handle_pass,
+		Proto.S2C_CODEX: handle_codex,
 		Proto.S2C_ACHIEVEMENTS: handle_achievements,
 		Proto.S2C_TITLE: handle_title,
 		Proto.S2C_MOUNT_STATE: handle_mount,
@@ -101,6 +102,10 @@ func handle_sevenday(_cmd: int, _seq: int, payload: Variant) -> void:
 	app.sevenday = payload
 	app.sevenday_changed.emit()
 	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
+
+func handle_codex(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.get("tabs") is Array and payload.tabs.size() == 4:
+		app.codex_changed.emit(payload)
 
 func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return

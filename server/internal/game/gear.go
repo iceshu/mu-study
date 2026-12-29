@@ -594,6 +594,7 @@ func (w *World) tryChaosWings(e *Entity, slots []int) proto.ChaosResult {
 	// Luck was captured before the materials were consumed.
 	it := Item{TplID: wings, Count: 1, Luck: baseLuck}
 	e.Inv[firstEmpty(bagItems(e))] = it
+	e.collectItem(it.TplID)
 	res.Success, res.ResultTplID = true, wings
 	if w.content != nil {
 		w.announce(fmt.Sprintf("「%s」在混沌合成中获得了 %s！", e.Name, w.content.Items[wings].Name), "drop")
@@ -662,6 +663,7 @@ func (w *World) tryChaosWings2(e *Entity, slots []int) proto.ChaosResult {
 		// Luck was captured before the wing was consumed.
 		it := Item{TplID: cl.Wings2, Count: 1, Luck: wingLuck}
 		e.Inv[slot] = it
+		e.collectItem(it.TplID)
 		res.Success, res.ResultTplID = true, cl.Wings2
 		if w.content != nil {
 			w.announce(fmt.Sprintf("「%s」在混沌合成中获得了 %s！", e.Name, w.content.Items[cl.Wings2].Name), "drop")

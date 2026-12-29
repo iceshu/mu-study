@@ -4,6 +4,12 @@
 
 账号和角色存在 SQLite 文件里（`dbPath`，缺省 `data/mirserver.db`），重启不丢档。测试用内存库。
 
+### G34 收集图鉴部署
+
+先备份 SQLite，再随二进制同步 **`configs/codex.yaml`** 及同版 `server.yaml`、怪物、物品、宝石、成就与称号相关配置。启动自动迁移至 v25，缺图鉴配置不发奖励。里程碑 ID 绑定永久领取位，不可重排复用；预留称号 ID 53。每页 8 条（各分类末页按实际条数），完整页数取历史最高值。可调 `defense_per_page`、`defense_cap` 和最多 5 档奖励。满包时祝福宝石沿用成就待发队列。
+
+成就 → 收集图鉴：`1159 {}` 只读查询，`1160` 返回 `tabs`（怪物、物品、地图、称号）、`total/size/pages/defense/per/cap/rewards/pending`。怪物 `count` 为击杀数，`first` 为首次击杀 Unix 秒；旧角色按同模板任务计数最大值回填，不从总击杀推算时间或种类。背包、装备、镶嵌宝石、已解锁称号、存档所在地图和有通关或积分记录的活动地图可追溯；共享仓库不归属单一角色。
+
 ### G18 宝石镶嵌部署
 
 备份 SQLite 后将新二进制与 **`configs/gems.yaml` 一起同步**；缺文件启动失败。无需改表。四组 `first` 为永久模板 ID 起点，每组连续五阶，勿重排或复用。模板自动进入 catalog，不要重复写入 items.yaml。调整模板后运行 `UPDATE_CATALOG=1 go test ./internal/game -run TestBundledCatalog` 更新 Godot 随包快照。旧版服务端会过滤新选项，出现新存档后不要直接回滚旧二进制。

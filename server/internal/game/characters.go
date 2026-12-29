@@ -44,6 +44,7 @@ func (w *World) startCharacter(e *Entity, classID int) {
 	e.Class = classID
 	applyClassBase(w.catalog(), e)
 	w.equipStarter(e)
+	w.backfillCodex(e)
 	w.recompute(e, true)
 	w.startGuideQuests(e)
 }

@@ -492,6 +492,7 @@ func (w *World) admit(sess *net.Session, data store.PlayerData) {
 // place puts a player entity into the world and sends it the full state:
 // bag, quests, skills, attributes, and everything in view.
 func (w *World) place(e *Entity) {
+	e.visit(w.mapID)
 	sess := e.sess
 	e.lastSave = time.Now()
 	w.entities[e.ID] = e

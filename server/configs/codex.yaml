@@ -1,0 +1,10 @@
+# Sync with server.yaml, items, monsters and achievements. Keep milestone IDs stable.
+page_size: 8
+defense_per_page: 1
+defense_cap: 8
+milestones:
+  - {id: 1, goal: 12, gold: 1500}
+  - {id: 2, goal: 30, gold: 3000, gems: 1}
+  - {id: 3, goal: 60, gold: 6000, gems: 2, title: 万象收藏家}
+  - {id: 4, goal: 100, gold: 10000, gems: 3}
+  - {id: 5, goal: 160, gold: 20000, gems: 5}

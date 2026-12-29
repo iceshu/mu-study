@@ -157,7 +157,11 @@ func (w *World) onAchievement(s *net.Session, f proto.Frame) {
 func (w *World) sendAchievements(e *Entity, seq uint32, unlocks []int, msg string) {
 	rows := make([]achievementRow, 0, len(w.content.Achievements))
 	for _, a := range w.content.Achievements {
-		rows = append(rows, achievementRow{a, a.count(e), e.ach.Unlocked&a.bit() != 0})
+		count := a.count(e)
+		if a.Metric == "codex" {
+			count, _ = w.content.Codex.progress(e, nil)
+		}
+		rows = append(rows, achievementRow{a, count, e.ach.Unlocked&a.bit() != 0})
 	}
 	t := w.title(e.ach)
 	w.send(e, proto.CmdS2CAchievements, seq, map[string]any{"rows": rows, "equipped": t.ID, "title": t.Title, "unlocks": unlocks, "pending": e.ach.PendingGems, "msg": msg})
@@ -172,6 +176,7 @@ func (w *World) tickAchievements(now time.Time) {
 	w.nextAchievement = now.Add(time.Second)
 	for _, id := range w.bySession {
 		if e := w.entities[id]; e != nil {
+			w.grantCodex(e)
 			w.grantAchievements(e)
 			w.syncSeven(e, now, false, 0, "")
 			w.syncPass(e, now, false, 0, "")
@@ -184,7 +189,7 @@ func (w *World) grantAchievements(e *Entity) {
 	gold, gems := 0, 0
 	var bits uint64
 	for _, a := range w.content.Achievements {
-		if e.ach.Unlocked&a.bit() != 0 {
+		if a.Metric == "codex" || e.ach.Unlocked&a.bit() != 0 {
 			continue
 		}
 		n := a.count(e)

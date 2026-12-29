@@ -189,6 +189,7 @@ signal pass_changed
 var season_pass: Dictionary = {}
 signal sevenday_changed
 var sevenday: Dictionary = {}
+signal codex_changed(state: Dictionary)
 signal achievements_changed(state: Dictionary)
 signal title_changed(id: int, title: String, rebirth: int)
 signal rebirth_result(payload: Dictionary)
@@ -787,6 +788,10 @@ func sevenday_action(id := 0) -> void:
 		if id: toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_SEVENDAY, {"action": "claim" if id else "info", "id": id})
+
+func request_codex() -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_CODEX, {})
 
 func achievement_action(id := -1) -> void:
 	if offline or not client.is_open():

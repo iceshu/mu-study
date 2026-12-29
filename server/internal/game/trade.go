@@ -272,6 +272,12 @@ func (w *World) exchange(t *trade) string {
 		}
 	}
 	a.Inv, b.Inv = nextA, nextB
+	for _, it := range ob.items {
+		a.collectItem(it.TplID)
+	}
+	for _, it := range oa.items {
+		b.collectItem(it.TplID)
+	}
 	a.Gold += ob.gold - oa.gold
 	b.Gold += oa.gold - ob.gold
 	for _, e := range []*Entity{a, b} {

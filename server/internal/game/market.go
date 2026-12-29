@@ -253,7 +253,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		}
 		return out
 	}
-	e.Gold, e.Inv, e.ach = next.Gold, next.Inv, next.ach
+	e.Gold, e.Inv, e.ach, e.codex = next.Gold, next.Inv, next.ach, next.codex
 	out.OK = true
 	w.realm.notifyMails(sent)
 	return out

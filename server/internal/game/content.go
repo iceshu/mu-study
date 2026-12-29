@@ -312,6 +312,7 @@ type Content struct {
 	Tower        TowerConfig
 	Sweep        SweepConfig
 	Farm         FarmConfig
+	Codex        CodexConfig
 	Achievements []Achievement
 	Seven        SevenConfig
 	Pass         PassConfig
@@ -674,6 +675,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadPass(filepath.Join(dir, "pass.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadCodex(dir); err != nil {
 		return nil, err
 	}
 	return c, nil

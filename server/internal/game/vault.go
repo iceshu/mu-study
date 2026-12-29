@@ -160,7 +160,7 @@ func (w *World) vaultDo(e *Entity, npcID, slot int, op vaultOp) string {
 			return "仓库保存失败，请重试"
 		}
 	}
-	live.Vault, live.Inv = e.Vault, e.Inv
+	live.Vault, live.Inv, live.codex = e.Vault, e.Inv, e.codex
 	live.Gold, live.VaultGold, live.VaultCapacity = e.Gold, e.VaultGold, e.VaultCapacity
 	live.VaultRevision++
 	return ""

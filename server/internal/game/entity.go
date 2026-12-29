@@ -113,6 +113,7 @@ type Entity struct {
 	mounts         store.Mounts
 	sprites        store.Sprites
 	riding         int
+	codex          store.Codex
 	ach            store.Achievements
 	sevenSent      sevenProgress
 	pass, passSent store.PassProgress

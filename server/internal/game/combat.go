@@ -639,6 +639,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	w.broadcastDie(e, killer)
 	if killer != nil && killer.Kind == "player" && w.content != nil {
 		killer.ach.Kills++
+		killer.recordKill(e.TplID, now)
 		if every := w.content.Farm.Drop; every > 0 && killer.ach.Kills%every == 0 {
 			killer.ach.Garden.Seeds[0]++
 		}

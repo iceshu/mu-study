@@ -4,7 +4,7 @@ const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const GOLD := Color("f6cb77")
 const PAPER := Color("f8edd8")
 const DIM := Color("b7aa94")
-const METRICS := {"pass":"领取通行证 30 阶奖励", "sevenday":"七日大奖", "rebirth":"转生次数", "level":"角色等级", "kills":"击杀怪物", "boss":"击杀首领", "enhance":"强化等级", "excellent":"穿戴卓越词条", "tower":"万魔塔层数", "wins":"竞技场获胜", "rank":"获胜后排名", "market":"交易行购买", "guild":"战盟贡献", "dungeon":"组队通关", "signin":"累计签到", "gold":"赚取金币", "wings":"穿戴翅膀阶数"}
+const METRICS := {"codex":"图鉴收录", "pass":"领取通行证 30 阶奖励", "sevenday":"七日大奖", "rebirth":"转生次数", "level":"角色等级", "kills":"击杀怪物", "boss":"击杀首领", "enhance":"强化等级", "excellent":"穿戴卓越词条", "tower":"万魔塔层数", "wins":"竞技场获胜", "rank":"获胜后排名", "market":"交易行购买", "guild":"战盟贡献", "dungeon":"组队通关", "signin":"累计签到", "gold":"赚取金币", "wings":"穿戴翅膀阶数"}
 var panel: Control
 var scroll: ScrollContainer
 var list: VBoxContainer
@@ -29,6 +29,9 @@ func _ready() -> void:
 	var close := _button(panel, "✕", Vector2(683,6), 44)
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	var codex := _button(panel, "收集图鉴", Vector2(574,6), 101)
+	codex.name = "CodexButton"
+	codex.pressed.connect(_open_codex)
 	scroll = ScrollContainer.new()
 	panel.add_child(scroll)
 	scroll.position = Vector2(147, 67)
@@ -43,6 +46,13 @@ func _ready() -> void:
 	GameApp.achievements_changed.connect(_update)
 	_update(GameApp.achievements)
 	GameApp.achievement_action()
+
+func _open_codex() -> void:
+	var book := preload("res://scripts/ui/codex_ui.gd").new()
+	book.name = "CodexUI"
+	add_child(book)
+	panel.hide()
+	book.tree_exited.connect(panel.show)
 
 func _fit() -> void:
 	var fit := minf(1.0, minf((size.x - 16) / panel.size.x, (size.y - 12) / panel.size.y))
@@ -111,7 +121,7 @@ func _paint() -> void:
 	panel.draw_rect(Rect2(287,26,135.0 * completed / maxi(1,total),6), GOLD)
 	var title := str(GameApp.achievements.get("title", ""))
 	var pending := int(GameApp.achievements.get("pending", 0))
-	_text(panel, 455, 35, "背包已满 · 待发宝石 ×%d" % pending if pending else "当前称号    " + (title if title else "未佩戴"), GOLD, 16)
+	_text(panel, 438, 35, "待发宝石 ×%d" % pending if pending else (title if title else "未佩戴称号"), GOLD, 15)
 	if not total: _text(panel, 326, 207, "等待服务器同步", DIM, 18)
 
 func _paint_row(c: Control, r: Dictionary) -> void:
@@ -138,6 +148,7 @@ func _paint_row(c: Control, r: Dictionary) -> void:
 	c.draw_rect(Rect2(63,53,195,4), Color("504537"))
 	c.draw_rect(Rect2(63,53,195*ratio,4), GOLD if done else Color("c38b42"))
 	var reward := "转生专属称号" if r.metric == "rebirth" else "金币 +%d" % int(r.gold)
+	if r.metric == "codex": reward = "图鉴里程碑"
 	if r.metric == "pass": reward = "赛季专属称号"
 	if r.metric == "sevenday": reward = "七日专属称号"
 	if r.gems: reward += "   祝福宝石 ×%d" % int(r.gems)

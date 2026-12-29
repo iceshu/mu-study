@@ -214,6 +214,7 @@ func (w *World) recompute(e *Entity, fill bool) {
 	if dmgMax < 1 {
 		dmgMax = 1
 	}
+	def += w.codexDefense(e)
 	if def < 0 {
 		def = 0
 	}
@@ -343,7 +344,11 @@ func (w *World) fitsIn(slots []Item, tplID, count int) bool {
 // addItem puts it.Count of it into the bag, all or nothing. Equipment lands
 // one per cell and keeps its Level and Exc.
 func (w *World) addItem(e *Entity, it Item) bool {
-	return e != nil && w.addInto(bagItems(e), it)
+	if e == nil || !w.addInto(bagItems(e), it) {
+		return false
+	}
+	e.collectItem(it.TplID)
+	return true
 }
 
 // addInto is addItem for any row of slots (the bag or the vault).
@@ -758,6 +763,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
 		LastSeen:     time.Now().Unix(),
+		Codex:        e.codex.Snapshot(),
 		Achievements: e.ach,
 		Pass:         e.pass,
 		Arena:        e.arenaUsage,
@@ -907,6 +913,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 }
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
+	e.codex = data.Codex.Snapshot()
 	e.ach = data.Achievements
 	e.pass = data.Pass
 	e.arenaUsage = data.Arena
@@ -1000,6 +1007,8 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		it.Reforge = s.Reforge
 		e.Equip[s.Slot] = it
 	}
+	w.backfillCodex(e)
+	e.visit(data.MapID)
 	w.applyWarehouse(e, data)
 	e.PKCount = max(data.PKCount, 0)
 	e.Str = data.Str

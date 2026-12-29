@@ -177,11 +177,12 @@ func (w *World) tryClaimMail(e *Entity, mailID int64) (bool, string) {
 			return false, msgBagFull
 		}
 	}
-	old := e.Inv
+	live := e
+	next := *live
+	e = &next
 	gold := e.Gold
 	for _, a := range mail.Attachments {
 		if a.Gold < 0 || gold+a.Gold < gold {
-			e.Inv = old
 			return false, "金币超出上限"
 		}
 		gold += a.Gold
@@ -189,7 +190,6 @@ func (w *World) tryClaimMail(e *Entity, mailID int64) (bool, string) {
 			continue
 		}
 		if !w.addItem(e, Item{TplID: a.TplID, Count: a.Count, Level: a.Level, Exc: append([]string(nil), a.Exc...), Luck: a.Luck, Reforge: a.Reforge}) {
-			e.Inv = old
 			return false, msgBagFull
 		}
 	}
@@ -197,11 +197,11 @@ func (w *World) tryClaimMail(e *Entity, mailID int64) (bool, string) {
 	data.Gold = gold
 	data.Achievements.Earned += gold - e.Gold
 	if err := mdb.ClaimWithPlayer(context.Background(), mailID, e.AccountID, data); err != nil {
-		e.Inv = old
 		return false, claimErrMsg(err)
 	}
 	e.Gold = gold
 	e.ach = data.Achievements
+	*live = next
 	return true, msgOK
 }
 

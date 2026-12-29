@@ -101,6 +101,7 @@ type OfflineEarnings struct {
 
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
+	Codex        Codex                 `json:"codex"`
 	Sprites      Sprites               `json:"sprites"`
 	Mounts       Mounts                `json:"mounts"`
 	Pass         PassProgress          `json:"pass"`
