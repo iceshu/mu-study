@@ -35,6 +35,7 @@ func routes() -> Dictionary:
 		Proto.S2C_RIDER: handle_rider,
 		Proto.S2C_SWEEP: handle_sweep,
 		Proto.S2C_FISHING: handle_fishing,
+		Proto.S2C_WEEKLY: handle_weekly,
 		Proto.S2C_MINING: handle_mining,
 		Proto.S2C_CRAFT: handle_craft,
 		Proto.S2C_ESCORT: handle_escort,
@@ -143,6 +144,10 @@ func handle_farm(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_craft(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.craft_changed.emit(payload)
+
+func handle_weekly(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.weekly_changed.emit(payload)
 
 func handle_mining(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("map") == app.map_id:

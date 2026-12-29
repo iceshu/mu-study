@@ -9,6 +9,7 @@ import (
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 const spriteCap = 20
@@ -77,11 +78,14 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 		return "当前状态不可操作"
 	}
 	next := *e
+	now := time.Now()
+	var score store.WeeklyScore
 	switch q.Action {
 	case "duel":
-		if msg := w.spriteDuel(&next, q, time.Now()); msg != "" {
+		if msg := w.spriteDuel(&next, q, now); msg != "" {
 			return msg
 		}
+		score.Sprite = next.sprites.Arena.Points - e.sprites.Arena.Points
 	case "start", "hatch", "adopt", "release", "buy":
 		if msg := w.nursery(&next, q); msg != "" {
 			return msg
@@ -154,7 +158,7 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 		}
 	}
 	w.recompute(&next, false)
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistWeekly(&next, now, score); err != nil {
 		return "保存失败，请重试"
 	}
 	*e = next

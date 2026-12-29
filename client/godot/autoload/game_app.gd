@@ -231,6 +231,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee, "name": nickname})
 
 signal sweep_changed(state: Dictionary)
+signal weekly_changed(state: Dictionary)
 signal mining_changed(state: Dictionary)
 signal craft_changed(state: Dictionary)
 signal fishing_changed(state: Dictionary)
@@ -845,6 +846,10 @@ func farm_action(action: String, peer: String, plot: int, seed: int) -> void:
 func craft_action(action: String, id := 0) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_CRAFT, {"action": action, "id": id})
+
+func query_weekly() -> void:
+	if not offline:
+		client.send_cmd(Proto.C2S_WEEKLY, {})
 
 func mining_action(action: String, id := 0) -> void:
 	if not offline:

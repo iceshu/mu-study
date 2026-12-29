@@ -132,6 +132,8 @@ var migrations = []string{
 	`CREATE TABLE guild_supply(guild_id INTEGER PRIMARY KEY REFERENCES guilds(id) ON DELETE CASCADE, data TEXT NOT NULL);
 	CREATE TABLE guild_spent(account_id INTEGER PRIMARY KEY REFERENCES guild_members(account_id) ON DELETE CASCADE, spent INTEGER NOT NULL);
 	CREATE TABLE guild_quota(account_id INTEGER PRIMARY KEY, day TEXT NOT NULL, data TEXT NOT NULL);`,
+	`CREATE TABLE weekly_scores(week TEXT NOT NULL, id INTEGER NOT NULL, fish INTEGER NOT NULL, ore INTEGER NOT NULL, race INTEGER NOT NULL, sprite INTEGER NOT NULL, PRIMARY KEY(week,id));
+	CREATE TABLE contest_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), week TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

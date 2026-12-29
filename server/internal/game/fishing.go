@@ -100,6 +100,7 @@ func (w *World) fish(e *Entity, q fishingRequest, now time.Time) string {
 	}
 	msg := ""
 	gold := 0
+	var score store.WeeklyScore
 	switch q.Action {
 	case "cast":
 		spot := w.fishingSpot(e)
@@ -134,6 +135,7 @@ func (w *World) fish(e *Entity, q fishingRequest, now time.Time) string {
 			i, g := w.rollFish(*f)
 			f.Stock[i]++
 			f.Catches++
+			score.Fish = g
 			msg = fmt.Sprintf("钓到%s  ·  %d g", r.Species[i].Name, g)
 			if g > f.Best[i] {
 				f.Best[i] = g
@@ -179,7 +181,7 @@ func (w *World) fish(e *Entity, q fishingRequest, now time.Time) string {
 		next.ach.Earned += gold
 		msg += fmt.Sprintf("  ·  金币 +%d", gold)
 	}
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistWeekly(&next, now, score); err != nil {
 		return "保存失败，请重试"
 	}
 	if q.Action == "cast" {

@@ -1,0 +1,91 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Fish and Ore are totals, Race is a positive minimum and Sprite is net points.
+type WeeklyScore struct {
+	ID                      int64
+	Name                    string
+	Fish, Ore, Race, Sprite int
+}
+
+// SaveWeekly commits the action and its score together. A world tick queued
+// across settlement belongs to the open week, never a paid week.
+func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore) error {
+	ctx := context.Background()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = savePlayerTx(ctx, tx, p); err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO weekly_scores VALUES(max(?,coalesce((SELECT week FROM contest_clock),'')),?,?,?,?,?)
+ ON CONFLICT(week,id) DO UPDATE SET fish=fish+excluded.fish, ore=ore+excluded.ore,
+ race=CASE WHEN race=0 THEN excluded.race WHEN excluded.race=0 THEN race ELSE min(race,excluded.race) END,
+ sprite=sprite+excluded.sprite`, week, p.AccountID, d.Fish, d.Ore, d.Race, d.Sprite)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+const weeklyQuery = `SELECT c.id,c.username,w.fish,w.ore,w.race,w.sprite FROM weekly_scores w JOIN characters c ON c.id=w.id WHERE w.week=? AND c.slot IS NOT NULL AND c.delete_at=0`
+
+func weeklyRows(rows *sql.Rows, err error) ([]WeeklyScore, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var scores []WeeklyScore
+	for rows.Next() {
+		var d WeeklyScore
+		if err := rows.Scan(&d.ID, &d.Name, &d.Fish, &d.Ore, &d.Race, &d.Sprite); err != nil {
+			return nil, err
+		}
+		scores = append(scores, d)
+	}
+	return scores, rows.Err()
+}
+func (s *SQLiteStore) WeeklyScores(week string) ([]WeeklyScore, error) {
+	return weeklyRows(s.db.Query(weeklyQuery, week))
+}
+
+// Consume each completed bucket in the same transaction as its reward mail.
+// Catch up after downtime without ever settling a partial board.
+func (s *SQLiteStore) SettleWeekly(current string, awards func(string, []WeeklyScore) []MailDraft) ([]Mail, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`INSERT INTO contest_clock VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET week=excluded.week WHERE week<excluded.week`, current)
+	if err != nil {
+		return nil, err
+	}
+	var st Settlement
+	for {
+		var week string
+		err = tx.QueryRow(`SELECT week FROM weekly_scores WHERE week<? ORDER BY week LIMIT 1`, current).Scan(&week)
+		if errors.Is(err, sql.ErrNoRows) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		rows, err := weeklyRows(tx.Query(weeklyQuery, week))
+		if err != nil {
+			return nil, err
+		}
+		st.Mail = append(st.Mail, awards(week, rows)...)
+		if _, err = tx.Exec(`DELETE FROM weekly_scores WHERE week=?`, week); err != nil {
+			return nil, err
+		}
+	}
+	return commitMarket(context.Background(), tx, st)
+}

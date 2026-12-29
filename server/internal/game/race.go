@@ -133,7 +133,7 @@ func (w *World) tickRace(e *Entity, now time.Time) {
 	for i, t := range c.Tiers {
 		if ms <= t.MS {
 			next.Gold += t.Gold
-			if w.persistBag(&next) != nil {
+			if w.persistWeekly(&next, now, store.WeeklyScore{Race: ms}) != nil {
 				w.sendMounts(e, 0, "竞速结算保存失败")
 				return
 			}

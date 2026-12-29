@@ -1,0 +1,2 @@
+# Weekly gold by place, per discipline. Ties break by ascending character ID.
+gold: [50000, 30000, 20000, 10000, 10000]

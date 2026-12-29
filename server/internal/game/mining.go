@@ -92,6 +92,7 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 	next := *e
 	m, r := &next.ach.Mining, w.content.Mining
 	level := r.level(*m)
+	var score store.WeeklyScore
 	msg := ""
 	switch q.Action {
 	case "mine":
@@ -118,9 +119,11 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 		m.Stock[p.Tier-1] += amount
 		m.Used++
 		m.Mined++
+		score.Ore = amount
 		msg = fmt.Sprintf("%s +%d", r.Recipes[p.Tier-1].Name, amount)
 		if w.rollIntn(100) < r.CrystalPct+level-1 {
 			m.Stock[3]++
+			score.Ore++
 			msg += "   ·   " + r.Recipes[3].Name + " +1"
 		}
 	case "upgrade":
@@ -150,7 +153,7 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 	default:
 		return msgBadPayload
 	}
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistWeekly(&next, now, score); err != nil {
 		return "保存失败，请重试"
 	}
 	*e = next

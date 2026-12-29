@@ -73,6 +73,12 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
 	panel.add_child(b)
 
+func open_contest() -> void:
+	var ui := preload("res://scripts/ui/contest_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_craft() -> void:
 	var ui := preload("res://scripts/ui/craft_ui.gd").new()
 	panel.hide()
@@ -150,6 +156,14 @@ func refresh() -> void:
 	craft.size = Vector2(78, 44)
 	craft.pressed.connect(open_craft)
 	panel.add_child(craft)
+	var contest := Button.new()
+	contest.name = "Contest"
+	contest.text = "周赛中心"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(contest, true)
+	contest.position = Vector2(646, 4)
+	contest.size = Vector2(91, 44)
+	contest.pressed.connect(open_contest)
+	panel.add_child(contest)
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
@@ -161,7 +175,7 @@ func refresh() -> void:
 	if s.is_empty():
 		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)
 		return
-	_label("%s\n北京 0点刷新" % s.date, Rect2(646, 7, 98, 38), MuTheme.TEXT_MAIN, 13)
+	_label("%s   北京 0点刷新" % s.date, Rect2(591, 283, 193, 25), MuTheme.TEXT_MAIN, 13)
 	for i in range(s.tasks.size()):
 		var t: Dictionary = s.tasks[i]
 		var y := 50 + i * 46

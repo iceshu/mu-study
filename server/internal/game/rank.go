@@ -241,6 +241,7 @@ func (r *Realm) refreshRankSnapshot() {
 	entries := buildLevelBoard(cands, rankBoardLimit)
 	tower := buildTowerBoard(cands)
 	now := time.Now()
+	r.settleWeekly(now)
 	arena := r.arenaBoard(now)
 	fish := slices.Clone(cands)
 	for i := range fish {
