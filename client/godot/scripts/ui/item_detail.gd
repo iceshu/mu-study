@@ -379,7 +379,7 @@ func show_item(index: int) -> void:
 	var panel_w := minf(510.0, vp.x - margin * 2.0)
 	_body_w = maxf(80.0, panel_w - float(DETAIL_CONTENT_MARGIN) * 2.0 - 8.0)
 	_body_height_set = false
-	action.text = "卸下" if index >= 80 else ("使用" if ServerRules.item_type(tpl) in ["hp","mp"] else "装备")
+	action.text = "卸下" if index >= 80 else ("使用" if ServerRules.item_type(tpl) in ["hp","mp","treasure"] else "装备")
 	# Activate CTA: gold when actionable; mute copy when nothing to do.
 	var can_act := not (index < 80 and ServerRules.item_type(tpl) == "")
 	action.disabled = not can_act

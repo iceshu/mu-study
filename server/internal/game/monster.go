@@ -429,6 +429,10 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 		return
 	}
 	tpl, ok := w.content.Monsters[e.TplID]
+	if !e.guardianUntil.IsZero() && !now.Before(e.guardianUntil) {
+		w.despawnMonsterQuiet(e)
+		return
+	}
 	w.tickPetrifyGaze(e, tpl.PetrifyGaze, now)
 	// Training dummies (no damage, or aggro 0) never acquire a target.
 	if !ok || !monsterFights(tpl) {

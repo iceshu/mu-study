@@ -309,6 +309,14 @@ func _draw_minimap_on(canvas: Control, rect: Rect2) -> void:
 			_draw_diamond(canvas, npos, 4.2, Color("ffda78"), guide.INK)
 
 	guide.draw_pins(canvas, center, radius, focus, scale)
+	var hunt := GameApp.treasure
+	if int(hunt.get("stage", 0)) > 0 and hunt.mapId == GameApp.map_id:
+		var pin := center + ((Vector2(hunt.x, hunt.y) - focus) * scale).limit_length(radius - 11)
+		canvas.draw_circle(pin, 10, Color("25160c"))
+		_draw_diamond(canvas, pin, 9, Color("b44b19"), Color("ffdd75"))
+		for sign_x in [-1, 1]:
+			var d := Vector2(sign_x * 4, 4)
+			canvas.draw_line(pin - d, pin + d, Color("fff5ab"), 2.5, true)
 
 	# 4) Self marker (bright cyan-white ring + heading chevron)
 	if not self_m.is_empty():

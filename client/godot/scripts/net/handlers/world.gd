@@ -32,6 +32,7 @@ func routes() -> Dictionary:
 		Proto.S2C_SPRITE_CHANGE: handle_companion,
 		Proto.S2C_RIDER: handle_rider,
 		Proto.S2C_SWEEP: handle_sweep,
+		Proto.S2C_TREASURE: handle_treasure,
 		Proto.S2C_FARM: handle_farm,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
@@ -116,6 +117,11 @@ func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_farm(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.farm_changed.emit(payload)
+
+func handle_treasure(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.has("stage"):
+		app.treasure = payload
+		app.treasure_changed.emit(payload)
 
 func handle_sweep(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("rows") is Array:

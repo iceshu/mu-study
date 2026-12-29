@@ -1,8 +1,15 @@
 package store
 
+// Treasure keeps the active route across midnight; only Used resets.
+type Treasure struct {
+	Day, Map                  string
+	Used, X, Y, Stage, Stages int
+}
+
 // Value-only so staged bag/market transactions cannot mutate live progress.
 // Bit n-1 belongs to achievement id n forever, independent of config order.
 type Achievements struct {
+	Treasure                                                Treasure
 	Garden                                                  Garden
 	CastleWon                                               bool
 	SquareBest                                              int

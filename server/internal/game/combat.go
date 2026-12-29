@@ -948,6 +948,15 @@ func (w *World) rollItems(tpl MonsterTpl, killer *Entity, add func(Item)) {
 				add(Item{TplID: id, Count: 1})
 			}
 		}
+		chance := 0
+		if tpl.Boss {
+			chance = w.content.Treasure.Boss
+		} else if tpl.Rank == "elite" {
+			chance = w.content.Treasure.Elite
+		}
+		if chance > 0 && w.rollIntn(100) < chance {
+			add(Item{TplID: tplTreasure, Count: 1})
+		}
 		for _, j := range jewelDrop {
 			chance := j.chance
 			if tpl.Boss {

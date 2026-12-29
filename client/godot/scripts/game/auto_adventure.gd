@@ -435,8 +435,9 @@ func _advance_navigation() -> void:
 		_notify_nav_draw()
 		world._skill_tip('撤退失败：安全点不可达' if retreat else '任务寻路失败：目标不可达')
 		return
-	# Longer retreats resume from the next segment (server maxPathPoints).
-	if navigation_goal.get('retreat', false): path = path.slice(0, 64)
+	# Longer retreats and treasure routes resume at the next segment (server maxPathPoints).
+	if navigation_goal.get('retreat', false) or navigation_goal.get('treasure', false):
+		path = path.slice(0, 64)
 	navigation_path = path.duplicate()
 	_notify_nav_draw()
 	world._follow_local_path(path)

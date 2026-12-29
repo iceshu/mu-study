@@ -31,13 +31,13 @@ func TestDailyHooksAndClaims(t *testing.T) {
 	if e.daily.Counts[0] != 20 || !claim("task", 1) || claim("task", 1) || e.daily.Points != 30 || e.Exp != 120 || e.Gold != 1500 {
 		t.Fatal(e.daily, e.Exp, e.Gold)
 	}
-	if !claim("chest", 30) || claim("chest", 30) || e.Inv[0].TplID != tplBless || e.Gold != 4500 {
+	if !claim("chest", 30) || claim("chest", 30) || bagCount(e, tplBless) != 1 || bagCount(e, tplTreasure) != 1 || e.Gold != 4500 {
 		t.Fatal(e.daily, e.Inv[0])
 	}
 	if w.tryRecycle(e, "white").OK || e.daily.Counts[3] != 0 {
 		t.Fatal("empty recycle")
 	}
-	e.Inv[1] = Item{TplID: 3, Count: 1}
+	e.Inv[2] = Item{TplID: 3, Count: 1}
 	if !w.tryRecycle(e, "white").OK || !claim("task", 4) {
 		t.Fatal(e.daily)
 	}

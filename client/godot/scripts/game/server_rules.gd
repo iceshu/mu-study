@@ -322,7 +322,7 @@ static func item_name(tpl_id: int) -> String:
 ## 只有 hp / mp / equip 有直接操作；宝石不能当 UseItem 发。
 static func item_type(tpl_id: int) -> String:
 	var t := str(item_data(tpl_id).get("type", ""))
-	return t if t in ["hp", "mp", "equip"] else ""
+	return t if t in ["hp", "mp", "equip", "treasure"] else ""
 
 ## 升到下一级还需要多少经验：max(1, floor(coeff*level^power + linear*level) / rate)
 static func exp_to_next(level: int) -> int:

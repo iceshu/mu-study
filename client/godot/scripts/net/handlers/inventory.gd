@@ -97,11 +97,11 @@ func activate_bag_slot(slot: int) -> void:
 	var item: Dictionary = app.inventory.bag.get(slot, {})
 	var tpl_id := int(item.get("tplId", 0))
 	match ServerRules.item_type(tpl_id):
-		"hp", "mp": send_use_item(tpl_id)
+		"hp", "mp", "treasure": send_use_item(tpl_id)
 		"equip": send_inventory_cmd(Proto.C2S_EQUIP, {"slot": slot})
 
 func send_use_item(tpl_id: int) -> void:
-	if ServerRules.item_type(tpl_id) in ["hp", "mp"]:
+	if ServerRules.item_type(tpl_id) in ["hp", "mp", "treasure"]:
 		send_inventory_cmd(Proto.C2S_USE_ITEM, {"tplId": tpl_id})
 
 func send_unequip(slot: String) -> void:

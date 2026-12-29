@@ -1,0 +1,8 @@
+# Shanghai day; every stage costs one dig. Chance fields are percentages.
+cap: 8
+elite: 8
+boss: 35
+advanced: 6
+ambush: 25
+guardian: 3
+gold: 2500

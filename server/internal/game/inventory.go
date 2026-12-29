@@ -280,7 +280,7 @@ func (w *World) equipStarter(e *Entity) {
 
 // stacks reports whether the item piles up in one cell (potions, jewels).
 func stacks(it ItemTpl) bool {
-	return it.Type == "hp" || it.Type == "mp" || it.Type == "jewel" || it.Type == "horn"
+	return it.Type == "hp" || it.Type == "mp" || it.Type == "jewel" || it.Type == "horn" || it.Type == "treasure"
 }
 
 func slotEmpty(s Item) bool {
@@ -512,6 +512,10 @@ func (w *World) tryUseItem(e *Entity, tplID int) (ok bool, msg string, count int
 	item, known := w.itemTpl(tplID)
 	if !known || bagCount(e, tplID) <= 0 || !stacks(item) {
 		return false, msgNoItem, bagCount(e, tplID)
+	}
+	if item.Type == "treasure" {
+		msg := w.openTreasure(e, tplID, time.Now())
+		return msg == "", msg, bagCount(e, tplID)
 	}
 	if item.Type == "horn" {
 		return false, "请在世界聊天中使用小喇叭", bagCount(e, tplID)

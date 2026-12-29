@@ -312,6 +312,7 @@ type Content struct {
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
 	Sweep        SweepConfig
+	Treasure     TreasureConfig
 	Farm         FarmConfig
 	Codex        CodexConfig
 	Achievements []Achievement
@@ -642,6 +643,9 @@ func LoadContent(dir string) (*Content, error) {
 	if err := c.loadFarm(filepath.Join(dir, "farm.yaml")); err != nil {
 		return nil, err
 	}
+	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {
+		return nil, err
+	}
 	if err := c.loadSweep(filepath.Join(dir, "sweep.yaml")); err != nil {
 		return nil, err
 	}
@@ -716,7 +720,7 @@ func validItem(it ItemTpl) error {
 		if it.Amount <= 0 || it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}
-	case "jewel", "horn":
+	case "jewel", "horn", "treasure":
 		if it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}

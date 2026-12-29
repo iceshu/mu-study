@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "47f3d994d9e2bbcd",
+  "version": "4703b7ec9b398da0",
   "classes": [
     {
       "advanceFrom": 0,
@@ -1496,6 +1496,20 @@
       "tplId": 207,
       "name": "天空之羽",
       "type": "jewel",
+      "price": 5000,
+      "stack": 99
+    },
+    {
+      "tplId": 208,
+      "name": "藏宝图",
+      "type": "treasure",
+      "price": 1000,
+      "stack": 99
+    },
+    {
+      "tplId": 209,
+      "name": "高级藏宝图",
+      "type": "treasure",
       "price": 5000,
       "stack": 99
     },

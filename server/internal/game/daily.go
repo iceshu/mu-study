@@ -245,6 +245,12 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 	next.Gold = balance
 	next.ach.Earned += gold
 	msg := fmt.Sprintf("金币 +%d", gold)
+	if req.Kind == "task" && req.ID == dailySlots["kill"]+1 && w.content.Treasure.Cap > 0 {
+		if !w.addItem(&next, Item{TplID: tplTreasure, Count: 1}) {
+			return proto.DailyResult{Msg: msgBagFull}
+		}
+		msg += " · 藏宝图 +1"
+	}
 	if chance > 0 {
 		// Check space before rolling so a full bag never changes the odds.
 		if !w.fitsIn(bagItems(&next), tplBless, 1) {
