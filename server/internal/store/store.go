@@ -51,17 +51,26 @@ type ReforgeState struct {
 	Pending []string `json:"pending,omitempty"`
 }
 
+type SpriteArena struct {
+	Day    string `json:"day"`
+	Used   int    `json:"used"`
+	Points int    `json:"points"`
+	Serial int    `json:"serial"`
+	Replay string `json:"replay"`
+}
+
 type Sprites struct {
-	Stages  [4]int `json:"stages"`
-	Quality [4]int `json:"quality"`
-	Eggs    int    `json:"eggs"`
-	Essence int    `json:"essence"`
-	ReadyAt int64  `json:"ready_at"`
-	Brood   int    `json:"brood"`
-	Baby    int    `json:"baby"`
-	Grade   int    `json:"grade"`
-	Levels  [4]int `json:"levels"` // zero = locked
-	Active  int    `json:"active"`
+	Arena   SpriteArena `json:"arena"`
+	Stages  [4]int      `json:"stages"`
+	Quality [4]int      `json:"quality"`
+	Eggs    int         `json:"eggs"`
+	Essence int         `json:"essence"`
+	ReadyAt int64       `json:"ready_at"`
+	Brood   int         `json:"brood"`
+	Baby    int         `json:"baby"`
+	Grade   int         `json:"grade"`
+	Levels  [4]int      `json:"levels"` // zero = locked
+	Active  int         `json:"active"`
 }
 
 type Capture struct {

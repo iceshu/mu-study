@@ -42,7 +42,10 @@ func (c *Content) loadSprites(path string) error {
 			return fmt.Errorf("sprites.yaml: invalid tier %d", i+1)
 		}
 	}
-	return c.loadSpriteEvo(filepath.Join(filepath.Dir(path), "spriteevo.yaml"))
+	if err := c.loadSpriteEvo(filepath.Join(filepath.Dir(path), "spriteevo.yaml")); err != nil {
+		return err
+	}
+	return c.loadSpriteArena(filepath.Join(filepath.Dir(path), "spritearena.yaml"))
 }
 func (s Sprite) bonus(level int) int { return s.Base + (max(1, level)-1)/s.Step }
 func (w *World) activeSprite(e *Entity) int {
@@ -75,6 +78,10 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 	}
 	next := *e
 	switch q.Action {
+	case "duel":
+		if msg := w.spriteDuel(&next, q, time.Now()); msg != "" {
+			return msg
+		}
 	case "start", "hatch", "adopt", "release", "buy":
 		if msg := w.nursery(&next, q); msg != "" {
 			return msg
@@ -191,6 +198,7 @@ func (w *World) sendSprites(e *Entity, seq uint32, msg string) {
 	}
 	p, c := e.sprites, w.content.SpriteEvo
 	w.send(e, proto.CmdS2CSpriteState, seq, map[string]any{
+		"arena": w.spriteArenaState(e, time.Now()),
 		"stage": w.spriteStage(e), "stages": c.Stages, "eggs": p.Eggs, "essence": p.Essence,
 		"seconds": c.Seconds, "instant": c.Instant, "price": c.Price, "brood": p.Brood,
 		"incubating": p.ReadyAt != 0, "left": max(0, p.ReadyAt-time.Now().Unix()),

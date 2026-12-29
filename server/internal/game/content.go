@@ -310,6 +310,7 @@ type Content struct {
 	WingRecipe   AdvanceRule
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
+	SpriteArena  SpriteArenaConfig
 	Arena        ArenaConfig
 	Hall         HallConfig
 	Dungeon      DungeonConfig

@@ -20,6 +20,7 @@ const (
 // rankCandidate is one character considered for the level board. AccountID
 // dedupes online overlays against the persisted row.
 type rankCandidate struct {
+	Mirror    spriteMirror
 	Rebirth   int
 	Fish      int
 	Best      int
@@ -34,14 +35,16 @@ type rankCandidate struct {
 // rankBoard holds the latest level-board snapshot. The snapshot is read-only
 // for clients; refreshing never writes player_data.
 type rankBoard struct {
-	mu      sync.RWMutex
-	updated time.Time
-	entries []proto.RankEntry
-	arena   []proto.RankEntry
-	fish    []proto.RankEntry
-	tower   []proto.RankEntry
-	hall    []proto.HallWeek
-	titles  map[int64]string
+	mu          sync.RWMutex
+	updated     time.Time
+	entries     []proto.RankEntry
+	mirrors     []spriteMirror
+	mirrorRanks map[int64]int
+	arena       []proto.RankEntry
+	fish        []proto.RankEntry
+	tower       []proto.RankEntry
+	hall        []proto.HallWeek
+	titles      map[int64]string
 
 	stop     chan struct{}
 	stopOnce sync.Once
@@ -148,6 +151,7 @@ func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
 			continue
 		}
 		out = append(out, rankCandidate{
+			Mirror:    makeMirror(p.AccountID, p.Name, p.Sprites),
 			AccountID: p.AccountID,
 			Name:      p.Name,
 			Level:     p.Level,
@@ -240,7 +244,16 @@ func (r *Realm) refreshRankSnapshot() {
 		fish[i].Best = fish[i].Fish
 	}
 	board := buildTowerBoard(fish)
+	mirrors := spriteLadder(cands)
+	positions := make(map[int64]int, len(mirrors))
+	for i, m := range mirrors {
+		positions[m.account] = i + 1
+	}
 	r.ranks.mu.Lock()
+	if complete && liveOK {
+		r.ranks.mirrors = mirrors
+		r.ranks.mirrorRanks = positions
+	}
 	r.ranks.fish = board[:min(len(board), 5)]
 	r.ranks.arena = arena
 	r.ranks.entries = entries
@@ -266,6 +279,7 @@ func (r *Realm) onlineRankCandidates() ([]rankCandidate, bool) {
 					continue
 				}
 				rows = append(rows, rankCandidate{
+					Mirror:    makeMirror(e.AccountID, e.Name, e.sprites),
 					AccountID: e.AccountID,
 					Name:      e.Name,
 					Level:     e.Level,

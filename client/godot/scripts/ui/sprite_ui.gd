@@ -10,6 +10,7 @@ var state: Dictionary
 var buttons: Array[Button] = []
 var tabs: Array[Button] = []
 var tab := 0
+var replay := false
 var deadline := 0
 var remaining := 0
 
@@ -32,11 +33,11 @@ func _ready() -> void:
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
-	for label in ["陪伴", "进化", "孵化", "精华商店"]:
+	for label in ["陪伴", "进化", "孵化", "精华商店", "竞技"]:
 		var b := Button.new()
 		panel.add_child(b)
-		b.position = Vector2(176 + 124*tabs.size(),7)
-		b.size = Vector2(116,44)
+		b.position = Vector2(146 + 106*tabs.size(),7)
+		b.size = Vector2(100,44)
 		b.text = label
 		b.add_theme_font_override("font",MuTheme.body_font())
 		b.pressed.connect(_select.bind(tabs.size()))
@@ -65,7 +66,12 @@ func _action(x:int,y:int,width:int,label:String,action:String,id:int,fee:int,lv:
 	b.add_theme_font_size_override("font_size", 16)
 	b.text = label
 	b.disabled = disabled
-	b.pressed.connect(GameApp.sprite_action.bind(action,id,fee,lv))
+	if action == "replay":
+		b.pressed.connect(func() -> void:
+			replay = not replay
+			_refresh())
+	else:
+		b.pressed.connect(GameApp.sprite_action.bind(action,id,fee,lv))
 
 func _select(index:int) -> void:
 	tab = index
@@ -80,6 +86,8 @@ func _process(_delta:float) -> void:
 		if tab == 2: _refresh()
 
 func _update(data: Dictionary) -> void:
+	if tab == 4 and int(data.get("arena",{}).get("serial",0)) > int(state.get("arena",{}).get("serial",0)):
+		replay = true
 	state = data
 	remaining = int(data.get("left",0))
 	deadline = Time.get_ticks_msec()+remaining*1000
@@ -91,6 +99,13 @@ func _refresh() -> void:
 	buttons.clear()
 	panel.queue_redraw()
 	if data.is_empty() or (tab>0 and not data.has("stages")): return
+	if tab == 4:
+		if not data.has("arena"): return
+		var a: Dictionary = data.arena
+		var locked := not int(data.active) or not int(a.rival.id) or not int(a.left)
+		_action(378,266,142,"返回竞技" if replay else "上场战报","replay",0,0,0,str(a.replay).is_empty())
+		_action(530,266,176,"挑战镜像" if int(a.left) else "今日已达上限","duel",int(a.ticket),0,int(a.serial),locked)
+		return
 	if tab == 3:
 		_action(392,216,242,"兑换祝福宝石 ×1","buy",0,int(data.price),0,int(data.essence)<int(data.price))
 		return
@@ -132,6 +147,10 @@ func _paint() -> void:
 	if state.is_empty() or (tab>0 and not state.has("stages")):
 		_text(300,188,"等待服务器同步",DIM)
 		return
+	if tab == 4:
+		if state.has("arena"): _arena(state.arena)
+		else: _text(282,188,"竞技场暂未开放",DIM)
+		return
 	_text(25,345,["喂养提升 1 级   ·   仅陪伴中的精灵提供加成", "每阶属性 +2%   ·   拾取精灵每阶 +1 格", "首领和万魔塔掉落精灵蛋   ·   同类收养保留等级与阶位", "放生新孵化的精灵可获得精华"][tab],DIM,15)
 	_text(470,345,str(state.get("msg","")),GOLD,15)
 	if tab>=2:
@@ -163,6 +182,45 @@ func _paint() -> void:
 		if not r.level: _text(380,y+6,r.requirement,DIM)
 		elif int(r.level) == int(state.cap): _text(451,y+6,"已满级",GOLD)
 		if active: _text(639,y+6,"陪伴中",GOLD,18)
+
+func _arena(a: Dictionary) -> void:
+	for rect in [Rect2(18,58,326,264),Rect2(354,58,374,264)]:
+		panel.draw_rect(rect,Color("191617"))
+		panel.draw_rect(rect,Color("705333"),false,1)
+	_text(36,94,"天梯积分   %d" % int(a.points),GOLD,22)
+	_text(240,93,"第 %d 名" % int(a.rank) if int(a.rank) and int(state.active) else "未上榜",DIM)
+	_text(36,129,"今日免费挑战     %d / %d" % [int(a.left),int(a.daily)],Color("89e6c4"),18)
+	panel.draw_line(Vector2(36,148),Vector2(326,148),Color("705333"))
+	_text(36,178,"天梯前三     ·     每 5 分钟更新",DIM,15)
+	if a.top:
+		for i in a.top.size():
+			var row: Dictionary = a.top[i]
+			var y: int = 214+i*40
+			_text(36,y,"0%d" % (i+1),GOLD,18)
+			_text(78,y,str(row.name).left(8),DIM)
+			_text(250,y,str(int(row.points)),GOLD,17)
+	else: _text(36,225,"暂无排名",DIM)
+	var rival: Dictionary = a.rival
+	if replay:
+		var lines := str(a.replay).split("\n")
+		for i in lines.size():
+			_text(380,87+i*27,lines[i],GOLD if i==0 or i==6 else DIM,17)
+	elif not int(rival.id):
+		_text(387,161,"暂无其他玩家的精灵镜像",GOLD,20)
+		_text(387,204,"请在下一轮天梯更新后再来",DIM)
+	else:
+		var ink: Color = COLORS[int(rival.id)-1]
+		var center := Vector2(425,153)
+		for r in [44,50]: panel.draw_arc(center,r,0,TAU,64,Color(ink,0.5),1.5,true)
+		for i in 8:
+			var v := Vector2.UP.rotated(i*TAU/8)
+			panel.draw_colored_polygon(PackedVector2Array([center+v*38,center+v.rotated(0.65)*16,center+v*9]),ink if i%2==0 else ink.darkened(0.55))
+		_text(494,105,"镜像   ·   "+str(rival.name).left(8),DIM)
+		_text(494,147,"%s    Lv.%d" % [state.rows[int(rival.id)-1].name,int(rival.level)],ink,25)
+		_text(494,184,"%s   /   %d 阶   /   %d 分" % [GRADES[int(rival.quality)-1],int(rival.stage),int(rival.points)],DIM)
+		_text(380,240,"五回合累计伤害决胜，平局守方胜" if int(state.active) else "请先在陪伴页激活精灵",GOLD)
+	_text(24,346,"胜  +%d 分 / %d 金币     负  -%d 分 / %d 金币" % [int(a.gain),int(a.gold),int(a.loss),int(a.consolation)],DIM,15)
+	_text(486,346,str(state.get("msg","")),GOLD,15)
 
 const GRADES := ["普通","稀有","史诗"]
 
