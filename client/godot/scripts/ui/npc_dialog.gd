@@ -217,6 +217,16 @@ func _rebuild_dialog_actions() -> void:
 	for child in hud.dialog_actions.get_children():
 		hud.dialog_actions.remove_child(child)
 		child.queue_free()
+	if hud._dialog_npc_id == 3 and GameApp.map_id == "lorencia":
+		var escort := Button.new()
+		escort.name = "EscortButton"
+		escort.text = "商队押镖"
+		escort.custom_minimum_size = Vector2(88, 44)
+		hud._apply_menu_row_style(escort, false)
+		hud.dialog_actions.add_child(escort)
+		escort.pressed.connect(func():
+			hud.close_panel()
+			GameApp.escort_action("info"))
 	if ServerRules.NPC_SHOPS.has(hud._dialog_npc_id) and (hud._dialog_payload.is_empty() or (hud._dialog_payload.get("kind", "") == "shop" and hud._dialog_payload.get("hasShop", false))):
 		var shop_button = Button.new()
 		shop_button.text = "商店"

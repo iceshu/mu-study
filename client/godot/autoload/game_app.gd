@@ -219,6 +219,7 @@ func mount_action(action := "info", id := 0, fee := 0) -> void:
 	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee})
 
 signal sweep_changed(state: Dictionary)
+signal escort_changed(state: Dictionary)
 signal treasure_changed(state: Dictionary)
 var treasure: Dictionary = {}
 signal farm_changed(state: Dictionary)
@@ -810,6 +811,10 @@ func farm_action(action: String, peer: String, plot: int, seed: int) -> void:
 		farm_changed.emit({"msg": "连接服务器后查看家园"})
 		return
 	client.send_cmd(Proto.C2S_FARM, {"action": action, "peer": peer, "plot": plot, "seed": seed})
+
+func escort_action(action: String) -> void:
+	if not offline:
+		client.send_cmd(Proto.C2S_ESCORT, {"action": action})
 
 func treasure_action(action: String) -> void:
 	if not offline:

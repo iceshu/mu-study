@@ -29,6 +29,7 @@ const worldTick = 100 * time.Millisecond
 type World struct {
 	clock     *timedManager // only installed on default world after shared maps start
 	timedMobs map[string][]int64
+	escorts   map[int64]*escortRun
 	contest   *bossContest
 	mapID     string
 	terrain   *gamemap.Map
@@ -306,6 +307,7 @@ func (w *World) tick(dt float64) {
 		w.clock.tick(now)
 	}
 	w.tickMove(dt)
+	w.tickEscorts(now)
 	w.tickRegen(dt)
 	w.tickBuffs(dt, now)
 	if w.duel != nil {
@@ -726,6 +728,9 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	}
 	if w.realm != nil && w.realm.mentors != nil {
 		w.realm.mentors.leave(e.AccountID)
+	}
+	if r := w.escorts[id]; r != nil {
+		w.finishEscort(e, r, time.Now(), "离开地图，押镖失败")
 	}
 	w.cancelTrade(id)
 	neighbors := w.grid.Neighbors9(e.X, e.Y)

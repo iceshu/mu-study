@@ -312,6 +312,7 @@ type Content struct {
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
 	Sweep        SweepConfig
+	Escort       EscortConfig
 	Treasure     TreasureConfig
 	Farm         FarmConfig
 	Codex        CodexConfig
@@ -641,6 +642,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadFarm(filepath.Join(dir, "farm.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadEscort(filepath.Join(dir, "escort.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {

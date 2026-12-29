@@ -433,6 +433,8 @@ func _sample_height(x: float, z: float) -> float:
 	return 0.0
 
 func _glb_path(class_id: int) -> String:
+	if kind == 2 and get_meta("npc_tpl_id", 0) == -38:
+		return "res://assets/models/env/mu_gen/mu_cart_wood.glb"
 	if get_meta("npc_tpl_id", 0) == -9:
 		return _preferred_character(ClassVisuals.model(class_id))
 	var spec := _icewind_spec()
@@ -701,6 +703,7 @@ func _scale_for(path: String) -> float:
 		return float(spec.scale)
 	if path.get_file().begins_with("mu_"):
 		match path.get_file():
+			"mu_cart_wood.glb": return 2.5
 			"mu_giant.glb": return 3.5
 			"mu_spider.glb": return 2.4
 			"mu_skeleton.glb": return 2.4

@@ -197,9 +197,16 @@ func (w *World) spawnOne(idx int) bool {
 // spawnMonster puts one monster on (x, y) and shows it around. spawnIdx -1
 // means no spawn group owns it (event waves): it never respawns.
 func (w *World) spawnMonster(tplID, x, y, spawnIdx, roam int) *Entity {
+	return w.spawnNamedMonster(tplID, x, y, spawnIdx, roam, "")
+}
+
+func (w *World) spawnNamedMonster(tplID, x, y, spawnIdx, roam int, name string) *Entity {
 	tpl, ok := w.content.Monsters[tplID]
 	if !ok || tpl.HP <= 0 {
 		return nil
+	}
+	if name != "" {
+		tpl.Name = name
 	}
 	tpl = w.towerStats(tpl)
 	e := &Entity{
@@ -433,6 +440,9 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 		w.despawnMonsterQuiet(e)
 		return
 	}
+	if e.escortRaider {
+		return
+	} // stationed at the cart; tickEscorts resolves attacks
 	w.tickPetrifyGaze(e, tpl.PetrifyGaze, now)
 	// Training dummies (no damage, or aggro 0) never acquire a target.
 	if !ok || !monsterFights(tpl) {

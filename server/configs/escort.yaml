@@ -1,0 +1,14 @@
+# Lorencia tavern -> south road. Waves are tile offsets from the NPC.
+npc: 3
+x: 50
+y: 92
+waves: [15, 25, 34]
+bandit: 3
+hp: 300
+damage: 4
+radius: 6
+seconds: 180
+cap: 3
+fee: 1500
+gold: 3500
+exp: 500

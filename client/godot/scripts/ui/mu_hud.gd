@@ -365,6 +365,7 @@ func _ready() -> void:
 	add_child(_timed)
 	add_child(_contest)
 	add_child(preload("res://scripts/ui/treasure_ui.gd").new())
+	add_child(preload("res://scripts/ui/escort_ui.gd").new())
 	# Bag/equip/npc panels + theme load move to phase 2 (O11).
 	_static_skills = Control.new()
 	_static_skills.mouse_filter = Control.MOUSE_FILTER_IGNORE

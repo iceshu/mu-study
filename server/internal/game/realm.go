@@ -408,6 +408,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SRebirth:       (*World).onRebirth,
 		proto.CmdC2SSprite:        (*World).onSprite,
 		proto.CmdC2SFarm:          (*World).onFarm,
+		proto.CmdC2SEscort:        (*World).onEscort,
 		proto.CmdC2STreasure:      (*World).onTreasure,
 		proto.CmdC2SSweep:         (*World).onSweep,
 		proto.CmdC2STower:         (*World).onTower,

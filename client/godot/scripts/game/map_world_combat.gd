@@ -61,6 +61,9 @@ func _handle_world_click(hit_pos: Vector3) -> void:
 		world._selected_target = best_ent
 		world._selected_target.set_selected(true)
 		if best_ent.kind == 2:
+			if best_ent.get_meta("npc_tpl_id", 0) == -38:
+				world.show_tip("护送途中 · 击败劫匪保护镖车")
+				return
 			world.show_tip("与 [%s] 对话：愿女神的荣光庇佑你在勇者大陆的征途！" % best_ent.display_name)
 			world._me.look_at_pos(best_ent.position)
 			if world._hud and world._hud.has_method("show_npc_dialog"):

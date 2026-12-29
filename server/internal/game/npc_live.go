@@ -38,7 +38,7 @@ func (w *World) addNPC(n NpcTpl) *Entity {
 func (w *World) refreshNPCs(npcs map[int]NpcTpl) {
 	seen := map[int]bool{}
 	for id, e := range w.entities {
-		if e.Kind != "npc" {
+		if e.Kind != "npc" || e.TplID == escortCart {
 			continue
 		}
 		n, ok := npcs[e.TplID]
