@@ -308,6 +308,9 @@ func (w *World) handleEnhance(sess *net.Session, seq uint32, itemSlot, jewelSlot
 	e := w.playerOf(sess)
 	res := w.tryEnhance(e, itemSlot, jewelSlot)
 	if res.OK {
+		if res.Success {
+			e.ach.Enhance = max(e.ach.Enhance, res.Level)
+		}
 		w.dailyAction(e, "enhance")
 		w.savePlayer(e)
 	}

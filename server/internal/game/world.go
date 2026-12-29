@@ -35,11 +35,12 @@ type World struct {
 	log       *slog.Logger
 	ids       *atomic.Int64
 
-	content   *Content
-	spawns    []spawnGroup
-	drops     map[int64]*Drop
-	dailyDate string
-	players   playerDB
+	content         *Content
+	spawns          []spawnGroup
+	drops           map[int64]*Drop
+	dailyDate       string
+	nextAchievement time.Time
+	players         playerDB
 
 	// realm is nil for a standalone world. instance marks an event copy that
 	// is never persisted as a location (see snapshotPlayer).
@@ -292,6 +293,7 @@ func (w *World) tick(dt float64) {
 	w.tickDrops(now)
 	w.tickRevive(now)
 	w.tickDaily(now)
+	w.tickAchievements(now)
 	w.tickAutosave(now)
 	w.tickPK(dt)
 	w.tickParty(dt)
@@ -476,6 +478,9 @@ func (w *World) place(e *Entity) {
 	_ = sess.Send(proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	_ = sess.Send(proto.CmdS2CQuestSync, 0, questSyncOf(e))
 	w.sendDaily(e)
+	if w.content != nil && len(w.content.Achievements) > 0 {
+		w.sendAchievements(e, 0, nil, "")
+	}
 	_ = sess.Send(proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 	_ = sess.Send(proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
 	others := w.othersNear(e.X, e.Y, e.ID)
@@ -704,6 +709,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 		}
 		if e.Kind == "player" || (w.duel != nil && e == w.duel.bot) {
 			snap.Class = e.Class
+			snap.Title = w.title(e.ach).Title
 			snap.Wings = e.Equip["wings"].TplID
 			snap.PK = pkLevel(e.PKCount)
 		}

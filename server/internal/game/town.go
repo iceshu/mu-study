@@ -231,6 +231,7 @@ func (w *World) sellResult(e *Entity, npcID, slot, count int) proto.ShopResult {
 	}
 	e.Inv[slot] = Item{}
 	e.Gold = next
+	e.ach.Earned += gain
 	return shopResult(e, true, msgOK)
 }
 
@@ -333,6 +334,7 @@ func (w *World) completeQuest(e *Entity, questID int) proto.QuestResult {
 		}
 	}
 	e.Gold = nextGold
+	e.ach.Earned += q.Rewards.Gold
 	st.Done = true
 	if q.Rewards.Exp > 0 {
 		w.grantExp(e, q.Rewards.Exp)

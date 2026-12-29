@@ -22,6 +22,8 @@ func routes() -> Dictionary:
 		Proto.S2C_EVENT_ENTER: handle_event_enter,
 		Proto.S2C_EVENT_STATE: handle_event_state,
 		Proto.S2C_PARTY_DUNGEON: handle_dungeon,
+		Proto.S2C_ACHIEVEMENTS: handle_achievements,
+		Proto.S2C_TITLE: handle_title,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
@@ -51,6 +53,16 @@ func handle_dungeon(_cmd: int, _seq: int, payload: Variant) -> void:
 			app.toast.emit(str(payload.get("msg", "")))
 		else:
 			app.set_dungeon_state(payload)
+
+func handle_title(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.title_changed.emit(int(payload.id), str(payload.title))
+
+func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not payload is Dictionary or not payload.get("rows") is Array: return
+	app.achievements = payload
+	app.achievements_changed.emit(payload)
+	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
 
 func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -79,35 +79,36 @@ type OfflineEarnings struct {
 
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
-	Power       int                   `json:"power,omitempty"` // last saved rank display only; never restore into combat stats
-	LastSeen    int64                 `json:"-"`               // Unix seconds in player_data.last_seen; zero before first G2 save.
-	Pending     OfflineEarnings       `json:"offline"`
-	BagCapacity int                   `json:"bagCapacity,omitempty"`
-	AccountID   int64                 `json:"accountId"`
-	Name        string                `json:"name"`
-	Class       int                   `json:"class"`
-	Level       int                   `json:"level"`
-	Exp         int                   `json:"exp"`
-	Str         int                   `json:"str"`
-	Agi         int                   `json:"agi"`
-	Vit         int                   `json:"vit"`
-	Ene         int                   `json:"ene"`
-	FreePoints  int                   `json:"freePoints"`
-	HP          int                   `json:"hp"`
-	MP          int                   `json:"mp"`
-	Gold        int                   `json:"gold"`
-	X           int                   `json:"x"`
-	Y           int                   `json:"y"`
-	MapID       string                `json:"mapId"`
-	Inventory   []InvSlot             `json:"inventory"`
-	Equipment   []EquipSlot           `json:"equipment"`
-	SkillLevels map[int]int           `json:"skillLevels,omitempty"`
-	SkillExp    map[int]int           `json:"skillExp,omitempty"`
-	Arena       TowerProgress         `json:"arena"`
-	Dungeon     TowerProgress         `json:"partyDungeon"`
-	Tower       TowerProgress         `json:"tower"`
-	Daily       DailyProgress         `json:"daily"`
-	Quests      map[int]QuestProgress `json:"quests,omitempty"`
+	Achievements Achievements          `json:"achievements"`
+	Power        int                   `json:"power,omitempty"` // last saved rank display only; never restore into combat stats
+	LastSeen     int64                 `json:"-"`               // Unix seconds in player_data.last_seen; zero before first G2 save.
+	Pending      OfflineEarnings       `json:"offline"`
+	BagCapacity  int                   `json:"bagCapacity,omitempty"`
+	AccountID    int64                 `json:"accountId"`
+	Name         string                `json:"name"`
+	Class        int                   `json:"class"`
+	Level        int                   `json:"level"`
+	Exp          int                   `json:"exp"`
+	Str          int                   `json:"str"`
+	Agi          int                   `json:"agi"`
+	Vit          int                   `json:"vit"`
+	Ene          int                   `json:"ene"`
+	FreePoints   int                   `json:"freePoints"`
+	HP           int                   `json:"hp"`
+	MP           int                   `json:"mp"`
+	Gold         int                   `json:"gold"`
+	X            int                   `json:"x"`
+	Y            int                   `json:"y"`
+	MapID        string                `json:"mapId"`
+	Inventory    []InvSlot             `json:"inventory"`
+	Equipment    []EquipSlot           `json:"equipment"`
+	SkillLevels  map[int]int           `json:"skillLevels,omitempty"`
+	SkillExp     map[int]int           `json:"skillExp,omitempty"`
+	Arena        TowerProgress         `json:"arena"`
+	Dungeon      TowerProgress         `json:"partyDungeon"`
+	Tower        TowerProgress         `json:"tower"`
+	Daily        DailyProgress         `json:"daily"`
+	Quests       map[int]QuestProgress `json:"quests,omitempty"`
 	// PKCount is the murderer counter: each kill of an innocent player adds 1,
 	// online time takes it back down.
 	PKCount int `json:"pkCount,omitempty"`

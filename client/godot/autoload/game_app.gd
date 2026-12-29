@@ -160,6 +160,9 @@ var boss_reminders := true
 signal event_schedule_changed(events: Array)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
+signal achievements_changed(state: Dictionary)
+signal title_changed(id: int, title: String)
+var achievements: Dictionary = {}
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
 signal event_state_changed(state: Dictionary)
@@ -654,6 +657,12 @@ func set_dungeon_state(data: Dictionary) -> void:
 	dungeon_state = data
 	dungeon_changed.emit(data)
 
+func achievement_action(id := -1) -> void:
+	if offline or not client.is_open():
+		if id >= 0: toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_ACHIEVEMENT, {"action": "info"} if id < 0 else {"action": "equip", "id": id})
+
 func tower_action(action: String) -> void:
 	if offline or not client.is_open():
 		if action != "info":
@@ -984,6 +993,8 @@ func _apply_vitals(p: Dictionary) -> void:
 	_combat_handler.apply_vitals(p)
 
 func end_session() -> void:
+	achievements = {}
+	achievements_changed.emit(achievements)
 	set_dungeon_state({})
 	set_arena_state({})
 	tower_state = {}
@@ -1040,6 +1051,8 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	achievements = {}
+	achievements_changed.emit(achievements)
 	set_dungeon_state({})
 	set_arena_state({})
 	tower_state = {}

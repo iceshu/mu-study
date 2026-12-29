@@ -183,6 +183,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 					return st, errMarketGold
 				}
 				next.Gold -= l.Price
+				next.ach.Trades++
 				tax := int(int64(l.Price) * int64(c.Tax) / 100)
 				st.Mail = append(st.Mail, store.MailDraft{
 					AccountID: l.Owner, Title: "交易行 · 出售成功",
@@ -214,7 +215,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		}
 		return out
 	}
-	e.Gold, e.Inv = next.Gold, next.Inv
+	e.Gold, e.Inv, e.ach = next.Gold, next.Inv, next.ach
 	out.OK = true
 	w.realm.notifyMarket(sent)
 	return out

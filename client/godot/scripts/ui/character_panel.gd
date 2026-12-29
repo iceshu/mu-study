@@ -25,6 +25,7 @@ func _ready() -> void:
 	hud.resized.connect(_layout)
 	GameApp.stat_points_changed.connect(_refresh)
 	GameApp.attr_sync.connect(_refresh)
+	GameApp.achievements_changed.connect(_refresh)
 	GameApp.exp_gain.connect(_refresh)
 	GameApp.damage_event.connect(_refresh)
 
@@ -97,6 +98,7 @@ func _draw() -> void:
 	var points := GameApp.free_points
 	draw_style_box(PanelSkin.face(points > 0), Rect2(112, 68, 129, 30))
 	_text(122, 89, 110, "剩余点数  %d" % points, GOLD if points > 0 else SUB, 15, true)
+	var title := str(GameApp.achievements.get("title", ""))
 	var values := [GameApp.stat_str, GameApp.stat_agi, GameApp.stat_vit, GameApp.stat_ene, "—"]
 	for i in values.size():
 		var y := 132 + i * 46
@@ -114,6 +116,7 @@ func _draw() -> void:
 		draw_rect(Rect2(269, y + 6, 218, 4), Color("393128"))
 		draw_rect(Rect2(269, y + 6, 218 * clampf(float(row[1]) / maxi(1, row[2]), 0, 1), 4), row[3])
 	_text(269, 193, 210, "战斗属性", GOLD, 17)
+	_text(352, 193, 135, "称号 · " + (title if title else "未佩戴"), GOLD, 14, true)
 	var combat := ["atk", "def", "matk", "mdef", "attackRate", "defenseRate", "critRatePct", "excRatePct"]
 	for i in combat.size():
 		var x := 269 + 116 * (i % 2)

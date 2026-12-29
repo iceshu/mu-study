@@ -179,6 +179,9 @@ func (w *World) recompute(e *Entity, fill bool) {
 	}
 	hp, mp, dmgMin, dmgMax, def, matk, mdef := nakedStats(w.catalog(), e)
 	hp, mp, dmgMin, dmgMax, def, matk, mdef, e.Gear = w.gearTotals(e, hp, mp, dmgMin, dmgMax, def, matk, mdef)
+	e.ach.Wings = max(e.ach.Wings, e.Gear.WingTier)
+	e.ach.Excellent = max(e.ach.Excellent, e.Gear.ExcellentCount)
+	def += w.title(e.ach).Defense
 	if dmgMax < dmgMin {
 		dmgMax = dmgMin
 	}
@@ -415,6 +418,7 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	if d.TplID == 0 {
 		if d.Count > 0 {
 			e.Gold += d.Count
+			e.ach.Earned += d.Count
 		}
 		x, y = d.X, d.Y
 		delete(w.drops, dropID)
@@ -723,30 +727,31 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
-		LastSeen:    time.Now().Unix(),
-		Arena:       e.arenaUsage,
-		Dungeon:     e.dungeonUsage,
-		Tower:       e.tower,
-		Daily:       e.daily,
-		Pending:     e.pendingOffline,
-		AccountID:   e.AccountID,
-		Name:        e.Name,
-		Class:       e.Class,
-		Power:       w.combatPower(e),
-		Level:       e.Level,
-		Exp:         e.Exp,
-		Str:         e.Str,
-		Agi:         e.Agi,
-		Vit:         e.Vit,
-		Ene:         e.Ene,
-		FreePoints:  e.FreePoints,
-		HP:          e.HP,
-		MP:          e.MP,
-		Gold:        e.Gold,
-		BagCapacity: bagCapacity(e),
-		X:           e.X,
-		Y:           e.Y,
-		MapID:       w.mapID,
+		LastSeen:     time.Now().Unix(),
+		Achievements: e.ach,
+		Arena:        e.arenaUsage,
+		Dungeon:      e.dungeonUsage,
+		Tower:        e.tower,
+		Daily:        e.daily,
+		Pending:      e.pendingOffline,
+		AccountID:    e.AccountID,
+		Name:         e.Name,
+		Class:        e.Class,
+		Power:        w.combatPower(e),
+		Level:        e.Level,
+		Exp:          e.Exp,
+		Str:          e.Str,
+		Agi:          e.Agi,
+		Vit:          e.Vit,
+		Ene:          e.Ene,
+		FreePoints:   e.FreePoints,
+		HP:           e.HP,
+		MP:           e.MP,
+		Gold:         e.Gold,
+		BagCapacity:  bagCapacity(e),
+		X:            e.X,
+		Y:            e.Y,
+		MapID:        w.mapID,
 	}
 	// An event instance is never a place to log back into.
 	if w.instance && w.realm != nil {
@@ -860,6 +865,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 }
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
+	e.ach = data.Achievements
 	e.arenaUsage = data.Arena
 	e.dungeonUsage = data.Dungeon
 	e.tower = data.Tower

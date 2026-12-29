@@ -412,6 +412,7 @@ func (w *World) endDungeon(reason string) {
 	}
 	settle := func(e *Entity) {
 		if reason == "" {
+			e.ach.Clears++
 			w.dailyAction(e, "event")
 			w.rewardNamed(e, c.Exp, c.Gold, []int{c.Item}, "组队副本")
 			w.savePlayer(e)

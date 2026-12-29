@@ -107,6 +107,7 @@ type Entity struct {
 	Gear           gearBonus
 	lastSave       time.Time
 	lastSeen       int64
+	ach            store.Achievements
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64
 	dungeonUsage   store.TowerProgress

@@ -18,6 +18,17 @@ import (
 	"nhooyr.io/websocket"
 )
 
+// Keep fee assertions independent of when the world's reward tick runs.
+func earnedLevelRewards(content *game.Content, level int) store.Achievements {
+	var progress store.Achievements
+	for _, a := range content.Achievements {
+		if a.Metric == "level" && level >= a.Goal {
+			progress.Unlocked |= 1 << (a.ID - 1)
+		}
+	}
+	return progress
+}
+
 // Real 1049 commands, loopback only, with no persistent database.
 func TestDeviasTeleportRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -66,7 +77,8 @@ func TestDeviasTeleportRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := mem.SavePlayer(ctx, store.PlayerData{AccountID: acc.ID, Name: username, Class: 1, Level: level, Gold: 2000, MapID: "lorencia", X: 56, Y: 55}); err != nil {
+			progress := earnedLevelRewards(content, level)
+			if err := mem.SavePlayer(ctx, store.PlayerData{AccountID: acc.ID, Name: username, Class: 1, Level: level, Achievements: progress, Gold: 2000, MapID: "lorencia", X: 56, Y: 55}); err != nil {
 				t.Fatal(err)
 			}
 			frames := readFrames(ctx, conn)

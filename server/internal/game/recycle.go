@@ -66,6 +66,7 @@ func (w *World) tryRecycle(e *Entity, quality string) proto.RecycleResult {
 		return proto.RecycleResult{Msg: "没有符合条件的装备"}
 	}
 	res.Gold = next.Gold - e.Gold
+	next.ach.Earned += res.Gold
 	leveled := w.applyExp(&next, res.Exp)
 	changed := w.advanceDaily(&next, "recycle")
 	if err := w.persistBag(&next); err != nil {

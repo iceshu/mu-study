@@ -45,6 +45,8 @@ const KEY_LIGHT_RANGE := 2.4
 var _mesh: MeshInstance3D
 var _model: Node3D
 var _label: Label3D
+var _title_label: Label3D
+var plate_title := ""
 var _hp_bar: Label3D
 var _track: Sprite3D
 var _fill: Sprite3D
@@ -245,6 +247,8 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 	entity_id = id
 	display_name = name_
 	kind = entity_kind
+	if kind == 0 and not GameApp.title_changed.is_connected(_title_changed):
+		GameApp.title_changed.connect(_title_changed)
 	_class_id = class_id
 	tile = Vector2i(x, y)
 	position = Vector3(float(x) * GameConfig.TILE, _sample_height(float(x), float(y)), float(y) * GameConfig.TILE)
@@ -1261,6 +1265,9 @@ func _visual_top_y() -> float:
 func _nameplate_label_y() -> float:
 	return maxf(_visual_top_y() + NAMEPLATE_PAD, NAMEPLATE_MIN_Y)
 
+func _title_changed(id: int, title: String) -> void:
+	if id == entity_id: plate_title = title
+
 func _build_label() -> void:
 	_label = Label3D.new()
 	_label.font_size = 36
@@ -1287,6 +1294,16 @@ func _build_label() -> void:
 		elif rank == "elite" or get_meta("elite", spec.get("elite", false)):
 			_label.modulate = Color("efabff")
 	add_child(_label)
+	if kind == 0:
+		_title_label = Label3D.new()
+		_title_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_title_label.no_depth_test = true
+		_title_label.position = _label.position
+		_title_label.font_size = 32
+		_title_label.modulate = Color("ffcf69")
+		_title_label.outline_size = 9
+		_label.add_child(_title_label)
+		_title_label.position = Vector3.ZERO
 
 	if kind == 1 or kind == 0:
 		# Keep the original AABB-relative HpBar anchor; draw both layers in billboard space.
@@ -1353,6 +1370,11 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	var lift := maxf(0.0, font_px * 0.94 + gap) if bar else 0.0
 	var width := maxf(76.0 if bar else 0.0, _plate_width * font_px / _label.font_size) + 8.0
 	var rect := Rect2(anchor - Vector2(width * 0.5, font_px * 0.66 + lift) / px, Vector2(width, font_px * (1.96 if bar else 1.32)) / px)
+	if _title_label:
+		if entity_id == GameApp.my_entity_id: plate_title = str(GameApp.achievements.get("title", ""))
+		_title_label.visible = not plate_title.is_empty()
+		if _title_label.visible:
+			rect = rect.grow_individual(0, font_px * 1.2 / px, 0, 0)
 	if not rect.intersects(cam.get_viewport().get_visible_rect()):
 		return false
 	for i in count:
@@ -1366,6 +1388,12 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	_label.modulate.a = alpha
 	_label.outline_modulate.a = alpha
 	_label.visible = true
+	if _title_label and _title_label.visible:
+		_title_label.text = "〈%s〉" % plate_title
+		_title_label.pixel_size = _label.pixel_size
+		_title_label.offset.y = _label.offset.y + 43
+		_title_label.modulate.a = alpha
+		_title_label.outline_modulate.a = alpha
 	if _hp_bar:
 		_hp_bar.visible = bar
 		if bar:

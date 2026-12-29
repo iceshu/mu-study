@@ -538,6 +538,7 @@ func (w *World) reward(e *Entity, exp, gold int, items []int) {
 // rewardNamed grants gold/exp/items; items that do not fit go to one system mail.
 func (w *World) rewardNamed(e *Entity, exp, gold int, items []int, eventName string) {
 	e.Gold += gold
+	e.ach.Earned += gold
 	var overflow []store.MailAttachment
 	for _, tpl := range items {
 		it := Item{TplID: tpl, Count: 1}

@@ -163,6 +163,7 @@ func (w *World) sweepTower(e *Entity, c TowerConfig) string {
 		return "金币已达上限"
 	}
 	next.Gold = balance
+	next.ach.Earned += gold
 	next.tower.Swept = true
 	leveled := w.applyExp(&next, exp)
 	if err := w.persistBag(&next); err != nil {

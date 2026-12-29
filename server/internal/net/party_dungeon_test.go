@@ -85,7 +85,7 @@ func TestPartyDungeonConfirmAndReconnect(t *testing.T) {
 	token := loginUser(t, ctx, mate, "mate01")
 	account, _, _ := srv.Accounts().LookupToken(token)
 	day := time.Now().In(time.FixedZone("CST", 8*3600)).Format(time.DateOnly)
-	if err := mem.SavePlayer(ctx, store.PlayerData{AccountID: account, Name: "mate01", Class: 1, Level: 30,
+	if err := mem.SavePlayer(ctx, store.PlayerData{AccountID: account, Name: "mate01", Class: 1, Level: 30, Achievements: earnedLevelRewards(content, 30),
 		MapID: "lorencia", X: 50, Y: 55, Gold: 5001, Dungeon: store.TowerProgress{Day: day, Used: 2}}); err != nil {
 		t.Fatal(err)
 	}

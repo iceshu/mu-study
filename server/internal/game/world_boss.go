@@ -289,6 +289,7 @@ func (w *World) grantWorldBossReward(e *Entity, bossName string, rank int, rw Wo
 		return
 	}
 	e.Gold += rw.Gold
+	e.ach.Earned += rw.Gold
 	if rw.Exp > 0 {
 		w.grantExp(e, rw.Exp)
 	}

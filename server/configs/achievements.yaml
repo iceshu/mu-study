@@ -1,0 +1,42 @@
+# Deploy with server configs. IDs 1..64 are permanent player save bits; never reuse.
+# rank = best placing after a win; market = purchases. Defense applies only while worn.
+- {id: 1, group: 成长, metric: level, goal: 10, name: 初踏大陆, gold: 1000, title: 远行者}
+- {id: 2, group: 成长, metric: level, goal: 30, name: 崭露锋芒, gold: 3000, gems: 1}
+- {id: 3, group: 成长, metric: level, goal: 60, name: 独当一面, gold: 5000, title: 破晓先锋, defense: 2}
+- {id: 4, group: 成长, metric: level, goal: 100, name: 百级荣光, gold: 8000, gems: 2}
+- {id: 5, group: 成长, metric: level, goal: 200, name: 荣耀之巅, gold: 20000, title: 星辰领主, defense: 5}
+- {id: 6, group: 成长, metric: signin, goal: 3, name: 三日之约, gold: 1500}
+- {id: 7, group: 成长, metric: signin, goal: 7, name: 风雨无阻, gold: 3000, gems: 1}
+- {id: 8, group: 成长, metric: signin, goal: 30, name: 满月誓约, gold: 8000, title: 守望者, defense: 3}
+- {id: 9, group: 征战, metric: kills, goal: 20, name: 初试刀锋, gold: 500}
+- {id: 10, group: 征战, metric: kills, goal: 100, name: 百战不殆, gold: 1500, title: 猎魔人, defense: 1}
+- {id: 11, group: 征战, metric: kills, goal: 1000, name: 千军破, gold: 5000, gems: 1}
+- {id: 12, group: 征战, metric: kills, goal: 10000, name: 万夫莫敌, gold: 15000, title: 万人敌, defense: 4}
+- {id: 13, group: 征战, metric: boss, goal: 1, name: 直面首领, gold: 2000}
+- {id: 14, group: 征战, metric: boss, goal: 10, name: 魔王克星, gold: 5000, gems: 2}
+- {id: 15, group: 征战, metric: boss, goal: 100, name: 终焉裁决, gold: 20000, title: 弑魔者, defense: 5}
+- {id: 16, group: 锻造, metric: enhance, goal: 3, name: 炉火初燃, gold: 1000}
+- {id: 17, group: 锻造, metric: enhance, goal: 6, name: 淬火成钢, gold: 2000, gems: 1}
+- {id: 18, group: 锻造, metric: enhance, goal: 9, name: 千锤百炼, gold: 5000, title: 铸造大师, defense: 2}
+- {id: 19, group: 锻造, metric: enhance, goal: 15, name: 神工天成, gold: 15000, title: 神匠, defense: 5}
+- {id: 20, group: 锻造, metric: excellent, goal: 1, name: 卓越之光, gold: 1500}
+- {id: 21, group: 锻造, metric: excellent, goal: 5, name: 华装备战, gold: 5000, gems: 1}
+- {id: 22, group: 锻造, metric: wings, goal: 1, name: 展翅高飞, gold: 5000, title: 逐风者}
+- {id: 23, group: 锻造, metric: wings, goal: 2, name: 天空之主, gold: 15000, title: 苍穹之翼, defense: 4}
+- {id: 24, group: 试炼, metric: tower, goal: 10, name: 登塔者, gold: 2000}
+- {id: 25, group: 试炼, metric: tower, goal: 50, name: 半壁天穹, gold: 5000, gems: 2}
+- {id: 26, group: 试炼, metric: tower, goal: 100, name: 登临绝顶, gold: 20000, title: 万魔之巅, defense: 5}
+- {id: 27, group: 试炼, metric: wins, goal: 1, name: 旗开得胜, gold: 1000}
+- {id: 28, group: 试炼, metric: wins, goal: 10, name: 沙场老将, gold: 3000, gems: 1}
+- {id: 29, group: 试炼, metric: wins, goal: 100, name: 百胜王, gold: 12000, title: 不败战魂, defense: 4}
+- {id: 30, group: 试炼, metric: rank, goal: 10, name: 十强之席, gold: 5000}
+- {id: 31, group: 试炼, metric: rank, goal: 1, name: 加冕为王, gold: 10000, title: 竞技之王, defense: 4}
+- {id: 32, group: 足迹, metric: market, goal: 1, name: 开市大吉, gold: 500}
+- {id: 33, group: 足迹, metric: market, goal: 30, name: 商路纵横, gold: 5000, title: 大商人}
+- {id: 34, group: 足迹, metric: guild, goal: 10, name: 战盟之誓, gold: 1000}
+- {id: 35, group: 足迹, metric: guild, goal: 1000, name: 中流砥柱, gold: 10000, title: 战盟支柱, defense: 3}
+- {id: 36, group: 足迹, metric: dungeon, goal: 1, name: 并肩作战, gold: 1500}
+- {id: 37, group: 足迹, metric: dungeon, goal: 20, name: 同心破阵, gold: 6000, title: 破阵者, defense: 2}
+- {id: 38, group: 足迹, metric: gold, goal: 10000, name: 第一桶金, gold: 1000}
+- {id: 39, group: 足迹, metric: gold, goal: 100000, name: 积少成多, gold: 3000, gems: 1}
+- {id: 40, group: 足迹, metric: gold, goal: 1000000, name: 富甲一方, gold: 10000, title: 黄金之手}

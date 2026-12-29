@@ -85,6 +85,8 @@ func (w *World) guildDonate(e *Entity, gold int) proto.GuildResult {
 		}
 		return proto.GuildResult{Msg: msgGuildNoStore}
 	}
+	e.ach.Contribution += gain
+	e.dirty = true
 	b.pushGuild(m.GuildID)
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
 	old, _, _ := guildLevel(total-gain, cfg)

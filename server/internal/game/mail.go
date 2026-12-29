@@ -195,11 +195,13 @@ func (w *World) tryClaimMail(e *Entity, mailID int64) (bool, string) {
 	}
 	data := w.snapshotPlayer(e)
 	data.Gold = gold
+	data.Achievements.Earned += gold - e.Gold
 	if err := mdb.ClaimWithPlayer(context.Background(), mailID, e.AccountID, data); err != nil {
 		e.Inv = old
 		return false, claimErrMsg(err)
 	}
 	e.Gold = gold
+	e.ach = data.Achievements
 	return true, msgOK
 }
 

@@ -207,6 +207,7 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 		}
 	case "signin":
 		if !s.Signed && req.ID == s.Day {
+			next.ach.Signs++
 			d.LastSign = s.Date
 			d.Streak = s.Day
 			gold = s.Signin[s.Day-1]
@@ -220,6 +221,7 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 		return proto.DailyResult{Msg: "金币已达上限"}
 	}
 	next.Gold = balance
+	next.ach.Earned += gold
 	msg := fmt.Sprintf("金币 +%d", gold)
 	if chance > 0 {
 		// Check space before rolling so a full bag never changes the odds.

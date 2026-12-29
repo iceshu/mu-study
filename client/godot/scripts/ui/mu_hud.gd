@@ -94,8 +94,8 @@ const FN_BTN_GAP := 8.0
 const MENU_BTN_SIZE := 44.0
 const MENU_ROW_H := 48.0
 const MENU_ROW_GAP := 8.0
-const MENU_ROWS := 5
-const MENU_COLS := 3
+const MENU_ROWS := 4
+const MENU_COLS := 4
 const BAG_FOOTER_H := 44.0
 const PING_H := 18.0
 const PING_GREEN := Color(0.32, 0.92, 0.38)   ## < 80ms (Honor of Kings)
@@ -157,6 +157,7 @@ var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
 var _logout_button: Button               ## 菜单面板内「返回登录」
 var _daily_button: Button
+var _achievement_button: Button
 var _arena_button: Button
 var _tower_button: Button
 var _market_button: Button
@@ -361,6 +362,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process(true)
 	_build_touch_ui_core()
+	add_child(preload("res://scripts/ui/achievement_banner.gd").new())
 	var tower := preload("res://scripts/ui/tower_ui.gd").new()
 	tower.name = "TowerBanner"
 	tower.banner = true
@@ -853,6 +855,14 @@ func open_arena() -> Control:
 	_wire_overlay_chrome(ui)
 	return ui
 
+func open_achievements() -> Control:
+	close_panel()
+	var ui := preload("res://scripts/ui/achievement_ui.gd").new()
+	ui.name = "AchievementUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
+	return ui
+
 func open_tower() -> Control:
 	close_panel()
 	var ui := preload("res://scripts/ui/tower_ui.gd").new()
@@ -1271,6 +1281,13 @@ func _build_touch_ui_secondary() -> void:
 	_tower_button.pressed.connect(open_tower)
 	_panel_host.add_child(_tower_button)
 	_wire_press_scale(_tower_button)
+	_achievement_button = Button.new()
+	_achievement_button.name = "FnButton_achievement"
+	_achievement_button.text = "成就"
+	_achievement_button.focus_mode = Control.FOCUS_NONE
+	_achievement_button.pressed.connect(open_achievements)
+	_panel_host.add_child(_achievement_button)
+	_wire_press_scale(_achievement_button)
 	_arena_button = Button.new()
 	_arena_button.name = "FnButton_arena"
 	_arena_button.text = "竞技场"
@@ -1468,7 +1485,7 @@ func _apply_menu_chrome_style(b: Button) -> void:
 	_top_bar._apply_menu_chrome_style(b)
 
 func _apply_menu_row_style(b: Button, destructive: bool = false) -> void:
-	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
+	if b in _fn_buttons or b == _event_button or b == _daily_button or b == _boss_button or b == _market_button or b == _achievement_button or b == _arena_button or b == _tower_button or b == _settings_button or b == _logout_button:
 		PanelSkin.chip(b, false, destructive)
 		return
 	var kind := "destructive" if destructive else "secondary"
@@ -1810,6 +1827,8 @@ func _sync_panel_chrome_visibility() -> void:
 				_market_button.move_to_front()
 			if _tower_button and _tower_button.visible:
 				_tower_button.move_to_front()
+			if _achievement_button and _achievement_button.visible:
+				_achievement_button.move_to_front()
 			if _arena_button and _arena_button.visible:
 				_arena_button.move_to_front()
 			if _boss_button and _boss_button.visible:
@@ -1861,6 +1880,8 @@ func _refresh_panels() -> void:
 		_apply_menu_row_style(_tower_button, true)
 	if _arena_button:
 		_apply_menu_row_style(_arena_button, true)
+	if _achievement_button:
+		_apply_menu_row_style(_achievement_button)
 	if _boss_button:
 		_apply_menu_row_style(_boss_button, false)
 	if _settings_button:
@@ -1932,6 +1953,8 @@ func _layout_menu_items() -> void:
 		items.append(_tower_button)
 	if _arena_button:
 		items.append(_arena_button)
+	if _achievement_button:
+		items.append(_achievement_button)
 	if _settings_button:
 		items.append(_settings_button)
 	if _logout_button:
@@ -2042,7 +2065,7 @@ func _panel_rect(_vp_size: Vector2) -> Rect2:
 		panel_size = Vector2(minf(460.0, safe.size.x - 24.0), minf(480.0, safe.size.y - 24.0))
 	if _panel == "menu":
 		var menu_h := 64.0 + float(MENU_ROWS) * MENU_ROW_H + float(MENU_ROWS - 1) * MENU_ROW_GAP + 20.0
-		panel_size = Vector2(minf(376.0, safe.size.x - 24.0), minf(menu_h, safe.size.y - 24.0))
+		panel_size = Vector2(minf(484.0, safe.size.x - 24.0), minf(menu_h, safe.size.y - 24.0))
 	var pos := safe.position + (safe.size - panel_size) * 0.5
 	pos.x = clampf(pos.x, safe.position.x + 8.0, maxf(safe.position.x + 8.0, safe.end.x - panel_size.x - 8.0))
 	pos.y = clampf(pos.y - 20.0, safe.position.y + 8.0, maxf(safe.position.y + 8.0, safe.end.y - panel_size.y - 8.0))

@@ -298,25 +298,26 @@ type SpawnTpl struct {
 
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
-	Arena    ArenaConfig
-	Dungeon  DungeonConfig
-	Tower    TowerConfig
-	Daily    DailyConfig
-	Bag      BagConfig
-	Upgrades map[int]UpgradeRule
-	Sets     map[int]SetRule
-	Recipes  map[int]ChaosRecipe
-	npcMu    sync.RWMutex
-	Classes  map[int]ClassTpl
-	Monsters map[int]MonsterTpl
-	Items    map[int]ItemTpl
-	Skills   map[int]SkillTpl
-	Spawns   []SpawnTpl
-	NPCs     map[int]NpcTpl
-	Shops    map[int]ShopTpl
-	Quests   map[int]QuestTpl
-	Exp      ExpCurve
-	Combat   CombatRules
+	Arena        ArenaConfig
+	Dungeon      DungeonConfig
+	Tower        TowerConfig
+	Achievements []Achievement
+	Daily        DailyConfig
+	Bag          BagConfig
+	Upgrades     map[int]UpgradeRule
+	Sets         map[int]SetRule
+	Recipes      map[int]ChaosRecipe
+	npcMu        sync.RWMutex
+	Classes      map[int]ClassTpl
+	Monsters     map[int]MonsterTpl
+	Items        map[int]ItemTpl
+	Skills       map[int]SkillTpl
+	Spawns       []SpawnTpl
+	NPCs         map[int]NpcTpl
+	Shops        map[int]ShopTpl
+	Quests       map[int]QuestTpl
+	Exp          ExpCurve
+	Combat       CombatRules
 	// Version is a hash of the published catalog; clients refetch on change.
 	Version string
 	catalog *catalogStore
@@ -598,6 +599,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadTower(filepath.Join(dir, "tower.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadAchievements(filepath.Join(dir, "achievements.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadDaily(filepath.Join(dir, "daily.yaml")); err != nil {

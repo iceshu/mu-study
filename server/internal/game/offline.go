@@ -69,6 +69,7 @@ func (w *World) claimOffline(e *Entity) proto.OfflineClaimResult {
 		return proto.OfflineClaimResult{Msg: "金币已达上限"}
 	}
 	next.Gold = gold
+	next.ach.Earned += gold - e.Gold
 	leveled := w.applyExp(&next, next.pendingOffline.Exp)
 	next.pendingOffline = store.OfflineEarnings{}
 	if err := w.persistBag(&next); err != nil {

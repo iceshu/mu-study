@@ -330,6 +330,13 @@ func (w *World) finishArena(win bool, now time.Time) {
 	s := proto.ArenaState{Active: true, Delta: delta, Result: "失败"}
 	if win {
 		s.Result = "胜利"
+		if err == nil {
+			p.ach.Wins++
+			p.dirty = true
+			if before, rows, err := r.db.ArenaWindow(p.AccountID, 0); err == nil && len(rows) > 0 && rows[0].ID == p.AccountID && (p.ach.Rank == 0 || before+1 < p.ach.Rank) {
+				p.ach.Rank = before + 1
+			}
+		}
 	}
 	if err != nil {
 		w.log.Error("arena result", "err", err)

@@ -622,6 +622,11 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	w.broadcastDie(e, killer)
 	if killer != nil && killer.Kind == "player" && w.content != nil {
+		killer.ach.Kills++
+		if w.content.Monsters[e.TplID].Boss {
+			killer.ach.Bosses++
+		}
+		killer.dirty = true
 		w.dailyAction(killer, "kill")
 		w.advanceKillQuests(killer, e.TplID)
 		if !killer.Dead {
