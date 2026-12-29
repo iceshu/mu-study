@@ -36,8 +36,8 @@ const EXC_SHORT := {
 	"luck": "幸运",
 }
 
-static var _set_names: Dictionary = {}
-static var _sets_loaded := false
+const SET_STATS := {"atk":"攻击", "matk":"魔攻", "def":"防御", "hp":"生命", "critPct":"暴击", "expPct":"经验"}
+const SET_ACTIVE := Color("80e3b3")
 
 ## Build ordered rows: base → enhance → add → socket → excellent → set → req → meta.
 ## Each row: {text: String, color: Color, kind: String}.
@@ -270,10 +270,19 @@ static func _append_set(rows: Array, data: Dictionary) -> void:
 	if not data.has("setId"):
 		return
 	var set_id := int(data.setId)
-	var set_name := _set_name(set_id)
-	if set_name.is_empty():
-		set_name = "套装 #%d" % set_id
-	rows.append(_row(set_name, MuTheme.ATTR_ADD, "set"))
+	var rule: Dictionary = ServerRules.SETS.get(set_id, {})
+	var worn := int(set_counts().get(set_id, 0))
+	var title := str(rule.get("name", "套装 #%d" % set_id))
+	rows.append(_row("%s   ·   已装备 %d 件" % [title, worn], MuTheme.ATTR_ADD, "set"))
+	for tier in rule.get("bonuses", []):
+		var parts := PackedStringArray()
+		for key in SET_STATS:
+			var value := int(tier.get(key, 0))
+			if value > 0:
+				parts.append("%s+%d%s" % [SET_STATS[key], value, "%" if key.ends_with("Pct") else ""])
+		var active := worn >= int(tier.count)
+		var text := "%s %d件   %s" % ["◆" if active else "◇", int(tier.count), "  ".join(parts)]
+		rows.append(_row(text, SET_ACTIVE if active else Color("b4b2ae"), "set"))
 
 static func _append_reqs(rows: Array, data: Dictionary) -> void:
 	var level := 1
@@ -326,20 +335,16 @@ static func _append_meta(rows: Array, item: Dictionary, data: Dictionary) -> voi
 static func _req_color(ok: bool) -> Color:
 	return MuTheme.ATTR_REQ_OK if ok else MuTheme.ATTR_REQ_FAIL
 
-static func _set_name(set_id: int) -> String:
-	_ensure_sets()
-	return str(_set_names.get(set_id, ""))
-
-static func _ensure_sets() -> void:
-	if _sets_loaded:
-		return
-	_sets_loaded = true
-	var cat := ServerRules.read_catalog_file(ServerRules.CACHE_PATH)
-	if cat.is_empty():
-		cat = ServerRules.read_catalog_file(ServerRules.BUNDLED_PATH)
-	for s in cat.get("sets", []):
-		if s is Dictionary:
-			_set_names[int(s.get("id", 0))] = str(s.get("name", ""))
+static func set_counts() -> Dictionary:
+	var counts := {}
+	var app = _game_app()
+	if app != null:
+		for item in app.inventory.equip.values():
+			var data := ServerRules.item_data(int(item.get("tplId", 0)))
+			var id := int(data.get("setId", 0))
+			if ServerRules.SETS.has(id):
+				counts[id] = int(counts.get(id, 0)) + 1
+	return counts
 
 static func _game_app():
 	var tree := Engine.get_main_loop()

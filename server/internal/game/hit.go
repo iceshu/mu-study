@@ -167,12 +167,12 @@ func (w *World) critRatePct(attacker *Entity) int {
 	}
 	pct := w.content.combatRules().CritRatePct
 	if pct <= 0 || attacker.Gear.Luck == 0 {
-		return min(100, attacker.Gear.GemCrit)
+		return min(100, attacker.Gear.GearCrit)
 	}
 	if attacker.Gear.Luck > 1 {
 		pct += min(20, (attacker.Gear.Luck-1)*3)
 	}
-	return min(pct+attacker.Gear.GemCrit, 100)
+	return min(pct+attacker.Gear.GearCrit, 100)
 }
 
 func (w *World) rollCrit(attacker *Entity) bool {

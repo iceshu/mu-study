@@ -11,7 +11,7 @@ import (
 //	base -> enhance -> add(+4/+8/+12) -> socket -> set(2/4) -> atkLvl -> percents
 //
 // Caps: enhance <=15, add <=7, socket <=5, set = sum of matching tiers only.
-// inventory_test.go starter numbers stay unchanged (bronze set is non-starter).
+// Bronze and starter leather tiers never pool their counts.
 func TestGearFlatStackOrderAndCaps(t *testing.T) {
 	w := newCombatWorld(t)
 	callWorld(t, w, func(w *World) error {
@@ -176,6 +176,48 @@ func TestChaosAdditionPreservesWingRecipe(t *testing.T) {
 		res := w.tryChaos(h, 5, []int{0, 1, 2})
 		if !res.OK || !res.Success || res.ResultTplID != 403 || bagCount(h, 403) != 1 {
 			return fmt.Errorf("wing recipe broken %+v wings=%d", res, bagCount(h, 403))
+		}
+		return nil
+	})
+}
+
+func TestSetThresholdsEquipPowerAndClass(t *testing.T) {
+	w := newCombatWorld(t)
+	content := loadTestContent(t)
+	callWorld(t, w, func(w *World) error {
+		w.content = content
+		h := gearHero(w)
+		h.Str, h.Agi, h.Level = 90, 90, 50
+		w.recompute(h, true)
+		baseHP := h.MaxHP
+		var five int
+		for i, id := range []int{30, 31, 32, 28, 5, 403} {
+			h.Inv[0] = Item{TplID: id, Count: 1}
+			if ok, msg, _ := w.tryEquip(h, 0); !ok {
+				return fmt.Errorf("equip %d: %s", id, msg)
+			}
+			want := []int{0, 4, 4, 16, 16, 16}[i]
+			b := w.setBonus(h)
+			if b.Atk != want || b.Def != want || i < 5 && (b.HP != 0 || b.ExpPct != 0 || b.CritPct != 0) {
+				return fmt.Errorf("%d pieces: %+v", i+1, b)
+			}
+			if i == 4 {
+				five = w.combatPower(h)
+			}
+		}
+		if h.MaxHP != baseHP+60 || w.critRatePct(h) != 3 || h.Gear.SetExpPct != 5 || w.combatPower(h) != five+300+10*8+60*2+3*20 {
+			return fmt.Errorf("full set %+v", h.Gear)
+		}
+		w.grantExp(h, 100)
+		if h.Exp != 105 {
+			return fmt.Errorf("full set xp %d", h.Exp)
+		}
+		if ok, msg := w.tryUnequip(h, "wings"); !ok || w.combatPower(h) != five || h.MaxHP != baseHP || w.critRatePct(h) != 0 || h.Gear.SetExpPct != 0 {
+			return fmt.Errorf("unequip %s: %+v", msg, h.Gear)
+		}
+		h.Class = classMage
+		if ok, msg, _ := w.tryEquip(h, 0); ok || msg != msgClassMismatch || w.setBonus(h) != (SetBonusTier{}) {
+			return fmt.Errorf("wrong class: %s", msg)
 		}
 		return nil
 	})

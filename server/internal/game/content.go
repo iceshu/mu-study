@@ -91,8 +91,8 @@ type ItemTpl struct {
 	Starter  bool  `yaml:"starter" json:"starter,omitempty"`
 	DmgUp    int   `yaml:"dmgUp" json:"dmgUp,omitempty"`
 	Absorb   int   `yaml:"absorb" json:"absorb,omitempty"`
-	// SetID groups armor into a set; 0 means no set. Bonuses live in
-	// upgrades.yaml sets: and are applied once in gearTotals.
+	// SetID groups equipment into a set; 0 means no set. Bonuses live in
+	// sets.yaml and are applied once in gearTotals.
 	SetID int `yaml:"setId" json:"setId,omitempty"`
 	// Speed and Stack are shown by the client only; the server caps every
 	// stack at stackMax and has no attack-speed rule yet.
@@ -108,13 +108,16 @@ type SetRule struct {
 	Bonuses []SetBonusTier `yaml:"bonuses" json:"bonuses"`
 }
 
-// SetBonusTier is the flat atk/def granted when at least Count pieces of the
+// SetBonusTier lists flat stats and percentage points granted when at least Count pieces of the
 // set are worn.
 type SetBonusTier struct {
-	Count int `yaml:"count" json:"count"`
-	Atk   int `yaml:"atk" json:"atk"`
-	Matk  int `yaml:"matk" json:"matk,omitempty"`
-	Def   int `yaml:"def" json:"def"`
+	Count   int `yaml:"count" json:"count"`
+	Atk     int `yaml:"atk" json:"atk"`
+	Matk    int `yaml:"matk" json:"matk,omitempty"`
+	Def     int `yaml:"def" json:"def"`
+	HP      int `yaml:"hp" json:"hp,omitempty"`
+	CritPct int `yaml:"critPct" json:"critPct,omitempty"`
+	ExpPct  int `yaml:"expPct" json:"expPct,omitempty"`
 }
 
 // ExpCurve is configs/exp.yaml.
@@ -428,7 +431,6 @@ func LoadContent(dir string) (*Content, error) {
 	}
 	var uf struct {
 		Upgrades []UpgradeRule `yaml:"upgrades"`
-		Sets     []SetRule     `yaml:"sets"`
 		Recipes  []ChaosRecipe `yaml:"recipes"`
 	}
 	if _, err := os.Stat(filepath.Join(dir, "upgrades.yaml")); err == nil {
@@ -446,7 +448,17 @@ func LoadContent(dir string) (*Content, error) {
 		c.Upgrades[r.ID] = r
 	}
 	c.Sets = map[int]SetRule{}
-	for _, s := range uf.Sets {
+	var setsFile struct {
+		Sets []SetRule `yaml:"sets"`
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sets.yaml")); err == nil {
+		if err := readYAML(filepath.Join(dir, "sets.yaml"), &setsFile); err != nil {
+			return nil, err
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	for _, s := range setsFile.Sets {
 		if err := validateSet(s); err != nil {
 			return nil, err
 		}
@@ -590,7 +602,7 @@ func LoadContent(dir string) (*Content, error) {
 		if _, ok := c.Sets[it.SetID]; !ok {
 			return nil, fmt.Errorf("item tpl %d names unknown set %d", it.TplID, it.SetID)
 		}
-		if it.Type != "equip" || it.Slot == "wings" {
+		if it.Type != "equip" {
 			return nil, fmt.Errorf("item tpl %d cannot join a set", it.TplID)
 		}
 	}
@@ -641,7 +653,10 @@ func validateSet(s SetRule) error {
 	}
 	seen := map[int]bool{}
 	for _, b := range s.Bonuses {
-		if b.Count < 2 || b.Atk < 0 || b.Def < 0 || (b.Atk == 0 && b.Def == 0) || seen[b.Count] {
+		if (b.Count != 2 && b.Count != 4 && b.Count != 6) || seen[b.Count] ||
+			min(b.Atk, b.Matk, b.Def, b.HP, b.CritPct, b.ExpPct) < 0 ||
+			max(b.CritPct, b.ExpPct) > 100 ||
+			max(b.Atk, b.Matk, b.Def, b.HP, b.CritPct, b.ExpPct) == 0 {
 			return fmt.Errorf("set %d has a bad bonus tier", s.ID)
 		}
 		seen[b.Count] = true

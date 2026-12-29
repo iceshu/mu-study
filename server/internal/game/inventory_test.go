@@ -20,7 +20,7 @@ func TestEquipStatsBagAndGold(t *testing.T) {
 		w.equipStarter(hero)
 		w.entities[hero.ID] = hero
 		w.grid.Add(hero.ID, hero.X, hero.Y)
-		if hero.DmgMin != 4 || hero.Atk != 11 || hero.Def != 30 || hero.MaxHP != 185 || hero.HP != 185 || hero.MaxMP != 31 {
+		if hero.DmgMin != 7 || hero.Atk != 14 || hero.Def != 32 || hero.MaxHP != 195 || hero.HP != 195 || hero.MaxMP != 31 {
 			return fmt.Errorf("starter dmg=%d-%d def=%d hp=%d/%d mp=%d", hero.DmgMin, hero.Atk, hero.Def, hero.HP, hero.MaxHP, hero.MaxMP)
 		}
 		if hero.Equip["weapon"].TplID != 1 || hero.Equip["armor"].TplID != 19 || hero.Equip["helmet"].TplID != 18 {
@@ -45,7 +45,7 @@ func TestEquipStatsBagAndGold(t *testing.T) {
 		if !ok || msg != msgOK || slot != "weapon" || hero.Equip["weapon"].TplID != 3 || hero.Inv[0].TplID != 1 {
 			return fmt.Errorf("kris ok=%v msg=%s slot=%s bag=%+v weapon=%d", ok, msg, slot, hero.Inv[0], hero.Equip["weapon"].TplID)
 		}
-		if hero.HP != before || hero.MaxHP != 185 || hero.DmgMin != 9 || hero.Atk != 16 || hero.Def != 31 {
+		if hero.HP != before || hero.MaxHP != 195 || hero.DmgMin != 9 || hero.Atk != 16 || hero.Def != 33 {
 			return fmt.Errorf("kris stats hp=%d/%d dmg=%d-%d def=%d", hero.HP, hero.MaxHP, hero.DmgMin, hero.Atk, hero.Def)
 		}
 

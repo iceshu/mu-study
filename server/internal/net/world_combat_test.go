@@ -185,8 +185,8 @@ func TestWorldCombat(t *testing.T) {
 		if body.Miss || body.Amount == 0 {
 			return
 		}
-		if body.Amount < 3 || body.Amount > 10 {
-			t.Errorf("hit %d outside 3..10", body.Amount)
+		if body.Amount < 6 || body.Amount > 13 {
+			t.Errorf("hit %d outside 6..13", body.Amount)
 		}
 		hits++
 	})
@@ -200,7 +200,7 @@ func TestWorldCombat(t *testing.T) {
 	}).Payload, &gain); err != nil {
 		t.Fatal(err)
 	}
-	if gain.EntityID != playerID || !gain.LeveledUp || gain.Level != 2 || gain.Exp != 0 || gain.FreePoints != 5 || gain.Atk != 11 || gain.Def != 30 || gain.MaxHP != 185 || gain.Str != 28 {
+	if gain.EntityID != playerID || !gain.LeveledUp || gain.Level != 2 || gain.Exp != 0 || gain.FreePoints != 5 || gain.Atk != 14 || gain.Def != 32 || gain.MaxHP != 195 || gain.Str != 28 {
 		t.Fatalf("exp %+v", gain)
 	}
 
@@ -236,7 +236,7 @@ func TestWorldCombat(t *testing.T) {
 	}).Payload, &used); err != nil {
 		t.Fatal(err)
 	}
-	if used.EntityID != playerID || used.HP != used.MaxHP || used.MaxHP != 185 {
+	if used.EntityID != playerID || used.HP != used.MaxHP || used.MaxHP != 195 {
 		t.Fatalf("use %+v", used)
 	}
 

@@ -38,6 +38,7 @@ func _ready() -> void:
 	back.pressed.connect(_back)
 	action.pressed.connect(_proceed)
 	GameApp.inventory.changed.connect(_refresh)
+	GameApp.catalog_changed.connect(_refresh)
 	GameApp.rebirth_result.connect(_result)
 	hud.resized.connect(_layout)
 	GameApp.stat_points_changed.connect(_refresh)
@@ -220,4 +221,19 @@ func _draw() -> void:
 		_text(x, y, 36, ["攻击", "防御", "魔攻", "魔防", "命中", "闪避", "暴击", "卓越"][i])
 		var value := _combat_value(combat[i])
 		_text(x + 36, y, 65, value, SUB if value == "—" else IVORY, 18, true)
-	_text(269, 336, 220, "命中/闪避为对怪数值  ·  — 暂无数据", SUB, 13)
+	var summary := set_summary()
+	if summary.is_empty():
+		_text(269, 336, 220, "命中/闪避为对怪数值  ·  — 暂无数据", SUB, 13)
+	else:
+		_text(269, 336, 220, summary, ItemAttrView.SET_ACTIVE, 15)
+
+func set_summary() -> String:
+	var counts := ItemAttrView.set_counts()
+	var parts := PackedStringArray()
+	for id in counts:
+		var rule: Dictionary = ServerRules.SETS[id]
+		var active := false
+		for tier in rule.bonuses:
+			if counts[id] >= int(tier.count): active = true
+		parts.append("%s %s %d件" % ["◆" if active else "◇", str(rule.name).trim_suffix("套装"), counts[id]])
+	return "套装   " + "   ".join(parts) if not parts.is_empty() else ""

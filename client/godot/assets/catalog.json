@@ -335,6 +335,14 @@
           "count": 4,
           "atk": 12,
           "def": 12
+        },
+        {
+          "count": 6,
+          "atk": 0,
+          "def": 0,
+          "hp": 60,
+          "critPct": 3,
+          "expPct": 5
         }
       ]
     },
@@ -353,6 +361,14 @@
           "atk": 0,
           "matk": 14,
           "def": 12
+        },
+        {
+          "count": 6,
+          "atk": 0,
+          "def": 0,
+          "hp": 40,
+          "critPct": 5,
+          "expPct": 5
         }
       ]
     },
@@ -369,6 +385,84 @@
           "count": 4,
           "atk": 15,
           "def": 12
+        },
+        {
+          "count": 6,
+          "atk": 0,
+          "def": 0,
+          "hp": 50,
+          "critPct": 4,
+          "expPct": 5
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "坚革套装",
+      "bonuses": [
+        {
+          "count": 2,
+          "atk": 0,
+          "def": 0,
+          "hp": 10
+        },
+        {
+          "count": 4,
+          "atk": 0,
+          "def": 2
+        },
+        {
+          "count": 6,
+          "atk": 3,
+          "def": 0,
+          "expPct": 2
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "灵皮套装",
+      "bonuses": [
+        {
+          "count": 2,
+          "atk": 0,
+          "def": 0,
+          "hp": 8
+        },
+        {
+          "count": 4,
+          "atk": 0,
+          "def": 2
+        },
+        {
+          "count": 6,
+          "atk": 0,
+          "matk": 4,
+          "def": 0,
+          "expPct": 2
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "绿藤套装",
+      "bonuses": [
+        {
+          "count": 2,
+          "atk": 0,
+          "def": 0,
+          "hp": 8
+        },
+        {
+          "count": 4,
+          "atk": 0,
+          "def": 2
+        },
+        {
+          "count": 6,
+          "atk": 3,
+          "def": 0,
+          "expPct": 2
         }
       ]
     }
@@ -386,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "adefbce8db7edc39",
+  "version": "1a935701e26fa97f",
   "classes": [
     {
       "advanceFrom": 0,
@@ -729,7 +823,8 @@
         1
       ],
       "reqStr": 21,
-      "starter": true
+      "starter": true,
+      "setId": 4
     },
     {
       "tplId": 2,
@@ -788,6 +883,7 @@
       ],
       "reqStr": 41,
       "reqAgi": 34,
+      "setId": 1,
       "speed": 45
     },
     {
@@ -840,7 +936,8 @@
         2
       ],
       "reqEne": 18,
-      "starter": true
+      "starter": true,
+      "setId": 5
     },
     {
       "tplId": 10,
@@ -855,6 +952,7 @@
       ],
       "reqAgi": 18,
       "starter": true,
+      "setId": 6,
       "speed": 20
     },
     {
@@ -869,6 +967,7 @@
         3
       ],
       "reqAgi": 27,
+      "setId": 3,
       "speed": 30
     },
     {
@@ -896,7 +995,8 @@
         2
       ],
       "reqEne": 10,
-      "starter": true
+      "starter": true,
+      "setId": 5
     },
     {
       "tplId": 14,
@@ -909,7 +1009,8 @@
         2
       ],
       "reqEne": 12,
-      "starter": true
+      "starter": true,
+      "setId": 5
     },
     {
       "tplId": 15,
@@ -922,7 +1023,8 @@
         2
       ],
       "reqEne": 10,
-      "starter": true
+      "starter": true,
+      "setId": 5
     },
     {
       "tplId": 16,
@@ -934,7 +1036,8 @@
       "classes": [
         2
       ],
-      "starter": true
+      "starter": true,
+      "setId": 5
     },
     {
       "tplId": 17,
@@ -946,7 +1049,8 @@
       "classes": [
         2
       ],
-      "starter": true
+      "starter": true,
+      "setId": 5
     },
     {
       "tplId": 18,
@@ -959,7 +1063,8 @@
         1
       ],
       "reqStr": 20,
-      "starter": true
+      "starter": true,
+      "setId": 4
     },
     {
       "tplId": 19,
@@ -972,7 +1077,8 @@
         1
       ],
       "reqStr": 24,
-      "starter": true
+      "starter": true,
+      "setId": 4
     },
     {
       "tplId": 20,
@@ -985,7 +1091,8 @@
         1
       ],
       "reqStr": 22,
-      "starter": true
+      "starter": true,
+      "setId": 4
     },
     {
       "tplId": 21,
@@ -997,7 +1104,8 @@
       "classes": [
         1
       ],
-      "starter": true
+      "starter": true,
+      "setId": 4
     },
     {
       "tplId": 22,
@@ -1009,7 +1117,8 @@
       "classes": [
         1
       ],
-      "starter": true
+      "starter": true,
+      "setId": 4
     },
     {
       "tplId": 23,
@@ -1022,7 +1131,8 @@
         3
       ],
       "reqAgi": 20,
-      "starter": true
+      "starter": true,
+      "setId": 6
     },
     {
       "tplId": 24,
@@ -1035,7 +1145,8 @@
         3
       ],
       "reqAgi": 24,
-      "starter": true
+      "starter": true,
+      "setId": 6
     },
     {
       "tplId": 25,
@@ -1048,7 +1159,8 @@
         3
       ],
       "reqAgi": 22,
-      "starter": true
+      "starter": true,
+      "setId": 6
     },
     {
       "tplId": 26,
@@ -1060,7 +1172,8 @@
       "classes": [
         3
       ],
-      "starter": true
+      "starter": true,
+      "setId": 6
     },
     {
       "tplId": 27,
@@ -1072,7 +1185,8 @@
       "classes": [
         3
       ],
-      "starter": true
+      "starter": true,
+      "setId": 6
     },
     {
       "tplId": 28,
@@ -1084,7 +1198,8 @@
       "classes": [
         1
       ],
-      "reqStr": 25
+      "reqStr": 25,
+      "setId": 1
     },
     {
       "tplId": 30,
@@ -1380,7 +1495,8 @@
         3
       ],
       "dmgUp": 12,
-      "absorb": 12
+      "absorb": 12,
+      "setId": 3
     },
     {
       "tplId": 402,
@@ -1392,7 +1508,8 @@
         2
       ],
       "dmgUp": 12,
-      "absorb": 12
+      "absorb": 12,
+      "setId": 2
     },
     {
       "tplId": 403,
@@ -1404,7 +1521,8 @@
         1
       ],
       "dmgUp": 12,
-      "absorb": 12
+      "absorb": 12,
+      "setId": 1
     },
     {
       "tplId": 411,

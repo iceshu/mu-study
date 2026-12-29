@@ -40,25 +40,6 @@ upgrades:
   - {id: 213, kind: unsocket, target: 4, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
   - {id: 214, kind: unsocket, target: 5, jewel: 205, rate: 100, failLevel: 0, gold: 20000, bonus: 0}
 
-# Set bonuses are cumulative: wearing 4 pieces grants both the 2-piece and
-# 4-piece tiers. Items declare setId; unknown setId fails LoadContent.
-sets:
-  - id: 1
-    name: 青铜套装
-    bonuses:
-      - {count: 2, atk: 4, def: 4}
-      - {count: 4, atk: 12, def: 12}
-  - id: 2
-    name: 秘银套装
-    bonuses:
-      - {count: 2, matk: 6, def: 4}
-      - {count: 4, matk: 14, def: 12}
-  - id: 3
-    name: 风行套装
-    bonuses:
-      - {count: 2, atk: 6, def: 5}
-      - {count: 4, atk: 15, def: 12}
-
 # 二代翅膀混沌配方。材料：本职业一代翅膀 + 一件卓越装 + jewel。
 # 成功：全部材料与 gold 扣除，产出 classes.yaml 的 wings2。
 # 失败：按 failConsume* 决定扣什么（true=扣，false=保留）。

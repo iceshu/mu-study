@@ -16,6 +16,7 @@ items:
     price: 50000
   - tplId: 1
     name: 小型斧
+    setId: 4
     type: equip
     slot: weapon
     atkMin: 1
@@ -58,6 +59,7 @@ items:
     price: 1200
   - tplId: 5
     name: 罗马短剑
+    setId: 1
     type: equip
     slot: weapon
     atkMin: 12
@@ -96,6 +98,7 @@ items:
     price: 180
   - tplId: 9
     name: 骷髅杖
+    setId: 5
     type: equip
     slot: weapon
     matk: 12
@@ -105,6 +108,7 @@ items:
     starter: true
   - tplId: 10
     name: 短弓
+    setId: 6
     type: equip
     slot: weapon
     atkMin: 3
@@ -116,6 +120,7 @@ items:
     starter: true
   - tplId: 11
     name: 弓
+    setId: 3
     type: equip
     slot: weapon
     atkMin: 6
@@ -137,6 +142,7 @@ items:
 
   - tplId: 13
     name: 皮盔
+    setId: 5
     type: equip
     slot: helmet
     def: 2
@@ -146,6 +152,7 @@ items:
     starter: true
   - tplId: 14
     name: 皮甲
+    setId: 5
     type: equip
     slot: armor
     def: 4
@@ -155,6 +162,7 @@ items:
     starter: true
   - tplId: 15
     name: 皮裤
+    setId: 5
     type: equip
     slot: pants
     def: 3
@@ -164,6 +172,7 @@ items:
     starter: true
   - tplId: 16
     name: 皮手套
+    setId: 5
     type: equip
     slot: gloves
     def: 2
@@ -172,6 +181,7 @@ items:
     starter: true
   - tplId: 17
     name: 皮靴
+    setId: 5
     type: equip
     slot: boots
     def: 2
@@ -181,6 +191,7 @@ items:
 
   - tplId: 18
     name: 革盔
+    setId: 4
     type: equip
     slot: helmet
     def: 4
@@ -190,6 +201,7 @@ items:
     starter: true
   - tplId: 19
     name: 革甲
+    setId: 4
     type: equip
     slot: armor
     def: 9
@@ -199,6 +211,7 @@ items:
     starter: true
   - tplId: 20
     name: 革裤
+    setId: 4
     type: equip
     slot: pants
     def: 6
@@ -208,6 +221,7 @@ items:
     starter: true
   - tplId: 21
     name: 革手套
+    setId: 4
     type: equip
     slot: gloves
     def: 3
@@ -216,6 +230,7 @@ items:
     starter: true
   - tplId: 22
     name: 革靴
+    setId: 4
     type: equip
     slot: boots
     def: 3
@@ -225,6 +240,7 @@ items:
 
   - tplId: 23
     name: 藤盔
+    setId: 6
     type: equip
     slot: helmet
     def: 3
@@ -234,6 +250,7 @@ items:
     starter: true
   - tplId: 24
     name: 藤甲
+    setId: 6
     type: equip
     slot: armor
     def: 6
@@ -243,6 +260,7 @@ items:
     starter: true
   - tplId: 25
     name: 藤裤
+    setId: 6
     type: equip
     slot: pants
     def: 4
@@ -252,6 +270,7 @@ items:
     starter: true
   - tplId: 26
     name: 藤手套
+    setId: 6
     type: equip
     slot: gloves
     def: 2
@@ -260,6 +279,7 @@ items:
     starter: true
   - tplId: 27
     name: 藤靴
+    setId: 6
     type: equip
     slot: boots
     def: 2
@@ -269,6 +289,7 @@ items:
 
   - tplId: 28
     name: 圆盾
+    setId: 1
     type: equip
     slot: shield
     def: 4
@@ -293,7 +314,7 @@ items:
     classes: [1, 2, 3]
     price: 800
 
-  # 青铜套装（setId 1）：同套 2/4 件激活加成，见 upgrades.yaml sets。
+  # 青铜套装（setId 1）：同套 2/4/6 件激活加成，见 sets.yaml。
   # 需求高于新手属性，不会改动 starter 数值断言。
   - tplId: 30
     name: 青铜盔
@@ -480,6 +501,7 @@ items:
   # 一代翅膀，只能在混沌哥布林那里合成。dmgUp/absorb 是百分比，每强化一级各 +2%。
   - tplId: 401
     name: 精灵之翼
+    setId: 3
     type: equip
     slot: wings
     def: 10
@@ -488,6 +510,7 @@ items:
     classes: [3]
   - tplId: 402
     name: 天使之翼
+    setId: 2
     type: equip
     slot: wings
     def: 10
@@ -496,6 +519,7 @@ items:
     classes: [2]
   - tplId: 403
     name: 恶魔之翼
+    setId: 1
     type: equip
     slot: wings
     def: 10

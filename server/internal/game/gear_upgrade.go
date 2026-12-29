@@ -156,14 +156,14 @@ func (w *World) setRules() map[int]SetRule {
 
 // setBonus sums every configured tier whose piece count is met. Multiple
 // tiers stack (2-piece and 4-piece both apply when wearing 4+).
-func (w *World) setBonus(e *Entity) (atk, matk, def int) {
+func (w *World) setBonus(e *Entity) (total SetBonusTier) {
 	if e == nil {
-		return 0, 0, 0
+		return total
 	}
 	counts := map[int]int{}
-	for _, it := range e.Equip {
+	for slot, it := range e.Equip {
 		tpl, ok := w.itemTpl(it.TplID)
-		if !ok || tpl.SetID == 0 {
+		if !ok || tpl.SetID == 0 || tpl.Slot != slot || !w.catalog().allowsClass(tpl.Classes, e.Class) {
 			continue
 		}
 		counts[tpl.SetID]++
@@ -175,13 +175,16 @@ func (w *World) setBonus(e *Entity) (atk, matk, def int) {
 		}
 		for _, b := range rule.Bonuses {
 			if n >= b.Count {
-				atk += b.Atk
-				matk += b.Matk
-				def += b.Def
+				total.Atk += b.Atk
+				total.Matk += b.Matk
+				total.Def += b.Def
+				total.HP += b.HP
+				total.CritPct += b.CritPct
+				total.ExpPct += b.ExpPct
 			}
 		}
 	}
-	return atk, matk, def
+	return total
 }
 func (w *World) validUpgradeCode(tpl ItemTpl, code string) bool {
 	if tpl.Type != "equip" || tpl.Slot == "wings" {

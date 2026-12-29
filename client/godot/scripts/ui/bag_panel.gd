@@ -43,6 +43,22 @@ func _refresh_inventory() -> void:
 		b.position = cell.position
 		b.size = cell.size
 		b.tooltip_text = "" if item.is_empty() else _item_text(item)
+		var marker := b.get_node_or_null("SetBadge") as Label
+		var template := ServerRules.item_data(int(item.get("tplId", 0)))
+		if i < 80 and int(template.get("setId", 0)) > 0:
+			if not marker:
+				marker = Label.new()
+				marker.name = "SetBadge"
+				marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				marker.z_index = 1
+				marker.text = "套"
+				MuTheme.apply_tiny_outlined(marker, 3)
+				marker.add_theme_color_override("font_color", ItemAttrView.SET_ACTIVE)
+				b.add_child(marker)
+			marker.position = Vector2(b.size.x - marker.get_minimum_size().x - 3, 0)
+			marker.show()
+		elif marker:
+			marker.hide()
 		var filtered_out := i < 80 and not item.is_empty() and not _bag_item_matches_filter(item, filter_key)
 		if i < 80:
 			b.disabled = item.is_empty() or filtered_out

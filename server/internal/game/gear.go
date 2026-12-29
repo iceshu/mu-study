@@ -67,7 +67,8 @@ var (
 // Percent fields are whole percents.
 type gearBonus struct {
 	EnhanceSum     int
-	GemCrit        int
+	GearCrit       int // gems + sets
+	SetExpPct      int
 	ExcellentCount int // actual excellent options only, not add/socket markers
 	WingTier       int
 	ExcRate        int // chance of an excellent hit (x1.5)
@@ -181,7 +182,7 @@ func (w *World) gearTotals(e *Entity, hp, mp, dmgMin, dmgMax, def, matk, mdef in
 				case "hp":
 					hp += gem.Value
 				case "crit":
-					g.GemCrit += gem.Value
+					g.GearCrit += gem.Value
 				}
 				continue
 			}
@@ -215,11 +216,14 @@ func (w *World) gearTotals(e *Entity, hp, mp, dmgMin, dmgMax, def, matk, mdef in
 			g.Luck++
 		}
 	}
-	setAtk, setMatk, setDef := w.setBonus(e)
-	dmgMin += setAtk
-	dmgMax += setAtk
-	matk += setMatk
-	def += setDef
+	bonus := w.setBonus(e)
+	dmgMin += bonus.Atk
+	dmgMax += bonus.Atk
+	matk += bonus.Matk
+	def += bonus.Def
+	hp += bonus.HP
+	g.GearCrit += bonus.CritPct
+	g.SetExpPct = bonus.ExpPct
 	lv := atkLvl * e.Level / 20
 	dmgMin, dmgMax, matk = dmgMin+lv, dmgMax+lv, matk+lv
 	dmgMin = dmgMin * (100 + atkPct) / 100

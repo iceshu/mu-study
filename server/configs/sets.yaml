@@ -1,0 +1,38 @@
+# Cumulative tiers. Membership is item.setId in items.yaml.
+sets:
+  - id: 1
+    name: 青铜套装
+    bonuses:
+      - {count: 2, atk: 4, def: 4}
+      - {count: 4, atk: 12, def: 12}
+      - {count: 6, hp: 60, critPct: 3, expPct: 5}
+  - id: 2
+    name: 秘银套装
+    bonuses:
+      - {count: 2, matk: 6, def: 4}
+      - {count: 4, matk: 14, def: 12}
+      - {count: 6, hp: 40, critPct: 5, expPct: 5}
+  - id: 3
+    name: 风行套装
+    bonuses:
+      - {count: 2, atk: 6, def: 5}
+      - {count: 4, atk: 15, def: 12}
+      - {count: 6, hp: 50, critPct: 4, expPct: 5}
+  - id: 4
+    name: 坚革套装
+    bonuses:
+      - {count: 2, hp: 10}
+      - {count: 4, def: 2}
+      - {count: 6, atk: 3, expPct: 2}
+  - id: 5
+    name: 灵皮套装
+    bonuses:
+      - {count: 2, hp: 8}
+      - {count: 4, def: 2}
+      - {count: 6, matk: 4, expPct: 2}
+  - id: 6
+    name: 绿藤套装
+    bonuses:
+      - {count: 2, hp: 8}
+      - {count: 4, def: 2}
+      - {count: 6, atk: 3, expPct: 2}

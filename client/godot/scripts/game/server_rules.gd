@@ -22,6 +22,7 @@ static var CLASS_SKILL_ORDER: Dictionary = {}
 static var ITEM_NAMES: Dictionary = {}
 ## str(tplId) -> 物品模板（与 items.yaml 字段同名）。
 static var ITEMS: Dictionary = {}
+static var SETS: Dictionary = {}
 ## shop id -> {tplId: 买入价}（shops.yaml，不是物品回收价）。
 static var SHOPS: Dictionary = {}
 ## 商店 NPC id -> shop id（npcs.yaml 里 shopId > 0 的 NPC）。
@@ -155,6 +156,9 @@ static func apply(cat: Dictionary) -> bool:
 	CLASS_SKILL_ORDER = order
 	SKILLS = skills_by_id
 	ITEMS = items
+	SETS = {}
+	for rule in cat.get("sets", []):
+		SETS[int(rule.id)] = rule
 	ITEM_NAMES = names
 	SHOPS = shops
 	NPC_SHOPS = npc_shops
