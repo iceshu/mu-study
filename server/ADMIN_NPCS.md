@@ -1,3 +1,11 @@
+# 全服公告与小喇叭
+
+手动公告沿用下方的管理员 Bearer 鉴权。向 `/admin/api/announce` 发 POST，JSON 例如 `{"text":"服务器将在 20:00 维护，请提前下线。"}`。单行非空、最多 140 个 Unicode 码点；204 表示已提交广播，不保证每个终端收到。无离线补发。客户端通过聊天 → 公告查看本次会话最近 50 条。GM 优先于定时公告，定时公告优先于喇叭；当前条播完再切换，待播上限 20 条。
+
+部署时同步 `configs/announce.yaml`（启动必需）、`items.yaml`、`shops.yaml` 和 `monsters.yaml`，并更新客户端 `assets/catalog.json`。`deploy/deploy.sh` 已整目录同步。配置改后重启生效，不热加载；保留站点自己的禁言名单。`schedule` 从启动后首个默认地图 tick 起每隔 `everySec` 秒发送一次，维护模板默认注释。`mutedCharacters` 填角色 ID，限制 1013 各频道，不影响收公告。
+
+世界聊天输入后点「喇叭 ×1」发送 1013 `{channel:"horn", text}`。小喇叭 206 来自商店 2 或蜘蛛掉落；默认 60 字、60 秒冷却。消耗与角色冷却一同存档。成功后同步背包，复用世界频道双向拉黑过滤，以一条 1014 `channel:"world", horn:true` 同时驱动高亮与横幅，旧客户端只显示世界消息。1051 `kind` 为 `gm` / `announcement`（手动 / 定时），`chat_error` 仅反馈给发送者。
+
 # Local live NPC administration
 
 From `server/`, start the server with `ADMIN_TOKEN` supplied through your local environment, then open `http://127.0.0.1:<listen-port>/admin/`. No default token exists. An unset/empty token disables every `/admin/` route with HTTP 503. The login shell is public when enabled; APIs require `Authorization: Bearer …`. The browser keeps the token only in sessionStorage. Use HTTPS if exposing this beyond loopback; the server does not add TLS or rate limiting.

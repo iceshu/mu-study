@@ -48,6 +48,8 @@ type RealmOptions struct {
 	Timed       []TimedDef
 	WorldBosses []WorldBossDef
 	Log         *slog.Logger
+
+	Announcements AnnounceConfig
 }
 
 // Realm hosts every map. Each shared map is one World with its own goroutine;
@@ -80,7 +82,8 @@ type Realm struct {
 	guilds      *guildBook
 	war         *guildWar
 
-	npcUpdateMu      sync.Mutex // coordinates publication with instance initialization
+	announcements    AnnounceConfig // schedule advanced by the shared default world only
+	npcUpdateMu      sync.Mutex     // coordinates publication with instance initialization
 	mu               sync.Mutex
 	worlds           map[string]*World
 	dungeonSeats     map[int64]*World // protected by mu; only live runs
@@ -116,6 +119,8 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		log = slog.Default()
 	}
 	r := &Realm{
+		announcements: opt.Announcements,
+
 		defs:         map[string]conf.MapDef{},
 		terrains:     map[string]*gamemap.Map{},
 		defaultMap:   opt.DefaultMap,

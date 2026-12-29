@@ -95,6 +95,7 @@ type PlayerData struct {
 	Power        int                   `json:"power,omitempty"` // last saved rank display only; never restore into combat stats
 	LastSeen     int64                 `json:"-"`               // Unix seconds in player_data.last_seen; zero before first G2 save.
 	Pending      OfflineEarnings       `json:"offline"`
+	HornReadyMS  int64                 `json:"hornReadyMs,omitempty"`
 	BagCapacity  int                   `json:"bagCapacity,omitempty"`
 	AccountID    int64                 `json:"accountId"`
 	Name         string                `json:"name"`

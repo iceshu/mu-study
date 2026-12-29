@@ -1,0 +1,8 @@
+cooldownSec: 60
+maxRunes: 60
+mutedCharacters: [] # character IDs, not login account IDs
+schedule:
+  - everySec: 1800
+    text: 欢迎来到勇者大陆！在世界聊天中使用小喇叭，召集你的伙伴。
+  # - everySec: 300
+  #   text: 服务器即将维护，请及时下线。

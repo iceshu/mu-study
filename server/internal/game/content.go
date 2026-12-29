@@ -688,7 +688,7 @@ func validItem(it ItemTpl) error {
 		if it.Amount <= 0 || it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}
-	case "jewel":
+	case "jewel", "horn":
 		if it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}

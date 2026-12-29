@@ -278,7 +278,7 @@ func (w *World) equipStarter(e *Entity) {
 
 // stacks reports whether the item piles up in one cell (potions, jewels).
 func stacks(it ItemTpl) bool {
-	return it.Type == "hp" || it.Type == "mp" || it.Type == "jewel"
+	return it.Type == "hp" || it.Type == "mp" || it.Type == "jewel" || it.Type == "horn"
 }
 
 func slotEmpty(s Item) bool {
@@ -506,6 +506,9 @@ func (w *World) tryUseItem(e *Entity, tplID int) (ok bool, msg string, count int
 	item, known := w.itemTpl(tplID)
 	if !known || bagCount(e, tplID) <= 0 || !stacks(item) {
 		return false, msgNoItem, bagCount(e, tplID)
+	}
+	if item.Type == "horn" {
+		return false, "请在世界聊天中使用小喇叭", bagCount(e, tplID)
 	}
 	if !consumeOne(e, tplID) {
 		return false, msgNoItem, bagCount(e, tplID)
@@ -777,6 +780,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		HP:           e.HP,
 		MP:           e.MP,
 		Gold:         e.Gold,
+		HornReadyMS:  e.HornReadyMS,
 		BagCapacity:  bagCapacity(e),
 		X:            e.X,
 		Y:            e.Y,
@@ -972,6 +976,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		e.Gold = 0
 	}
 	e.bagConfig = w.bagConfig()
+	e.HornReadyMS = data.HornReadyMS
 	e.BagCapacity = max(data.BagCapacity, w.bagConfig().Initial)
 	// Never destroy bought slots when an operator lowers the configured maximum.
 	e.BagCapacity = min(e.BagCapacity, bagSize)

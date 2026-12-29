@@ -40,6 +40,10 @@ func (r *Realm) AdminHandler(token, path string) http.Handler {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
+		if req.URL.Path == "/admin/api/announce" {
+			r.adminAnnounce(w, req)
+			return
+		}
 		if t, ok := adminTables[req.URL.Path]; ok {
 			t.serve(r, w, req, filepath.Dir(path))
 			return

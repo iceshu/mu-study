@@ -1848,6 +1848,13 @@ func safe_quick_bar_fits() -> bool:
 	var qb_x := safe.position.x + (safe.size.x - total_qb) * 0.5
 	return safe.size.x >= 760.0 and qb_x >= safe.position.x + 318.0 and (qb_x + total_qb) <= _skill_cluster_rect(vp).position.x - 10.0
 
+## Pause the ticker while another HUD prompt occupies its lane.
+func announcement_lane_free(rect: Rect2) -> bool:
+	for prompt in [_kill_banner, _offline_entry, _level_banner, get_node_or_null("TargetFrame")]:
+		if is_instance_valid(prompt) and prompt.visible and rect.intersects(prompt.get_global_rect()):
+			return false
+	return true
+
 ## 面板打开时：隐藏顶部按钮 / 调试文字 / 药水按钮，避免盖在面板上。
 ## 由 open_panel / close_panel / _layout_touch_ui 调用；_refresh_panels 末尾也会同步一次。
 func _sync_panel_chrome_visibility() -> void:

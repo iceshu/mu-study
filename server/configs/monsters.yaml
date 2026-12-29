@@ -36,6 +36,7 @@ monsters:
       - {tplId: 13, count: 1, chance: 0.04}
       - {tplId: 14, count: 1, chance: 0.04}
       - {tplId: 35, count: 1, chance: 0.04}
+      - {tplId: 206, count: 1, chance: 0.01}
   - id: budge_dragon
     tplId: 2
     name: 幼龙兽

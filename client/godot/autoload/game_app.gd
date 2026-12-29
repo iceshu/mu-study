@@ -160,6 +160,8 @@ const CHAT_MAX_MESSAGES := 30
 const CHAT_MAX_RUNES := 140
 const CHAT_MIN_INTERVAL_MS := 1000
 var chat_messages: Array = []
+var announcement_history: Array[Dictionary] = []
+signal announcement(row: Dictionary)
 var _chat_last_sent_ms: int = 0
 ## G1 活动：1055 日程（服务端 unix ms），1054 副本内状态（离开副本即清空）。
 signal timed_changed

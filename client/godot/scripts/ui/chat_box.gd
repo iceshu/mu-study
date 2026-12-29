@@ -30,6 +30,9 @@ var _scroll: ScrollContainer
 var _input: LineEdit
 var _send: Button
 var _body: VBoxContainer
+var _horn: Button
+var _history: HBoxContainer
+var _banner := preload("res://scripts/ui/announcement_banner.gd").new()
 
 func _ready() -> void:
 	name = "ChatBox"
@@ -37,6 +40,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 12
 	_build()
+	add_child(_banner)
+	GameApp.announcement.connect(_banner.enqueue)
 	_times.resize(GameApp.chat_messages.size())
 	GameApp.chat_changed.connect(_on_chat_changed)
 	GameApp.guild_sync.connect(_on_guild_sync)
@@ -84,6 +89,20 @@ func _build() -> void:
 	tabs.name = "ChatTabs"
 	tabs.add_theme_constant_override("separation", 4)
 	_body.add_child(tabs)
+	_history = HBoxContainer.new()
+	_history.hide()
+	_body.add_child(_history)
+	var title := Label.new()
+	title.text = "  公告记录  ·  最近 50 条"
+	title.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+	title.add_theme_font_size_override("font_size", 16)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_history.add_child(title)
+	var back := Button.new()
+	back.text = "返回聊天"
+	PanelSkin.chip(back, true)
+	back.pressed.connect(func(): _show_history(false))
+	_history.add_child(back)
 	_tab_world = _make_tab("ChatTabWorld", "世界", "world")
 	_tab_party = _make_tab("ChatTabParty", "队伍", "party")
 	_tab_guild = _make_tab("ChatTabGuild", "战盟", "guild")
@@ -136,13 +155,28 @@ func _build() -> void:
 	_input.mouse_filter = Control.MOUSE_FILTER_STOP
 	_input.focus_mode = Control.FOCUS_CLICK
 	_input.text_submitted.connect(func(_t: String) -> void: _try_send())
+	var history_btn := Button.new()
+	history_btn.name = "Announcements"
+	history_btn.text = "公告"
+	PanelSkin.chip(history_btn)
+	history_btn.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	history_btn.pressed.connect(func(): _show_history(true))
+	row.add_child(history_btn)
 	row.add_child(_input)
+	_horn = Button.new()
+	_horn.name = "Horn"
+	_horn.text = "喇叭 ×1"
+	_horn.tooltip_text = "立即全服喊话，消耗一个小喇叭"
+	PanelSkin.chip(_horn, true)
+	_horn.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_horn.pressed.connect(func(): _try_send(true))
+	row.add_child(_horn)
 	_send = Button.new()
 	_send.name = "ChatSendBtn"
 	_send.text = "发送"
 	_send.focus_mode = Control.FOCUS_NONE
 	_send.mouse_filter = Control.MOUSE_FILTER_STOP
-	_send.custom_minimum_size = Vector2(72, SEND_BTN_H)
+	_send.custom_minimum_size = Vector2(52, SEND_BTN_H)
 	PanelSkin.chip(_send, true)
 	_send.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	_send.pressed.connect(_try_send)
@@ -228,7 +262,16 @@ func _make_tab(node_name: String, label: String, channel: String) -> Button:
 	b.pressed.connect(func() -> void: set_channel(channel))
 	return b
 
+func _show_history(on: bool) -> void:
+	_history.visible = on
+	_body.get_node("ChatTabs").visible = not on
+	_body.get_node("ChatInputRow").visible = not on
+	_rebuild_list()
+	_layout()
+
 func set_expanded(on: bool) -> void:
+	if not on and _history.visible:
+		_show_history(false)
 	_expanded = on
 	if on:
 		_unread = 0
@@ -256,6 +299,7 @@ func set_channel(channel: String) -> void:
 	_refresh_send_state()
 
 func _refresh_send_state() -> void:
+	_horn.visible = _channel == "world"
 	var can_send: bool = false
 	if _channel == "world" or _channel == "party":
 		can_send = true
@@ -314,6 +358,9 @@ func _layout() -> void:
 		# 108px chrome + three/six 23px rows, so the oldest visible line isn't clipped.
 		size = Vector2(316, 177) if short_screen else Vector2(384, 246)
 		position = safe.position + Vector2(260, 174) if short_screen else Vector2(safe.position.x + 272, safe.end.y - size.y - bottom_gap)
+		if _history.visible:
+			size = Vector2(346, 211) if short_screen else Vector2(490, 320)
+			position = safe.get_center() - size * 0.5 + Vector2(0, 28)
 		if _panel:
 			_panel.position = Vector2.ZERO
 			_panel.size = size
@@ -325,6 +372,10 @@ func _layout() -> void:
 			_collapsed_btn.position = Vector2.ZERO
 			_collapsed_btn.size = size
 		move_to_front()
+	if not _banner.current.is_empty():
+		_banner.place(safe)
+		if hud.has_method("announcement_lane_free"):
+			_banner.visible = hud.announcement_lane_free(_banner.get_global_rect())
 	_refresh_badge()
 
 func _on_chat_changed() -> void:
@@ -334,6 +385,7 @@ func _on_chat_changed() -> void:
 		_refresh_badge()
 	if GameApp.chat_messages.is_empty():
 		_times.clear()
+		_banner.reset()
 	else:
 		_times.append(Time.get_time_string_from_system().left(5))
 		if _times.size() > GameApp.chat_messages.size():
@@ -346,6 +398,16 @@ func _rebuild_list() -> void:
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
+	if _history.visible:
+		for entry in GameApp.announcement_history:
+			_list.add_child(_message_line(entry, entry.stamp))
+		if GameApp.announcement_history.is_empty():
+			var empty := Label.new()
+			empty.text = "暂无公告"
+			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_list.add_child(empty)
+		call_deferred("_scroll_to_bottom")
+		return
 	var msgs: Array = GameApp.chat_messages
 	var matched: Array = []
 	for i in range(msgs.size()):
@@ -381,7 +443,7 @@ func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:
 	line.add_theme_constant_override("line_separation", 0)
 	var channel := str(msg.get("channel", "world"))
 	var kind := str(msg.get("kind", "system"))
-	var banner := channel == "system" and kind in ["event", "drop"]
+	var banner := kind in ["horn", "gm", "announcement", "event", "drop"]
 	var style := MuTheme._flat_box(Color.TRANSPARENT, ACCENTS.system, 0, 2, 6, 0)
 	if banner:
 		style.bg_color = Color("3b2d19")
@@ -394,11 +456,11 @@ func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:
 		line.pop()
 		line.pop()
 	# Only use literal text, never parse markup from a sender or a notice.
-	line.push_color(ACCENTS[channel])
+	line.push_color(MuTheme.GOLD_HI if banner else ACCENTS[channel])
 	if channel == "system":
-		line.add_text({"event": "公告", "drop": "掉落"}.get(kind, "系统") + "  ")
+		line.add_text({"event": "公告", "drop": "掉落", "gm": "GM 公告", "announcement": "公告"}.get(kind, "系统") + "  ")
 	else:
-		line.add_text(str(msg.get("fromName", "?")) + "：")
+		line.add_text(("喇叭  " if kind == "horn" else "") + str(msg.get("fromName", "?")) + "：")
 	line.pop()
 	line.push_color(_system_color(kind) if channel == "system" else MuTheme.TEXT_MAIN)
 	line.add_text(str(msg.get("text", "")))
@@ -421,14 +483,17 @@ func _system_color(kind: String) -> Color:
 		_:
 			return MuTheme.TEXT_SUB
 
-func _try_send() -> void:
+func _try_send(horn := false) -> void:
 	if _channel != "world" and _channel != "party" and _channel != "guild":
 		return
 	if _input == null:
 		return
 	var text: String = _input.text
 	var prev_ms: int = GameApp._chat_last_sent_ms
-	GameApp.request_chat(_channel, text)
+	if horn and text.strip_edges().is_empty():
+		GameApp.toast.emit("请先输入喇叭内容")
+		return
+	GameApp.request_chat("horn" if horn else _channel, text)
 	# Local accept advances throttle even when offline returns false; clear then.
 	if GameApp._chat_last_sent_ms != prev_ms:
 		_input.text = ""

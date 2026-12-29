@@ -39,6 +39,11 @@ func run() int {
 		logger.Info("map loaded", "id", m.Def.ID, "path", m.Def.Path, "instance", m.Def.Instance, "spawnX", sx, "spawnY", sy)
 	}
 
+	announcements, err := game.LoadAnnouncements("configs/announce.yaml")
+	if err != nil {
+		logger.Error("announcements", "err", err)
+		return 1
+	}
 	content, err := game.LoadContent("configs")
 	if err != nil {
 		logger.Error("content", "err", err)
@@ -94,7 +99,8 @@ func run() int {
 		DeleteGrace: grace,
 		Maps:        maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
 		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, GuildWar: warCfg, Market: market,
-		Content: content, Events: events, Timed: timed, WorldBosses: bosses, Log: logger,
+		Announcements: announcements,
+		Content:       content, Events: events, Timed: timed, WorldBosses: bosses, Log: logger,
 	})
 	if err != nil {
 		logger.Error("realm", "err", err)

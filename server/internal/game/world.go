@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -283,6 +284,9 @@ func (w *World) tick(dt float64) {
 	if r := w.realm; r != nil && r.marketDB != nil && w.mapID == r.defaultMap && !w.instance && now.After(r.nextExpiry) {
 		r.nextExpiry = now.Add(10 * time.Second)
 		w.expireMarket()
+	}
+	if r := w.realm; r != nil && !w.instance && w.mapID == r.defaultMap {
+		r.announcements.tick(now, r.Announce)
 	}
 	if w.clock != nil {
 		w.clock.tick(now)
@@ -572,10 +576,30 @@ func (w *World) handleChat(sess *net.Session, channel, text string) {
 	if !ok || e == nil {
 		return
 	}
-	if !e.acceptChat(text, time.Now()) {
+	now := time.Now()
+	horn := channel == "horn"
+	if horn {
+		text = strings.TrimSpace(text)
+	}
+	if !e.acceptChat(text, now) {
 		return
 	}
-	msg := proto.ChatMsg{FromID: e.ID, FromName: e.Name, Channel: channel, Text: text}
+	if w.realm != nil && w.realm.announcements.muted(e.AccountID) {
+		w.chatError(e, "角色已被禁言")
+		return
+	}
+	if horn {
+		if w.realm == nil {
+			return
+		}
+		if reason := w.useHorn(e, text, now); reason != "" {
+			w.chatError(e, reason)
+			return
+		}
+		w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+		channel = "world"
+	}
+	msg := proto.ChatMsg{FromID: e.ID, FromName: e.Name, Channel: channel, Text: text, Horn: horn}
 	switch channel {
 	case "world":
 		if w.realm != nil {

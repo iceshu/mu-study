@@ -595,6 +595,7 @@ type ChatReq struct {
 
 // ChatMsg is S2C_Chat (1014).
 type ChatMsg struct {
+	Horn     bool   `json:"horn,omitempty"`
 	FromID   int64  `json:"fromId"`
 	FromName string `json:"fromName"`
 	Channel  string `json:"channel"`

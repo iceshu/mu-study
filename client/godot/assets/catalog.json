@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "b08cbf928af3e20a",
+  "version": "6c5adeba8dee15e4",
   "classes": [
     {
       "advanceFrom": 0,
@@ -1486,6 +1486,13 @@
       "stack": 99
     },
     {
+      "tplId": 206,
+      "name": "小喇叭",
+      "type": "horn",
+      "price": 5000,
+      "stack": 99
+    },
+    {
       "tplId": 401,
       "name": "精灵之翼",
       "type": "equip",
@@ -1833,6 +1840,10 @@
         {
           "tplId": 205,
           "price": 50000
+        },
+        {
+          "tplId": 206,
+          "price": 5000
         }
       ]
     }

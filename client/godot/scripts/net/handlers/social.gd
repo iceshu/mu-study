@@ -440,12 +440,12 @@ func chat_rune_count(text: String) -> int:
 
 func request_chat(channel: String, text: String) -> bool:
 	var ch := str(channel)
-	if ch != "world" and ch != "party" and ch != "guild":
+	if ch not in ["world", "party", "guild", "horn"]:
 		return false
 	if ch == "guild" and app.guild_id <= 0:
 		app.toast.emit("未加入战盟，无法发言")
 		return false
-	var trimmed := str(text)
+	var trimmed := text.strip_edges() if ch == "horn" else text
 	var n := chat_rune_count(trimmed)
 	if n == 0:
 		return false
@@ -486,6 +486,8 @@ func apply_chat_msg(payload: Dictionary) -> void:
 		"fromName": str(payload.get("fromName", "")),
 		"text": text,
 	}
+	if bool(payload.get("horn", false)) and row.channel == "world":
+		row.kind = "horn"
 	append_chat(row)
 
 func apply_sys_notice(payload: Dictionary) -> void:
@@ -503,7 +505,7 @@ func apply_sys_notice(payload: Dictionary) -> void:
 	}
 	append_chat(row)
 	# Event announcements may toast (header Tip); other system lines stay in ChatBox only.
-	if kind == "event":
+	if kind in ["event", "chat_error"]:
 		app.toast.emit(notice)
 
 func push_system_chat(text: String, kind: String = "system") -> void:
@@ -522,12 +524,19 @@ func push_system_chat(text: String, kind: String = "system") -> void:
 	})
 
 func append_chat(row: Dictionary) -> void:
+	if row.get("kind", "") in ["gm", "announcement", "horn"]:
+		row.stamp = Time.get_time_string_from_system().left(5)
+		app.announcement_history.append(row)
+		if app.announcement_history.size() > 50:
+			app.announcement_history.pop_front()
+		app.announcement.emit(row)
 	app.chat_messages.append(row)
 	while app.chat_messages.size() > app.CHAT_MAX_MESSAGES:
 		app.chat_messages.pop_front()
 	app.chat_changed.emit()
 
 func clear_chat_state() -> void:
+	app.announcement_history.clear()
 	app.chat_messages.clear()
 	app._chat_last_sent_ms = 0
 	app.chat_changed.emit()
