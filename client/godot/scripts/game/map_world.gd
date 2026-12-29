@@ -724,6 +724,8 @@ func _build_ground_skirt() -> void:
 	add_child(skirt)
 
 func map_display_name() -> String:
+	if GameApp.dungeon_state.get("phase") == "run":
+		return "组队副本"
 	if GameApp.arena_state.get("active", false):
 		return "竞技场"
 	if int(GameApp.tower_state.get("floor", 0)) > 0:

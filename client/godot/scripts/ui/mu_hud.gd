@@ -305,6 +305,8 @@ func show_level_up_banner(new_level: int) -> void:
 
 ## X4: show death shade + countdown. killer_name empty → "你被击败".
 func show_death_overlay(killer_name: String = "") -> void:
+	if GameApp.dungeon_state.get("phase") == "run":
+		return # Keep the arena visible while spectating.
 	var ui := get_node_or_null("DeathReviveUI")
 	if ui != null and ui.has_method("show_death"):
 		ui.show_death(killer_name)
@@ -363,6 +365,7 @@ func _ready() -> void:
 	tower.name = "TowerBanner"
 	tower.banner = true
 	add_child(tower)
+	GameApp.dungeon_changed.connect(_on_tower_changed)
 	GameApp.tower_changed.connect(_on_tower_changed)
 	var arena := preload("res://scripts/ui/arena_ui.gd").new()
 	arena.name = "ArenaBanner"

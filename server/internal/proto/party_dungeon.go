@@ -1,0 +1,35 @@
+package proto
+
+const (
+	CmdC2SPartyDungeon uint16 = 1121
+	CmdS2CPartyDungeon uint16 = 1122
+)
+
+type DungeonRequest struct {
+	Action string `json:"action"` // info, open, confirm, decline, start, leave
+	Check  int64  `json:"check"`
+	Fee    int    `json:"fee"`
+}
+
+type DungeonMember struct {
+	Name   string `json:"name"`
+	Level  int    `json:"level"`
+	Leader bool   `json:"leader"`
+	Ready  bool   `json:"ready"`
+}
+
+type DungeonState struct {
+	Phase     string          `json:"phase"` // lobby, check, run, result, closed
+	Check     int64           `json:"check"`
+	Leader    bool            `json:"leader"`
+	Ready     bool            `json:"ready"`
+	Members   []DungeonMember `json:"members,omitempty"`
+	Free      int             `json:"free"`
+	Fee       int             `json:"fee"`
+	Wave      int             `json:"wave"`
+	Waves     int             `json:"waves"`
+	Remaining int             `json:"remaining"`
+	Seconds   int             `json:"seconds"`
+	Dead      bool            `json:"dead"`
+	Msg       string          `json:"msg"`
+}

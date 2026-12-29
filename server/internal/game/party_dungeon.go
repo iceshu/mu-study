@@ -1,0 +1,436 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+type DungeonConfig struct {
+	Free, Fee, Seconds, Gold, Exp, Item int
+	HPMember                            int `yaml:"hpMember"`
+	HPLevel                             int `yaml:"hpLevel"`
+	AttackMember                        int `yaml:"attackMember"`
+	AttackLevel                         int `yaml:"attackLevel"`
+	Waves                               []struct{ Mob, Count int }
+}
+
+func (c *Content) loadDungeon(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	d := &c.Dungeon
+	if err := readYAML(path, d); err != nil {
+		return err
+	}
+	if d.Free < 0 || d.Fee <= 0 || d.Seconds < 1 || d.Seconds > 3600 ||
+		d.Gold < 1 || d.Exp < 1 || c.Items[d.Item].Name == "" || len(d.Waves) < 2 || len(d.Waves) > 30 ||
+		min(d.HPMember, d.HPLevel, d.AttackMember, d.AttackLevel) < 0 {
+		return fmt.Errorf("party_dungeon.yaml: invalid settings")
+	}
+	for i, v := range d.Waves {
+		m := c.Monsters[v.Mob]
+		final := i == len(d.Waves)-1
+		if !monsterFights(m) || m.Boss != final || v.Count < 1 || v.Count > 12 || final && v.Count != 1 {
+			return fmt.Errorf("party_dungeon.yaml: invalid wave %d", i+1)
+		}
+	}
+	return nil
+}
+
+func (c DungeonConfig) price(day string, used int, now time.Time) (int, int) {
+	if day != dailyDate(now) {
+		used = 0
+	}
+	if used < c.Free {
+		return c.Free - used, 0
+	}
+	return 0, c.Fee
+}
+
+// Protected by partyBook.mu. Confirmation binds a price to a single invitation.
+type dungeonCheck struct {
+	id     int64
+	until  time.Time
+	origin string
+	fees   map[int64]int
+}
+
+func (p *party) cancelCheck() {
+	if p.check == nil {
+		return
+	}
+	p.check = nil
+	for _, m := range p.members {
+		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "closed"})
+	}
+}
+func (p *party) lobby(c DungeonConfig, m partyMember, now time.Time) proto.DungeonState {
+	s := proto.DungeonState{Phase: "lobby", Waves: len(c.Waves), Seconds: c.Seconds}
+	s.Free, s.Fee = c.price(m.entryDay, m.entries, now)
+	if p == nil || len(p.members) < 2 {
+		s.Msg = "至少需要两名队员，单人请挑战万魔塔"
+		return s
+	}
+	s.Leader = p.leader == m.accountID
+	if p.check != nil {
+		s.Phase = "check"
+		s.Check = p.check.id
+		_, s.Ready = p.check.fees[m.accountID]
+		if m.mapID != p.check.origin {
+			s.Msg = "请先前往队长所在地图：" + p.check.origin
+		}
+	}
+	for _, v := range p.members {
+		ready := false
+		if p.check != nil {
+			_, ready = p.check.fees[v.accountID]
+		}
+		s.Members = append(s.Members, proto.DungeonMember{Name: v.name, Level: v.level, Leader: v.accountID == p.leader, Ready: ready})
+	}
+	return s
+}
+func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
+	var req proto.DungeonRequest
+	if json.Unmarshal(f.Payload, &req) != nil {
+		return
+	}
+	w.post(func(w *World) {
+		e := w.playerOf(sess)
+		if e == nil || w.content == nil {
+			return
+		}
+		if w.dungeon != nil {
+			if w.dungeon.done {
+				return
+			}
+			if req.Action == "leave" {
+				w.leaveDungeon(e)
+			} else {
+				w.pushDungeon(e, time.Now())
+			}
+			return
+		}
+		now := time.Now()
+		team, msg := w.dungeonLobby(e, req, now)
+		if len(team) > 0 {
+			msg = w.launchDungeon(team, now)
+			if msg == "" {
+				return
+			}
+		}
+		if msg != "" {
+			w.send(e, proto.CmdS2CPartyDungeon, f.Seq, proto.DungeonState{Phase: "error", Msg: msg})
+		}
+	})
+}
+
+// Only the origin world reads live entities. No storage or map handoff under the roster lock.
+func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) ([]*Entity, string) {
+	c := w.content.Dungeon
+	if len(c.Waves) == 0 || w.instance {
+		return nil, "当前无法进入组队副本"
+	}
+	b := w.realm.parties
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	p := b.byAccount[e.AccountID]
+	if p != nil && p.check != nil && !now.Before(p.check.until) {
+		p.cancelCheck()
+	}
+	me := memberOf(e, w.mapID)
+	reply := func(msg string) ([]*Entity, string) {
+		s := p.lobby(c, me, now)
+		if msg != "" {
+			s.Msg = msg
+		}
+		w.send(e, proto.CmdS2CPartyDungeon, 0, s)
+		return nil, ""
+	}
+	if q.Action == "info" || p == nil || len(p.members) < 2 {
+		return reply("")
+	}
+	lead := p.leader == e.AccountID
+	if q.Action == "open" && lead {
+		if p.check != nil {
+			return reply("已有集结，请先取消")
+		}
+		p.check = &dungeonCheck{id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
+	} else {
+		d := p.check
+		if d == nil || q.Check != d.id {
+			return reply("集结已过期，请重新发起")
+		}
+		if q.Action != "decline" && d.origin != w.mapID {
+			return reply("请前往队长所在地图：" + d.origin)
+		}
+		switch {
+		case q.Action == "decline" && lead:
+			p.cancelCheck()
+			return nil, ""
+		case q.Action == "decline":
+			delete(d.fees, e.AccountID)
+		case q.Action == "confirm" && !lead:
+			_, fee := c.price(me.entryDay, me.entries, now)
+			if q.Fee != fee || e.Gold < fee || e.Dead || w.trades[e.ID] != nil {
+				return reply("请确认费用、金币及角色状态")
+			}
+			d.fees[e.AccountID] = fee
+		case q.Action == "start" && lead:
+			var team []*Entity
+			for _, m := range p.members {
+				paid, ready := d.fees[m.accountID]
+				if m.accountID == p.leader {
+					paid = q.Fee
+				} else if !ready {
+					continue
+				}
+				v := w.playerOf(m.sess)
+				if v == nil || v.AccountID != m.accountID || v.Dead || w.trades[v.ID] != nil {
+					return reply(m.name + " 不在本地图或状态异常")
+				}
+				_, fee := c.price(v.dungeonUsage.Day, v.dungeonUsage.Used, now)
+				if paid != fee || v.Gold < fee {
+					return reply(m.name + " 金币不足或费用已变更")
+				}
+				team = append(team, v)
+			}
+			if len(team) < 2 {
+				return reply("至少需要一名队友确认")
+			}
+			p.cancelCheck()
+			return team, ""
+		default:
+			return reply("无权执行此操作")
+		}
+	}
+	for _, m := range p.members {
+		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, p.lobby(c, *m, now))
+	}
+	return nil, ""
+}
+
+type dungeonRun struct {
+	cfg                            DungeonConfig
+	size, average, wave, remaining int
+	ends, nextPush                 time.Time
+	seats                          map[int64]*Entity // nil while connected; detached character during disconnect
+	done                           bool
+}
+
+func (d *dungeonRun) hasSeat(id int64) bool { _, ok := d.seats[id]; return ok && !d.done }
+func (d *dungeonRun) scale(m MonsterTpl) MonsterTpl {
+	hp := 100 + (d.size-1)*d.cfg.HPMember + (d.average-1)*d.cfg.HPLevel
+	atk := 100 + (d.size-1)*d.cfg.AttackMember + (d.average-1)*d.cfg.AttackLevel
+	m.HP = m.HP * hp / 100
+	m.Atk = m.Atk * atk / 100
+	m.DamageMin = m.DamageMin * atk / 100
+	m.DamageMax = m.DamageMax * atk / 100
+	return m
+}
+func (w *World) launchDungeon(team []*Entity, now time.Time) string {
+	r, c := w.realm, w.content.Dungeon
+	d := &dungeonRun{cfg: c, size: len(team), seats: map[int64]*Entity{}}
+	for _, e := range team {
+		d.average += e.Level
+		d.seats[e.AccountID] = nil
+	}
+	d.average = max(1, d.average/d.size)
+	if !r.npcUpdateMu.TryLock() {
+		return "副本繁忙，请重试"
+	}
+	a, err := r.createInstanceLocked(kindDevilSquare, func(a *World) { a.dungeon = d; a.OnKill = dungeonKill })
+	r.npcUpdateMu.Unlock()
+	if err != nil {
+		return "副本不可用"
+	}
+	// Stage every debit before moving anyone. Compensate earlier saves on failure.
+	staged := make([]Entity, len(team))
+	for i, e := range team {
+		v := *e
+		_, fee := c.price(v.dungeonUsage.Day, v.dungeonUsage.Used, now)
+		if v.dungeonUsage.Day != dailyDate(now) {
+			v.dungeonUsage = store.TowerProgress{Day: dailyDate(now)}
+		}
+		v.dungeonUsage.Used++
+		v.Gold -= fee
+		if err := w.persistBag(&v); err != nil {
+			for _, prior := range team[:i] {
+				w.savePlayer(prior)
+			}
+			r.DestroyInstance(a)
+			return "保存失败，请重试"
+		}
+		staged[i] = v
+	}
+	r.mu.Lock()
+	for _, e := range team {
+		r.dungeonSeats[e.AccountID] = a
+	}
+	r.mu.Unlock()
+	for i, e := range team {
+		*e = staged[i]
+		if !w.transfer(e, a, 20, 7) {
+			a.post(func(a *World) {
+				// A reconnect can already be queued behind the failed handoff.
+				for _, live := range a.playerEntities() {
+					if live.AccountID == e.AccountID {
+						return
+					}
+				}
+				a.disconnectDungeon(e)
+			})
+		}
+	}
+	a.post(func(a *World) {
+		d.ends = time.Now().Add(time.Duration(c.Seconds) * time.Second)
+		a.OnTick = tickDungeon
+		a.nextWave()
+	})
+	return ""
+}
+func (w *World) joinDungeon(e *Entity) {
+	d := w.dungeon
+	old := d.seats[e.AccountID]
+	d.seats[e.AccountID] = nil
+	if !d.ends.IsZero() {
+		w.pushDungeon(e, time.Now())
+	}
+	if old != nil && old.Dead {
+		w.killPlayer(e, nil, time.Now())
+	}
+}
+func (w *World) disconnectDungeon(e *Entity) {
+	e.sess = nil
+	w.dungeon.seats[e.AccountID] = e
+	w.realm.parties.report(e, w.mapID)
+}
+func (w *World) leaveDungeon(e *Entity) {
+	delete(w.dungeon.seats, e.AccountID)
+	w.realm.mu.Lock()
+	delete(w.realm.dungeonSeats, e.AccountID)
+	w.realm.mu.Unlock()
+	w.returnHome(e)
+}
+func (w *World) nextWave() {
+	d := w.dungeon
+	v := d.cfg.Waves[d.wave]
+	d.wave++
+	d.nextPush = time.Time{}
+	for i := 0; i < v.Count; i++ {
+		x, y := 18+i%4, 10+i/4
+		if !w.IsWalkable(x, y) {
+			x, y, _ = w.openTileIn(dsArena)
+		}
+		if w.spawnMonster(v.Mob, x, y, -1, 2) != nil {
+			d.remaining++
+		}
+	}
+	if d.remaining == 0 {
+		w.endDungeon("副本异常")
+	}
+}
+func dungeonKill(w *World, mob, _ *Entity) {
+	d := w.dungeon
+	if d.done || d.remaining == 0 || mob.TplID != d.cfg.Waves[d.wave-1].Mob {
+		return
+	}
+	d.remaining--
+	d.nextPush = time.Time{}
+}
+func (w *World) pushDungeon(e *Entity, now time.Time) {
+	d := w.dungeon
+	w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "run", Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead})
+}
+func tickDungeon(w *World, now time.Time) {
+	d := w.dungeon
+	if d.done {
+		return
+	}
+	if !now.Before(d.ends) {
+		w.endDungeon("挑战超时")
+		return
+	}
+	players := w.playerEntities()
+	alive := false
+	for _, e := range players {
+		alive = alive || !e.Dead
+	}
+	// A disconnected team can rejoin until timeout. A connected team with
+	// only spectators left has wiped, even if a living member logged out.
+	if len(players) == 0 {
+		for _, e := range d.seats {
+			alive = alive || e != nil && !e.Dead
+		}
+	}
+	if !alive {
+		w.endDungeon("队伍覆灭")
+		return
+	}
+	if d.remaining == 0 {
+		for _, e := range players {
+			if e.Dead {
+				w.revivePlayer(e)
+			}
+		}
+		for _, e := range d.seats {
+			if e != nil && e.Dead {
+				e.Dead = false
+				e.HP = e.MaxHP
+				e.MP = e.MaxMP
+				w.savePlayer(e)
+			}
+		}
+		if d.wave == len(d.cfg.Waves) {
+			w.endDungeon("")
+			return
+		}
+		w.nextWave()
+	}
+	if !d.done && !now.Before(d.nextPush) {
+		for _, e := range players {
+			w.pushDungeon(e, now)
+		}
+		d.nextPush = now.Add(time.Second)
+	}
+}
+func (w *World) endDungeon(reason string) {
+	d := w.dungeon
+	if d.done {
+		return
+	}
+	d.done = true
+	c := d.cfg
+	msg := reason
+	if reason == "" {
+		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
+	}
+	settle := func(e *Entity) {
+		if reason == "" {
+			w.dailyAction(e, "event")
+			w.rewardNamed(e, c.Exp, c.Gold, []int{c.Item}, "组队副本")
+			w.savePlayer(e)
+		}
+		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Msg: msg})
+	}
+	for _, e := range w.playerEntities() {
+		settle(e)
+	}
+	for id, e := range d.seats {
+		if e != nil {
+			settle(e)
+			w.realm.parties.leave(id)
+		}
+	}
+	w.realm.mu.Lock()
+	for id := range d.seats {
+		delete(w.realm.dungeonSeats, id)
+	}
+	w.realm.mu.Unlock()
+	w.realm.DestroyInstance(w)
+}

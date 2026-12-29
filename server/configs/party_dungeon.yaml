@@ -1,0 +1,18 @@
+# Sync alongside daily.yaml with the server binary. Missing file disables entry.
+free: 2
+fee: 5000
+seconds: 300
+# Percentage points per extra teammate and per average level above 1.
+hpMember: 55
+hpLevel: 4
+attackMember: 5
+attackLevel: 1
+waves:
+  - {mob: 1, count: 4}
+  - {mob: 3, count: 5}
+  - {mob: 9, count: 6}
+  - {mob: 13, count: 1}
+# Guaranteed per participant, not a shared loot roll.
+gold: 3500
+exp: 1200
+item: 201

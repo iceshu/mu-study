@@ -68,6 +68,9 @@ var shop_send_count: int = 0
 var trade_state = preload("res://scripts/game/trade_state.gd").new()
 var trade_ui: Control
 var party_ui: Control
+var dungeon_ui: Control
+var dungeon_state: Dictionary = {}
+signal dungeon_changed(state: Dictionary)
 signal trade_command_requested(cmd: int, payload: Dictionary)
 signal inventory_command_requested(cmd: int, payload: Dictionary) # Diagnostic, before connection guard.
 signal party_changed
@@ -300,6 +303,8 @@ func _ready() -> void:
 	layer.add_child(trade_ui)
 	party_ui = preload("res://scripts/ui/party_ui.gd").new()
 	layer.add_child(party_ui)
+	dungeon_ui = preload("res://scripts/ui/party_dungeon.gd").new()
+	layer.add_child(dungeon_ui)
 	client.frame_received.connect(_on_frame)
 	client.disconnected.connect(_on_disconnected)
 	client.error.connect(func(m: String): status.emit(m))
@@ -639,6 +644,16 @@ func arena_action(action: String, target := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_ARENA, {"action": action, "target": target, "fee": int(arena_state.get("fee", 0))})
 
+func dungeon_action(action: String) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_PARTY_DUNGEON, {"action": action, "fee": int(dungeon_state.get("fee", 0)), "check": int(dungeon_state.get("check", 0))})
+
+func set_dungeon_state(data: Dictionary) -> void:
+	dungeon_state = data
+	dungeon_changed.emit(data)
+
 func tower_action(action: String) -> void:
 	if offline or not client.is_open():
 		if action != "info":
@@ -969,6 +984,7 @@ func _apply_vitals(p: Dictionary) -> void:
 	_combat_handler.apply_vitals(p)
 
 func end_session() -> void:
+	set_dungeon_state({})
 	set_arena_state({})
 	tower_state = {}
 	tower_changed.emit(tower_state)
@@ -1024,6 +1040,7 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	set_dungeon_state({})
 	set_arena_state({})
 	tower_state = {}
 	tower_changed.emit(tower_state)

@@ -75,6 +75,7 @@ type Realm struct {
 	npcUpdateMu      sync.Mutex // coordinates publication with instance initialization
 	mu               sync.Mutex
 	worlds           map[string]*World
+	dungeonSeats     map[int64]*World // protected by mu; only live runs
 	instances        map[*World]struct{}
 	route            map[string]*World
 	activeCharacters sync.Map // accountID -> session ID; held across map transfers until final save
@@ -107,20 +108,21 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		log = slog.Default()
 	}
 	r := &Realm{
-		defs:       map[string]conf.MapDef{},
-		terrains:   map[string]*gamemap.Map{},
-		defaultMap: opt.DefaultMap,
-		accounts:   opt.Accounts,
-		players:    opt.Players,
-		mails:      opt.Mails,
-		market:     opt.Market,
-		content:    opt.Content,
-		log:        log,
-		worlds:     map[string]*World{},
-		instances:  map[*World]struct{}{},
-		route:      map[string]*World{},
-		parties:    newPartyBook(),
-		guilds:     newGuildBook(opt.GuildCfg, opt.Guilds),
+		defs:         map[string]conf.MapDef{},
+		terrains:     map[string]*gamemap.Map{},
+		defaultMap:   opt.DefaultMap,
+		accounts:     opt.Accounts,
+		players:      opt.Players,
+		mails:        opt.Mails,
+		market:       opt.Market,
+		content:      opt.Content,
+		log:          log,
+		worlds:       map[string]*World{},
+		dungeonSeats: make(map[int64]*World),
+		instances:    map[*World]struct{}{},
+		route:        map[string]*World{},
+		parties:      newPartyBook(),
+		guilds:       newGuildBook(opt.GuildCfg, opt.Guilds),
 	}
 	r.ids.Store(firstEntityID - 1)
 	for _, m := range opt.Maps {
@@ -334,6 +336,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SVaultTake:     (*World).onVaultTake,
 		proto.CmdC2SArena:         (*World).onArena,
 		proto.CmdC2STower:         (*World).onTower,
+		proto.CmdC2SPartyDungeon:  (*World).onDungeon,
 		proto.CmdC2SRankQuery:     (*World).onRankQuery,
 		proto.CmdC2SMarket:        (*World).onMarket,
 		proto.CmdC2SMailList:      (*World).onMailList,
@@ -367,16 +370,16 @@ func (r *Realm) dispatch(h func(*World, *net.Session, proto.Frame)) func(*net.Se
 	}
 }
 
-// onEnter picks the world from the saved row (a shared map only; a row saved
-// inside an event never names one), routes the session there, and lets that
-// world run the normal enter.
+// A live dungeon seat overrides the shared map in the saved row. Queue the
+// enter under mu so instance retirement cannot race ahead of the request.
 func (r *Realm) onEnter(sess *net.Session, f proto.Frame) {
 	var req proto.EnterGameReq
 	if err := json.Unmarshal(f.Payload, &req); err != nil {
 		_ = sess.Send(proto.CmdS2CEnterGameResult, f.Seq, proto.EnterGameResult{OK: false, Msg: "bad payload"})
 		return
 	}
-	mapID := r.savedMap(req.Token)
+	account, _, _ := r.worlds[r.defaultMap].lookup(req.Token)
+	mapID := r.savedMap(account)
 	r.mu.Lock()
 	if _, in := r.route[sess.ID()]; in {
 		r.mu.Unlock()
@@ -384,17 +387,16 @@ func (r *Realm) onEnter(sess *net.Session, f proto.Frame) {
 		return
 	}
 	w := r.worlds[mapID]
+	if arena := r.dungeonSeats[account]; arena != nil {
+		w = arena
+	}
 	r.route[sess.ID()] = w
-	r.mu.Unlock()
 	w.onEnter(sess, f)
+	r.mu.Unlock()
 }
 
-func (r *Realm) savedMap(token string) string {
-	if r.accounts == nil || r.players == nil {
-		return r.defaultMap
-	}
-	accountID, _, ok := r.accounts.LookupToken(token)
-	if !ok {
+func (r *Realm) savedMap(accountID int64) string {
+	if accountID == 0 || r.players == nil {
 		return r.defaultMap
 	}
 	data, err := r.players.LoadPlayer(context.Background(), accountID)

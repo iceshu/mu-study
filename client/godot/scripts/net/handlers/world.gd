@@ -21,6 +21,7 @@ func routes() -> Dictionary:
 		Proto.S2C_MAP_CHANGE: handle_map_change,
 		Proto.S2C_EVENT_ENTER: handle_event_enter,
 		Proto.S2C_EVENT_STATE: handle_event_state,
+		Proto.S2C_PARTY_DUNGEON: handle_dungeon,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
@@ -41,6 +42,15 @@ func handle_event_enter(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_arena(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.set_arena_state(payload)
+
+func handle_dungeon(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		if app.dungeon_state.get("phase") == "run" and payload.get("phase") not in ["run", "result"]:
+			return
+		if payload.get("phase") == "error":
+			app.toast.emit(str(payload.get("msg", "")))
+		else:
+			app.set_dungeon_state(payload)
 
 func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
@@ -170,6 +180,8 @@ func apply_map_change(p: Dictionary) -> void:
 	var started := Time.get_ticks_usec()
 	app.map_id = str(p.get("mapId", app.map_id))
 	app.set_arena_state({})
+	if app.dungeon_state.get("phase") != "result":
+		app.set_dungeon_state({})
 	app.tower_state = {}
 	app.tower_changed.emit(app.tower_state)
 	if not app.event_state.is_empty() and app.map_id != str(app.event_state.get("eventId", "")):

@@ -31,6 +31,14 @@ func _ready() -> void:
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	_title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	header.add_child(_title)
+	var dungeon := Button.new()
+	dungeon.name = "PartyDungeonButton"
+	dungeon.text = "副本"
+	PanelSkin.chip(dungeon, true)
+	dungeon.pressed.connect(func() -> void:
+		set_open(false)
+		GameApp.dungeon_ui.reopen())
+	header.add_child(dungeon)
 	_leave = Button.new()
 	_leave.name = "LeavePartyButton"
 	_leave.text = "离队"

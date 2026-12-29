@@ -46,6 +46,7 @@ type World struct {
 	realm    *Realm
 	instance bool
 	duel     *arenaRun
+	dungeon  *dungeonRun
 	tower    *towerRun
 	// OnTick runs on the world goroutine after the built-in tick steps.
 	// Event scripts use it to drive waves and timers.
@@ -369,6 +370,11 @@ func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
 		_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{OK: false, Msg: "invalid token"})
 		return
 	}
+	if w.dungeon != nil && !w.dungeon.hasSeat(accountID) {
+		w.realm.unroute(sess.ID(), w)
+		_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{Msg: "副本已结束，请重新进入"})
+		return
+	}
 	x, y := w.terrain.Spawn()
 	e := &Entity{
 		ID:        w.allocID(),
@@ -417,12 +423,19 @@ func (w *World) handleEnter(sess *net.Session, seq uint32, token string) {
 		w.recompute(e, true)
 		w.startGuideQuests(e)
 	}
+	if w.dungeon != nil {
+		e.X, e.Y = 20, 7
+	}
 	_ = sess.Send(proto.CmdS2CEnterGameResult, seq, proto.EnterGameResult{
 		OK: true, Msg: "ok", EntityID: e.ID, Name: e.Name, X: e.X, Y: e.Y, MapID: w.mapID, Class: e.Class,
 		CatalogVersion: w.catalog().CatalogVersion(),
 	})
 	w.place(e)
-	w.publishDefense(e)
+	if w.dungeon != nil {
+		w.joinDungeon(e)
+	} else {
+		w.publishDefense(e)
+	}
 	_ = sess.Send(proto.CmdS2COfflineSummary, 0, proto.OfflineSummary(e.pendingOffline))
 	w.log.Info("enter", "session", sess.ID(), "entity", e.ID, "name", e.Name, "x", e.X, "y", e.Y, "map", w.mapID)
 }
@@ -438,6 +451,9 @@ func (w *World) admit(sess *net.Session, data store.PlayerData) {
 	w.applyPlayerData(e, data)
 	_ = sess.Send(proto.CmdS2CMapChange, 0, proto.MapChange{MapID: w.mapID, X: e.X, Y: e.Y, EntityID: e.ID})
 	w.place(e)
+	if w.dungeon != nil {
+		w.joinDungeon(e)
+	}
 	if w.duel != nil {
 		w.startDuel(e)
 	}
@@ -591,7 +607,11 @@ func (w *World) handleLeave(sessionID string) {
 		w.savePlayer(e)
 		if w.realm != nil && e.AccountID != 0 {
 			defer w.realm.activeCharacters.CompareAndDelete(e.AccountID, sessionID)
-			w.realm.parties.leave(e.AccountID)
+			if w.dungeon != nil && w.dungeon.hasSeat(e.AccountID) {
+				w.disconnectDungeon(e)
+			} else {
+				w.realm.parties.leave(e.AccountID)
+			}
 			// Guild membership persists offline; only clear the live session.
 			if w.realm.guilds != nil {
 				w.realm.guilds.unbind(e.AccountID)
@@ -675,7 +695,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 	out := make([]proto.AOIEntity, 0, len(ids))
 	for _, id := range ids {
 		e := w.entities[id]
-		if e == nil {
+		if e == nil || (w.dungeon != nil && e.Dead) {
 			continue
 		}
 		snap := proto.AOIEntity{

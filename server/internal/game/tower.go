@@ -59,6 +59,9 @@ type towerRun struct {
 }
 
 func (w *World) towerStats(m MonsterTpl) MonsterTpl {
+	if d := w.dungeon; d != nil {
+		return d.scale(m)
+	}
 	if r := w.tower; r != nil {
 		scale := 100 + (r.floor-1)*r.cfg.AttackStep
 		m.HP = m.HP * (100 + (r.floor-1)*r.cfg.HPStep) / 100

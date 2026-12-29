@@ -696,14 +696,22 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	e.frac = 0
 	e.ReviveAt = now.Add(playerReviveDelay)
+	if w.dungeon != nil {
+		e.ReviveAt = time.Time{}
+	}
 	w.broadcastDie(e, killer)
 	w.cancelTrade(e.ID)
 	if killer != nil && killer.Kind == "player" {
 		w.notePlayerKill(killer, e, now)
 	}
-	w.murdererDrop(e, now)
+	if w.dungeon == nil {
+		w.murdererDrop(e, now)
+		w.grid.Remove(e.ID)
+	} else {
+		// Retain the AOI subscription for spectators, not a targetable body.
+		w.dungeon.nextPush = time.Time{}
+	}
 	neighbors := w.grid.Neighbors9(e.X, e.Y)
-	w.grid.Remove(e.ID)
 	gone := proto.AOIDespawn{IDs: []int64{e.ID}}
 	for _, id := range neighbors {
 		if id == e.ID {
@@ -719,12 +727,15 @@ func (w *World) revivePlayer(e *Entity) {
 		return
 	}
 	// Dying in an event ends it for that player: revive in town.
-	if w.instance && w.returnHome(e) {
+	if w.instance && w.dungeon == nil && w.returnHome(e) {
 		return
 	}
 	x, y := 0, 0
 	if w.terrain != nil {
 		x, y = w.terrain.Spawn()
+	}
+	if w.dungeon != nil {
+		x, y = 20, 7
 	}
 	e.X, e.Y = x, y
 	e.HP = e.MaxHP

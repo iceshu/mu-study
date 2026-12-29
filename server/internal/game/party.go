@@ -35,6 +35,8 @@ const (
 // partyMember is one member's last report. Worlds refresh it once a second;
 // the book sends 1061 to everyone when something changed.
 type partyMember struct {
+	entryDay  string
+	entries   int
 	accountID int64
 	name      string
 	class     int
@@ -45,6 +47,7 @@ type partyMember struct {
 }
 
 type party struct {
+	check   *dungeonCheck
 	leader  int64
 	members []*partyMember
 }
@@ -70,6 +73,7 @@ func newPartyBook() *partyBook {
 
 func memberOf(e *Entity, mapID string) partyMember {
 	return partyMember{
+		entryDay: e.dungeonUsage.Day, entries: e.dungeonUsage.Used,
 		accountID: e.AccountID, name: e.Name, class: e.Class, level: e.Level,
 		hp: e.HP, maxHP: e.MaxHP, mapID: mapID, sess: e.sess,
 	}
@@ -111,6 +115,7 @@ func (b *partyBook) accept(to, from *Entity, mapID string, now time.Time) string
 	if len(p.members) >= partyMax {
 		return msgPartyFull
 	}
+	p.cancelCheck()
 	m := memberOf(to, mapID)
 	p.members = append(p.members, &m)
 	b.byAccount[to.AccountID] = p
@@ -149,6 +154,7 @@ func (b *partyBook) kick(leader, target int64) string {
 	if b.byAccount[target] != p {
 		return msgNotInParty
 	}
+	p.cancelCheck()
 	var out []*partyMember
 	kept := p.members[:0]
 	for _, m := range p.members {
@@ -187,6 +193,7 @@ func (b *partyBook) leave(account int64) bool {
 	if p == nil {
 		return false
 	}
+	p.cancelCheck()
 	var out []*partyMember
 	kept := p.members[:0]
 	for _, m := range p.members {

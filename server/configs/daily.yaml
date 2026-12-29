@@ -2,7 +2,7 @@
 # completion of day 7 starts a fresh cycle on the next sign-in.
 tasks:
   - {kind: kill, name: 击败怪物, target: 20, points: 30, gold: 1500, exp: 120}
-  - {kind: event, name: 通关血色城堡或恶魔广场, target: 1, points: 30, gold: 2500, exp: 200}
+  - {kind: event, name: 通关血色城堡、恶魔广场或组队副本, target: 1, points: 30, gold: 2500, exp: 200}
   - {kind: enhance, name: 尝试强化装备, target: 1, points: 20, gold: 1200, exp: 100}
   - {kind: recycle, name: 回收装备, target: 1, points: 20, gold: 1000, exp: 80}
   - {kind: guild, name: 战盟频道发言, target: 1, points: 10, gold: 500, exp: 50}

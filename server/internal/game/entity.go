@@ -109,6 +109,7 @@ type Entity struct {
 	lastSeen       int64
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64
+	dungeonUsage   store.TowerProgress
 	tower          store.TowerProgress
 	daily          store.DailyProgress
 	pendingOffline store.OfflineEarnings

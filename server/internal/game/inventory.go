@@ -725,6 +725,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
 		LastSeen:    time.Now().Unix(),
 		Arena:       e.arenaUsage,
+		Dungeon:     e.dungeonUsage,
 		Tower:       e.tower,
 		Daily:       e.daily,
 		Pending:     e.pendingOffline,
@@ -860,6 +861,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.arenaUsage = data.Arena
+	e.dungeonUsage = data.Dungeon
 	e.tower = data.Tower
 	e.daily = data.Daily
 	e.lastSeen, e.pendingOffline = data.LastSeen, data.Pending
