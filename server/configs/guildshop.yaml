@@ -1,0 +1,9 @@
+# IDs are persistent. Buying and stocking share the daily quota per item.
+offers:
+  - {tpl: 201, level: 1, cost: 30, daily: 3}
+  - {tpl: 202, level: 2, cost: 60, daily: 2}
+  - {tpl: 204, level: 3, cost: 100, daily: 1}
+skills:
+  - {id: 1, name: 同心, level: 1, cost: 80, exp: 2}
+  - {id: 2, name: 聚财, level: 2, cost: 200, parent: 1, gold: 5}
+  - {id: 3, name: 传承, level: 3, cost: 350, parent: 1, exp: 3}

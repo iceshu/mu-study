@@ -925,7 +925,11 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 	}
 	if gold := w.rollGold(tpl) * loot; gold > 0 {
 		if killer != nil {
-			gold = gold * (100 + killer.Gear.GoldKill) / 100
+			pct := killer.Gear.GoldKill
+			if w.realm != nil && w.realm.guilds != nil {
+				pct += w.realm.guilds.goldPct(killer.AccountID)
+			}
+			gold = gold * (100 + pct) / 100
 		}
 		add(Item{TplID: 0, Count: gold})
 	}

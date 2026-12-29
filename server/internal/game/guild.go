@@ -38,15 +38,16 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
-	DonateOptions       []int `yaml:"donateOptions"`
-	DonateDailyMax      int   `yaml:"donateDailyMax"`
-	DonateExpPerGold    int   `yaml:"donateExpPerGold"`
-	LevelExp            []int `yaml:"levelExp"`
-	MemberCapPerLevel   int   `yaml:"memberCapPerLevel"`
-	ExpBonusPctPerLevel int   `yaml:"expBonusPctPerLevel"`
-	MaxMembers          int   `yaml:"maxMembers"`
-	CreateGold          int   `yaml:"createGold"`
-	CreateLevel         int   `yaml:"createLevel"`
+	Shop                *proto.GuildSupply `yaml:"-"`
+	DonateOptions       []int              `yaml:"donateOptions"`
+	DonateDailyMax      int                `yaml:"donateDailyMax"`
+	DonateExpPerGold    int                `yaml:"donateExpPerGold"`
+	LevelExp            []int              `yaml:"levelExp"`
+	MemberCapPerLevel   int                `yaml:"memberCapPerLevel"`
+	ExpBonusPctPerLevel int                `yaml:"expBonusPctPerLevel"`
+	MaxMembers          int                `yaml:"maxMembers"`
+	CreateGold          int                `yaml:"createGold"`
+	CreateLevel         int                `yaml:"createLevel"`
 }
 
 // LoadGuildConfig reads configs/guilds.yaml.
@@ -69,6 +70,8 @@ func defaultGuildConfig() GuildConfig {
 }
 
 type guildDB interface {
+	GuildSupply(context.Context, int64, string) (store.GuildSupply, map[int64]store.GuildQuota, error)
+	ChangeSupply(context.Context, int64, int64, string, store.SupplyChange) (int64, error)
 	Donate(context.Context, int64, int64, string, int, int) (int, int, int, error)
 	CreateGuild(ctx context.Context, in store.GuildCreate) (store.Guild, error)
 	GetGuild(ctx context.Context, guildID int64) (store.Guild, error)
@@ -93,7 +96,7 @@ type guildInvite struct {
 // sqlite; logging out only clears the session pointer.
 type guildBook struct {
 	refresh sync.Mutex // serialize snapshots across worlds without blocking bonus lookups
-	bonus   map[int64]int
+	bonus   map[int64]guildBonus
 	mu      sync.Mutex
 	cfg     GuildConfig
 	db      guildDB
@@ -111,7 +114,7 @@ func newGuildBook(cfg GuildConfig, db guildDB) *guildBook {
 		cfg = defaults
 	}
 	return &guildBook{
-		bonus:   make(map[int64]int),
+		bonus:   make(map[int64]guildBonus),
 		cfg:     cfg,
 		db:      db,
 		online:  map[int64]*net.Session{},
@@ -215,6 +218,17 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderAccountID,
 		Members: make([]proto.GuildMemberRow, 0, len(members)),
 	}
+	var quotas map[int64]store.GuildQuota
+	bonus := guildBonus{exp: out.ExpBonusPct}
+	if cfg.Shop != nil {
+		s, q, err := b.db.GuildSupply(context.Background(), guildID, today)
+		if err != nil {
+			return proto.GuildSync{}, err
+		}
+		quotas = q
+		out.Supply = cfg.supplySnapshot(g.Exp, s, &bonus)
+		out.ExpBonusPct = bonus.exp
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, m := range members {
@@ -223,9 +237,11 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 			left = max(0, left-m.DonateCount)
 		}
 		if b.online[m.AccountID] != nil {
-			b.bonus[m.AccountID] = out.ExpBonusPct
+			b.bonus[m.AccountID] = bonus
 		}
+		q := quotas[m.AccountID]
 		out.Members = append(out.Members, proto.GuildMemberRow{
+			Balance: m.Contribution - q.Spent, Bought: q.Bought, Taken: q.Taken,
 			Contribution: m.Contribution, DonateLeft: left,
 			AccountID: m.AccountID, Name: m.Name, Class: m.Class, Level: m.Level,
 			Role: m.Role, Online: b.online[m.AccountID] != nil,

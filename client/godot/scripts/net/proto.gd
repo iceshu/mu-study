@@ -108,6 +108,7 @@ const C2S_GUILD_TRANSFER := 1092
 const C2S_GUILD_DISBAND := 1093
 const C2S_GUILD_QUERY := 1094
 const C2S_GUILD_DONATE := 1120
+const C2S_GUILD_SHOP := 1177
 const S2C_GUILD_SYNC := 1095
 const S2C_GUILD_RESULT := 1096
 ## Unsocket (N6/N7): clear one filled socket:N from bag gear.

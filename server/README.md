@@ -18,6 +18,10 @@
 
 ### G10 战盟捐献与等级部署
 
+G46 部署：先备份 SQLite，随二进制同步 **`configs/guildshop.yaml`**、`configs/guilds.yaml` 与匹配的 `items.yaml`，缺商店配置启动失败。自动迁移 v28；旧盟累计经验、个人贡献作为初始可用额。技能按前置顺序配置，勿复用技能 ID 或物品模板 ID。激活消耗可用经验，不降低盟等级；消费不影响贡献排行。仓库是全盟共享的商店物资，不接收背包装备；备货和直接购买共用每日限额，领取另计，同一角色换盟不重置，上海时间零点刷新。购买与领取由邮件发放。
+
+协议：1177 `{guildId,action:buy|stock|take|learn,id}`（物品模板 ID 或技能 ID），沿用 1096 结果、1095 战盟快照（新增 `supply.{funds,skills,offers}`、成员 `balance/bought/taken`）。
+
 备份 SQLite 后随新二进制同步 `configs/guilds.yaml`。启动自动迁移至 v9，旧盟从 Lv.1 开始；旧配置缺少的捐献和等级参数使用默认值。捐献按上海时间零点重置次数，退盟清除个人贡献，不扣战盟经验。
 
 ### G9 竞技场部署

@@ -319,6 +319,11 @@ func send_mail_claim(mail_id: int) -> bool:
 		return false
 	return app.client.send_cmd(Proto.C2S_MAIL_CLAIM, {"mailId": mail_id}) >= 0
 
+func send_guild_shop(guild_id: int, action: String, id: int) -> bool:
+	if app.offline or not app.client.is_open():
+		return false
+	return app.client.send_cmd(Proto.C2S_GUILD_SHOP, {"guildId": guild_id, "action": action, "id": id}) >= 0
+
 func send_guild_donate(gold: int) -> bool:
 	if app.offline or not app.client.is_open():
 		return false

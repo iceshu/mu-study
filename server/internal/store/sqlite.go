@@ -129,6 +129,9 @@ var migrations = []string{
 	`UPDATE player_data SET data=json_insert(data,'$.codex',json('{}')) WHERE json_type(data,'$.codex') IS NULL;`,
 	`CREATE TABLE hall_weeks(week TEXT PRIMARY KEY, snapshot TEXT NOT NULL);`,
 	packetMigration, // v27
+	`CREATE TABLE guild_supply(guild_id INTEGER PRIMARY KEY REFERENCES guilds(id) ON DELETE CASCADE, data TEXT NOT NULL);
+	CREATE TABLE guild_spent(account_id INTEGER PRIMARY KEY REFERENCES guild_members(account_id) ON DELETE CASCADE, spent INTEGER NOT NULL);
+	CREATE TABLE guild_quota(account_id INTEGER PRIMARY KEY, day TEXT NOT NULL, data TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

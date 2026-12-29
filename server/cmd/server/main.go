@@ -81,6 +81,9 @@ func run() int {
 		return 1
 	}
 	guildCfg, err := game.LoadGuildConfig("configs/guilds.yaml")
+	if err == nil {
+		err = guildCfg.LoadShop("configs/guildshop.yaml", content.Items)
+	}
 	if err != nil {
 		logger.Error("guilds", "err", err)
 		return 1

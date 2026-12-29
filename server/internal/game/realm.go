@@ -431,6 +431,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SGuildDisband:  (*World).onGuildDisband,
 		proto.CmdC2SGuildQuery:    (*World).onGuildQuery,
 		proto.CmdC2SGuildDonate:   (*World).onGuildDonate,
+		proto.CmdC2SGuildShop:     (*World).onGuildShop,
 	}
 	for cmd, h := range handlers {
 		srv.Handle(cmd, r.dispatch(h))

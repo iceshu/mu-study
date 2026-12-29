@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -138,6 +139,34 @@ func TestGuildTransferAndDisband(t *testing.T) {
 	}
 	if _, err := db.GetMember(ctx, a.ID); !errors.Is(err, ErrGuildMemberNotFound) {
 		t.Fatalf("member after disband: %v", err)
+	}
+}
+
+func TestGuildSupplyMailRollback(t *testing.T) {
+	ctx := context.Background()
+	db := openGuildDB(t)
+	g, err := db.CreateGuild(ctx, GuildCreate{Name: "Sun", LeaderAccountID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const day = "2026-12-31"
+	if _, _, _, err := db.Donate(ctx, 1, g.ID, day, 2, 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.db.Exec(`CREATE TRIGGER reject_mail BEFORE INSERT ON mails BEGIN SELECT RAISE(ABORT, 'mail unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ChangeSupply(ctx, g.ID, 1, day, func(_, _ int, _ bool, s *GuildSupply, q *GuildQuota) (*MailDraft, error) {
+		q.Spent += 30
+		q.Bought[201]++
+		return &MailDraft{Title: "物资", Attachments: []MailAttachment{{TplID: 201, Count: 1}}}, nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "mail unavailable") {
+		t.Fatalf("mail failure: %v", err)
+	}
+	_, quotas, err := db.GuildSupply(ctx, g.ID, day)
+	if err != nil || len(quotas) != 1 || quotas[1].Spent != 0 || quotas[1].Bought[201] != 0 {
+		t.Fatalf("rollback: %+v %v", quotas, err)
 	}
 }
 
