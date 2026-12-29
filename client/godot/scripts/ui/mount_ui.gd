@@ -9,6 +9,8 @@ const TIERS := ["普通", "稀有", "史诗", "传说"]
 var panel := Control.new()
 var buttons: Array[Button] = []
 var state: Dictionary
+var advancing := false
+var tab := Button.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -29,6 +31,13 @@ func _ready() -> void:
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	panel.add_child(tab)
+	PanelSkin.chip(tab)
+	tab.position = Vector2(527, 7)
+	tab.size = Vector2(144, 44)
+	tab.pressed.connect(func() -> void:
+		advancing = not advancing
+		_update(state))
 	resized.connect(_fit)
 	_fit()
 	GameApp.mounts_changed.connect(_update)
@@ -41,6 +50,7 @@ func _fit() -> void:
 
 func _update(data: Dictionary) -> void:
 	state = data
+	tab.text = "返回坐骑" if advancing else "坐骑进阶"
 	for b in buttons: b.queue_free()
 	buttons.clear()
 	for row in data.get("rows", []):
@@ -53,6 +63,15 @@ func _update(data: Dictionary) -> void:
 		b.size = Vector2(112,44)
 		b.add_theme_font_override("font", MuTheme.body_font())
 		b.add_theme_font_size_override("font_size", 17)
+		if advancing:
+			var q: Dictionary = row.get("recipe", {})
+			b.text = "未解锁" if not row.owned else ("满星" if q.is_empty() else "进阶")
+			b.disabled = not row.owned or q.is_empty() or int(q.have) < int(q.count) or int(data.gold) < int(q.gold)
+			if not b.disabled:
+				b.pressed.connect(func() -> void:
+					b.disabled = true
+					GameApp.mount_action("advance", id, int(q.gold)))
+			continue
 		var action := "unlock"
 		b.text = "购买" if row.gate == "gold" else "解锁"
 		if id == int(data.mount):
@@ -76,8 +95,8 @@ func _text(x: int, y: int, s: String, color: Color, px := 16) -> void:
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO,panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size-Vector2(10,10)))
-	_text(24,38,"战狼坐骑",GOLD,23)
-	_text(163,36,"装备获得防御加成   /   召唤后提升移动速度",DIM)
+	_text(24,38,"坐骑进阶" if advancing else "战狼坐骑",GOLD,23)
+	_text(149,36,"每星  移速 +1%   防御 +1     /     上限 10 星" if advancing else "装备获得防御加成   /   召唤后提升移动速度",DIM)
 	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
 	for r in state.get("rows", []):
 		var i := int(r.id)-1
@@ -92,6 +111,18 @@ func _paint() -> void:
 			var p := Vector2(43+j*11-i*5.5,y+12)
 			panel.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*4,p+Vector2.DOWN*6,p+Vector2.LEFT*4]),ink)
 		_text(29,y-3,TIERS[i],ink,15)
+		if advancing:
+			_text(84,y-3,"%s   %d 星" % [r.name, int(r.get("star",0))],ink,18)
+			_text(84,y+20,"移速 +%d%%   防御 +%d" % [int(r.speed),int(r.defense)],INK,14)
+			if r.has("recipe"):
+				var q: Dictionary = r.recipe
+				_text(267,y-3,"%s × %d" % [q.name,int(q.count)],INK)
+				_text(267,y+20,"金币  %d" % int(q.gold),DIM,15)
+				_text(443,y-3,"成功率  %d%%" % int(q.rate),GOLD)
+				_text(443,y+20,"再 %d 次必成" % (int(q.pity)-int(q.failures)),DIM,15)
+			else:
+				_text(267,y+6,"已达上限",GOLD)
+			continue
 		_text(85,y+7,r.name,ink,20)
 		_text(204,y+6,"移速 +%d%%" % int(r.speed),INK)
 		_text(307,y+6,"防御 +%d" % int(r.defense),INK)
@@ -100,5 +131,13 @@ func _paint() -> void:
 		if equipped: status = "已装备"
 		if int(state.mount) == i+1: status = "骑乘中"
 		_text(410,y+6,status,GOLD if equipped else DIM)
-	_text(24,345,"战斗、PK 或进入副本时自动下骑",DIM,15)
+	if advancing:
+		var tip := "金币 %d" % int(state.get("gold",0))
+		for row in state.get("rows",[]):
+			if row.has("recipe"):
+				tip += "   %s %d   /   失败扣%s" % [row.recipe.name,int(row.recipe.have),"材料和金币" if row.recipe.failConsume else "金币"]
+				break
+		_text(24,345,tip,DIM,15)
+	else:
+		_text(24,345,"战斗、PK 或进入副本时自动下骑",DIM,15)
 	_text(425,345,str(state.get("msg", "")),GOLD,15)

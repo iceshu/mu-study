@@ -12,13 +12,14 @@ import (
 
 // Mount IDs are permanent save bits and identify client model variants.
 type Mount struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Speed       int    `json:"speed"`
-	Defense     int    `json:"defense"`
-	Gate        string `json:"gate"`
-	Goal        int    `json:"goal"`
-	Requirement string `yaml:"-" json:"requirement"`
+	Advance     AdvanceRule `json:"-"`
+	ID          int         `json:"id"`
+	Name        string      `json:"name"`
+	Speed       int         `json:"speed"`
+	Defense     int         `json:"defense"`
+	Gate        string      `json:"gate"`
+	Goal        int         `json:"goal"`
+	Requirement string      `yaml:"-" json:"requirement"`
 }
 
 func (c *Content) loadMounts(path string) error {
@@ -34,7 +35,7 @@ func (c *Content) loadMounts(path string) error {
 	for i := range c.Mounts {
 		m := &c.Mounts[i]
 		m.Requirement = c.unlockRequirement(m.Gate, m.Goal)
-		if m.ID != i+1 || m.Name == "" || m.Speed != 10*m.ID || m.Defense < 1 || m.Defense > 10 || m.Goal < 1 || m.Requirement == "" {
+		if !m.Advance.valid(c) || m.ID != i+1 || m.Name == "" || m.Speed != 10*m.ID || m.Defense < 1 || m.Defense > 10 || m.Goal < 1 || m.Requirement == "" {
 			return fmt.Errorf("mounts.yaml: invalid tier %d", i+1)
 		}
 	}
@@ -78,7 +79,7 @@ func (w *World) equippedMount(e *Entity) Mount {
 	id := e.mounts.Equipped
 	if w.content != nil && id > 0 && id <= len(w.content.Mounts) {
 		if m := w.content.Mounts[id-1]; m.owned(e) {
-			return m
+			return m.scaled(e)
 		}
 	}
 	return Mount{}
@@ -89,15 +90,18 @@ func (e *Entity) walkSpeed() float64 {
 	if e.riding < 1 || e.riding > 4 || e.riding != e.mounts.Equipped || !(Mount{ID: e.riding}).owned(e) {
 		return tilePerSec
 	}
-	return tilePerSec * float64(100+10*e.riding) / 100
+	return tilePerSec * float64(100+10*e.riding+e.mountStar(e.riding)) / 100
 }
 func (w *World) ride(e *Entity, id int) {
 	if e.riding == id {
 		return
 	}
 	e.riding = id
+	w.syncRide(e)
+}
+func (w *World) syncRide(e *Entity) {
 	e.Speed = e.walkSpeed()
-	change := map[string]any{"id": e.ID, "mount": id}
+	change := map[string]any{"id": e.ID, "mount": e.riding, "star": e.mountStar(e.riding)}
 	for _, other := range w.othersNear(e.X, e.Y, e.ID) {
 		w.sendID(other, proto.CmdS2CRider, 0, change)
 	}
@@ -121,6 +125,9 @@ func (w *World) mountAction(e *Entity, action string, id, fee int) string {
 	}
 	if e.Dead || e.HP <= 0 || w.trades[e.ID] != nil {
 		return "当前状态不可操作"
+	}
+	if action == "advance" || action == "wings" {
+		return w.advance(e, action == "wings", id, fee)
 	}
 	if id < 1 || id > len(w.content.Mounts) {
 		return "无效坐骑"
@@ -192,12 +199,20 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 	}
 	type row struct {
 		Mount
-		Owned bool `json:"owned"`
-		Ready bool `json:"ready"`
+		Star   int           `json:"star"`
+		Recipe *advanceQuote `json:"recipe,omitempty"`
+		Owned  bool          `json:"owned"`
+		Ready  bool          `json:"ready"`
 	}
 	rows := make([]row, 0, 4)
 	for _, m := range w.content.Mounts {
-		rows = append(rows, row{m, m.owned(e), m.eligible(e)})
+		star := e.mountStar(m.ID)
+		r := row{Mount: m.scaled(e), Star: star, Owned: m.owned(e), Ready: m.eligible(e)}
+		if star < maxStar {
+			q := w.quote(e, m.Advance, star, e.mounts.Failures[m.ID-1])
+			r.Recipe = &q
+		}
+		rows = append(rows, r)
 	}
-	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"rows": rows, "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
+	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"rows": rows, "star": e.mountStar(e.riding), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
 }

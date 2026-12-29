@@ -1,5 +1,6 @@
 # Sync with server configs before restart. IDs are permanent save bits.
-- {id: 1, name: 暮林战狼, speed: 10, defense: 1, gate: gold, goal: 5000}
-- {id: 2, name: 霜原银狼, speed: 20, defense: 2, gate: tower, goal: 10}
-- {id: 3, name: 幽影魔狼, speed: 30, defense: 3, gate: rank, goal: 10}
-- {id: 4, name: 烈日狼王, speed: 40, defense: 5, gate: achievement, goal: 15}
+# Costs multiply by target star. Each star adds 1% speed and 1 defense.
+- {id: 1, name: 暮林战狼, speed: 10, defense: 1, gate: gold, goal: 5000, advance: &feed {material: 201, count: 1, gold: 2000, rate: 90, decay: 8, pity: 5, fail_consume: true}}
+- {id: 2, name: 霜原银狼, speed: 20, defense: 2, gate: tower, goal: 10, advance: *feed}
+- {id: 3, name: 幽影魔狼, speed: 30, defense: 3, gate: rank, goal: 10, advance: *feed}
+- {id: 4, name: 烈日狼王, speed: 40, defense: 5, gate: achievement, goal: 15, advance: *feed}

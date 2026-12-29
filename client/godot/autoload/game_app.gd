@@ -204,7 +204,7 @@ func sprite_action(action := "info", id := 0, fee := 0, lv := 0) -> void:
 	client.send_cmd(Proto.C2S_SPRITE, {"action":action,"id":id,"fee":fee,"level":lv})
 
 signal mounts_changed(state: Dictionary)
-signal rider_changed(id: int, tier: int)
+signal rider_changed(id: int, tier: int, star: int)
 var mounts: Dictionary = {}
 
 func walk_speed() -> float:

@@ -258,7 +258,7 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 		GameApp.rider_changed.connect(_on_rider)
 		GameApp.companion_changed.connect(_on_companion)
 		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)))
-		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)))
+		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)), int(GameApp.mounts.get("star", 0)))
 	_class_id = class_id
 	tile = Vector2i(x, y)
 	position = Vector3(float(x) * GameConfig.TILE, _sample_height(float(x), float(y)), float(y) * GameConfig.TILE)
@@ -1308,11 +1308,14 @@ func set_companion(tier: int) -> void:
 var _mount: WarWolf
 var _seat_height := 0.0
 
-func _on_rider(id: int, tier: int) -> void:
-	if entity_id == id: set_mount(tier)
+var mount_star := 0
 
-func set_mount(tier: int) -> void:
-	if kind != 0 or tier == mount_tier or tier < 0 or tier > 4: return
+func _on_rider(id: int, tier: int, star: int) -> void:
+	if entity_id == id: set_mount(tier, star)
+
+func set_mount(tier: int, star := 0) -> void:
+	if kind != 0 or (tier == mount_tier and star == mount_star) or tier < 0 or tier > 4: return
+	mount_star = clampi(star, 0, 10)
 	mount_tier = tier
 	if _mount:
 		_mount.queue_free()
@@ -1324,7 +1327,8 @@ func set_mount(tier: int) -> void:
 		_mount = WarWolf.new()
 		add_child(_mount)
 		_hide_tripo_helpers(_mount)
-		var factor := 3.15 + tier * 0.16
+		var band := ceili(mount_star / 3.0)
+		var factor := 3.15 + tier * 0.16 + band * 0.11
 		_mount.scale = Vector3.ONE * factor
 		_seat_height = factor * 0.46 - 1.05
 		var tint: Color = [Color("d39a76"), Color("92deff"), Color("cf94ff"), Color("ffbd4d")][tier - 1]
@@ -1333,9 +1337,10 @@ func set_mount(tier: int) -> void:
 				var mat := mesh.get_active_material(i) as StandardMaterial3D
 				if mat:
 					mat = mat.duplicate()
-					mat.albedo_color = tint
+					var aura: Color = [tint, Color("97ffdc"), Color("80ceff"), Color("ec9eff"), Color("ffbd45")][band]
+					mat.albedo_color = tint.lerp(aura, 0.4)
 					mat.emission_enabled = true
-					mat.emission = tint * 0.055
+					mat.emission = aura * (0.055 + band * 0.065)
 					mesh.set_surface_override_material(i, mat)
 	if _model: _model.position.y = _seat_height
 	if _anim:
@@ -1841,14 +1846,15 @@ func _sync_wings() -> void:
 		tpl_id = int(item.get("tplId", 0))
 	var equipped: bool = (kind == 0 or get_meta("npc_tpl_id", 0) == -9) and tpl_id in [401, 402, 403, 411, 412, 413]
 	var current := _model.get_node_or_null("MuWings")
-	if not equipped:
-		if current:
-			_model.remove_child(current)
-			current.queue_free()
-	elif current == null:
-		_create_mu_wings()
+	var second := tpl_id >= 411
+	if current and (not equipped or current.get_meta("second", false) != second):
+		_model.remove_child(current)
+		current.queue_free()
+		current = null
+	if equipped and current == null:
+		_create_mu_wings(second)
 
-func _apply_wing_material(node: Node) -> void:
+func _apply_wing_material(node: Node, second: bool) -> void:
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh:
@@ -1862,12 +1868,13 @@ func _apply_wing_material(node: Node) -> void:
 				material.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 				material.cull_mode = BaseMaterial3D.CULL_DISABLED
 				material.emission_enabled = true
-				material.emission = SELF_EMISSION_COLOR
+				if second: material.albedo_color = Color("a9caff")
+				material.emission = Color("609aff") if second else SELF_EMISSION_COLOR
 				material.emission_texture = material.albedo_texture
 				material.emission_energy_multiplier = 0.3
 				mesh_instance.set_surface_override_material(i, material)
 	for child in node.get_children():
-		_apply_wing_material(child)
+		_apply_wing_material(child, second)
 
 func _attach_mu_wings() -> void:
 	if kind != 0 or _model == null:
@@ -1876,7 +1883,7 @@ func _attach_mu_wings() -> void:
 		GameApp.inventory.changed.connect(_sync_wings)
 	_sync_wings()
 
-func _create_mu_wings() -> void:
+func _create_mu_wings(second: bool) -> void:
 	# Disabled in b2e0bbc because additive membranes became white panels on
 	# software rendering. Restore only the existing GLB, with ordinary materials.
 	# _model is scaled per class (warrior 2.4, mage 2.9) but the tuned mount
@@ -1886,7 +1893,8 @@ func _create_mu_wings() -> void:
 	var wing_root := Node3D.new()
 	wing_root.name = "MuWings"
 	wing_root.position = Vector3(0.0, 1.35, -0.20) / s # 挂载在角色后背肩胛骨位置
-	wing_root.scale = Vector3.ONE / s
+	wing_root.set_meta("second", second)
+	wing_root.scale = Vector3.ONE * (1.16 if second else 1.0) / s
 	_model.add_child(wing_root)
 
 	var wings_path := MU_CHAR_DIR + "mu_wings.glb"
@@ -1899,7 +1907,7 @@ func _create_mu_wings() -> void:
 				# New gold-warrior silhouette: larger bat wings at scapula.
 				wings.position = Vector3(0.0, 0.05, -0.22)
 				wings.scale = Vector3(1.22, 1.22, 1.22)
-				_apply_wing_material(wings)
+				_apply_wing_material(wings, second)
 				return
 
 	# No generated prism fallback: a missing asset must not produce white panels.

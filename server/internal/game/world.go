@@ -779,6 +779,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 		}
 		if e.Kind == "player" || (w.duel != nil && e == w.duel.bot) {
 			snap.Mount = e.riding
+			snap.MountStar = e.mountStar(e.riding)
 			snap.Sprite = w.activeSprite(e)
 			snap.Class = e.Class
 			snap.Rebirth = e.Rebirth

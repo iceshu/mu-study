@@ -305,6 +305,7 @@ type Content struct {
 	Reforge      ReforgeRules
 	Gems         GemRules
 	Mounts       []Mount
+	WingRecipe   AdvanceRule
 	Sprites      []Sprite
 	Arena        ArenaConfig
 	Dungeon      DungeonConfig
@@ -642,6 +643,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSprites(filepath.Join(dir, "sprites.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadWings(filepath.Join(dir, "wings.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {

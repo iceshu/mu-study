@@ -483,6 +483,7 @@ items:
     stack: 99
 
   # 宝石。可堆叠。仓库店小量高价出售（见 shops.yaml）；卖出价为 price 半价。强化和混沌合成用。
+  - {tplId: 207, name: 天空之羽, type: jewel, stack: 99, price: 5000}
   - tplId: 201
     name: 祝福宝石
     type: jewel

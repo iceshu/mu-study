@@ -57,8 +57,11 @@ type Sprites struct {
 }
 
 type Mounts struct {
-	Owned    uint8
-	Equipped int
+	Stars        [4]int
+	Failures     [4]int
+	WingFailures int
+	Owned        uint8
+	Equipped     int
 }
 
 type TowerProgress struct {

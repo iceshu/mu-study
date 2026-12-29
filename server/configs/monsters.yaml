@@ -463,6 +463,7 @@ monsters:
     goldMax: 200
     drops:
       - {tplId: 101, count: 3, chance: 0.6}
+      - {tplId: 207, count: 1, chance: 0.35}
 
   # ---- 地下城 ----
   - id: ghost
@@ -558,6 +559,7 @@ monsters:
     goldMax: 2000
     boss: true
     drops:
+      - {tplId: 207, count: 3, chance: 1}
       - {tplId: 101, count: 8, chance: 1}
       - {tplId: 102, count: 8, chance: 1}
       - {tplId: 5, count: 1, chance: 0.5}

@@ -77,12 +77,12 @@ func handle_mount(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return
 	app.mounts = payload
 	app.mounts_changed.emit(payload)
-	app.rider_changed.emit(app.my_entity_id, int(payload.mount))
+	app.rider_changed.emit(app.my_entity_id, int(payload.mount), int(payload.get("star", 0)))
 	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
 
 func handle_rider(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.rider_changed.emit(int(payload.id), int(payload.mount))
+		app.rider_changed.emit(int(payload.id), int(payload.mount), int(payload.get("star", 0)))
 
 func handle_title(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

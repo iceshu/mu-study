@@ -1,6 +1,9 @@
 extends "res://scripts/ui/gear_panel.gd"
 var reforge: Control
 var forge_tab: Button
+var wing_tab: Button
+var wings := false
+var wing_slot := -1
 var item_slot := -1
 var jewel_slot := -1
 var displayed_level := -1
@@ -16,6 +19,13 @@ func _ready() -> void:
 	var header := box.get_child(0)
 	forge_tab = button(header, "  卓越洗练  ", switch_tab)
 	header.move_child(forge_tab, 1)
+	wing_tab = button(header, "  翅膀合成  ", switch_wings)
+	header.move_child(wing_tab, 2)
+	GameApp.mounts_changed.connect(func(data: Dictionary) -> void:
+		if wings:
+			pending = false
+			message.text = str(data.get("msg", ""))
+			rebuild())
 	reforge = preload("res://scripts/ui/reforge_tab.gd").new()
 	reforge.hide()
 	box.add_child(reforge)
@@ -26,13 +36,14 @@ func _ready() -> void:
 
 func fit() -> void:
 	super.fit()
-	if reforge and reforge.visible:
+	if wings or (reforge and reforge.visible):
 		panel.size.y = minf(size.y-16,440)
 		panel.position = (size-panel.size)/2
 
 func switch_tab() -> void:
 	if pending or waiting_sync or reforge.busy: return
 	var show_forge := not reforge.visible
+	wing_tab.visible = not show_forge
 	if show_forge:
 		reforge.slot = item_slot
 	else:
@@ -48,6 +59,49 @@ func switch_tab() -> void:
 	heading.add_theme_color_override("font_color",MuTheme.TEXT_GOLD)
 	rebuild()
 	fit.call_deferred()
+
+func switch_wings() -> void:
+	if pending or waiting_sync or reforge.visible: return
+	wings = not wings
+	forge_tab.visible = not wings
+	wing_tab.text = "  返回强化  " if wings else "  翅膀合成  "
+	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
+	heading.text = "翅膀合成  /  装备工坊" if wings else "装备强化 / 追加 / 镶嵌 · +15"
+	heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	message.text = ""
+	wing_slot = item_slot
+	if wings: GameApp.mount_action()
+	rebuild()
+	fit.call_deferred()
+
+func wing_rows() -> void:
+	unsocket_btn.hide()
+	confirm.disabled = true
+	confirm.text = "合成二代翅膀"
+	summary.text = "等待服务器同步"
+	var recipe = GameApp.mounts.get("wings")
+	if not recipe is Dictionary: return
+	var q: Dictionary = recipe.recipe
+	var title := label("一代  ·  %s     →     二代  ·  %s      防御 +%d    增伤 +%d%%    吸收 +%d%%" % [recipe.from, recipe.to, int(recipe.def), int(recipe.damage), int(recipe.absorb)])
+	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	rows.add_child(title)
+	var found := false
+	for slot in GameApp.inventory.bag:
+		var it: Dictionary = GameApp.inventory.bag[slot]
+		if int(it.tplId) != int(recipe.base): continue
+		found = true
+		var selected := wing_slot == int(slot)
+		var b := button(rows, ("✓  " if selected else "选择  ") + item_text(it), select_wing.bind(int(slot)))
+		b.disabled = pending
+		if selected: confirm.disabled = pending or int(q.have) < int(q.count) or GameApp.inventory.gold < int(q.gold)
+	if not found: rows.add_child(label("请先卸下本职业一代翅膀，或前往混沌哥布林合成。"))
+	rows.add_child(label("天空之羽掉落：雪人王、骷髅王    /    成功继承强化与属性"))
+	summary.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	summary.text = "%s  %d / %d     金币  %d / %d     成功率  %d%%     再 %d 次必成\n失败保留一代翅膀，扣除%s。" % [q.name,int(q.have),int(q.count),GameApp.inventory.gold,int(q.gold),int(q.rate),int(q.pity)-int(q.failures),"材料与金币" if q.failConsume else "金币"]
+
+func select_wing(slot: int) -> void:
+	wing_slot = slot
+	rebuild()
 
 func open_item(slot: int) -> void:
 	item_slot = slot
@@ -110,6 +164,10 @@ func rebuild() -> void:
 		reforge.refresh()
 		return
 	clear_rows()
+	if wings:
+		wing_rows()
+		return
+	summary.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
 	rows.add_child(label("祝福/灵魂强化；生命宝石追加；种子宝石镶嵌。\n每次消耗一颗宝石及规则金币；追加/镶嵌失败保留原属性。\n卸孔：对已镶嵌装备消耗种子宝石清最高孔。"))
 	for slot in GameApp.inventory.bag:
 		var it: Dictionary = GameApp.inventory.bag[slot]
@@ -173,6 +231,12 @@ func select_jewel(slot: int) -> void:
 	rebuild()
 
 func submit() -> void:
+	if wings:
+		if pending or confirm.disabled: return
+		pending = not GameApp.offline and GameApp.client.is_open()
+		GameApp.mount_action("wings", wing_slot, int(GameApp.mounts.wings.recipe.gold))
+		rebuild()
+		return
 	if pending or waiting_sync or not reason().is_empty(): return
 	mode = "enhance"
 	pending = GameApp.send_enhance(item_slot,jewel_slot)

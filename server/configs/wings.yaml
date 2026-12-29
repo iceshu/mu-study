@@ -1,0 +1,7 @@
+# Class-specific Wings -> Wings2 (classes.yaml). Gold always spent; base retained on failure.
+material: 207
+count: 5
+gold: 80000
+rate: 40
+pity: 4
+fail_consume: true

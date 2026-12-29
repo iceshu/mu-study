@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "6c5adeba8dee15e4",
+  "version": "47f3d994d9e2bbcd",
   "classes": [
     {
       "advanceFrom": 0,
@@ -1489,6 +1489,13 @@
       "tplId": 206,
       "name": "小喇叭",
       "type": "horn",
+      "price": 5000,
+      "stack": 99
+    },
+    {
+      "tplId": 207,
+      "name": "天空之羽",
+      "type": "jewel",
       "price": 5000,
       "stack": 99
     },
