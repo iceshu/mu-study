@@ -1,0 +1,5 @@
+# G40 — sprite evolution
+
+Sync `configs/spriteevo.yaml` alongside `configs/sprites.yaml` before starting the new binary. Required when G14 is enabled. Rates are percentages per non-tower boss kill / live tower floor clear (no sweep, no double roll). Eggs (99 max), essence (9999 max), one nursery slot and evolution data live in player `sprites` JSON; existing saves default to no evolution and ordinary quality. No migration or item catalog changes. The exchange grants the existing Bless jewel. Back up player data before rollback: old writers omit the new fields.
+
+1129 keeps `action,id,fee,level`. `evolve` quotes current stage in level and jewel count in fee. `start`, `hatch`, `adopt`, `release` quote brood in level; hatch fee is zero when ready or the instant gold price. Adopt/release specify the hatchling id. `buy` quotes essence price. 1130 includes stage gates, quality, nursery counters and remaining seconds. 1131 adds `stage`; player AOI includes `sprite_stage`. Release applies only to the pending hatchling, not unlocked companions. Adoption upgrades quality without resetting progress.

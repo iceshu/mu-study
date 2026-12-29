@@ -199,7 +199,7 @@ signal title_changed(id: int, title: String, rebirth: int)
 signal rebirth_result(payload: Dictionary)
 var achievements: Dictionary = {}
 signal sprites_changed(state: Dictionary)
-signal companion_changed(id: int, tier: int)
+signal companion_changed(id: int, tier: int, stage: int)
 var sprites: Dictionary = {}
 
 func sprite_action(action := "info", id := 0, fee := 0, lv := 0) -> void:

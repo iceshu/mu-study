@@ -257,7 +257,7 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 		GameApp.spouse_changed.connect(_spouse_changed)
 		GameApp.rider_changed.connect(_on_rider)
 		GameApp.companion_changed.connect(_on_companion)
-		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)))
+		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)), int(GameApp.sprites.get("stage",0)))
 		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)), int(GameApp.mounts.get("star", 0)))
 	_class_id = class_id
 	tile = Vector2i(x, y)
@@ -1296,16 +1296,16 @@ const WarWolf = preload("res://scripts/game/war_wolf.gd")
 const Companion := preload("res://scripts/game/companion.gd")
 var companion: Companion
 
-func _on_companion(id: int, tier: int) -> void:
-	if entity_id == id: set_companion(tier)
+func _on_companion(id: int, tier: int, stage: int) -> void:
+	if entity_id == id: set_companion(tier, stage)
 
-func set_companion(tier: int) -> void:
+func set_companion(tier: int, stage := 0) -> void:
 	if companion:
-		if companion.tier == tier: return
+		if companion.tier == tier and companion.stage == stage: return
 		companion.queue_free()
 		companion = null
 	if tier >= 1 and tier <= 4:
-		companion = Companion.new(tier)
+		companion = Companion.new(tier, stage)
 		add_child(companion)
 
 var _mount: WarWolf

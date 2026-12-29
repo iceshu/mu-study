@@ -1,0 +1,9 @@
+boss: 25
+tower: 8
+seconds: 900
+instant: 5000
+price: 8
+stages:
+  - {level: 5, gems: 1}
+  - {level: 10, gems: 2}
+  - {level: 20, gems: 4}

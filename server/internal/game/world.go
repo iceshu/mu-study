@@ -799,6 +799,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			snap.Mount = e.riding
 			snap.MountStar = e.mountStar(e.riding)
 			snap.Sprite = w.activeSprite(e)
+			snap.SpriteStage = w.spriteStage(e)
 			snap.Class = e.Class
 			snap.Rebirth = e.Rebirth
 			snap.Title = w.displayTitle(e)

@@ -72,11 +72,11 @@ func handle_sprites(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return
 	app.sprites = payload
 	app.sprites_changed.emit(payload)
-	app.companion_changed.emit(app.my_entity_id, int(payload.active))
+	app.companion_changed.emit(app.my_entity_id, int(payload.active), int(payload.get("stage",0)))
 
 func handle_companion(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.companion_changed.emit(int(payload.id), int(payload.sprite))
+		app.companion_changed.emit(int(payload.id), int(payload.sprite), int(payload.get("stage",0)))
 
 func handle_mount(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return

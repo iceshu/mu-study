@@ -283,7 +283,7 @@ func _on_aoi_spawn(entities: Array) -> void:
 			ev.plate_rebirth = int(d.get("rebirth", 0))
 			if kind == 0:
 				ev.set_mount(int(d.get("mount", 0)), int(d.get("mountStar", 0)))
-				ev.set_companion(int(d.get("sprite", 0)))
+				ev.set_companion(int(d.get("sprite", 0)), int(d.get("sprite_stage", 0)))
 			if kind == 1 and int(d.get("level", 0)) > 0:
 				ev.set_meta("level", int(d.level))
 			ev.set_server_hp(int(d.get("hp", 0)), int(d.get("maxHp", 0)))

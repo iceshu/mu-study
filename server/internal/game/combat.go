@@ -645,6 +645,9 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		}
 		if w.content.Monsters[e.TplID].Boss {
 			killer.ach.Bosses++
+			if w.tower == nil {
+				w.dropEgg(killer, w.content.SpriteEvo.Boss)
+			}
 		}
 		killer.dirty = true
 		w.dailyAction(killer, "kill")

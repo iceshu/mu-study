@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/sprite-g14/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/spriteevo-g40/after/"
 var failed := 0
 
 func _initialize() -> void:
@@ -32,9 +32,12 @@ func run() -> void:
 	root.add_child(world)
 	await frame()
 	var handler = load("res://scripts/net/handlers/world.gd").new(app)
-	var data := {"active":2,"cap":20,"radius":2,"rows":[]}
+	var data := {"active":2,"cap":20,"radius":2,"rows":[],"stage":1,
+		"stages":[{"level":5,"gems":1},{"level":10,"gems":2},{"level":20,"gems":4}],
+		"eggs":3,"essence":32,"price":8,"brood":1,"baby":0,"grade":0,"yield":0,
+		"seconds":900,"left":365,"instant":5000,"incubating":true}
 	for i in 4:
-		data.rows.append({"id":i+1,"name":["烬羽","霜盾","星语","流金"][i],"goal":[3000,5,20,3][i],"requirement":["3000 金币","万魔塔通关 5 层","竞技场胜后前 20 名","成就 · 独当一面"][i],"level":[20,8,0,0][i],"gold":4800,"gems":1,"bonus":[22,11,6,1][i],"ready":i<3})
+		data.rows.append({"id":i+1,"name":["烬羽","霜盾","星语","流金"][i],"goal":[3000,5,20,3][i],"requirement":["3000 金币","万魔塔通关 5 层","竞技场胜后前 20 名","成就 · 独当一面"][i],"level":[20,8,0,0][i],"gold":4800,"gems":1,"quality":[3,2,1,1][i],"stage":[2,1,0,0][i],"bonus":[28,14,6,1][i],"ready":i<3})
 	handler.handle_sprites(1130,0,data)
 	var me = world._me
 	var camera: Camera3D = world.camera_rig.get_node("Camera3D")
@@ -46,7 +49,7 @@ func run() -> void:
 	await frame()
 	var height: float = me.companion.position.y
 	await frame()
-	check(me.companion.tier == 2 and me.companion.position.y != height and me.companion.wings != null,"hover and active tier")
+	check(me.companion.stage == 1 and me.companion.tier == 2 and me.companion.position.y != height and me.companion.wings != null,"hover and active tier")
 	for size in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = size
 		await frame()
@@ -56,12 +59,17 @@ func run() -> void:
 		var ui = world._hud.get_node("SpriteUI")
 		check(Rect2(Vector2.ZERO,Vector2(size)).encloses(ui.panel.get_global_rect()) and ui.buttons.size()==5 and ui.buttons[4].disabled,"panel bounds and gates")
 		await capture("panel")
+		for i in [1,2,3]:
+			ui.tabs[i].pressed.emit()
+			await frame()
+			for b in ui.buttons: check(ui.panel.get_global_rect().encloses(b.get_global_rect()),"action fits")
+			await capture(["","evolution","nursery","shop"][i])
 		ui.queue_free()
 		await frame()
 	world._on_aoi_spawn([{"id":70123,"kind":"player","sprite":3,"name":"访客","class":1,"x":52,"y":55}])
 	check(world._entities[70123].companion.tier==3,"AOI spawn")
-	handler.handle_companion(1131,0,{"id":70123,"sprite":4})
-	check(world._entities[70123].companion.tier==4 and me.companion.tier==2,"AOI switch")
+	handler.handle_companion(1131,0,{"id":70123,"sprite":4,"stage":3})
+	check(world._entities[70123].companion.tier==4 and world._entities[70123].companion.stage==3 and me.companion.tier==2,"AOI switch")
 	world.queue_free()
 	await frame()
 	print("sprite_verify: ","PASS" if not failed else "FAIL")

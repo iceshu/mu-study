@@ -144,6 +144,9 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 			msg += " · 祝福宝石"
 		}
 	}
+	if w.dropEgg(killer, w.content.SpriteEvo.Tower) {
+		msg += " · 精灵蛋"
+	}
 	killer.tower.Best = max(killer.tower.Best, f)
 	w.rewardNamed(killer, exp, gold, w.rollGem(items, w.content.Gems.Tower), "万魔塔")
 	w.savePlayer(killer)

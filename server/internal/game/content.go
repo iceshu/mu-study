@@ -307,6 +307,7 @@ type Content struct {
 	Mounts       []Mount
 	WingRecipe   AdvanceRule
 	Sprites      []Sprite
+	SpriteEvo    SpriteEvo
 	Arena        ArenaConfig
 	Hall         HallConfig
 	Dungeon      DungeonConfig

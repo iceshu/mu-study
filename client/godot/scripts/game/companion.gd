@@ -6,13 +6,16 @@ var tier: int
 var wings: Node3D
 var phase := 0.0
 
-func _init(id: int) -> void:
+var stage: int
+
+func _init(id: int, evolution := 0) -> void:
 	tier = id
-	var tint: Color = COLORS[id-1]
+	stage = clampi(evolution, 0, 3)
+	var tint: Color = COLORS[id-1].lerp(Color("ffe292"), stage * 0.15)
 	var light := StandardMaterial3D.new()
 	light.emission_enabled = true
 	light.emission = tint
-	light.emission_energy_multiplier = 1.35
+	light.emission_energy_multiplier = 1.35 + stage * 0.4
 	light.albedo_color = tint.darkened(0.5)
 	light.cull_mode = BaseMaterial3D.CULL_DISABLED
 	wings = WINGS.instantiate()
@@ -50,6 +53,6 @@ func _process(delta: float) -> void:
 	phase += delta
 	var camera := get_viewport().get_camera_3d()
 	if camera == null: return
-	global_basis = camera.global_basis
+	global_basis = camera.global_basis.scaled(Vector3.ONE * (1.0 + stage * 0.16))
 	position = camera.global_basis.x * (1.1 + 0.08*cos(phase*2)) + Vector3.UP * (2.05 + 0.15*sin(phase*3))
 	wings.scale = Vector3(0.35, 0.3 + 0.09*sin(phase*10), 0.35)

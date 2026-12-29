@@ -52,8 +52,16 @@ type ReforgeState struct {
 }
 
 type Sprites struct {
-	Levels [4]int `json:"levels"` // zero = locked
-	Active int    `json:"active"`
+	Stages  [4]int `json:"stages"`
+	Quality [4]int `json:"quality"`
+	Eggs    int    `json:"eggs"`
+	Essence int    `json:"essence"`
+	ReadyAt int64  `json:"ready_at"`
+	Brood   int    `json:"brood"`
+	Baby    int    `json:"baby"`
+	Grade   int    `json:"grade"`
+	Levels  [4]int `json:"levels"` // zero = locked
+	Active  int    `json:"active"`
 }
 
 type Mounts struct {

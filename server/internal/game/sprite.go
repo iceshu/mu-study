@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"time"
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
@@ -40,7 +42,7 @@ func (c *Content) loadSprites(path string) error {
 			return fmt.Errorf("sprites.yaml: invalid tier %d", i+1)
 		}
 	}
-	return nil
+	return c.loadSpriteEvo(filepath.Join(filepath.Dir(path), "spriteevo.yaml"))
 }
 func (s Sprite) bonus(level int) int { return s.Base + (max(1, level)-1)/s.Step }
 func (w *World) activeSprite(e *Entity) int {
@@ -56,7 +58,7 @@ func (w *World) spriteBonus(e *Entity, id int) int {
 	if w.activeSprite(e) != id {
 		return 0
 	}
-	return w.content.Sprites[id-1].bonus(e.sprites.Levels[id-1])
+	return w.content.Sprites[id-1].power(e)
 }
 
 type spriteRequest struct {
@@ -71,65 +73,87 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 	if e.Dead || e.HP <= 0 || w.trades[e.ID] != nil {
 		return "当前状态不可操作"
 	}
-	if q.ID < 1 || q.ID > len(w.content.Sprites) {
-		return "无效精灵"
-	}
-	i := q.ID - 1
-	s := w.content.Sprites[i]
-	lv := e.sprites.Levels[i]
 	next := *e
 	switch q.Action {
-	case "unlock":
-		if lv != 0 || !meetsGate(e, s.Gate, s.Goal) {
-			return "已拥有或未满足条件"
+	case "start", "hatch", "adopt", "release", "buy":
+		if msg := w.nursery(&next, q); msg != "" {
+			return msg
 		}
-		if s.Gate == "gold" {
-			if q.Fee != s.Goal {
-				return "价格已更新"
+	default:
+		if q.ID < 1 || q.ID > len(w.content.Sprites) {
+			return "无效精灵"
+		}
+		i := q.ID - 1
+		s := w.content.Sprites[i]
+		lv := e.sprites.Levels[i]
+		switch q.Action {
+		case "evolve":
+			stage := e.sprites.Stages[i]
+			if stage >= len(w.content.SpriteEvo.Stages) || q.Level != stage {
+				return "已满阶或阶位已更新"
 			}
-			next.Gold -= s.Goal
-		}
-		next.sprites.Levels[i] = 1
-	case "activate":
-		if lv < 1 || lv > spriteCap {
-			return "尚未解锁"
-		}
-		if e.sprites.Active == q.ID {
-			return ""
-		}
-		next.sprites.Active = q.ID
-	case "gold", "gems":
-		if lv < 1 || lv >= spriteCap || q.Level != lv {
-			return "不可喂养或等级已更新"
-		}
-		if q.Action == "gold" {
-			cost := s.Gold * lv
-			if q.Fee != cost || next.Gold < cost {
-				return "金币不足或价格已更新"
+			gate := w.content.SpriteEvo.Stages[stage]
+			if lv < gate.Level || q.Fee != gate.Gems {
+				return "等级不足或需求已更新"
 			}
-			next.Gold -= cost
-		} else {
-			if q.Fee != s.Gems {
-				return "价格已更新"
-			}
-			for j := 0; j < s.Gems; j++ {
+			for j := 0; j < gate.Gems; j++ {
 				if !consumeOne(&next, tplBless) {
 					return "祝福宝石不足"
 				}
 			}
+			next.sprites.Stages[i]++
+		case "unlock":
+			if lv != 0 || !meetsGate(e, s.Gate, s.Goal) {
+				return "已拥有或未满足条件"
+			}
+			if s.Gate == "gold" {
+				if q.Fee != s.Goal {
+					return "价格已更新"
+				}
+				next.Gold -= s.Goal
+			}
+			next.sprites.Levels[i] = 1
+		case "activate":
+			if lv < 1 || lv > spriteCap {
+				return "尚未解锁"
+			}
+			if e.sprites.Active == q.ID {
+				return ""
+			}
+			next.sprites.Active = q.ID
+		case "gold", "gems":
+			if lv < 1 || lv >= spriteCap || q.Level != lv {
+				return "不可喂养或等级已更新"
+			}
+			if q.Action == "gold" {
+				cost := s.Gold * lv
+				if q.Fee != cost || next.Gold < cost {
+					return "金币不足或价格已更新"
+				}
+				next.Gold -= cost
+			} else {
+				if q.Fee != s.Gems {
+					return "价格已更新"
+				}
+				for j := 0; j < s.Gems; j++ {
+					if !consumeOne(&next, tplBless) {
+						return "祝福宝石不足"
+					}
+				}
+			}
+			next.sprites.Levels[i]++
+		default:
+			return "无效操作"
 		}
-		next.sprites.Levels[i]++
-	default:
-		return "无效操作"
 	}
 	w.recompute(&next, false)
 	if err := w.persistBag(&next); err != nil {
 		return "保存失败，请重试"
 	}
 	*e = next
-	if q.Action == "activate" {
+	if q.Action == "activate" || q.Action == "evolve" && q.ID == w.activeSprite(e) {
 		for _, other := range w.othersNear(e.X, e.Y, e.ID) {
-			w.sendID(other, proto.CmdS2CSpriteChange, 0, map[string]any{"id": e.ID, "sprite": q.ID})
+			w.sendID(other, proto.CmdS2CSpriteChange, 0, map[string]any{"id": e.ID, "sprite": q.ID, "stage": w.spriteStage(e)})
 		}
 	}
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
@@ -153,15 +177,23 @@ func (w *World) sendSprites(e *Entity, seq uint32, msg string) {
 	}
 	type row struct {
 		Sprite
-		Level int  `json:"level"`
-		Bonus int  `json:"bonus"`
-		Ready bool `json:"ready"`
+		Level   int  `json:"level"`
+		Bonus   int  `json:"bonus"`
+		Ready   bool `json:"ready"`
+		Stage   int  `json:"stage"`
+		Quality int  `json:"quality"`
 	}
 	rows := make([]row, 0, 4)
 	for i, s := range w.content.Sprites {
 		lv := e.sprites.Levels[i]
 		s.Gold *= lv
-		rows = append(rows, row{s, lv, s.bonus(lv), meetsGate(e, s.Gate, s.Goal)})
+		rows = append(rows, row{s, lv, s.power(e), meetsGate(e, s.Gate, s.Goal), e.sprites.Stages[i], max(1, e.sprites.Quality[i])})
 	}
-	w.send(e, proto.CmdS2CSpriteState, seq, map[string]any{"rows": rows, "active": w.activeSprite(e), "radius": pickupRange + w.spriteBonus(e, 4), "msg": msg, "cap": spriteCap})
+	p, c := e.sprites, w.content.SpriteEvo
+	w.send(e, proto.CmdS2CSpriteState, seq, map[string]any{
+		"stage": w.spriteStage(e), "stages": c.Stages, "eggs": p.Eggs, "essence": p.Essence,
+		"seconds": c.Seconds, "instant": c.Instant, "price": c.Price, "brood": p.Brood,
+		"incubating": p.ReadyAt != 0, "left": max(0, p.ReadyAt-time.Now().Unix()),
+		"baby": p.Baby, "grade": p.Grade, "yield": p.Grade * 4,
+		"rows": rows, "active": w.activeSprite(e), "radius": pickupRange + w.spriteBonus(e, 4), "msg": msg, "cap": spriteCap})
 }
