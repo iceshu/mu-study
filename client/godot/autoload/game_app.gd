@@ -164,6 +164,7 @@ var boss_clock_offset_ms := 0
 var boss_reminders := true
 
 signal event_schedule_changed(events: Array)
+signal mentor_changed(state: Dictionary)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
 signal achievements_changed(state: Dictionary)
@@ -669,6 +670,12 @@ func quest_id_payload(quest_id: int) -> Dictionary:
 func set_arena_state(data: Dictionary) -> void:
 	arena_state = data
 	arena_changed.emit(data)
+
+func mentor_action(action: String, target := "") -> void:
+	if offline or not client.is_open():
+		if action != "info": toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_MENTOR, {"action": action, "name": target.strip_edges()})
 
 func arena_action(action: String, target := 0) -> void:
 	if offline or not client.is_open():

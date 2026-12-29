@@ -244,6 +244,9 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 		return proto.DailyResult{Msg: "保存失败，请重试"}
 	}
 	*e = next
+	if !leveled {
+		w.reportMentor(e)
+	}
 	if exp > 0 {
 		w.sendExpGain(e, leveled)
 	}

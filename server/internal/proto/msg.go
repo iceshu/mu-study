@@ -155,6 +155,8 @@ const (
 	CmdS2CRebirthResult      uint16 = 1133
 	CmdC2SGuildWar           uint16 = 1134 // {action: query|enter}
 	CmdS2CGuildWar           uint16 = 1135 // schedule, scores, flags, lord and result
+	CmdC2SMentor             uint16 = 1136 // {action: info|invite|accept|decline|dissolve, name?: string}
+	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 

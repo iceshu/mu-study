@@ -1,0 +1,12 @@
+# Sync with server binary before restart. Milestones use lifetime receipts.
+mentorLevel: 100
+apprenticeBelow: 80
+gap: 30
+capacity: 3
+cooldownHours: 24
+bonus: 20
+levelPoints: 5
+rewards:
+  - {level: 50, gold: 50000, gems: 1}
+  - {level: 80, gold: 100000, gems: 2}
+  - {level: 100, gold: 200000, gems: 3}

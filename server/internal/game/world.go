@@ -476,6 +476,7 @@ func (w *World) place(e *Entity) {
 	w.entities[e.ID] = e
 	w.bySession[sess.ID()] = e.ID
 	w.grid.Add(e.ID, e.X, e.Y)
+	w.reportMentor(e)
 	if w.realm != nil && w.realm.war != nil {
 		w.refreshWarGuild(e)
 		w.sendWar(e, 0, "")
@@ -651,6 +652,9 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	e := w.entities[id]
 	if e == nil {
 		return nil
+	}
+	if w.realm != nil && w.realm.mentors != nil {
+		w.realm.mentors.leave(e.AccountID)
 	}
 	w.cancelTrade(id)
 	neighbors := w.grid.Neighbors9(e.X, e.Y)

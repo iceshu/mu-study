@@ -89,6 +89,8 @@ var migrations = []string{
 	`UPDATE player_data SET data=json_insert(data,'$.sprites',json('{}')) WHERE json_type(data,'$.sprites') IS NULL;`,
 	`UPDATE player_data SET data=json_insert(data,'$.rebirth',0) WHERE json_type(data,'$.rebirth') IS NULL;`,
 	`CREATE TABLE castle_lords(day TEXT PRIMARY KEY, guild_id INTEGER NOT NULL, name TEXT NOT NULL);`,
+	// v15: one lifetime ledger per account, independent of player autosave.
+	`CREATE TABLE mentorship(account_id INTEGER PRIMARY KEY REFERENCES accounts(id), data TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

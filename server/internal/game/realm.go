@@ -70,6 +70,7 @@ type Realm struct {
 	events     *eventManager
 	bosses     *worldBossManager
 	schedule   bossSchedule
+	mentors    *mentorBook
 	parties    *partyBook
 	guilds     *guildBook
 	war        *guildWar
@@ -137,6 +138,13 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		r.defs[m.Def.ID] = m.Def
 		r.order = append(r.order, m.Def.ID)
 		r.terrains[m.Def.ID] = m.Terrain
+	}
+	if db, ok := opt.Players.(*store.SQLiteStore); ok && db != nil && opt.Content != nil && opt.Content.Mentor.Capacity > 0 {
+		book, err := newMentorBook(db, opt.Content.Mentor)
+		if err != nil {
+			return nil, err
+		}
+		r.mentors = book
 	}
 	if opt.Market.Limit > 0 {
 		db, ok := opt.Mails.(*store.SQLiteStore)
@@ -328,6 +336,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SUnsocket:      (*World).onUnsocket,
 		proto.CmdC2SChaosCombine:  (*World).onChaos,
 		proto.CmdC2SEventEnter:    (*World).onEventEnter,
+		proto.CmdC2SMentor:        (*World).onMentor,
 		proto.CmdC2SPartyInvite:   (*World).onPartyInvite,
 		proto.CmdC2SPartyReply:    (*World).onPartyReply,
 		proto.CmdC2SPartyLeave:    (*World).onPartyLeave,

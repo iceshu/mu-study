@@ -158,7 +158,11 @@ func (w *World) displayTitle(e *Entity) string {
 	if e.warGuild != 0 && w.realm != nil && w.realm.war != nil && w.realm.war.view.Load().Lord.ID == e.warGuild {
 		return "罗兰城主"
 	}
-	return w.title(e.ach).Title
+	title := w.title(e.ach).Title
+	if title == "" && w.realm != nil && w.realm.mentors != nil {
+		return w.realm.mentors.title(e.AccountID)
+	}
+	return title
 }
 func (w *World) sendWar(e *Entity, seq uint32, msg string) {
 	s := *w.realm.war.view.Load()

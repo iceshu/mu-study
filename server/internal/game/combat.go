@@ -807,6 +807,7 @@ func (w *World) grantExp(e *Entity, gain int) {
 			gain += gain * pct / 100
 		}
 	}
+	gain += gain * w.mentorBonus(e.AccountID) / 100
 	gain += gain * w.spriteBonus(e, 3) / 100
 	leveled := w.applyExp(e, gain)
 	if leveled {
@@ -840,6 +841,7 @@ func (w *World) applyExp(e *Entity, gain int) bool {
 
 func (w *World) sendExpGain(e *Entity, leveled bool) {
 	if leveled {
+		w.reportMentor(e)
 		w.publishDefense(e)
 	}
 	w.send(e, proto.CmdS2CExpGain, 0, proto.ExpGain{

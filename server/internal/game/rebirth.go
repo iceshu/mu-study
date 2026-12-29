@@ -94,6 +94,7 @@ func (w *World) tryRebirth(e *Entity, q proto.RebirthRequest, now time.Time) str
 		return "转生保存失败，请重试"
 	}
 	*e = next
+	w.reportMentor(e)
 	return ""
 }
 
