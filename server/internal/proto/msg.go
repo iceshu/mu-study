@@ -468,6 +468,7 @@ type AddStatResult struct {
 // enhancement level (+0..+9) and Exc the excellent option codes of equipment.
 // Luck marks whether the item carries the lucky flag.
 type InvSlot struct {
+	GemSlots   *int     `json:"gemSlots,omitempty"`
 	PowerDelta *int     `json:"powerDelta,omitempty"` // signed swap preview; zero is distinct from absent
 	Slot       int      `json:"slot"`
 	TplID      int      `json:"tplId"`
@@ -479,11 +480,12 @@ type InvSlot struct {
 
 // WornSlot is one equipped item inside an inventory sync.
 type WornSlot struct {
-	Slot  string   `json:"slot"`
-	TplID int      `json:"tplId"`
-	Lvl   int      `json:"lvl,omitempty"`
-	Exc   []string `json:"exc,omitempty"`
-	Luck  bool     `json:"luck,omitempty"`
+	GemSlots *int     `json:"gemSlots,omitempty"`
+	Slot     string   `json:"slot"`
+	TplID    int      `json:"tplId"`
+	Lvl      int      `json:"lvl,omitempty"`
+	Exc      []string `json:"exc,omitempty"`
+	Luck     bool     `json:"luck,omitempty"`
 }
 
 // EnhanceReq is C2S_Enhance (1045): put the jewel in JewelSlot on the bag
@@ -521,13 +523,14 @@ type ChaosResult struct {
 
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
 type InventorySync struct {
-	Capacity   int        `json:"capacity"`
-	Maximum    int        `json:"maximum"`
-	ExpandStep int        `json:"expandStep"`
-	ExpandCost int        `json:"expandCost"`
-	Gold       int        `json:"gold"`
-	Slots      []InvSlot  `json:"slots"`
-	Equip      []WornSlot `json:"equip"`
+	UnsocketGold int        `json:"unsocketGold,omitempty"`
+	Capacity     int        `json:"capacity"`
+	Maximum      int        `json:"maximum"`
+	ExpandStep   int        `json:"expandStep"`
+	ExpandCost   int        `json:"expandCost"`
+	Gold         int        `json:"gold"`
+	Slots        []InvSlot  `json:"slots"`
+	Equip        []WornSlot `json:"equip"`
 }
 
 // EquipResult is S2C_EquipResult (1027), the ack for 1030 and 1031.

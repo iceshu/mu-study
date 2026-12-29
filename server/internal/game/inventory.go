@@ -714,12 +714,22 @@ func (w *World) handleUnequip(sess *net.Session, seq uint32, equipSlot string) {
 
 func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	slots := make([]proto.InvSlot, bagCapacity(e))
-	gold := 0
+	gold, cost := 0, 0
+	slotsOf := func(it Item) *int {
+		if tpl, ok := w.itemTpl(it.TplID); ok && tpl.Type == "equip" && len(w.content.Gems.Levels) > 0 {
+			n := w.gemSlots(it)
+			return &n
+		}
+		return nil
+	}
+	if w.content != nil {
+		cost = w.content.Gems.UnsocketGold
+	}
 	var worn []proto.WornSlot
 	if e != nil {
 		gold = e.Gold
 		for i, s := range bagItems(e) {
-			slots[i] = proto.InvSlot{Slot: i, TplID: s.TplID, Count: s.Count, Lvl: s.Level, Exc: s.Exc, Luck: s.Luck}
+			slots[i] = proto.InvSlot{GemSlots: slotsOf(s), Slot: i, TplID: s.TplID, Count: s.Count, Lvl: s.Level, Exc: s.Exc, Luck: s.Luck}
 		}
 		w.previewPower(e, slots)
 		keys := make([]string, 0, len(e.Equip))
@@ -732,13 +742,13 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 			if it.TplID <= 0 {
 				continue
 			}
-			worn = append(worn, proto.WornSlot{Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
+			worn = append(worn, proto.WornSlot{GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
 		}
 	}
 	if worn == nil {
 		worn = []proto.WornSlot{}
 	}
-	return proto.InventorySync{Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
+	return proto.InventorySync{UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
 }
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
@@ -824,7 +834,13 @@ func (w *World) storedItem(tplID, count, level int, exc []string, luck bool) Ite
 		return Item{TplID: tplID, Count: min(count, stackMax)}
 	}
 	it := Item{TplID: tplID, Count: 1, Level: min(max(level, 0), maxEnhance), Luck: luck}
+	gems := 0
 	for _, code := range exc {
+		if tpl.Type == "equip" && gems < 3 && w.gemID(code) > 0 {
+			it.Exc = append(it.Exc, code)
+			gems++
+			continue
+		}
 		if ok && (validExc(tpl, code) || w.validUpgradeCode(tpl, code)) && !slices.Contains(it.Exc, code) {
 			it.Exc = append(it.Exc, code)
 		}

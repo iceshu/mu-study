@@ -900,6 +900,11 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 		add(it)
 	}
 	if !tpl.Static {
+		if tpl.Boss {
+			for _, id := range w.rollGem(nil, w.content.Gems.Boss) {
+				add(Item{TplID: id, Count: 1})
+			}
+		}
 		for _, j := range jewelDrop {
 			chance := j.chance
 			if tpl.Boss {

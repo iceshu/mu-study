@@ -67,6 +67,7 @@ var (
 // Percent fields are whole percents.
 type gearBonus struct {
 	EnhanceSum     int
+	GemCrit        int
 	ExcellentCount int // actual excellent options only, not add/socket markers
 	WingTier       int
 	ExcRate        int // chance of an excellent hit (x1.5)
@@ -163,7 +164,27 @@ func (w *World) gearTotals(e *Entity, hp, mp, dmgMin, dmgMax, def, matk, mdef in
 		default:
 			def += up
 		}
+		remaining := w.gemSlots(it)
 		for _, code := range it.Exc {
+			if id := w.gemID(code); id > 0 && remaining > 0 {
+				remaining--
+				gem := w.content.Items[id].Gem
+				switch gem.Stat {
+				case "atk":
+					dmgMin += gem.Value
+					dmgMax += gem.Value
+					if classOf(w.content, e.Class).MatkFromEne {
+						matk += gem.Value
+					}
+				case "def":
+					def += gem.Value
+				case "hp":
+					hp += gem.Value
+				case "crit":
+					g.GemCrit += gem.Value
+				}
+				continue
+			}
 			if validExc(tpl, code) {
 				g.ExcellentCount++
 			}

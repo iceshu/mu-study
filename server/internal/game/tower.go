@@ -145,7 +145,7 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 		}
 	}
 	killer.tower.Best = max(killer.tower.Best, f)
-	w.rewardNamed(killer, exp, gold, items, "万魔塔")
+	w.rewardNamed(killer, exp, gold, w.rollGem(items, w.content.Gems.Tower), "万魔塔")
 	w.savePlayer(killer)
 	w.sendTower(killer, 0, fmt.Sprintf("%s · 金币 +%d · 经验 +%d", msg, gold, exp))
 }

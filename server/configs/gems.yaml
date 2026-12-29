@@ -1,0 +1,14 @@
+# One hole per reached threshold, plus excellentBonus for classic excellent gear. Cap 3.
+levels: [3, 7, 11]
+excellentBonus: 1
+unsocketGold: 2000
+# Percent per boss kill / tower clear / dungeon participant. Uniform tier-I color.
+boss: 35
+tower: 20
+dungeon: 30
+# Stable template ids: first + tier - 1. Purple grants percentage points.
+colors:
+  - {first: 8101, name: 攻击红宝石, stat: atk, values: [4, 8, 16, 32, 64]}
+  - {first: 8111, name: 防御蓝宝石, stat: def, values: [3, 6, 12, 24, 48]}
+  - {first: 8121, name: 生命绿宝石, stat: hp, values: [30, 60, 120, 240, 480]}
+  - {first: 8131, name: 暴击紫宝石, stat: crit, values: [1, 2, 3, 4, 5]}

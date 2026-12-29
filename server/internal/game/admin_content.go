@@ -53,7 +53,16 @@ var adminTables = map[string]adminTable{
 	},
 	"/admin/api/items": tableSpec[ItemTpl]{
 		file: "items.yaml", key: "items", noun: "item",
-		rows:  func(c *Content) map[int]ItemTpl { return c.Items },
+		rows: func(c *Content) map[int]ItemTpl {
+			// Generated templates belong to gems.yaml, never write them to items.yaml.
+			rows := make(map[int]ItemTpl)
+			for id, it := range c.Items {
+				if it.Gem == nil {
+					rows[id] = it
+				}
+			}
+			return rows
+		},
 		id:    func(t *ItemTpl) int { return t.TplID },
 		inUse: entityHolds,
 	},

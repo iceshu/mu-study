@@ -793,6 +793,11 @@ func set_offline_rewards(summary: Dictionary) -> void:
 func claim_offline_rewards() -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_OFFLINE_CLAIM, {})
 
+signal gem_result(payload: Dictionary)
+
+func send_gem(payload: Dictionary) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_GEM, payload)
+
 func send_recycle(include_blue: bool) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_RECYCLE, {"quality": "white_blue" if include_blue else "white"})
 

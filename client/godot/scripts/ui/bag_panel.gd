@@ -242,6 +242,8 @@ func recycle_preview(include_blue: bool) -> Dictionary:
 		var level := int(item.get("lvl", 0))
 		if ServerRules.item_type(id) != "equip" or int(item.count) != 1 or level < 0:
 			continue
+		if not ItemAttrView.gems(item).is_empty():
+			continue
 		var quality := MuTheme.item_quality_kind(item)
 		if quality != "common" and not (include_blue and quality == "enhanced"):
 			continue

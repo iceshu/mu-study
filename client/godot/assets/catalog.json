@@ -386,7 +386,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "8349d24a6734eaf5",
+  "version": "adefbce8db7edc39",
   "classes": [
     {
       "advanceFrom": 0,
@@ -1441,6 +1441,206 @@
       ],
       "dmgUp": 25,
       "absorb": 25
+    },
+    {
+      "gem": {
+        "stat": "atk",
+        "tier": 1,
+        "value": 4
+      },
+      "tplId": 8101,
+      "name": "攻击红宝石 · 1阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "atk",
+        "tier": 2,
+        "value": 8
+      },
+      "tplId": 8102,
+      "name": "攻击红宝石 · 2阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "atk",
+        "tier": 3,
+        "value": 16
+      },
+      "tplId": 8103,
+      "name": "攻击红宝石 · 3阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "atk",
+        "tier": 4,
+        "value": 32
+      },
+      "tplId": 8104,
+      "name": "攻击红宝石 · 4阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "atk",
+        "tier": 5,
+        "value": 64
+      },
+      "tplId": 8105,
+      "name": "攻击红宝石 · 5阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "def",
+        "tier": 1,
+        "value": 3
+      },
+      "tplId": 8111,
+      "name": "防御蓝宝石 · 1阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "def",
+        "tier": 2,
+        "value": 6
+      },
+      "tplId": 8112,
+      "name": "防御蓝宝石 · 2阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "def",
+        "tier": 3,
+        "value": 12
+      },
+      "tplId": 8113,
+      "name": "防御蓝宝石 · 3阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "def",
+        "tier": 4,
+        "value": 24
+      },
+      "tplId": 8114,
+      "name": "防御蓝宝石 · 4阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "def",
+        "tier": 5,
+        "value": 48
+      },
+      "tplId": 8115,
+      "name": "防御蓝宝石 · 5阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "hp",
+        "tier": 1,
+        "value": 30
+      },
+      "tplId": 8121,
+      "name": "生命绿宝石 · 1阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "hp",
+        "tier": 2,
+        "value": 60
+      },
+      "tplId": 8122,
+      "name": "生命绿宝石 · 2阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "hp",
+        "tier": 3,
+        "value": 120
+      },
+      "tplId": 8123,
+      "name": "生命绿宝石 · 3阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "hp",
+        "tier": 4,
+        "value": 240
+      },
+      "tplId": 8124,
+      "name": "生命绿宝石 · 4阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "hp",
+        "tier": 5,
+        "value": 480
+      },
+      "tplId": 8125,
+      "name": "生命绿宝石 · 5阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "crit",
+        "tier": 1,
+        "value": 1
+      },
+      "tplId": 8131,
+      "name": "暴击紫宝石 · 1阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "crit",
+        "tier": 2,
+        "value": 2
+      },
+      "tplId": 8132,
+      "name": "暴击紫宝石 · 2阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "crit",
+        "tier": 3,
+        "value": 3
+      },
+      "tplId": 8133,
+      "name": "暴击紫宝石 · 3阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "crit",
+        "tier": 4,
+        "value": 4
+      },
+      "tplId": 8134,
+      "name": "暴击紫宝石 · 4阶",
+      "type": "jewel"
+    },
+    {
+      "gem": {
+        "stat": "crit",
+        "tier": 5,
+        "value": 5
+      },
+      "tplId": 8135,
+      "name": "暴击紫宝石 · 5阶",
+      "type": "jewel"
     }
   ],
   "shops": [

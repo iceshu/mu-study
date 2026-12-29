@@ -12,12 +12,14 @@ var expand_cost: int = 50000
 var bag: Dictionary = {} # bag index -> item
 var equip: Dictionary = {} # equipment slot -> item
 var gold: int = 0
+var unsocket_gold := 0
 var last_equip_result: Dictionary = {}
 
 func reset() -> void:
 	bag.clear()
 	equip.clear()
 	gold = 0
+	unsocket_gold = 0
 	capacity = 40
 	maximum = 80
 	expand_step = 8
@@ -39,6 +41,7 @@ func apply_sync(payload: Dictionary) -> void:
 	for item in payload.get("equip", []):
 		if int(item.get("tplId", 0)) > 0:
 			equip[str(item.get("slot", ""))] = item.duplicate(true)
+	unsocket_gold = int(payload.get("unsocketGold", 0))
 	gold = int(payload.get("gold", 0))
 	changed.emit()
 

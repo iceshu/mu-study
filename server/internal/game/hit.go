@@ -161,18 +161,18 @@ func (w *World) rollHit(attacker, target *Entity) bool {
 }
 
 func (w *World) critRatePct(attacker *Entity) int {
-	// Only lucky-equipped players may crit; monsters never crit.
-	if attacker == nil || !attacker.characterStats() || attacker.Gear.Luck <= 0 {
+	// Purple gems grant independent points, not extra lucky pieces.
+	if attacker == nil || !attacker.characterStats() {
 		return 0
 	}
 	pct := w.content.combatRules().CritRatePct
-	if pct <= 0 {
-		return 0
+	if pct <= 0 || attacker.Gear.Luck == 0 {
+		return min(100, attacker.Gear.GemCrit)
 	}
 	if attacker.Gear.Luck > 1 {
 		pct += min(20, (attacker.Gear.Luck-1)*3)
 	}
-	return min(pct, 100)
+	return min(pct+attacker.Gear.GemCrit, 100)
 }
 
 func (w *World) rollCrit(attacker *Entity) bool {

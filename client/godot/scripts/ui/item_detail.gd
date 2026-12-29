@@ -14,6 +14,7 @@ var body: VBoxContainer
 var icon: TextureRect
 var action: Button
 var enhance: Button
+var gems: Button
 var cancel: Button
 var close_x: Button
 var dye: Button
@@ -290,6 +291,11 @@ func _ready() -> void:
 	MuTheme.apply_chrome_button(enhance, "secondary")
 	enhance.pressed.connect(_on_enhance_pressed)
 	buttons_row.add_child(enhance)
+	gems = Button.new()
+	gems.text = "宝石"
+	MuTheme.apply_chrome_button(gems, "secondary")
+	gems.pressed.connect(_open_gems)
+	buttons_row.add_child(gems)
 	# Dye: visible for equippable items (bag or worn).
 	dye = Button.new()
 	dye.text = "染色"
@@ -302,6 +308,8 @@ func _ready() -> void:
 	close()
 
 func texture(tpl: int) -> Texture2D:
+	if not cache.has(tpl) and ServerRules.item_data(tpl).has("gem"):
+		cache[tpl] = preload("res://scripts/ui/gem_panel.gd").icon_for(tpl)
 	if not cache.has(tpl):
 		var path := "res://assets/ui/icons/item_%d.png" % tpl
 		var pref = hud.get_node_or_null("UiPrefetch") if hud else null
@@ -362,6 +370,7 @@ func show_item(index: int) -> void:
 			enhance_badge.modulate = hud.MuTheme.ATTR_ENHANCE if lvl < 7 else hud.MuTheme.ATTR_ENHANCE
 			if ItemAttrView.has_excellent_option(item):
 				enhance_badge.modulate = hud.MuTheme.ATTR_EXCELLENT
+	gems.visible = item.has("gemSlots") or ServerRules.item_data(tpl).has("gem")
 	discard.visible = index < 80
 	list_market.visible = index < 80
 	_rebuild_body(item, index >= 80)
@@ -575,6 +584,17 @@ static func _atk_of(data: Dictionary) -> int:
 	if data.has("atk"):
 		return int(data.atk)
 	return 0
+
+func _open_gems() -> void:
+	if selected >= 80:
+		GameApp.toast.emit("请先卸下装备，再从背包镶嵌宝石")
+		return
+	var ui = preload("res://scripts/ui/gem_panel.gd").new()
+	ui.name = "GemPanel"
+	ui.slot = selected
+	ui.gem = int(item_at(selected).tplId)
+	close()
+	hud.add_child(ui)
 
 func _on_enhance_pressed() -> void:
 	if selected < 0:
@@ -858,7 +878,7 @@ func _apply_compact_chrome() -> void:
 	if action:
 		action.custom_minimum_size.y = 44 if compact else 48
 	if enhance:
-		enhance.custom_minimum_size = Vector2(88 if compact else 96, 44 if compact else 48)
+		enhance.custom_minimum_size = Vector2(60 if gems.visible else (88 if compact else 96), 44 if compact else 48)
 	if cancel:
 		cancel.custom_minimum_size = Vector2(88 if compact else 100, 44 if compact else 48)
 	var header_row := header_wrap.get_node_or_null("HeaderRow") if header_wrap else null

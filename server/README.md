@@ -4,6 +4,12 @@
 
 账号和角色存在 SQLite 文件里（`dbPath`，缺省 `data/mirserver.db`），重启不丢档。测试用内存库。
 
+### G18 宝石镶嵌部署
+
+备份 SQLite 后将新二进制与 **`configs/gems.yaml` 一起同步**；缺文件启动失败。无需改表。四组 `first` 为永久模板 ID 起点，每组连续五阶，勿重排或复用。模板自动进入 catalog，不要重复写入 items.yaml。调整模板后运行 `UPDATE_CATALOG=1 go test ./internal/game -run TestBundledCatalog` 更新 Godot 随包快照。旧版服务端会过滤新选项，出现新存档后不要直接回滚旧二进制。
+
+`1138` 请求 `{action,gemId,slot,itemId,index}`：`combine` 仅需 gemId，跨堆消耗三个同模板；`socket` 追加至背包装备；`unsocket` 按从零开始的宝石序号拆卸、扣金币并原样返还。`1139` 返回 `{ok,msg}`，成功后 `1026` 同步 `unsocketGold`、装备 `gemSlots` 和有序可重复的 `exc` 标记 `gem:模板ID`。卓越与强化决定 0–3 孔；降级时保留超额宝石，暂停其加成，可拆卸。与 205 种子宝石的 `socket:N` 和 `1097/1098` 独立。
+
 ### G10 战盟捐献与等级部署
 
 备份 SQLite 后随新二进制同步 `configs/guilds.yaml`。启动自动迁移至 v9，旧盟从 Lv.1 开始；旧配置缺少的捐献和等级参数使用默认值。捐献按上海时间零点重置次数，退盟清除个人贡献，不扣战盟经验。

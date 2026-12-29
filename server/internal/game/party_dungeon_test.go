@@ -52,6 +52,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 			}
 			callWorld(t, arena, func(w *World) error {
 				now := time.Now()
+				w.content.Gems.Dungeon = 100 // include guaranteed gem in overflow mail
 				c := w.content.Dungeon
 				d := &dungeonRun{cfg: c, size: 2, average: 30, seats: map[int64]*Entity{a.ID: nil, b.ID: nil}, ends: now.Add(time.Minute)}
 				w.dungeon = d
@@ -108,7 +109,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 					return fmt.Errorf("bad settlement done=%t gold=%d exp=%d bag=%d daily=%v %v", d.done, mate.Gold, mate.Exp, bagCount(lead, c.Item), lead.daily, mate.daily)
 				}
 				mails, err := db.ListMails(ctx, b.ID, 10)
-				if err != nil || len(mails) != 1 || len(mails[0].Attachments) != 1 || mails[0].Attachments[0].TplID != c.Item {
+				if err != nil || len(mails) != 1 || len(mails[0].Attachments) != 2 || mails[0].Attachments[0].TplID != c.Item || w.content.Items[mails[0].Attachments[1].TplID].Gem == nil {
 					return fmt.Errorf("mail overflow %+v %v", mails, err)
 				}
 				saved, err := db.LoadPlayer(ctx, b.ID)

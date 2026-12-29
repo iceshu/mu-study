@@ -18,6 +18,7 @@ func routes() -> Dictionary:
 		Proto.S2C_DISCARD_RESULT: handle_bag_result,
 		Proto.S2C_EXPAND_BAG_RESULT: handle_bag_result,
 		Proto.S2C_RECYCLE_RESULT: handle_recycle_result,
+		Proto.S2C_GEM_RESULT: handle_gem_result,
 		Proto.S2C_DAILY_STATE: handle_daily_state,
 		Proto.S2C_DAILY_RESULT: handle_daily_result,
 		Proto.S2C_OFFLINE_SUMMARY: handle_offline_summary,
@@ -46,6 +47,11 @@ func handle_offline_claim(_cmd: int, _seq: int, payload: Variant) -> void:
 		app.toast.emit("离线收益已领取")
 	else:
 		app.toast.emit(str(payload.get("msg", "领取失败，请重试")))
+
+func handle_gem_result(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.gem_result.emit(payload)
+		app.toast.emit(str(payload.get("msg", "")))
 
 func handle_recycle_result(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary:

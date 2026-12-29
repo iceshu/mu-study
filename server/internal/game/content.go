@@ -65,21 +65,22 @@ type DropTpl struct {
 // Wings (slot wings) add DmgUp/Absorb percent instead of flat stats.
 // Enhancement level and excellent options live on the item instance.
 type ItemTpl struct {
-	TplID    int    `yaml:"tplId" json:"tplId"`
-	Name     string `yaml:"name" json:"name"`
-	Type     string `yaml:"type" json:"type"`
-	Amount   int    `yaml:"amount" json:"amount,omitempty"`
-	Slot     string `yaml:"slot" json:"slot,omitempty"`
-	Atk      int    `yaml:"atk" json:"atk,omitempty"`
-	AtkMin   int    `yaml:"atkMin" json:"atkMin,omitempty"`
-	AtkMax   int    `yaml:"atkMax" json:"atkMax,omitempty"`
-	Def      int    `yaml:"def" json:"def,omitempty"`
-	Matk     int    `yaml:"matk" json:"matk,omitempty"`
-	Mdef     int    `yaml:"mdef" json:"mdef,omitempty"`
-	HP       int    `yaml:"hp" json:"hp,omitempty"`
-	MP       int    `yaml:"mp" json:"mp,omitempty"`
-	Price    int    `yaml:"price" json:"price,omitempty"`
-	ReqLevel int    `yaml:"reqLevel" json:"reqLevel,omitempty"`
+	Gem      *GemInfo `yaml:"-" json:"gem,omitempty"`
+	TplID    int      `yaml:"tplId" json:"tplId"`
+	Name     string   `yaml:"name" json:"name"`
+	Type     string   `yaml:"type" json:"type"`
+	Amount   int      `yaml:"amount" json:"amount,omitempty"`
+	Slot     string   `yaml:"slot" json:"slot,omitempty"`
+	Atk      int      `yaml:"atk" json:"atk,omitempty"`
+	AtkMin   int      `yaml:"atkMin" json:"atkMin,omitempty"`
+	AtkMax   int      `yaml:"atkMax" json:"atkMax,omitempty"`
+	Def      int      `yaml:"def" json:"def,omitempty"`
+	Matk     int      `yaml:"matk" json:"matk,omitempty"`
+	Mdef     int      `yaml:"mdef" json:"mdef,omitempty"`
+	HP       int      `yaml:"hp" json:"hp,omitempty"`
+	MP       int      `yaml:"mp" json:"mp,omitempty"`
+	Price    int      `yaml:"price" json:"price,omitempty"`
+	ReqLevel int      `yaml:"reqLevel" json:"reqLevel,omitempty"`
 	// Classes lists who may equip it; empty means every class. ReqClass is
 	// the legacy single-class form, folded into Classes at load.
 	Classes  []int `yaml:"classes,flow" json:"classes,omitempty"`
@@ -298,6 +299,7 @@ type SpawnTpl struct {
 
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
+	Gems         GemRules
 	Mounts       []Mount
 	Sprites      []Sprite
 	Arena        ArenaConfig
@@ -557,6 +559,9 @@ func LoadContent(dir string) (*Content, error) {
 		if n < lo || n > hi {
 			return nil, fmt.Errorf("monster tpl %d has %d spawn groups, want %d..%d", id, n, lo, hi)
 		}
+	}
+	if err := c.loadGems(filepath.Join(dir, "gems.yaml")); err != nil {
+		return nil, err
 	}
 	if err := validateCatalog(c); err != nil {
 		return nil, err

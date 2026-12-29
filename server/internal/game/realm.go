@@ -319,6 +319,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SPickUp:        (*World).onPickUp,
 		proto.CmdC2SUseItem:       (*World).onUseItem,
 		proto.CmdC2SDailyClaim:    (*World).onDailyClaim,
+		proto.CmdC2SGem:           (*World).onGem,
 		proto.CmdC2SRecycle:       (*World).onRecycle,
 		proto.CmdC2SOfflineClaim:  (*World).onOfflineClaim,
 		proto.CmdC2SExpandBag:     (*World).onExpandBag,

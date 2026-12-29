@@ -588,8 +588,10 @@ static func item_quality_kind(item: Dictionary) -> String:
 	if item.is_empty():
 		return "empty"
 	var exc = item.get("exc", [])
-	if exc is Array and not (exc as Array).is_empty():
-		return "excellent"
+	if exc is Array:
+		for code in exc:
+			if not str(code).begins_with("gem:"):
+				return "excellent"
 	if int(item.get("lvl", 0)) >= 7:
 		return "enhanced"
 	return "common"

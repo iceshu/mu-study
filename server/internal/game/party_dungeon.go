@@ -414,7 +414,7 @@ func (w *World) endDungeon(reason string) {
 		if reason == "" {
 			e.ach.Clears++
 			w.dailyAction(e, "event")
-			w.rewardNamed(e, c.Exp, c.Gold, []int{c.Item}, "组队副本")
+			w.rewardNamed(e, c.Exp, c.Gold, w.rollGem([]int{c.Item}, w.content.Gems.Dungeon), "组队副本")
 			w.savePlayer(e)
 		}
 		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Msg: msg})
