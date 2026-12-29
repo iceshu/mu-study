@@ -172,6 +172,8 @@ const (
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2SEscort             uint16 = 1165 // {action: info|refresh|accept}
 	CmdS2CEscort             uint16 = 1166 // offer, active cart snapshot or settlement
+	CmdC2SMining             uint16 = 1173 // {action: info|mine|upgrade|refine, id?: node or recipe ID}
+	CmdS2CMining             uint16 = 1174 // current map nodes, progression, stock and recipes
 	CmdC2SFishing            uint16 = 1171 // {action: info|cast|reel|upgrade|sell|cook, species?:1..4}
 	CmdS2CFishing            uint16 = 1172 // timing, stock, records and leaderboard
 	CmdC2STreasure           uint16 = 1163 // {action: info|dig}

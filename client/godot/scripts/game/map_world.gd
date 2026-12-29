@@ -153,6 +153,7 @@ func _ready() -> void:
 	_entry_step("wall_markers")
 	preload("res://scripts/game/ground_details.gd").build(self)
 	_entry_step("ground_details")
+	add_child(preload("res://scripts/game/mining_markers.gd").new())
 	add_to_group("movement_authority")
 	_controller = PlayerController.new()
 	add_child(_controller)

@@ -14,7 +14,14 @@ type Fishing struct {
 
 // Value-only so staged bag/market transactions cannot mutate live progress.
 // Bit n-1 belongs to achievement id n forever, independent of config order.
+type Mining struct {
+	Day               string
+	Used, Pick, Mined int
+	Stock             [4]int
+}
+
 type Achievements struct {
+	Mining                                                  Mining
 	Fishing                                                 Fishing
 	ComebackStart                                           int64
 	ComebackClaims, GuideDone, GuideClaims                  uint8

@@ -27,6 +27,7 @@ const worldTick = 100 * time.Millisecond
 // All entity, AOI, and path mutations run on its goroutine. A Realm owns
 // several worlds; a World built with NewWorld stands alone (tests).
 type World struct {
+	oreReady  map[int]time.Time // world-loop owned, keyed by configured node ID
 	wild      *Entity
 	nextWild  time.Time
 	clock     *timedManager // only installed on default world after shared maps start
