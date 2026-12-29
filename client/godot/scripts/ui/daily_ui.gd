@@ -73,12 +73,27 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
 	panel.add_child(b)
 
+func open_sweep() -> Control:
+	var ui := preload("res://scripts/ui/sweep_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+	return ui
+
 func refresh() -> void:
 	for child in panel.get_children():
 		panel.remove_child(child)
 		child.queue_free()
 	panel.queue_redraw()
 	_label("日常任务", Rect2(26, 7, 160, 38), GOLD, 21)
+	var sweep := Button.new()
+	sweep.name = "Sweep"
+	sweep.text = "副本扫荡  /  一键领取"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(sweep, true)
+	sweep.position = Vector2(170, 4)
+	sweep.size = Vector2(235, 44)
+	sweep.pressed.connect(open_sweep)
+	panel.add_child(sweep)
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)

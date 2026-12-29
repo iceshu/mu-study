@@ -180,6 +180,27 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 	if e.Dead || w.trades[e.ID] != nil {
 		return proto.DailyResult{Msg: "请复活或结束交易后再领取"}
 	}
+	next := *e
+	res := w.stageDaily(&next, req, now)
+	if !res.OK {
+		return res
+	}
+	if err := w.persistBag(&next); err != nil {
+		return proto.DailyResult{Msg: "保存失败，请重试"}
+	}
+	leveled, gained := next.Level != e.Level, next.Exp != e.Exp
+	*e = next
+	if !leveled {
+		w.reportMentor(e)
+	}
+	if leveled || gained {
+		w.sendExpGain(e, leveled)
+	}
+	return res
+}
+
+// Only mutate a disposable player copy. The caller owns persistence and publication.
+func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto.DailyResult {
 	s := w.dailyState(e, now)
 	if req.Date != s.Date {
 		return proto.DailyResult{Msg: "日常已刷新"}
@@ -236,20 +257,10 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 			msg += " · 祝福宝石 +1"
 		}
 	}
-	leveled := false
 	if exp > 0 {
-		leveled = w.applyExp(&next, exp)
+		w.applyExp(&next, exp)
 		msg += fmt.Sprintf(" · 经验 +%d", exp)
 	}
-	if err := w.persistBag(&next); err != nil {
-		return proto.DailyResult{Msg: "保存失败，请重试"}
-	}
 	*e = next
-	if !leveled {
-		w.reportMentor(e)
-	}
-	if exp > 0 {
-		w.sendExpGain(e, leveled)
-	}
 	return proto.DailyResult{OK: true, Msg: msg}
 }

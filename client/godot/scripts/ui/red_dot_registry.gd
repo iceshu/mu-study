@@ -82,6 +82,7 @@ func _wire_sources() -> void:
 	if _wired:
 		return
 	_wired = true
+	GameApp.offline_rewards_changed.connect(refresh)
 	GameApp.daily_changed.connect(refresh)
 	GameApp.sevenday_changed.connect(refresh)
 	GameApp.pass_changed.connect(refresh)
@@ -163,7 +164,7 @@ func any_pending() -> bool:
 func refresh() -> void:
 	_pending["pass"] = bool(GameApp.season_pass.get("claimable", false))
 	_pending["sevenday"] = bool(GameApp.sevenday.get("claimable", false))
-	_pending["daily"] = bool(GameApp.daily_state.get("claimable", false))
+	_pending["daily"] = GameApp.daily_ready()
 	# Re-sync continuous sources in case attach raced ahead of data.
 	_pending["equip"] = GameApp.free_points > 0
 	if not GameApp.guild_incoming.is_empty() and not bool(_acked.get("guild", false)):

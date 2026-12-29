@@ -228,6 +228,14 @@ func (w *World) claimSeven(e *Entity, id int, now time.Time) string {
 	if p.Ready&sevenBit(id) == 0 {
 		return "目标尚未达成或开放"
 	}
+	next := *e
+	if msg := w.stageSeven(&next, id); msg != "" {
+		return msg
+	}
+	return w.commitSeven(e, next, id)
+}
+
+func (w *World) stageSeven(e *Entity, id int) string {
 	g, _ := w.content.Seven.goal(id)
 	next := *e
 	gold, ok := addGold(e.Gold, g.Gold)
@@ -242,6 +250,11 @@ func (w *World) claimSeven(e *Entity, id int, now time.Time) string {
 	if id == 36 {
 		next.ach.Unlocked |= Achievement{ID: sevenTitle}.bit()
 	}
+	*e = next
+	return ""
+}
+
+func (w *World) commitSeven(e *Entity, next Entity, id int) string {
 	if err := w.persistBag(&next); err != nil {
 		w.log.Warn("seven day claim", "id", id, "err", err)
 		return "保存失败，请重试"

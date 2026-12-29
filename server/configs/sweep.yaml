@@ -1,0 +1,7 @@
+# Deploy with the server binary. Missing file disables paid sweeps only.
+# Per character, per activity, resets at Shanghai midnight. No item drops.
+percent: 60
+cap: 2
+fee: 100
+# Clamp Devil Square's personal best before computing the reward.
+maxscore: 100

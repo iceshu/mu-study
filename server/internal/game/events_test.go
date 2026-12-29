@@ -134,6 +134,9 @@ func TestBloodCastleRun(t *testing.T) {
 			return fmt.Errorf("after boss phase=%s", s.phase)
 		}
 		w.killMonster(s.crystal, hero, now)
+		if !hero.ach.CastleWon {
+			return fmt.Errorf("castle win did not unlock personal sweep")
+		}
 		if s.phase != "over" || s.result != "win" {
 			return fmt.Errorf("after crystal phase=%s result=%s", s.phase, s.result)
 		}
@@ -198,6 +201,9 @@ func TestDevilSquareRanks(t *testing.T) {
 		w.killMonster(boss, b, now)
 		s.finish(w, now)
 		// b: 1 + 10 = 11 points, first. a: 2 points, second.
+		if a.ach.SquareBest != 2 || b.ach.SquareBest != 11 {
+			return fmt.Errorf("personal square sweep records: %d %d", a.ach.SquareBest, b.ach.SquareBest)
+		}
 		if s.result != "done" || bagCount(b, tplChaos) != 1 || bagCount(a, tplSoul) != 1 || bagCount(a, tplChaos) != 0 {
 			return fmt.Errorf("ranking result=%s b chaos=%d a soul=%d a chaos=%d", s.result, bagCount(b, tplChaos), bagCount(a, tplSoul), bagCount(a, tplChaos))
 		}

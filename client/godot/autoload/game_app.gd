@@ -216,6 +216,7 @@ func mount_action(action := "info", id := 0, fee := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee})
 
+signal sweep_changed(state: Dictionary)
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
 signal event_state_changed(state: Dictionary)
@@ -791,6 +792,15 @@ func achievement_action(id := -1) -> void:
 		if id >= 0: toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_ACHIEVEMENT, {"action": "info"} if id < 0 else {"action": "equip", "id": id})
+
+func daily_ready() -> bool:
+	return daily_state.get("claimable", false) or season_pass.get("claimable", false) or sevenday.get("claimable", false) or not offline_rewards.is_empty()
+
+func sweep_action(action: String, kind := "", fee := 0) -> void:
+	if offline or not client.is_open():
+		sweep_changed.emit({"rows": [], "msg": "连接服务器后查看奖励"})
+		return
+	client.send_cmd(Proto.C2S_SWEEP, {"action": action, "kind": kind, "fee": fee})
 
 func tower_action(action: String) -> void:
 	if offline or not client.is_open():

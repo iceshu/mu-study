@@ -64,18 +64,27 @@ func (w *World) claimOffline(e *Entity) proto.OfflineClaimResult {
 	// The world serializes requests; one SQLite upsert commits the grant
 	// and consumed balance. Don't publish changed stats on a failed write.
 	next := *e
-	gold, ok := addGold(next.Gold, next.pendingOffline.Gold)
-	if !ok {
+	if !w.stageOffline(&next) {
 		return proto.OfflineClaimResult{Msg: "金币已达上限"}
 	}
-	next.Gold = gold
-	next.ach.Earned += gold - e.Gold
-	leveled := w.applyExp(&next, next.pendingOffline.Exp)
-	next.pendingOffline = store.OfflineEarnings{}
+	leveled := next.Level > e.Level
 	if err := w.persistBag(&next); err != nil {
 		return proto.OfflineClaimResult{Msg: "保存失败，请重试"}
 	}
 	*e = next
 	w.sendExpGain(e, leveled)
 	return proto.OfflineClaimResult{OK: true, Msg: msgOK}
+}
+
+func (w *World) stageOffline(next *Entity) bool {
+	off := next.pendingOffline
+	gold, ok := addGold(next.Gold, off.Gold)
+	if !ok {
+		return false
+	}
+	next.Gold = gold
+	next.ach.Earned += off.Gold
+	w.applyExp(next, off.Exp)
+	next.pendingOffline = store.OfflineEarnings{}
+	return true
 }

@@ -30,6 +30,7 @@ func routes() -> Dictionary:
 		Proto.S2C_SPRITE_STATE: handle_sprites,
 		Proto.S2C_SPRITE_CHANGE: handle_companion,
 		Proto.S2C_RIDER: handle_rider,
+		Proto.S2C_SWEEP: handle_sweep,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
@@ -105,6 +106,14 @@ func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 	app.achievements = payload
 	app.achievements_changed.emit(payload)
 	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
+
+func handle_sweep(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.get("rows") is Array:
+		if payload.get("claimed", false):
+			app.set_offline_rewards({})
+		app.sweep_changed.emit(payload)
+		if not str(payload.get("msg", "")).is_empty():
+			app.toast.emit(str(payload.msg))
 
 func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

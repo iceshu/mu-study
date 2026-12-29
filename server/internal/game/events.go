@@ -478,6 +478,8 @@ func (s *eventScript) win(w *World, breaker *Entity) {
 			items = append(items, tplSoul, tplChaos)
 		}
 		w.dailyAction(e, "event")
+		e.ach.CastleWon = true
+		e.dirty = true
 		w.rewardNamed(e, bcWinExp, bcWinGold, items, s.def.Name)
 	}
 	name := "勇士们"
@@ -510,6 +512,8 @@ func (s *eventScript) finish(w *World, now time.Time) {
 			items = []int{tplBless}
 		}
 		w.dailyAction(e, "event")
+		e.ach.SquareBest = max(e.ach.SquareBest, score)
+		e.dirty = true
 		w.rewardNamed(e, score*dsExpPerScore, score*dsGoldPer, items, s.def.Name)
 	}
 	if len(ranked) > 0 && s.score[ranked[0].ID] > 0 {

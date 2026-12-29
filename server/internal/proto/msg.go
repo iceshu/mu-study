@@ -168,6 +168,8 @@ const (
 	CmdS2CFriend             uint16 = 1141 // {rows,limit,msg,peer?,history?}; history marks the thread read
 	CmdC2SMentor             uint16 = 1136 // {action: info|invite|accept|decline|dissolve, name?: string}
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
+	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep, kind?, fee?}
+	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed}
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 

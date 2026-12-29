@@ -239,44 +239,57 @@ func (w *World) passAction(e *Entity, q passRequest, now time.Time) string {
 		next.Gold -= c.Cost
 		next.pass.Elite = true
 	case "claim", "all":
-		var reward passReward
-		for i := 0; i < c.tier(e.pass); i++ {
-			for _, track := range []string{"free", "elite"} {
-				if q.Action == "claim" && (q.Tier != i+1 || q.Track != track) {
-					continue
-				}
-				cell := c.cell(e.pass, i, track == "elite")
-				if !cell.Ready {
-					continue
-				}
-				reward.add(cell.passReward)
-				if track == "elite" {
-					next.pass.EliteClaims |= 1 << i
-				} else {
-					next.pass.FreeClaims |= 1 << i
-				}
-				if cell.Title != "" {
-					next.ach.Unlocked |= Achievement{ID: passTitle}.bit()
-				}
-			}
-		}
-		if reward == (passReward{}) {
+		if count, msg := w.stagePass(&next, q); msg != "" {
+			return msg
+		} else if count == 0 {
 			return "暂无可领取奖励"
-		}
-		gold, ok := addGold(next.Gold, reward.Gold)
-		if !ok {
-			return "金币已达上限"
-		}
-		next.Gold = gold
-		next.ach.Earned += reward.Gold
-		for _, a := range reward.items() {
-			if !w.addItem(&next, Item{TplID: a.TplID, Count: a.Count}) {
-				return msgBagFull
-			}
 		}
 	default:
 		return msgBadPayload
 	}
+	return w.commitPass(e, next)
+}
+
+func (w *World) stagePass(e *Entity, q passRequest) (int, string) {
+	c, next, count := w.content.Pass, *e, 0
+	var reward passReward
+	for i := 0; i < c.tier(e.pass); i++ {
+		for _, track := range []string{"free", "elite"} {
+			if q.Action == "claim" && (q.Tier != i+1 || q.Track != track) {
+				continue
+			}
+			cell := c.cell(e.pass, i, track == "elite")
+			if !cell.Ready {
+				continue
+			}
+			count++
+			reward.add(cell.passReward)
+			if track == "elite" {
+				next.pass.EliteClaims |= 1 << i
+			} else {
+				next.pass.FreeClaims |= 1 << i
+			}
+			if cell.Title != "" {
+				next.ach.Unlocked |= Achievement{ID: passTitle}.bit()
+			}
+		}
+	}
+	gold, ok := addGold(next.Gold, reward.Gold)
+	if !ok {
+		return 0, "金币已达上限"
+	}
+	next.Gold = gold
+	next.ach.Earned += reward.Gold
+	for _, a := range reward.items() {
+		if !w.addItem(&next, Item{TplID: a.TplID, Count: a.Count}) {
+			return 0, msgBagFull
+		}
+	}
+	*e = next
+	return count, ""
+}
+
+func (w *World) commitPass(e *Entity, next Entity) string {
 	if err := w.persistBag(&next); err != nil {
 		return "保存失败，请重试"
 	}

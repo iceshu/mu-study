@@ -150,13 +150,17 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 	w.sendTower(killer, 0, fmt.Sprintf("%s · 金币 +%d · 经验 +%d", msg, gold, exp))
 }
 
+func (c TowerConfig) sweepYield(n int) (gold, exp int) {
+	sum := n * (n + 1) / 2
+	return sum * c.Gold * c.Sweep / 100, sum * c.Exp * c.Sweep / 100
+}
+
 func (w *World) sweepTower(e *Entity, c TowerConfig) string {
 	if e.tower.Swept || e.tower.Best < 1 {
 		return "今日已扫荡或尚未通关"
 	}
 	n := min(towerTop, e.tower.Best)
-	sum := n * (n + 1) / 2
-	gold, exp := sum*c.Gold*c.Sweep/100, sum*c.Exp*c.Sweep/100
+	gold, exp := c.sweepYield(n)
 	next := *e
 	balance, ok := addGold(next.Gold, gold)
 	if !ok {
