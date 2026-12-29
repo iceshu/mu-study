@@ -42,11 +42,12 @@ const (
 // excellent option codes Exc, and the lucky flag Luck wherever it moves:
 // bag, body, ground, store.
 type Item struct {
-	TplID int
-	Count int
-	Level int
-	Exc   []string
-	Luck  bool
+	Reforge *store.ReforgeState
+	TplID   int
+	Count   int
+	Level   int
+	Exc     []string
+	Luck    bool
 }
 
 type playerDB interface {
@@ -358,7 +359,7 @@ func (w *World) addInto(slots []Item, it Item) bool {
 			if idx < 0 {
 				return false
 			}
-			slots[idx] = Item{TplID: tplID, Count: 1, Level: it.Level, Exc: append([]string(nil), it.Exc...), Luck: it.Luck}
+			slots[idx] = Item{Reforge: it.Reforge, TplID: tplID, Count: 1, Level: it.Level, Exc: append([]string(nil), it.Exc...), Luck: it.Luck}
 			count--
 		}
 		return true
@@ -446,12 +447,12 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	if _, known := w.itemTpl(d.TplID); !known {
 		return false, msgNoItem, d.TplID, bagCount(e, d.TplID), 0, 0
 	}
-	it := Item{TplID: d.TplID, Count: d.Count, Level: d.Level, Exc: d.Exc, Luck: d.Luck}
+	it := Item{Reforge: d.Reforge, TplID: d.TplID, Count: d.Count, Level: d.Level, Exc: d.Exc, Luck: d.Luck}
 	if !w.addItem(e, it) {
 		// Same entry as event rewards: overflow goes to system mail so the
 		// drop is not lost when the bag is full.
 		w.sendSystemMail(e, "拾取溢出", "背包已满，地上的物品已转入邮件。", []store.MailAttachment{{
-			TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: append([]string(nil), it.Exc...), Luck: it.Luck,
+			TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: append([]string(nil), it.Exc...), Luck: it.Luck, Reforge: it.Reforge,
 		}})
 		if w.mailStore() == nil {
 			return false, msgBagFull, d.TplID, bagCount(e, d.TplID), 0, 0
@@ -581,7 +582,7 @@ func (w *World) tryEquip(e *Entity, slot int) (ok bool, msg, equipSlot string) {
 		old = Item{}
 	}
 	e.Inv[slot] = old
-	e.Equip[tpl.Slot] = Item{TplID: sl.TplID, Count: 1, Level: sl.Level, Exc: sl.Exc, Luck: sl.Luck}
+	e.Equip[tpl.Slot] = sl
 	w.recompute(e, false)
 	return true, msgOK, tpl.Slot
 }
@@ -732,7 +733,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	if e != nil {
 		gold = e.Gold
 		for i, s := range bagItems(e) {
-			slots[i] = proto.InvSlot{GemSlots: slotsOf(s), Slot: i, TplID: s.TplID, Count: s.Count, Lvl: s.Level, Exc: s.Exc, Luck: s.Luck}
+			slots[i] = proto.InvSlot{Reforge: w.reforgeView(s), GemSlots: slotsOf(s), Slot: i, TplID: s.TplID, Count: s.Count, Lvl: s.Level, Exc: s.Exc, Luck: s.Luck}
 		}
 		w.previewPower(e, slots)
 		keys := make([]string, 0, len(e.Equip))
@@ -745,7 +746,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 			if it.TplID <= 0 {
 				continue
 			}
-			worn = append(worn, proto.WornSlot{GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
+			worn = append(worn, proto.WornSlot{Reforge: w.reforgeView(it), GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
 		}
 	}
 	if worn == nil {
@@ -798,7 +799,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		if slotEmpty(s) {
 			continue
 		}
-		data.Inventory = append(data.Inventory, store.InvSlot{Slot: i, TplID: s.TplID, Count: s.Count, Level: s.Level, Exc: s.Exc, Luck: s.Luck})
+		data.Inventory = append(data.Inventory, store.InvSlot{Reforge: s.Reforge, Slot: i, TplID: s.TplID, Count: s.Count, Level: s.Level, Exc: s.Exc, Luck: s.Luck})
 	}
 	if data.Inventory == nil {
 		data.Inventory = []store.InvSlot{}
@@ -813,7 +814,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		if it.TplID <= 0 {
 			continue
 		}
-		data.Equipment = append(data.Equipment, store.EquipSlot{Slot: k, TplID: it.TplID, Level: it.Level, Exc: it.Exc, Luck: it.Luck})
+		data.Equipment = append(data.Equipment, store.EquipSlot{Reforge: it.Reforge, Slot: k, TplID: it.TplID, Level: it.Level, Exc: it.Exc, Luck: it.Luck})
 	}
 	if data.Equipment == nil {
 		data.Equipment = []store.EquipSlot{}
@@ -825,7 +826,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data.VaultCapacity, data.VaultGold, data.VaultRevision = e.VaultCapacity, e.VaultGold, e.VaultRevision
 	for i, s := range e.Vault {
 		if !slotEmpty(s) {
-			data.Vault = append(data.Vault, store.InvSlot{Slot: i, TplID: s.TplID, Count: s.Count, Level: s.Level, Exc: s.Exc, Luck: s.Luck})
+			data.Vault = append(data.Vault, store.InvSlot{Reforge: s.Reforge, Slot: i, TplID: s.TplID, Count: s.Count, Level: s.Level, Exc: s.Exc, Luck: s.Luck})
 		}
 	}
 	return data
@@ -988,13 +989,16 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 			continue
 		}
 		e.Inv[s.Slot] = w.storedItem(s.TplID, s.Count, s.Level, s.Exc, s.Luck)
+		e.Inv[s.Slot].Reforge = s.Reforge
 	}
 	e.Equip = make(map[string]Item)
 	for _, s := range data.Equipment {
 		if !validEquipSlot(s.Slot) || s.TplID <= 0 {
 			continue
 		}
-		e.Equip[s.Slot] = w.storedItem(s.TplID, 1, s.Level, s.Exc, s.Luck)
+		it := w.storedItem(s.TplID, 1, s.Level, s.Exc, s.Luck)
+		it.Reforge = s.Reforge
+		e.Equip[s.Slot] = it
 	}
 	w.applyWarehouse(e, data)
 	e.PKCount = max(data.PKCount, 0)
@@ -1046,6 +1050,7 @@ func (w *World) applyWarehouse(e *Entity, data store.PlayerData) {
 			continue
 		}
 		e.Vault[s.Slot] = w.storedItem(s.TplID, s.Count, s.Level, s.Exc, s.Luck)
+		e.Vault[s.Slot].Reforge = s.Reforge
 	}
 }
 

@@ -14,12 +14,13 @@ var (
 
 // MailAttachment is one item attached to a system mail.
 type MailAttachment struct {
-	Gold  int      `json:"gold,omitempty"`
-	TplID int      `json:"tplId"`
-	Count int      `json:"count"`
-	Level int      `json:"level,omitempty"`
-	Exc   []string `json:"exc,omitempty"`
-	Luck  bool     `json:"luck,omitempty"`
+	Reforge *ReforgeState `json:"reforge,omitempty"`
+	Gold    int           `json:"gold,omitempty"`
+	TplID   int           `json:"tplId"`
+	Count   int           `json:"count"`
+	Level   int           `json:"level,omitempty"`
+	Exc     []string      `json:"exc,omitempty"`
+	Luck    bool          `json:"luck,omitempty"`
 }
 
 // Mail is one inbox row. Attachments is empty when the mail is text-only or

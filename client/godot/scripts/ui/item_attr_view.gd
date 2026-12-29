@@ -68,6 +68,8 @@ static func build_rows(item: Dictionary) -> Array:
 	for code in parsed.excellent:
 		var c := str(code)
 		var label := str(EXC_LABELS[c]) if EXC_LABELS.has(c) else exc_short(c)
+		if item.get("reforge", {}).get("lock", "") == c:
+			label += "  [洗练锁定]"
 		rows.append(_row(label, MuTheme.ATTR_EXCELLENT, "excellent"))
 	for code in parsed.unknown:
 		rows.append(_row("未识别选项 · %s" % code, MuTheme.ATTR_REQ_OK, "unknown"))

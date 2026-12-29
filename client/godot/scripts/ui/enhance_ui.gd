@@ -1,4 +1,6 @@
 extends "res://scripts/ui/gear_panel.gd"
+var reforge: Control
+var forge_tab: Button
 var item_slot := -1
 var jewel_slot := -1
 var displayed_level := -1
@@ -10,9 +12,42 @@ func _ready() -> void:
 	unsocket_btn = button(confirm.get_parent(), "卸下镶嵌 · 清最高孔", submit_unsocket)
 	unsocket_btn.move_to_front()
 	confirm.move_to_front()
+	var box := confirm.get_parent()
+	var header := box.get_child(0)
+	forge_tab = button(header, "  卓越洗练  ", switch_tab)
+	header.move_child(forge_tab, 1)
+	reforge = preload("res://scripts/ui/reforge_tab.gd").new()
+	reforge.hide()
+	box.add_child(reforge)
+	panel.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	GameApp.enhance_result.connect(result)
 	GameApp.unsocket_result.connect(unsocket_result)
 	rebuild()
+
+func fit() -> void:
+	super.fit()
+	if reforge and reforge.visible:
+		panel.size.y = minf(size.y-16,440)
+		panel.position = (size-panel.size)/2
+
+func switch_tab() -> void:
+	if pending or waiting_sync or reforge.busy: return
+	var show_forge := not reforge.visible
+	if show_forge:
+		reforge.slot = item_slot
+	else:
+		item_slot = reforge.slot
+	for child in confirm.get_parent().get_children():
+		if child.get_index() > 0:
+			child.visible = not show_forge and child != result_icon
+	reforge.visible = show_forge
+	forge_tab.text = "  返回强化  " if show_forge else "  卓越洗练  "
+	message.text = ""
+	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
+	heading.text = "卓越洗练  /  装备工坊" if show_forge else "装备强化 / 追加 / 镶嵌 · +15"
+	heading.add_theme_color_override("font_color",MuTheme.TEXT_GOLD)
+	rebuild()
+	fit.call_deferred()
 
 func open_item(slot: int) -> void:
 	item_slot = slot
@@ -71,6 +106,9 @@ func selected_unsocket_rule(it: Dictionary, jewel: Dictionary) -> Dictionary:
 	return {}
 
 func rebuild() -> void:
+	if reforge and reforge.visible:
+		reforge.refresh()
+		return
 	clear_rows()
 	rows.add_child(label("祝福/灵魂强化；生命宝石追加；种子宝石镶嵌。\n每次消耗一颗宝石及规则金币；追加/镶嵌失败保留原属性。\n卸孔：对已镶嵌装备消耗种子宝石清最高孔。"))
 	for slot in GameApp.inventory.bag:

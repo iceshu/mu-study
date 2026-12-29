@@ -483,24 +483,26 @@ type AddStatResult struct {
 // enhancement level (+0..+9) and Exc the excellent option codes of equipment.
 // Luck marks whether the item carries the lucky flag.
 type InvSlot struct {
-	GemSlots   *int     `json:"gemSlots,omitempty"`
-	PowerDelta *int     `json:"powerDelta,omitempty"` // signed swap preview; zero is distinct from absent
-	Slot       int      `json:"slot"`
-	TplID      int      `json:"tplId"`
-	Count      int      `json:"count"`
-	Lvl        int      `json:"lvl,omitempty"`
-	Exc        []string `json:"exc,omitempty"`
-	Luck       bool     `json:"luck,omitempty"`
+	Reforge    *ReforgeView `json:"reforge,omitempty"`
+	GemSlots   *int         `json:"gemSlots,omitempty"`
+	PowerDelta *int         `json:"powerDelta,omitempty"` // signed swap preview; zero is distinct from absent
+	Slot       int          `json:"slot"`
+	TplID      int          `json:"tplId"`
+	Count      int          `json:"count"`
+	Lvl        int          `json:"lvl,omitempty"`
+	Exc        []string     `json:"exc,omitempty"`
+	Luck       bool         `json:"luck,omitempty"`
 }
 
 // WornSlot is one equipped item inside an inventory sync.
 type WornSlot struct {
-	GemSlots *int     `json:"gemSlots,omitempty"`
-	Slot     string   `json:"slot"`
-	TplID    int      `json:"tplId"`
-	Lvl      int      `json:"lvl,omitempty"`
-	Exc      []string `json:"exc,omitempty"`
-	Luck     bool     `json:"luck,omitempty"`
+	Reforge  *ReforgeView `json:"reforge,omitempty"`
+	GemSlots *int         `json:"gemSlots,omitempty"`
+	Slot     string       `json:"slot"`
+	TplID    int          `json:"tplId"`
+	Lvl      int          `json:"lvl,omitempty"`
+	Exc      []string     `json:"exc,omitempty"`
+	Luck     bool         `json:"luck,omitempty"`
 }
 
 // EnhanceReq is C2S_Enhance (1045): put the jewel in JewelSlot on the bag

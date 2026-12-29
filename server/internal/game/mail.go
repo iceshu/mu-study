@@ -57,7 +57,7 @@ func (w *World) giveItemOrMail(e *Entity, it Item, title, body string) bool {
 		return true
 	}
 	w.sendSystemMail(e, title, body, []store.MailAttachment{{
-		TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: append([]string(nil), it.Exc...), Luck: it.Luck,
+		TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: append([]string(nil), it.Exc...), Luck: it.Luck, Reforge: it.Reforge,
 	}})
 	return false
 }
@@ -188,7 +188,7 @@ func (w *World) tryClaimMail(e *Entity, mailID int64) (bool, string) {
 		if a.TplID <= 0 || a.Count <= 0 {
 			continue
 		}
-		if !w.addItem(e, Item{TplID: a.TplID, Count: a.Count, Level: a.Level, Exc: append([]string(nil), a.Exc...), Luck: a.Luck}) {
+		if !w.addItem(e, Item{TplID: a.TplID, Count: a.Count, Level: a.Level, Exc: append([]string(nil), a.Exc...), Luck: a.Luck, Reforge: a.Reforge}) {
 			e.Inv = old
 			return false, msgBagFull
 		}

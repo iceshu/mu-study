@@ -9,6 +9,7 @@ func _init(owner: Node) -> void:
 func routes() -> Dictionary:
 	return {
 		Proto.S2C_ENHANCE_RESULT: handle_gear_result,
+		Proto.S2C_REFORGE_RESULT: handle_gear_result,
 		Proto.S2C_CHAOS_RESULT: handle_gear_result,
 		Proto.S2C_UNSOCKET_RESULT: handle_gear_result,
 		Proto.S2C_INVENTORY_SYNC: handle_inventory_sync,
@@ -276,7 +277,9 @@ func send_gear_cmd(cmd: int, payload: Dictionary) -> bool:
 
 func gear_result(cmd: int, payload: Dictionary) -> void:
 	# Results never own inventory/gold; the server follows spent results with 1026.
-	if cmd == Proto.S2C_ENHANCE_RESULT:
+	if cmd == Proto.S2C_REFORGE_RESULT:
+		app.reforge_result.emit(payload)
+	elif cmd == Proto.S2C_ENHANCE_RESULT:
 		app.enhance_result.emit(payload)
 		app.toast.emit(("强化成功 +%d" if payload.get("success", false) else "强化未成功 · 当前 +%d") % int(payload.get("level", 0)) if payload.get("ok", false) else str(payload.get("msg", "强化被拒绝")))
 	elif cmd == Proto.S2C_UNSOCKET_RESULT:

@@ -37,6 +37,7 @@ var skill_exps: Dictionary = {}
 var skill_levels_version: int = 0
 signal attack_result(ok: bool, msg: String)   ## S2C_AttackResult 1025
 signal enhance_result(payload: Dictionary)
+signal reforge_result(payload: Dictionary)
 signal unsocket_result(payload: Dictionary)
 signal chaos_result(payload: Dictionary)
 signal dye_result(payload: Dictionary)   ## S2C_DyeResult 1033
@@ -1026,6 +1027,9 @@ func unsocket_payload(item_slot: int, jewel_slot: int, socket: int = 0) -> Dicti
 
 func chaos_payload(npc_id: int, slots: Array) -> Dictionary:
 	return _inventory_handler.chaos_payload(npc_id, slots)
+
+func send_reforge(payload: Dictionary) -> bool:
+	return _inventory_handler.send_gear_cmd(Proto.C2S_REFORGE, payload)
 
 func send_enhance(item_slot: int, jewel_slot: int) -> bool:
 	return _inventory_handler.send_enhance(item_slot, jewel_slot)

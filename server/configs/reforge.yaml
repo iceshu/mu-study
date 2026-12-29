@@ -1,0 +1,10 @@
+# Enhancement thresholds (inclusive). Lock doubles both costs.
+tiers:
+  - {level: 0, gold: 2000, jewel: 201, count: 1}
+  - {level: 6, gold: 6000, jewel: 202, count: 1}
+  - {level: 10, gold: 15000, jewel: 202, count: 2}
+lockMultiplier: 2
+# Each miss adds weight to outcomes with an unlocked premium option.
+high: [excDmg, atkPct, hpPct, dmgRed]
+pityStep: 1
+pityCap: 8

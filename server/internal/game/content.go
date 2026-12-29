@@ -302,6 +302,7 @@ type SpawnTpl struct {
 
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
+	Reforge      ReforgeRules
 	Gems         GemRules
 	Mounts       []Mount
 	Sprites      []Sprite
@@ -576,6 +577,9 @@ func LoadContent(dir string) (*Content, error) {
 		if n < lo || n > hi {
 			return nil, fmt.Errorf("monster tpl %d has %d spawn groups, want %d..%d", id, n, lo, hi)
 		}
+	}
+	if err := c.loadReforge(filepath.Join(dir, "reforge.yaml")); err != nil {
+		return nil, err
 	}
 	if err := c.loadGems(filepath.Join(dir, "gems.yaml")); err != nil {
 		return nil, err

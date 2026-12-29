@@ -25,21 +25,30 @@ type Account struct {
 // equipment piece; Luck is the lucky flag; rows saved before they existed
 // load as +0, no options, not lucky.
 type InvSlot struct {
-	Slot  int      `json:"slot"`
-	TplID int      `json:"tplId"`
-	Count int      `json:"count"`
-	Level int      `json:"level,omitempty"`
-	Exc   []string `json:"exc,omitempty"`
-	Luck  bool     `json:"luck,omitempty"`
+	Reforge *ReforgeState `json:"reforge,omitempty"`
+	Slot    int           `json:"slot"`
+	TplID   int           `json:"tplId"`
+	Count   int           `json:"count"`
+	Level   int           `json:"level,omitempty"`
+	Exc     []string      `json:"exc,omitempty"`
+	Luck    bool          `json:"luck,omitempty"`
 }
 
 // EquipSlot is one worn item. Slot is the equipment name, not a bag index.
 type EquipSlot struct {
-	Slot  string   `json:"slot"`
-	TplID int      `json:"tplId"`
-	Level int      `json:"level,omitempty"`
-	Exc   []string `json:"exc,omitempty"`
-	Luck  bool     `json:"luck,omitempty"`
+	Reforge *ReforgeState `json:"reforge,omitempty"`
+	Slot    string        `json:"slot"`
+	TplID   int           `json:"tplId"`
+	Level   int           `json:"level,omitempty"`
+	Exc     []string      `json:"exc,omitempty"`
+	Luck    bool          `json:"luck,omitempty"`
+}
+
+// ReforgeState is immutable once attached to an item (snapshots share it).
+type ReforgeState struct {
+	Pity    int      `json:"pity"`
+	Lock    string   `json:"lock,omitempty"`
+	Pending []string `json:"pending,omitempty"`
 }
 
 type Sprites struct {
