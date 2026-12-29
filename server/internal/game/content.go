@@ -323,6 +323,7 @@ type Content struct {
 	Farm         FarmConfig
 	Codex        CodexConfig
 	Achievements []Achievement
+	Wardrobe     []Costume
 	Comeback     ComebackConfig
 	Seven        SevenConfig
 	Pass         PassConfig
@@ -676,6 +677,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadAchievements(filepath.Join(dir, "achievements.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadWardrobe(filepath.Join(dir, "wardrobe.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSprites(filepath.Join(dir, "sprites.yaml")); err != nil {

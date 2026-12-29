@@ -254,6 +254,8 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 	kind = entity_kind
 	if kind == 0 and not GameApp.title_changed.is_connected(_title_changed):
 		GameApp.title_changed.connect(_title_changed)
+		GameApp.appearance_changed.connect(_on_appearance)
+		if id == GameApp.my_entity_id: set_appearance(GameApp.wardrobe.get("appearance", {}))
 		GameApp.spouse_changed.connect(_spouse_changed)
 		GameApp.rider_changed.connect(_on_rider)
 		GameApp.companion_changed.connect(_on_companion)
@@ -327,6 +329,7 @@ func build_visual_step() -> bool:
 				_play_idle()
 			visible = true
 			visuals_ready = true
+			if not appearance.is_empty(): _paint_appearance()
 			# 角色可视后同步当前穿戴的装备部件（武器/护甲/头盔/翅膀等）
 			_sync_all_equip_parts()
 			if not GameApp.inventory.changed.is_connected(_sync_all_equip_parts):
@@ -1085,6 +1088,7 @@ func _build_foot_aura() -> void:
 		_ring_mat.albedo_color = _foot_rune_color() # NPC：角色定位对应的炫光交互圈
 	else:
 		_ring_mat.albedo_color = Color(0.3, 0.9, 0.5, 0.45)
+	_base_aura = _ring_mat.albedo_color
 	_foot_ring.material_override = _ring_mat
 	add_child(_foot_ring)
 	# Soft grounded contact shadow disc (named Foot* so camera probes ignore it).
@@ -1217,6 +1221,7 @@ func _create_equip_part(slot: String, tpl_id: int, color: Variant = null) -> voi
 			if inst != null:
 				container.add_child(inst)
 				_apply_equip_color_recursive(inst, color)
+				if not appearance.is_empty(): _apply_equip_color_recursive(inst, Color(appearance.tint), true)
 	else:
 		# Non-GLB slots (armor/pants/gloves/boots/ring) no longer attach grey BlockMesh cubes;
 		# clean up empty placeholder container so the character silhouette stays sleek.
@@ -1230,20 +1235,46 @@ func _get_equip_res_path(slot: String, tpl_id: int) -> String:
 		"shield": "res://assets/mu_lowpoly/shield.glb",
 	}
 	return base.get(slot, "")
-func _apply_equip_color_recursive(node: Node, color: Variant = null) -> void:
-	if color == null:
-		return
-	if node is MeshInstance3D:
-		var mat: Variant = node.get_active_material(0)
-		if mat == null or not (mat is StandardMaterial3D):
-			mat = StandardMaterial3D.new()
-			node.material_override = mat
-		mat.albedo_color = color
-		mat.emission_enabled = true
-		mat.emission = color
-		mat.emission_energy_multiplier = 0.35
+var appearance: Dictionary = {}
+var _base_aura: Color
+
+func _on_appearance(id: int, look: Dictionary) -> void:
+	if id == entity_id: set_appearance(look)
+
+func set_appearance(look: Dictionary) -> void:
+	if appearance == look: return
+	appearance = look
+	if visuals_ready: _paint_appearance()
+
+func _paint_appearance() -> void:
+	var worn := not appearance.is_empty()
+	_ring_mat.albedo_color = Color(Color(appearance.aura), 0.9) if worn else _base_aura
+	_title_label.modulate = Color(appearance.frame) if worn else Color("ffcf69")
+	if _model:
+		_apply_equip_color_recursive(_model, Color(appearance.tint) if worn else null, true)
+
+# Keep shared templates untouched and restore the original dye on removal.
+func _apply_equip_color_recursive(node: Node, color: Variant = null, costume := false) -> void:
+	if color == null and not costume: return
+	if node is MeshInstance3D and node.mesh:
+		for i in node.mesh.get_surface_count():
+			var key: String = "wardrobe_base_%d" % i
+			if node.has_meta(key):
+				node.set_surface_override_material(i, node.get_meta(key)[0])
+				node.remove_meta(key)
+			if color == null: continue
+			var base := node.get_surface_override_material(i) as StandardMaterial3D
+			if not base: base = node.mesh.surface_get_material(i) as StandardMaterial3D
+			if not base: continue
+			if costume: node.set_meta(key, [node.get_surface_override_material(i)])
+			var mat := base.duplicate() as StandardMaterial3D
+			mat.albedo_color = base.albedo_color * color if costume else color
+			mat.emission_enabled = true
+			mat.emission = color
+			mat.emission_energy_multiplier = 0.48 if costume else 0.35
+			node.set_surface_override_material(i, mat)
 	for c in node.get_children():
-		_apply_equip_color_recursive(c, color)
+		_apply_equip_color_recursive(c, color, costume)
 
 func get_equip_part(slot: String) -> Dictionary:
 	return {
@@ -1486,6 +1517,8 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	_label.visible = true
 	if _title_label and _title_label.visible:
 		_title_label.text = ("转生%d" % plate_rebirth if plate_rebirth > 0 else "") + ("〈%s〉" % plate_title if plate_title else "")
+		if not appearance.is_empty() and _title_label.text:
+			_title_label.text = "✦  %s  ✦" % _title_label.text
 		if not plate_spouse.is_empty():
 			_title_label.text = plate_spouse + ("\n" + _title_label.text if _title_label.text else "")
 		_title_label.pixel_size = _label.pixel_size

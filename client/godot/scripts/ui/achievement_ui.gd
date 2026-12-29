@@ -29,6 +29,9 @@ func _ready() -> void:
 	var close := _button(panel, "✕", Vector2(683,6), 44)
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	var closet := _button(panel, "时装衣柜", Vector2(467,6), 101)
+	closet.name = "WardrobeButton"
+	closet.pressed.connect(_open_wardrobe)
 	var codex := _button(panel, "收集图鉴", Vector2(574,6), 101)
 	codex.name = "CodexButton"
 	codex.pressed.connect(_open_codex)
@@ -46,6 +49,13 @@ func _ready() -> void:
 	GameApp.achievements_changed.connect(_update)
 	_update(GameApp.achievements)
 	GameApp.achievement_action()
+
+func _open_wardrobe() -> void:
+	var closet := preload("res://scripts/ui/wardrobe.gd").new()
+	closet.name = "Wardrobe"
+	add_child(closet)
+	panel.hide()
+	closet.tree_exited.connect(panel.show)
 
 func _open_codex() -> void:
 	var book := preload("res://scripts/ui/codex_ui.gd").new()
@@ -117,11 +127,11 @@ func _paint() -> void:
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size - Vector2(10,10)))
 	_text(panel, 22, 37, "成就殿堂", GOLD, 22)
 	_text(panel, 150, 35, "已解锁   %d / %d" % [completed,total], PAPER, 16)
-	panel.draw_rect(Rect2(287,26,135,6), Color("443729"))
-	panel.draw_rect(Rect2(287,26,135.0 * completed / maxi(1,total),6), GOLD)
+	panel.draw_rect(Rect2(274,26,66,6), Color("443729"))
+	panel.draw_rect(Rect2(274,26,66.0 * completed / maxi(1,total),6), GOLD)
 	var title := str(GameApp.achievements.get("title", ""))
 	var pending := int(GameApp.achievements.get("pending", 0))
-	_text(panel, 438, 35, "待发宝石 ×%d" % pending if pending else (title if title else "未佩戴称号"), GOLD, 15)
+	_text(panel, 350, 35, "待发宝石 ×%d" % pending if pending else (title.left(8) if title else "未佩戴称号"), GOLD, 13)
 	if not total: _text(panel, 326, 207, "等待服务器同步", DIM, 18)
 
 func _paint_row(c: Control, r: Dictionary) -> void:

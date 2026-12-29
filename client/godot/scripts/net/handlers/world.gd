@@ -28,6 +28,7 @@ func routes() -> Dictionary:
 		Proto.S2C_CODEX: handle_codex,
 		Proto.S2C_ACHIEVEMENTS: handle_achievements,
 		Proto.S2C_TITLE: handle_title,
+		Proto.S2C_WARDROBE: handle_wardrobe,
 		Proto.S2C_MOUNT_STATE: handle_mount,
 		Proto.S2C_SPRITE_STATE: handle_sprites,
 		Proto.S2C_SPRITE_CHANGE: handle_companion,
@@ -92,8 +93,18 @@ func handle_rider(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.rider_changed.emit(int(payload.id), int(payload.mount), int(payload.get("star", 0)))
 
+func handle_wardrobe(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not payload is Dictionary: return
+	if not payload.get("appearance") is Dictionary: payload.appearance = {}
+	app.wardrobe = payload
+	app.appearance_changed.emit(app.my_entity_id, payload.appearance)
+	app.wardrobe_changed.emit()
+	if payload.get("msg", ""): app.toast.emit(payload.msg)
+
 func handle_title(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.has("appearance"):
+			app.appearance_changed.emit(int(payload.id), payload.appearance if payload.appearance is Dictionary else {})
 		if payload.has("spouse"): app.spouse_changed.emit(int(payload.id), str(payload.spouse))
 		app.title_changed.emit(int(payload.id), str(payload.title), int(payload.get("rebirth", 0)))
 

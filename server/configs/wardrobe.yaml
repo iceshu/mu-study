@@ -1,0 +1,5 @@
+# Deploy together with server binary. IDs are permanent character save bits; never reuse.
+- {id: 1, name: 霜月骑士, achievement: 1, tint: '65bbff', aura: '54ebff', frame: '95deff'}
+- {id: 2, name: 曙光圣卫, gold: 25000, tint: 'ffbf58', aura: 'ff9138', frame: 'ffe393'}
+- {id: 3, name: 绯夜领主, event: castle, tint: 'ff4770', aura: 'ff244b', frame: 'ff9baf'}
+- {id: 4, name: 星界幻影, gold: 75000, tint: 'be73ff', aura: 'a15bff', frame: 'eac1ff'}

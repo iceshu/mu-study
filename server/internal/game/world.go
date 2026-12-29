@@ -527,6 +527,9 @@ func (w *World) place(e *Entity) {
 		w.syncSeven(e, time.Now(), true, 0, "")
 		w.syncPass(e, time.Now(), true, 0, "")
 	}
+	if w.content != nil && len(w.content.Wardrobe) > 0 {
+		w.sendWardrobe(e, 0, "")
+	}
 	_ = sess.Send(proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 	_ = sess.Send(proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
 	others := w.othersNear(e.X, e.Y, e.ID)
@@ -807,6 +810,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			snap.Class = e.Class
 			snap.Rebirth = e.Rebirth
 			snap.Title = w.displayTitle(e)
+			snap.Appearance = w.appearance(e)
 			snap.Spouse = w.spouseLine(e.AccountID)
 			snap.Wings = e.Equip["wings"].TplID
 			snap.PK = pkLevel(e.PKCount)

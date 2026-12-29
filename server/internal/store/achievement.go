@@ -21,6 +21,8 @@ type Mining struct {
 }
 
 type Achievements struct {
+	Costumes                                                uint64
+	Costume                                                 int
 	CraftXP                                                 int
 	Mining                                                  Mining
 	Fishing                                                 Fishing

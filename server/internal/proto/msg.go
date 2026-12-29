@@ -152,6 +152,8 @@ const (
 	CmdS2CJourney            uint16 = 1168 // {start,day,expPct,daily,guide,level,msg}
 	CmdC2SSevenDay           uint16 = 1148 // {action:info|claim,id?:1..36}
 	CmdS2CSevenDay           uint16 = 1149 // {day,rows,claimable,msg}
+	CmdC2SWardrobe           uint16 = 1178 // info | unlock | equip (id 0 clears)
+	CmdS2CWardrobe           uint16 = 1179
 	CmdC2SAchievement        uint16 = 1123
 	CmdS2CAchievements       uint16 = 1124
 	CmdS2CTitle              uint16 = 1125
@@ -297,29 +299,37 @@ type EntityMove struct {
 	Speed    float64 `json:"speed"`
 }
 
+type Appearance struct {
+	ID    int    `json:"id" yaml:"id"`
+	Tint  string `json:"tint" yaml:"tint"`
+	Aura  string `json:"aura" yaml:"aura"`
+	Frame string `json:"frame" yaml:"frame"`
+}
+
 // AOIEntity is one visible player or monster inside an AOI snapshot.
 // Class is the player's class (1 warrior, 2 mage, 3 elf) so other clients draw the right sprite;
 // it is omitted for monsters, npcs and drops. Wings is the worn wings tplId
 // (401-403/411-413), omitted when none.
 type AOIEntity struct {
-	Wild        int    `json:"wild,omitempty"`
-	Rebirth     int    `json:"rebirth,omitempty"`
-	Mount       int    `json:"mount,omitempty"`
-	MountStar   int    `json:"mountStar,omitempty"`
-	Sprite      int    `json:"sprite,omitempty"`
-	SpriteStage int    `json:"sprite_stage,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Spouse      string `json:"spouse,omitempty"`
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	X           int    `json:"x"`
-	Y           int    `json:"y"`
-	Kind        string `json:"kind"`
-	TplID       int    `json:"tplId"`
-	HP          int    `json:"hp"`
-	MaxHP       int    `json:"maxHp"`
-	Class       int    `json:"class,omitempty"`
-	Wings       int    `json:"wings,omitempty"`
+	Appearance  *Appearance `json:"appearance,omitempty"`
+	Wild        int         `json:"wild,omitempty"`
+	Rebirth     int         `json:"rebirth,omitempty"`
+	Mount       int         `json:"mount,omitempty"`
+	MountStar   int         `json:"mountStar,omitempty"`
+	Sprite      int         `json:"sprite,omitempty"`
+	SpriteStage int         `json:"sprite_stage,omitempty"`
+	Title       string      `json:"title,omitempty"`
+	Spouse      string      `json:"spouse,omitempty"`
+	ID          int64       `json:"id"`
+	Name        string      `json:"name"`
+	X           int         `json:"x"`
+	Y           int         `json:"y"`
+	Kind        string      `json:"kind"`
+	TplID       int         `json:"tplId"`
+	HP          int         `json:"hp"`
+	MaxHP       int         `json:"maxHp"`
+	Class       int         `json:"class,omitempty"`
+	Wings       int         `json:"wings,omitempty"`
 	// PK is the name colour of a player: 0 normal, 1 warned, 2 murderer.
 	PK int `json:"pk,omitempty"`
 }
