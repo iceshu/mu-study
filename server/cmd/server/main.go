@@ -60,6 +60,11 @@ func run() int {
 		logger.Error("market", "err", err)
 		return 1
 	}
+	warCfg, err := game.LoadGuildWarConfig("configs/guild_war.yaml")
+	if err != nil {
+		logger.Error("guild war", "err", err)
+		return 1
+	}
 	guildCfg, err := game.LoadGuildConfig("configs/guilds.yaml")
 	if err != nil {
 		logger.Error("guilds", "err", err)
@@ -77,7 +82,7 @@ func run() int {
 	srv := gamenet.New(cfg, db, logger)
 	realm, err := game.NewRealm(game.RealmOptions{
 		Maps: maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
-		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, Market: market,
+		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, GuildWar: warCfg, Market: market,
 		Content: content, Events: events, WorldBosses: bosses, Log: logger,
 	})
 	if err != nil {

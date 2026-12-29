@@ -720,7 +720,9 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 		w.notePlayerKill(killer, e, now)
 	}
 	if w.dungeon == nil {
-		w.murdererDrop(e, now)
+		if w.war == nil {
+			w.murdererDrop(e, now)
+		}
 		w.grid.Remove(e.ID)
 	} else {
 		// Retain the AOI subscription for spectators, not a targetable body.
@@ -742,7 +744,7 @@ func (w *World) revivePlayer(e *Entity) {
 		return
 	}
 	// Dying in an event ends it for that player: revive in town.
-	if w.instance && w.dungeon == nil && w.returnHome(e) {
+	if w.instance && w.war == nil && w.dungeon == nil && w.returnHome(e) {
 		return
 	}
 	x, y := 0, 0
@@ -751,6 +753,9 @@ func (w *World) revivePlayer(e *Entity) {
 	}
 	if w.dungeon != nil {
 		x, y = 20, 7
+	}
+	if w.war != nil {
+		x, y = warSpawn(e.warGuild)
 	}
 	e.X, e.Y = x, y
 	e.HP = e.MaxHP

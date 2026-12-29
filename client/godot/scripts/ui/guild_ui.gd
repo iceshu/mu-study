@@ -75,6 +75,10 @@ func _ready() -> void:
 	status.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	header.add_child(status)
+	_button(header, "攻城战", func():
+		queue_free()
+		GameApp.open_war.emit()
+	)
 	var ref_btn := _button(header, "刷新", _request)
 	ref_btn.custom_minimum_size.x = 76
 	var close_btn := _button(header, "✕", queue_free)

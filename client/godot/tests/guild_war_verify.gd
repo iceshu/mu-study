@@ -1,0 +1,70 @@
+extends SceneTree
+
+const OUT := "/home/hatch/workspace/mu-game-work/guildwar-g16/after/"
+var failures := 0
+
+func check(ok: bool, msg: String) -> void:
+	if not ok: failures += 1
+	print(("PASS: " if ok else "FAIL: ")+msg)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func frame() -> void:
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+
+func capture(mode: String) -> void:
+	await frame()
+	if DisplayServer.get_name() == "headless": return
+	var image := root.get_texture().get_image()
+	check(image.get_size() == root.size and image.save_png(OUT+mode+"_%dx%d.png" % [root.size.x,root.size.y]) == OK, mode+" screenshot")
+
+func run() -> void:
+	DirAccess.make_dir_recursive_absolute(OUT)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app := root.get_node("GameApp")
+	app.offline = true
+	app.my_name = "晨星"
+	app.my_entity_id = 1
+	app.map_id = "loren"
+	app.guild_id = 7
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await frame()
+	var ui = world._hud.get_node("GuildWar")
+	app.my_pos = Vector2i(40,42)
+	world._me.set_tile_instant(40,42)
+	var data := {"start":43200,"end":45000,"now":44125,"open":true,"inside":true,"lord":{"id":7,"name":"苍穹"},"capture":5,"radius":3,"hold":1,"kill":10,"tax":1000000,"revive":0,"allies":[1,2],
+		"scores":[{"id":7,"name":"苍穹","score":1256},{"id":3,"name":"赤焰骑士团","score":981},{"id":9,"name":"星辰","score":775}],
+		"flags":[{"x":24,"y":40,"owner":7,"challenger":0,"progress":0},{"x":40,"y":40,"owner":0,"challenger":7,"progress":3},{"x":56,"y":40,"owner":3,"challenger":0,"progress":0}]}
+	app._dispatch_frame(1135,0,data)
+	check(ui.markers.size()==3 and ui.strip.visible and ui.strip.text.contains("1256"),"flags and live score")
+	check(ui.meters[1].value==3 and ui.cards[1].text.contains("60%"),"capture progress")
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		await frame()
+		await capture("hud")
+		data.inside = false
+		app._dispatch_frame(1135,0,data)
+		app.open_war.emit()
+		check(ui.panel.visible and Rect2(Vector2.ZERO,dims).encloses(ui.panel.get_global_rect()),"panel fits "+str(dims))
+		check(not ui.enter.disabled and ui.ranks.get_child_count()==3,"entry and standings")
+		await capture("panel")
+		ui.panel.hide()
+		data.inside = true
+		app._dispatch_frame(1135,0,data)
+		check(ui.enter.disabled,"no double entry")
+	data.inside = false
+	app.guild_id = 0
+	app._dispatch_frame(1135,0,data)
+	check(ui.enter.disabled and ui.enter.text.contains("加入"),"guild required")
+	app.guild_id = 7
+	data.result = "罗兰城主 · 苍穹"
+	app._dispatch_frame(1135,0,data)
+	check(ui.result.visible and not ui.enter.disabled,"result and entry")
+	world.queue_free()
+	await process_frame
+	print("guild_war_verify: ", "PASS" if failures==0 else "FAIL")
+	quit(1 if failures else 0)

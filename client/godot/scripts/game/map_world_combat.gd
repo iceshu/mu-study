@@ -93,6 +93,10 @@ func _in_pvp_safe(tile: Vector2i) -> bool:
 func player_attack_allowed(entity: EntityView) -> bool:
 	if not is_instance_valid(world._me) or not is_instance_valid(entity) or entity == world._me or entity.hp <= 0:
 		return false
+	if GameApp.map_id == "loren" and GameApp.war_state.get("inside", false):
+		for ally in GameApp.war_state.get("allies", []):
+			if int(ally) == entity.entity_id: return false
+		return true
 	if world._adventure.enabled:
 		if not world._adventure.defending(entity): return false
 	elif not GameApp.pk_mode:

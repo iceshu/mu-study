@@ -99,6 +99,7 @@ type Entity struct {
 
 	// AccountID is the store key. 0 means this player is not persisted.
 	AccountID      int64
+	warGuild       int64
 	Class          int
 	Gold           int
 	BagCapacity    int

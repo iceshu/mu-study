@@ -73,6 +73,9 @@ func (w *World) applyContent(c *Content) error {
 		return fmt.Errorf("nil content")
 	}
 	w.content = c
+	if w.war != nil {
+		return nil
+	}
 	w.spawns = nil
 	for _, s := range c.Spawns {
 		if s.Map != w.mapID {

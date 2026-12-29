@@ -22,7 +22,7 @@ func TestGuildChannelTwoClients(t *testing.T) {
 	t.Cleanup(cancel)
 
 	cfg := conf.Config{Listen: "127.0.0.1:0", WSPath: "/ws", HeartbeatTimeoutSec: 60, DefaultMap: "lorencia",
-		Maps: []conf.MapDef{{ID: "lorencia", Path: "configs/maps/lorencia.tmj"}}}
+		Maps: []conf.MapDef{{ID: "lorencia", Path: "configs/maps/lorencia.tmj"}, {ID: "loren", Path: "configs/maps/loren.tmj"}}}
 	cfg.Normalize()
 	maps, err := game.LoadMaps(cfg.Maps, moduleRoot(t))
 	if err != nil {
@@ -34,12 +34,17 @@ func TestGuildChannelTwoClients(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	war, err := game.LoadGuildWarConfig(filepath.Join(moduleRoot(t), "configs/guild_war.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	war.Manual = true
 	srv := gamenet.New(cfg, db, logger)
 	realm, err := game.NewRealm(game.RealmOptions{
 		Maps: maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
-		Players: db, Guilds: db,
+		Players: db, Guilds: db, GuildWar: war,
 		GuildCfg: game.GuildConfig{MaxMembers: 50, CreateGold: 0, CreateLevel: 1},
-		Log: logger,
+		Log:      logger,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +86,17 @@ func TestGuildChannelTwoClients(t *testing.T) {
 	_ = waitSpawn(t, aFrames, bEnter.body.EntityID, 3*time.Second)
 	_ = waitSpawn(t, bFrames, aEnter.body.EntityID, 3*time.Second)
 
+	enterWar := map[string]string{"action": "enter"}
+	writeFrame(t, ctx, aConn, proto.CmdC2SGuildWar, 29, enterWar)
+	denied := waitPred(t, aFrames, 3*time.Second, "solo denied", func(f proto.Frame) bool { return f.Cmd == proto.CmdS2CGuildWar && f.Seq == 29 })
+	var state struct {
+		Msg          string
+		Inside, Open bool
+		Allies       []int64
+	}
+	if json.Unmarshal(denied.Payload, &state) != nil || state.Msg == "" || state.Inside {
+		t.Fatalf("solo: %s", denied.Payload)
+	}
 	writeFrame(t, ctx, aConn, proto.CmdC2SGuildCreate, 30, proto.GuildCreateReq{Name: "双人盟"})
 	aCreate := waitPred(t, aFrames, 3*time.Second, "create", func(f proto.Frame) bool {
 		return f.Cmd == proto.CmdS2CGuildResult && f.Seq == 30
@@ -147,4 +163,10 @@ func TestGuildChannelTwoClients(t *testing.T) {
 	if err := json.Unmarshal(aChat.Payload, &chatBA); err != nil || chatBA.Channel != "guild" || chatBA.FromID != bEnter.body.EntityID {
 		t.Fatalf("A got B chat %+v", chatBA)
 	}
+	writeFrame(t, ctx, aConn, proto.CmdC2SGuildWar, 42, enterWar)
+	writeFrame(t, ctx, bConn, proto.CmdC2SGuildWar, 43, enterWar)
+	match := waitPred(t, aFrames, 5*time.Second, "shared guild war", func(f proto.Frame) bool {
+		return f.Cmd == proto.CmdS2CGuildWar && json.Unmarshal(f.Payload, &state) == nil && state.Open && state.Inside && len(state.Allies) == 2
+	})
+	t.Logf("war state: %s", match.Payload)
 }

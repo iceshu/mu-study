@@ -40,6 +40,7 @@ type RealmOptions struct {
 	Mails       mailDB  // optional; nil disables system mail
 	Guilds      guildDB // optional; nil disables guilds
 	GuildCfg    GuildConfig
+	GuildWar    GuildWarConfig
 	Market      MarketConfig
 	Content     *Content
 	Events      []EventDef
@@ -71,6 +72,7 @@ type Realm struct {
 	schedule   bossSchedule
 	parties    *partyBook
 	guilds     *guildBook
+	war        *guildWar
 
 	npcUpdateMu      sync.Mutex // coordinates publication with instance initialization
 	mu               sync.Mutex
@@ -145,6 +147,11 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 	}
 	if def, ok := r.defs[r.defaultMap]; !ok || def.Instance {
 		return nil, fmt.Errorf("default map %q is not a shared map", r.defaultMap)
+	}
+	if opt.GuildWar.Start != "" {
+		if err := r.startWar(opt.GuildWar); err != nil {
+			return nil, err
+		}
 	}
 	for _, id := range r.order {
 		if r.defs[id].Instance {
@@ -297,6 +304,7 @@ func (r *Realm) Register(srv *net.Server) {
 	}
 	srv.Handle(proto.CmdC2SEnterGame, r.onEnter)
 	handlers := map[uint16]func(*World, *net.Session, proto.Frame){
+		proto.CmdC2SGuildWar:      (*World).onGuildWar,
 		proto.CmdC2SMove:          (*World).onMove,
 		proto.CmdC2SChat:          (*World).onChat,
 		proto.CmdC2SAttack:        (*World).onAttack,

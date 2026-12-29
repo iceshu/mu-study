@@ -88,6 +88,7 @@ var migrations = []string{
 	`UPDATE player_data SET data=json_insert(data,'$.mounts',json('{}')) WHERE json_type(data,'$.mounts') IS NULL;`,
 	`UPDATE player_data SET data=json_insert(data,'$.sprites',json('{}')) WHERE json_type(data,'$.sprites') IS NULL;`,
 	`UPDATE player_data SET data=json_insert(data,'$.rebirth',0) WHERE json_type(data,'$.rebirth') IS NULL;`,
+	`CREATE TABLE castle_lords(day TEXT PRIMARY KEY, guild_id INTEGER NOT NULL, name TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

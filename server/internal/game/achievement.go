@@ -117,7 +117,7 @@ func (w *World) equipTitle(e *Entity, id int) string {
 }
 
 func (w *World) broadcastTitle(e *Entity) {
-	change := map[string]any{"id": e.ID, "title": w.title(e.ach).Title, "rebirth": e.Rebirth}
+	change := map[string]any{"id": e.ID, "title": w.displayTitle(e), "rebirth": e.Rebirth}
 	for _, id := range w.othersNear(e.X, e.Y, e.ID) {
 		w.sendID(id, proto.CmdS2CTitle, 0, change)
 	}

@@ -46,6 +46,7 @@ type World struct {
 	// is never persisted as a location (see snapshotPlayer).
 	realm    *Realm
 	instance bool
+	war      *guildWar
 	duel     *arenaRun
 	dungeon  *dungeonRun
 	tower    *towerRun
@@ -475,6 +476,10 @@ func (w *World) place(e *Entity) {
 	w.entities[e.ID] = e
 	w.bySession[sess.ID()] = e.ID
 	w.grid.Add(e.ID, e.X, e.Y)
+	if w.realm != nil && w.realm.war != nil {
+		w.refreshWarGuild(e)
+		w.sendWar(e, 0, "")
+	}
 	_ = sess.Send(proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	_ = sess.Send(proto.CmdS2CQuestSync, 0, questSyncOf(e))
 	w.sendDaily(e)
@@ -714,7 +719,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 			snap.Sprite = w.activeSprite(e)
 			snap.Class = e.Class
 			snap.Rebirth = e.Rebirth
-			snap.Title = w.title(e.ach).Title
+			snap.Title = w.displayTitle(e)
 			snap.Wings = e.Equip["wings"].TplID
 			snap.PK = pkLevel(e.PKCount)
 		}

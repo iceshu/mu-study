@@ -51,6 +51,12 @@ signal market_reply(seq: int, payload: Dictionary)
 signal mail_list(payload: Dictionary)         ## S2C_MailList 1083
 signal mail_claim(payload: Dictionary)        ## S2C_MailClaim 1085
 signal mail_notify(payload: Dictionary)       ## S2C_MailNotify 1086 (X10 red-dot)
+signal war_changed
+signal open_war
+var war_state: Dictionary = {}
+var war_received := 0
+var war_result := ""
+var war_result_until := 0
 signal guild_sync(payload: Dictionary)        ## S2C_GuildSync 1095
 signal guild_result(payload: Dictionary)      ## S2C_GuildResult 1096
 signal guild_invite(payload: Dictionary)      ## S2C_GuildInvite 1089
@@ -710,6 +716,10 @@ func send_mail_claim(mail_id: int) -> bool:
 
 func send_guild_donate(gold: int) -> bool:
 	return _social_handler.send_guild_donate(gold)
+
+func send_war(action: String) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_GUILD_WAR, {"action": action})
 
 func send_guild_query() -> bool:
 	return _social_handler.send_guild_query()

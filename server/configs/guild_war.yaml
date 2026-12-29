@@ -1,0 +1,9 @@
+# Asia/Shanghai. manual starts one duration at boot; never enable in production.
+start: "20:00"
+minutes: 30
+manual: false
+radius: 3
+capture: 5
+hold: 1
+kill: 10
+tax: 1000000

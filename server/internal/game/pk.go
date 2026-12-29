@@ -51,6 +51,11 @@ func (w *World) inSafeZone(x, y int) bool {
 // and outside self-defence the attacker needs PK mode.
 func (w *World) pvpBlock(e, t *Entity, now time.Time) string {
 	switch {
+	case w.war != nil:
+		if !w.war.active(now) || e.warGuild == 0 || t.warGuild == 0 || e.warGuild == t.warGuild {
+			return "同盟或非战斗时间"
+		}
+		return ""
 	case w.instance:
 		return msgNoPkInEvents
 	case w.realm != nil && e.AccountID != 0 && w.realm.parties.sameParty(e.AccountID, t.AccountID):
@@ -71,7 +76,7 @@ func (e *Entity) defending(attackerID int64, now time.Time) bool {
 // notePlayerHit gives the victim the right to answer, unless the victim
 // started it.
 func (w *World) notePlayerHit(attacker, victim *Entity, now time.Time) {
-	if attacker.defending(victim.ID, now) {
+	if w.war != nil || attacker.defending(victim.ID, now) {
 		return
 	}
 	if victim.defendUntil == nil {
@@ -88,6 +93,12 @@ func (w *World) notePlayerHit(attacker, victim *Entity, now time.Time) {
 // notePlayerKill scores a player kill: killing someone innocent (not red or
 // warned) who was not attacking you adds a PK point.
 func (w *World) notePlayerKill(killer, victim *Entity, now time.Time) {
+	if w.war != nil {
+		if w.pvpBlock(killer, victim, now) == "" {
+			w.war.score[killer.warGuild] += w.war.cfg.Kill
+		}
+		return
+	}
 	if victim.PKCount > 0 || killer.defending(victim.ID, now) {
 		return
 	}

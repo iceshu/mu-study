@@ -153,6 +153,8 @@ const (
 	CmdS2CSpriteChange       uint16 = 1131
 	CmdC2SRebirth            uint16 = 1132
 	CmdS2CRebirthResult      uint16 = 1133
+	CmdC2SGuildWar           uint16 = 1134 // {action: query|enter}
+	CmdS2CGuildWar           uint16 = 1135 // schedule, scores, flags, lord and result
 	CmdC2STower              uint16 = 1114
 	CmdS2CTowerState         uint16 = 1115
 

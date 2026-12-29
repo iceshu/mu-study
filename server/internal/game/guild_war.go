@@ -1,0 +1,333 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"sync/atomic"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+type GuildWarConfig struct {
+	Start                                     string
+	Minutes, Radius, Capture, Hold, Kill, Tax int
+	Manual                                    bool
+}
+
+func LoadGuildWarConfig(path string) (GuildWarConfig, error) {
+	var c GuildWarConfig
+	if err := readYAML(path, &c); err != nil {
+		return c, err
+	}
+	t, err := time.Parse("15:04", c.Start)
+	if err != nil || c.Minutes < 1 || t.Hour()*60+t.Minute()+c.Minutes > 1440 || c.Radius < 1 || c.Radius > 6 || c.Capture < 1 || c.Hold < 1 || c.Kill < 1 || c.Tax < 1 {
+		return c, fmt.Errorf("invalid guild war config %s", path)
+	}
+	return c, nil
+}
+
+// Return the current or next [start,end) window. Manual is a single boot run.
+func (c GuildWarConfig) window(now, boot time.Time) (time.Time, time.Time) {
+	now = now.In(shanghai)
+	clock, _ := time.Parse("15:04", c.Start)
+	start := time.Date(now.Year(), now.Month(), now.Day(), clock.Hour(), clock.Minute(), 0, 0, shanghai)
+	d := time.Duration(c.Minutes) * time.Minute
+	if c.Manual && now.Before(boot.Add(d)) {
+		start = boot.In(shanghai)
+	} else if !now.Before(start.Add(d)) {
+		start = start.AddDate(0, 0, 1)
+	}
+	return start, start.Add(d)
+}
+
+type warFlag struct {
+	X          int   `json:"x"`
+	Y          int   `json:"y"`
+	Owner      int64 `json:"owner"`
+	Challenger int64 `json:"challenger"`
+	Progress   int   `json:"progress"`
+}
+type warRank struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Score int    `json:"score"`
+}
+type warState struct {
+	Start   int64            `json:"start"`
+	End     int64            `json:"end"`
+	Now     int64            `json:"now"`
+	Open    bool             `json:"open"`
+	Inside  bool             `json:"inside"`
+	Msg     string           `json:"msg"`
+	Result  string           `json:"result"`
+	Lord    store.CastleLord `json:"lord"`
+	Flags   [3]warFlag       `json:"flags"`
+	Scores  []warRank        `json:"scores"`
+	Allies  []int64          `json:"allies,omitempty"`
+	Revive  int64            `json:"revive"`
+	Capture int              `json:"capture"`
+	Radius  int              `json:"radius"`
+	Kill    int              `json:"kill"`
+	Hold    int              `json:"hold"`
+	Tax     int              `json:"tax"`
+}
+
+// Only the private Loren world's goroutine mutates a match. Other maps read
+// immutable snapshots, never another world's entities or live score table.
+type guildWar struct {
+	cfg                    GuildWarConfig
+	db                     *store.SQLiteStore
+	world                  *World
+	boot, start, end, next time.Time
+	running                bool
+	flags                  [3]warFlag
+	score                  map[int64]int
+	names                  map[int64]string
+	lord                   store.CastleLord
+	view                   atomic.Pointer[warState]
+}
+
+func (r *Realm) startWar(c GuildWarConfig) error {
+	db, ok := r.guilds.db.(*store.SQLiteStore)
+	if !ok || r.terrains["loren"] == nil {
+		return fmt.Errorf("guild war requires SQLite guilds and loren")
+	}
+	lord, err := db.LastLord()
+	if err != nil {
+		return err
+	}
+	a := &guildWar{cfg: c, db: db, boot: time.Now(), lord: lord}
+	a.reset(a.boot)
+	a.publish()
+	w, err := r.startWorld("loren", true, func(w *World) { a.world = w; w.war = a; w.safe = nil; w.OnTick = a.tick })
+	if err != nil {
+		return err
+	}
+	r.war = a
+	r.instances[w] = struct{}{}
+	return nil
+}
+func (a *guildWar) reset(now time.Time) {
+	a.start, a.end = a.cfg.window(now, a.boot)
+	a.running = false
+	a.flags = [3]warFlag{{X: 24, Y: 40}, {X: 40, Y: 40}, {X: 56, Y: 40}}
+	a.score = map[int64]int{}
+	a.names = map[int64]string{}
+}
+func (a *guildWar) active(now time.Time) bool { return !now.Before(a.start) && now.Before(a.end) }
+func warSpawn(id int64) (int, int)            { return 20 + int((id/2)%5)*10, 24 + int(id%2)*32 }
+func (a *guildWar) publish() {
+	rows := make([]warRank, 0, len(a.score))
+	for id, n := range a.score {
+		rows = append(rows, warRank{id, a.names[id], n})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Score == rows[j].Score {
+			return rows[i].ID < rows[j].ID
+		}
+		return rows[i].Score > rows[j].Score
+	})
+	a.view.Store(&warState{Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
+}
+func (w *World) refreshWarGuild(e *Entity) {
+	if w.realm == nil || w.realm.war == nil {
+		return
+	}
+	m, _ := w.realm.war.db.GetMember(context.Background(), e.AccountID)
+	e.warGuild = m.GuildID
+	if w.war != nil && e.warGuild != 0 {
+		g, err := w.war.db.GetGuild(context.Background(), e.warGuild)
+		if err != nil {
+			e.warGuild = 0
+			return
+		}
+		w.war.names[g.ID] = g.Name
+		if _, ok := w.war.score[g.ID]; !ok {
+			w.war.score[g.ID] = 0
+			w.war.publish()
+		}
+	}
+}
+func (w *World) displayTitle(e *Entity) string {
+	if e.warGuild != 0 && w.realm != nil && w.realm.war != nil && w.realm.war.view.Load().Lord.ID == e.warGuild {
+		return "罗兰城主"
+	}
+	return w.title(e.ach).Title
+}
+func (w *World) sendWar(e *Entity, seq uint32, msg string) {
+	s := *w.realm.war.view.Load()
+	s.Now = time.Now().Unix()
+	s.Open = s.Start <= s.Now && s.Now < s.End
+	s.Msg = msg
+	s.Inside = w.war != nil
+	if s.Inside {
+		for _, other := range w.entities {
+			if other.warGuild == e.warGuild {
+				s.Allies = append(s.Allies, other.ID)
+			}
+		}
+		if e.Dead {
+			s.Revive = e.ReviveAt.Unix() - s.Now
+		}
+	}
+	w.send(e, proto.CmdS2CGuildWar, seq, s)
+}
+func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
+	var q struct {
+		Action string `json:"action"`
+	}
+	if json.Unmarshal(f.Payload, &q) != nil {
+		return
+	}
+	w.post(func(w *World) {
+		e := w.playerOf(sess)
+		if e == nil || w.realm.war == nil {
+			return
+		}
+		a := w.realm.war
+		msg := ""
+		if q.Action == "enter" {
+			s := a.view.Load()
+			now := time.Now().Unix()
+			switch {
+			case w.instance || e.Dead:
+				msg = "请在普通地图存活时参战"
+			case e.warGuild == 0:
+				msg = "请先加入战盟"
+			case now < s.Start || now >= s.End:
+				msg = "尚未开战"
+			default:
+				x, y := warSpawn(e.warGuild)
+				w.transfer(e, a.world, x, y)
+				return
+			}
+		}
+		w.sendWar(e, f.Seq, msg)
+	})
+}
+
+// One uncontested guild advances per second. An empty/contested circle or
+// a change of challenger breaks the streak. Ownership survives abandonment.
+func (a *guildWar) step(players []*Entity) {
+	for i := range a.flags {
+		f := &a.flags[i]
+		var id int64
+		for _, e := range players {
+			dx, dy := e.X-f.X, e.Y-f.Y
+			if e.Dead || e.warGuild == 0 || dx*dx+dy*dy > a.cfg.Radius*a.cfg.Radius {
+				continue
+			}
+			if id != 0 && id != e.warGuild {
+				id = 0
+				break
+			}
+			id = e.warGuild
+		}
+		if id == f.Owner {
+			id = 0
+		}
+		if id != f.Challenger {
+			f.Challenger = id
+			f.Progress = 0
+		}
+		if id != 0 {
+			f.Progress++
+			if f.Progress >= a.cfg.Capture {
+				f.Owner = id
+				f.Progress = 0
+				f.Challenger = 0
+			}
+		}
+		if f.Owner != 0 {
+			a.score[f.Owner] += a.cfg.Hold
+		}
+	}
+}
+func (a *guildWar) tick(w *World, now time.Time) {
+	if now.Before(a.next) {
+		return
+	}
+	a.next = now.Truncate(time.Second).Add(time.Second)
+	if !now.Before(a.end) {
+		if a.running && !a.finish(w) {
+			return
+		}
+		a.reset(now)
+		a.publish()
+	}
+	if !a.active(now) {
+		for _, e := range w.playerEntities() {
+			w.returnHome(e)
+		}
+		return
+	}
+	a.running = true
+	players := w.playerEntities()
+	for _, e := range players {
+		if e.warGuild == 0 {
+			w.returnHome(e)
+		}
+	}
+	a.step(players)
+	a.publish()
+	for _, e := range players {
+		if e.warGuild != 0 {
+			w.sendWar(e, 0, "")
+		}
+	}
+}
+func (a *guildWar) finish(w *World) bool {
+	a.publish()
+	s := *a.view.Load()
+	s.Result = "本场无人夺城"
+	s.Now = time.Now().Unix()
+	for _, row := range s.Scores {
+		if row.Score <= 0 {
+			break
+		}
+		if _, err := a.db.GetGuild(context.Background(), row.ID); err != nil {
+			if !errors.Is(err, store.ErrGuildNotFound) {
+				w.log.Error("guild war winner lookup", "err", err)
+				return false
+			}
+			continue
+		}
+		lord := store.CastleLord{Day: a.start.Format("2006-01-02"), ID: row.ID, Name: row.Name}
+		if err := a.db.Crown(lord, a.cfg.Tax); err != nil {
+			w.log.Error("guild war settlement", "err", err)
+			return false
+		}
+		last, err := a.db.LastLord()
+		if err != nil {
+			return false
+		}
+		a.lord = last
+		s.Lord = last
+		s.Result = "罗兰城主 · " + last.Name
+		break
+	}
+	a.publish()
+	// Send before the handoff: a queued send on this world would run after removal.
+	w.sendAll(proto.CmdS2CGuildWar, s)
+	for _, world := range w.realm.allWorlds() {
+		if world == w {
+			continue
+		}
+		world.post(func(dst *World) {
+			dst.sendAll(proto.CmdS2CGuildWar, s)
+			for _, e := range dst.playerEntities() {
+				dst.broadcastTitle(e)
+			}
+		})
+	}
+	for _, e := range w.playerEntities() {
+		w.returnHome(e)
+	}
+	return true
+}

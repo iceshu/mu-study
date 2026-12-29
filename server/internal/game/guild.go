@@ -391,6 +391,7 @@ func (w *World) guildCreate(e *Entity, name string) (bool, string, int) {
 		b.online[e.AccountID] = e.sess
 	}
 	b.mu.Unlock()
+	w.refreshWarGuild(e)
 	b.pushGuild(g.ID)
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
 	return true, msgGuildCreated, e.Gold
@@ -511,6 +512,10 @@ func (w *World) guildReply(e *Entity, fromID int64, accept bool, now time.Time) 
 		b.online[e.AccountID] = e.sess
 	}
 	b.mu.Unlock()
+	w.refreshWarGuild(e)
+	if e.warGuild != 0 {
+		w.broadcastTitle(e)
+	}
 	b.pushGuild(inv.guildID)
 	return msgOK
 }
@@ -524,6 +529,9 @@ func (w *World) onGuildLeave(sess *net.Session, f proto.Frame) {
 }
 
 func (w *World) guildLeave(e *Entity) string {
+	if w.war != nil {
+		return msgInEvent
+	}
 	if e == nil {
 		return msgNotInGame
 	}
@@ -554,12 +562,16 @@ func (w *World) guildLeave(e *Entity) string {
 		if err := b.db.DisbandGuild(context.Background(), m.GuildID, e.AccountID); err != nil {
 			return err.Error()
 		}
+		e.warGuild = 0
+		w.broadcastTitle(e)
 		b.sendEmpty(e.AccountID)
 		return msgOK
 	}
 	if err := b.db.RemoveMember(context.Background(), e.AccountID, m.GuildID); err != nil {
 		return err.Error()
 	}
+	e.warGuild = 0
+	w.broadcastTitle(e)
 	b.sendEmpty(e.AccountID)
 	b.pushGuild(m.GuildID)
 	return msgOK
@@ -650,6 +662,18 @@ func (w *World) guildDisband(e *Entity) string {
 			return msgNotGuildLeader
 		}
 		return err.Error()
+	}
+	if w.realm.war != nil {
+		for _, dst := range w.realm.allWorlds() {
+			dst.post(func(dst *World) {
+				for _, p := range dst.playerEntities() {
+					if p.warGuild == m.GuildID {
+						p.warGuild = 0
+						dst.broadcastTitle(p)
+					}
+				}
+			})
+		}
 	}
 	for _, mem := range members {
 		b.sendEmpty(mem.AccountID)

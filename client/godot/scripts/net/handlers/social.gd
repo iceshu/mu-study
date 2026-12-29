@@ -23,6 +23,7 @@ func routes() -> Dictionary:
 		Proto.S2C_MAIL_CLAIM: handle_mail_claim,
 		Proto.S2C_MAIL_NOTIFY: handle_mail_notify,
 		Proto.S2C_GUILD_SYNC: handle_guild_sync,
+		Proto.S2C_GUILD_WAR: handle_war,
 		Proto.S2C_GUILD_RESULT: handle_guild_result,
 		Proto.S2C_GUILD_INVITE: handle_guild_invite,
 		Proto.S2C_CHAT: handle_chat,
@@ -133,6 +134,16 @@ func handle_mail_notify(_cmd: int, _seq: int, payload: Variant) -> void:
 			note = "新邮件：" + str(note_payload.get("title", ""))
 		if not note.is_empty():
 			app.toast.emit(note)
+
+func handle_war(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not payload is Dictionary: return
+	app.war_state = payload
+	app.war_received = Time.get_ticks_msec()
+	if payload.get("result", "") != "":
+		app.war_result = payload.result
+		app.war_result_until = app.war_received + 8000
+	if payload.get("msg", "") != "": app.toast.emit(payload.msg)
+	app.war_changed.emit()
 
 func handle_guild_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

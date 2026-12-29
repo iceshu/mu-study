@@ -1441,7 +1441,8 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	var rect := Rect2(anchor - Vector2(width * 0.5, font_px * 0.66 + lift) / px, Vector2(width, font_px * (1.96 if bar else 1.32)) / px)
 	if _title_label:
 		if entity_id == GameApp.my_entity_id:
-			plate_title = str(GameApp.achievements.get("title", ""))
+			var lord_id := int(GameApp.war_state.get("lord", {}).get("id", 0))
+			plate_title = "罗兰城主" if lord_id > 0 and GameApp.guild_id == lord_id else str(GameApp.achievements.get("title", ""))
 			plate_rebirth = int(GameApp.latest_attrs.get("rebirth", 0))
 		_title_label.visible = plate_rebirth > 0 or not plate_title.is_empty()
 		if _title_label.visible:
