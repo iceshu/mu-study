@@ -33,7 +33,11 @@ func handle_damage(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_entity_die(_cmd: int, _seq: int, payload: Variant) -> void:
 	var pdie: Dictionary = payload if payload is Dictionary else {}
-	app.entity_die.emit(int(pdie.get("entityId", 0)), int(pdie.get("killerId", 0)))
+	var id := int(pdie.get("entityId", 0))
+	if id == app.my_entity_id:
+		app.respawn_sec = int(pdie.get("respawnSec", 0))
+	app.entity_die.emit(id, int(pdie.get("killerId", 0)))
+	app.respawn_sec = 0
 
 func handle_exp_gain(_cmd: int, _seq: int, payload: Variant) -> void:
 	var pe: Dictionary = (payload if payload is Dictionary else {}).duplicate()

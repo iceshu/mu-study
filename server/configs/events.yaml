@@ -48,7 +48,7 @@ events:
     entryX: 20
     entryY: 7
 
-# 世界 Boss：在共享地图定时刷新，按造成伤害排名前 3 发奖（走 G12 邮件通道）。
+# 旧版间隔刷新配置（兼容测试）。G30 服务端仅使用 worldboss.yaml，不同时启动两套调度。
 # everySec/offsetSec 与活动同一套时钟：从服务器启动起算。
 worldBosses:
   - id: dark_overlord

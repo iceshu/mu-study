@@ -119,6 +119,15 @@ func _add_row(row: Dictionary) -> void:
 	if not row.alive:
 		status.set_meta("deadline", int(row.nextMs) - GameApp.boss_clock_offset_ms)
 		clocks.append(status)
+	if row.id == GameApp.boss_contest.get("id", ""):
+		var ranks := Button.new()
+		ranks.text = "战榜"
+		PanelSkin.chip(ranks)
+		ranks.pressed.connect(func():
+			get_parent()._contest.open()
+			queue_free()
+		)
+		line.add_child(ranks)
 	var go := Button.new()
 	go.text = "前往"
 	go.custom_minimum_size.x = 84

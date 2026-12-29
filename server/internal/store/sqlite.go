@@ -123,6 +123,7 @@ var migrations = []string{
 	 viewer INTEGER REFERENCES characters(id), bid INTEGER NOT NULL DEFAULT 0,
 	 watching INTEGER NOT NULL DEFAULT 0, notified INTEGER NOT NULL DEFAULT 0,
 	 PRIMARY KEY(listing,viewer));`,
+	`CREATE TABLE boss_contests(boss TEXT NOT NULL, opening INTEGER NOT NULL, result TEXT NOT NULL, PRIMARY KEY(boss,opening));`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

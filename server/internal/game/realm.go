@@ -47,6 +47,7 @@ type RealmOptions struct {
 	Events      []EventDef
 	Timed       []TimedDef
 	WorldBosses []WorldBossDef
+	Contest     *ContestConfig
 	Log         *slog.Logger
 
 	Announcements AnnounceConfig
@@ -82,6 +83,7 @@ type Realm struct {
 	guilds      *guildBook
 	war         *guildWar
 
+	contestBoard     atomic.Pointer[contestSnapshot]
 	announcements    AnnounceConfig // schedule advanced by the shared default world only
 	npcUpdateMu      sync.Mutex     // coordinates publication with instance initialization
 	mu               sync.Mutex
@@ -209,6 +211,12 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 	if len(opt.Events) > 0 {
 		r.events = newEventManager(r, opt.Events, time.Now())
 		go r.events.loop()
+	}
+	if opt.Contest != nil {
+		if err := r.installContest(opt.Contest); err != nil {
+			r.Stop()
+			return nil, err
+		}
 	}
 	if len(opt.WorldBosses) > 0 {
 		for _, d := range opt.WorldBosses {

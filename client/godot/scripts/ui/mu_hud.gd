@@ -169,6 +169,7 @@ var _arena_button: Button
 var _tower_button: Button
 var _market_button: Button
 var _boss_button: Button
+var _contest := preload("res://scripts/ui/worldboss.gd").new()
 var _event_button: Button                ## G1 菜单面板内「活动」（不进 _fn_buttons，保持旧测试的三项）
 var _settings_button: Button             ## X1 菜单面板内「设置」（同样不进 _fn_buttons）
 var _event_banner: Label                 ## G1 顶部活动状态条（1054）
@@ -362,6 +363,7 @@ func _ready() -> void:
 	_skill_pad = HudSkillPad.new(self)
 	_top_bar = HudTopBar.new(self)
 	add_child(_timed)
+	add_child(_contest)
 	# Bag/equip/npc panels + theme load move to phase 2 (O11).
 	_static_skills = Control.new()
 	_static_skills.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -518,7 +520,9 @@ func _build_hud_phase2() -> void:
 	_refresh_map_title()
 	_event_banner = preload("res://scripts/ui/event_banner.gd").new()
 	add_child(_event_banner)
-	add_child(preload("res://scripts/ui/target_frame.gd").new())
+	var target_frame := preload("res://scripts/ui/target_frame.gd").new()
+	add_child(target_frame)
+	target_frame.visibility_changed.connect(_sync_contest_lane)
 	add_child(preload("res://scripts/ui/death_revive_ui.gd").new())
 	add_child(preload("res://scripts/ui/buff_bar.gd").new())
 	add_child(preload("res://scripts/ui/better_gear_prompt.gd").new())
@@ -1866,17 +1870,23 @@ func safe_quick_bar_fits() -> bool:
 
 ## Pause the ticker while another HUD prompt occupies its lane.
 func announcement_lane_free(rect: Rect2) -> bool:
-	for prompt in [_kill_banner, _offline_entry, _level_banner, get_node_or_null("TargetFrame")]:
+	for prompt in [_contest, _kill_banner, _offline_entry, _level_banner, get_node_or_null("TargetFrame")]:
 		if is_instance_valid(prompt) and prompt.visible and rect.intersects(prompt.get_global_rect()):
 			return false
 	return true
 
 ## 面板打开时：隐藏顶部按钮 / 调试文字 / 药水按钮，避免盖在面板上。
 ## 由 open_panel / close_panel / _layout_touch_ui 调用；_refresh_panels 末尾也会同步一次。
+func _sync_contest_lane() -> void:
+	var target := get_node_or_null("TargetFrame") as Control
+	_contest.visible = _contest.chrome and not _contest.boss.is_empty() and GameApp.boss_contest.get("live", false) and not (target and target.visible)
+
 func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	var show_chrome := (_panel == "") and not _has_blocking_overlay()
+	_contest.chrome = show_chrome
+	_sync_contest_lane()
 	_timed.visible = show_chrome and not GameApp.timed_rows.is_empty()
 	var arena := get_node_or_null("ArenaBanner") as Control
 	if arena:

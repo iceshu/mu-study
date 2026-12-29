@@ -1,0 +1,21 @@
+# Shanghai time. Replaces the interval-based events.yaml worldBosses scheduler.
+id: dark_overlord
+name: 暗黑魔王
+monsterTpl: 60
+map: lorencia
+x: 50
+y: 35
+windows: ["12:30-13:00", "20:30-21:00"]
+radius: 8
+respawnSec: 5 # full health at the map spawn
+pkPenalty: false
+hpPerPlayerPct: 25
+maxPlayersScaled: 21
+minDamage: 500
+lastHitGold: 10000
+# Inclusive upper ranks; zero is the remaining qualified participants.
+rewards:
+  - {rank: 1, gold: 50000, items: [201, 202, 203]}
+  - {rank: 3, gold: 30000, items: [201, 202]}
+  - {rank: 10, gold: 15000, items: [201]}
+  - {rank: 0, gold: 5000}

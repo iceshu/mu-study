@@ -37,21 +37,28 @@ func LoadTimed(path string) ([]TimedDef, error) {
 			return nil, fmt.Errorf("invalid timed event %q", d.Kind)
 		}
 		seen[d.Kind] = true
-		var last time.Duration
-		for _, s := range d.Windows {
-			a, b, _ := strings.Cut(s, "-")
-			start, e1 := time.Parse("15:04", a)
-			end, e2 := time.Parse("15:04", b)
-			midnight := time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC)
-			p := timedWindow{start.Sub(midnight), end.Sub(midnight)}
-			if e1 != nil || e2 != nil || p.start < last || p.end <= p.start {
-				return nil, fmt.Errorf("invalid or overlapping %s window %s", d.Kind, s)
-			}
-			last = p.end
-			d.periods = append(d.periods, p)
+		if err := d.parseWindows(); err != nil {
+			return nil, err
 		}
 	}
 	return f.Timed, nil
+}
+
+func (d *TimedDef) parseWindows() error {
+	var last time.Duration
+	for _, s := range d.Windows {
+		a, b, _ := strings.Cut(s, "-")
+		start, e1 := time.Parse("15:04", a)
+		end, e2 := time.Parse("15:04", b)
+		midnight := time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC)
+		p := timedWindow{start.Sub(midnight), end.Sub(midnight)}
+		if e1 != nil || e2 != nil || p.start < last || p.end <= p.start {
+			return fmt.Errorf("invalid or overlapping %s window %s", d.Kind, s)
+		}
+		last = p.end
+		d.periods = append(d.periods, p)
+	}
+	return nil
 }
 
 // now is Shanghai civil time. Next always points at a future opening.

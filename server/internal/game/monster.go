@@ -572,7 +572,9 @@ func (w *World) tickReturn(e *Entity, now time.Time) {
 		return
 	}
 	if e.X == e.HomeX && e.Y == e.HomeY {
-		e.HP = e.MaxHP
+		if w.contest == nil || w.contest.mob != e {
+			e.HP = e.MaxHP
+		}
 		e.AI = aiIdle
 		e.TargetID = 0
 		e.Path = nil
@@ -589,7 +591,10 @@ func (w *World) startReturn(e *Entity) {
 	}
 	e.AI = aiReturn
 	e.TargetID = 0
-	e.HP = e.MaxHP
+	// Resetting contest HP would allow farming damage by leashing.
+	if w.contest == nil || w.contest.mob != e {
+		e.HP = e.MaxHP
+	}
 	e.LastAttack = time.Time{}
 	if e.X == e.HomeX && e.Y == e.HomeY {
 		e.Path = nil

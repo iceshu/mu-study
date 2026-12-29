@@ -548,6 +548,9 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 		target.LastCombatAt = now
 		w.dismount(target)
 	}
+	if c := w.contest; c != nil && c.mob == target && attacker != nil && attacker.Kind == "player" {
+		c.hit(attacker, amount)
+	}
 	target.HP -= amount
 	if target.HP < 0 {
 		target.HP = 0
@@ -694,6 +697,9 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 			w.syncBossGroup(e.SpawnIdx, false)
 		}
 	}
+	if c := w.contest; c != nil && c.mob == e {
+		c.finish(w, killer, now)
+	}
 	if w.OnKill != nil {
 		w.OnKill(w, e, killer)
 	}
@@ -711,16 +717,23 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	e.frac = 0
 	e.ReviveAt = now.Add(playerReviveDelay)
+	zone := w.contest.inside(e)
+	if zone {
+		e.ReviveAt = now.Add(secs(w.contest.cfg.RespawnSec))
+	}
+	exempt := zone && !w.contest.cfg.PKPenalty
 	if w.dungeon != nil {
 		e.ReviveAt = time.Time{}
 	}
 	w.broadcastDie(e, killer)
 	w.cancelTrade(e.ID)
 	if killer != nil && killer.Kind == "player" {
-		w.notePlayerKill(killer, e, now)
+		if !exempt || !w.contest.inside(killer) {
+			w.notePlayerKill(killer, e, now)
+		}
 	}
 	if w.dungeon == nil {
-		if w.war == nil {
+		if w.war == nil && !exempt {
 			w.murdererDrop(e, now)
 		}
 		w.grid.Remove(e.ID)
@@ -788,6 +801,9 @@ func (w *World) broadcastDie(e, killer *Entity) {
 		return
 	}
 	msg := proto.EntityDie{EntityID: e.ID, KillerID: idOf(killer)}
+	if e.Kind == "player" && w.contest.inside(e) {
+		msg.RespawnSec = w.contest.cfg.RespawnSec
+	}
 	seen := map[int64]struct{}{}
 	for _, id := range w.grid.Neighbors9(e.X, e.Y) {
 		seen[id] = struct{}{}

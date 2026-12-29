@@ -30,13 +30,11 @@ func regionalSpawns(t *testing.T, c *Content) map[string]map[int]int {
 	for _, s := range c.Spawns {
 		add(s.Map, s.TplID, s.Count)
 	}
-	bosses, err := LoadWorldBosses(filepath.Join(moduleRoot(t), "configs/events.yaml"))
+	boss, err := LoadBossContest(filepath.Join(moduleRoot(t), "configs/worldboss.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, b := range bosses {
-		add(b.Map, b.MonsterTpl, 1)
-	}
+	add(boss.Map, boss.MonsterTpl, 1)
 	for _, id := range bcWaveTpls {
 		add("bloodcastle", id, bcWaveAlive)
 	}

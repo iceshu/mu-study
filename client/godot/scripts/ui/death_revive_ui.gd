@@ -90,7 +90,7 @@ func show_death(killer_name: String = "") -> void:
 		message_label.text = "你被 %s 击败" % killer_name.strip_edges()
 	else:
 		message_label.text = "你被击败"
-	_remaining = REVIVE_DELAY_SEC
+	_remaining = float(GameApp.respawn_sec) if GameApp.respawn_sec > 0 else REVIVE_DELAY_SEC
 	if not _active:
 		modulate.a = 0.0
 		_fade = create_tween()

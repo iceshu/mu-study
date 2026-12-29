@@ -336,8 +336,9 @@ type Damage struct {
 
 // EntityDie is S2C_EntityDie (1017).
 type EntityDie struct {
-	EntityID int64 `json:"entityId"`
-	KillerID int64 `json:"killerId"`
+	RespawnSec int   `json:"respawnSec,omitempty"`
+	EntityID   int64 `json:"entityId"`
+	KillerID   int64 `json:"killerId"`
 }
 
 // ExpGain is S2C_ExpGain (1018). Exp and Level are the player's totals after the grant.

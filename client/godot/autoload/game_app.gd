@@ -102,6 +102,7 @@ func static_data_available() -> bool:
 	return false
 var token: String = ""
 var my_entity_id: int = 0
+var respawn_sec := 0
 var my_account_id: int = 0 # Legacy social API uses the gameplay identity.
 var character_id := 0
 var roster: Array = []
@@ -168,6 +169,8 @@ var _chat_last_sent_ms: int = 0
 signal timed_changed
 var timed_rows: Array = []
 var timed_offset_ms := 0
+signal boss_contest_changed
+var boss_contest: Dictionary = {}
 signal boss_schedule_changed
 var boss_schedule: Array = []
 var boss_clock_offset_ms := 0
@@ -1182,6 +1185,8 @@ func end_session(keep_connection := false) -> void:
 	vault_npc_id = 0
 	latest_attrs.clear()
 	boss_schedule.clear()
+	boss_contest.clear()
+	boss_contest_changed.emit()
 	timed_rows.clear()
 	timed_changed.emit()
 	event_schedule.clear()

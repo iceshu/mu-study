@@ -29,6 +29,7 @@ const worldTick = 100 * time.Millisecond
 type World struct {
 	clock     *timedManager // only installed on default world after shared maps start
 	timedMobs map[string][]int64
+	contest   *bossContest
 	mapID     string
 	terrain   *gamemap.Map
 	grid      *aoi.Grid
@@ -291,6 +292,9 @@ func (w *World) tick(dt float64) {
 		r.announcements.tick(now, r.Announce)
 		w.sweepPass(now)
 	}
+	if w.contest != nil {
+		w.contest.tick(w, now)
+	}
 	if w.clock != nil {
 		w.clock.tick(now)
 	}
@@ -526,6 +530,7 @@ func (w *World) place(e *Entity) {
 			_ = sess.Send(proto.CmdS2CTimed, 0, m.snapshot(time.Now()))
 		}
 		_ = sess.Send(proto.CmdS2CBossSchedule, 0, w.realm.schedule.snapshot(""))
+		w.sendContest(e)
 		w.realm.parties.report(e, w.mapID)
 		w.reportMarriage(e)
 		w.realm.friends.presence(e, w.mapID)
