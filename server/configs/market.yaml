@@ -1,4 +1,8 @@
-# Deploy alongside server.yaml before starting the G8 binary (deploy.sh syncs configs/).
+# Sync configs/market.yaml with G29 binary before restart (SQLite v22 auto-migrates).
+auctionHours: [12, 24, 48]
+increment: 5 # minimum %, rounded up
+extensionMinutes: 5 # final window and time added per bid
+extensionCap: 3
 # Whole-stack buyouts; fee rounded up at listing, tax rounded down at sale.
 fee: 1
 tax: 5

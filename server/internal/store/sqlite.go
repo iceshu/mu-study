@@ -113,6 +113,16 @@ var migrations = []string{
 	UPDATE characters SET seven_start=coalesce(unixepoch(created_at),0);`,
 	`UPDATE player_data SET data=json_insert(data,'$.pass',json('{}')) WHERE json_type(data,'$.pass') IS NULL;
 	CREATE TABLE pass_mail(account_id INTEGER NOT NULL, season INTEGER NOT NULL, PRIMARY KEY(account_id,season));`,
+	// v22: zero increment preserves all existing fixed-price listings.
+	`ALTER TABLE market ADD increment INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE market ADD buyout INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE market ADD bidder INTEGER REFERENCES characters(id);
+	ALTER TABLE market ADD extensions INTEGER NOT NULL DEFAULT 0;
+	CREATE TABLE auction_interest(
+	 listing INTEGER REFERENCES market(id) ON DELETE CASCADE,
+	 viewer INTEGER REFERENCES characters(id), bid INTEGER NOT NULL DEFAULT 0,
+	 watching INTEGER NOT NULL DEFAULT 0, notified INTEGER NOT NULL DEFAULT 0,
+	 PRIMARY KEY(listing,viewer));`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

@@ -75,7 +75,7 @@ func (s *SQLiteStore) Characters(owner int64, action string, c Character, now ti
 		res, err := tx.Exec(`UPDATE characters SET delete_at=? WHERE owner=? AND id=? AND slot IS NOT NULL AND
  ((?=0 AND delete_at>?) OR (?>0 AND delete_at=0
  AND NOT EXISTS(SELECT 1 FROM guild_members WHERE account_id=characters.id)
- AND NOT EXISTS(SELECT 1 FROM market WHERE seller=characters.id)
+ AND NOT EXISTS(SELECT 1 FROM market WHERE seller=characters.id OR bidder=characters.id)
  AND NOT EXISTS(SELECT 1 FROM marriage WHERE id=characters.id AND spouse IS NOT NULL)
  AND NOT EXISTS(SELECT 1 FROM mentorship WHERE json_extract(data,'$.Teacher')=characters.id
  OR (account_id=characters.id AND json_extract(data,'$.Teacher')>0))))`, deadline, owner, c.ID, deadline, now.Unix(), deadline)

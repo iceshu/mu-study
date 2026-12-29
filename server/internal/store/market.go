@@ -11,27 +11,48 @@ var ErrGone = errors.New("商品已售出、下架或到期")
 var ErrLimit = errors.New("上架数量已达上限")
 
 type Listing struct {
-	ID       int64          `json:"id"`
-	Owner    int64          `json:"-"`
-	Seller   string         `json:"seller"`
-	Name     string         `json:"name"`
-	Category string         `json:"category"`
-	Item     MailAttachment `json:"item"`
-	Price    int            `json:"price"`
-	Expires  int64          `json:"expires"`
-	Mine     bool           `json:"mine"`
+	Increment  int            `json:"increment,omitempty"`
+	Buyout     int            `json:"buyout,omitempty"`
+	Bidder     int64          `json:"-"`
+	Extensions int            `json:"-"`
+	Minimum    int            `json:"minimum,omitempty"`
+	MyBid      int            `json:"myBid,omitempty"`
+	Leading    bool           `json:"leading,omitempty"`
+	Watching   bool           `json:"watching,omitempty"`
+	ID         int64          `json:"id"`
+	Owner      int64          `json:"-"`
+	Seller     string         `json:"seller"`
+	Name       string         `json:"name"`
+	Category   string         `json:"category"`
+	Item       MailAttachment `json:"item"`
+	Price      int            `json:"price"`
+	Expires    int64          `json:"expires"`
+	Mine       bool           `json:"mine"`
 }
 
 const MarketPageSize = 10
 
 func (s *SQLiteStore) Browse(ctx context.Context, owner int64, category, search, sort string, page int) ([]Listing, error) {
+	return s.BrowseMarket(ctx, owner, category, search, sort, page, 0, "")
+}
+
+const listingColumns = `id,seller,seller_name,name,category,item,price,expires,increment,buyout,coalesce(bidder,0),extensions`
+
+func (s *SQLiteStore) BrowseMarket(ctx context.Context, owner int64, category, search, sort string, page int, viewer int64, scope string) ([]Listing, error) {
+	filter := map[string]string{"auction": "increment>0", "bids": "a.bid>0", "watch": "a.watching=1"}[scope]
+	if filter == "" {
+		filter = "increment=0"
+		if owner != 0 {
+			filter = "1"
+		}
+	}
 	order := map[string]string{"price": "price", "expensive": "price DESC", "level": "coalesce(json_extract(item,'$.level'),0) DESC"}[sort]
 	if order == "" {
 		order = "id DESC"
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,seller,seller_name,name,category,item,price,expires FROM market
- WHERE expires>unixepoch() AND (?=0 OR seller=?) AND (?='' OR category=?) AND instr(lower(name),lower(?))>0
- ORDER BY `+order+`,id DESC LIMIT ? OFFSET ?`, owner, owner, category, category, search, MarketPageSize+1, page*MarketPageSize)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+listingColumns+`,coalesce(a.bid,0),coalesce(a.watching,0) FROM market LEFT JOIN auction_interest a ON a.listing=id AND a.viewer=?
+ WHERE `+filter+` AND expires>unixepoch() AND (?=0 OR seller=?) AND (?='' OR category=?) AND instr(lower(name),lower(?))>0
+ ORDER BY `+order+`,id DESC LIMIT ? OFFSET ?`, viewer, owner, owner, category, category, search, MarketPageSize+1, page*MarketPageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -39,6 +60,7 @@ func (s *SQLiteStore) Browse(ctx context.Context, owner int64, category, search,
 	out := []Listing{}
 	for rows.Next() {
 		l, err := scanListing(rows)
+		l.Leading = viewer > 0 && l.Bidder == viewer
 		if err != nil {
 			return nil, err
 		}
@@ -50,7 +72,7 @@ func (s *SQLiteStore) Browse(ctx context.Context, owner int64, category, search,
 func scanListing(row interface{ Scan(...any) error }) (Listing, error) {
 	var l Listing
 	var raw string
-	err := row.Scan(&l.ID, &l.Owner, &l.Seller, &l.Name, &l.Category, &raw, &l.Price, &l.Expires)
+	err := row.Scan(&l.ID, &l.Owner, &l.Seller, &l.Name, &l.Category, &raw, &l.Price, &l.Expires, &l.Increment, &l.Buyout, &l.Bidder, &l.Extensions, &l.MyBid, &l.Watching)
 	if err == nil {
 		err = json.Unmarshal([]byte(raw), &l.Item)
 	}
@@ -76,8 +98,8 @@ func (s *SQLiteStore) ListMarket(ctx context.Context, l Listing, limit int, p Pl
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO market(seller,seller_name,name,category,item,price,expires)
- SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM market WHERE seller=? AND expires>unixepoch())<?`, p.AccountID, p.Name, l.Name, l.Category, string(raw), l.Price, l.Expires, p.AccountID, limit)
+	res, err := tx.ExecContext(ctx, `INSERT INTO market(seller,seller_name,name,category,item,price,expires,increment,buyout,bidder,extensions)
+ SELECT ?,?,?,?,?,?,?,?,?,nullif(?,0),? WHERE (SELECT count(*) FROM market WHERE seller=? AND expires>unixepoch())<?`, p.AccountID, p.Name, l.Name, l.Category, string(raw), l.Price, l.Expires, l.Increment, l.Buyout, l.Bidder, l.Extensions, p.AccountID, limit)
 	if err != nil {
 		return err
 	}
@@ -107,7 +129,7 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 		return nil, err
 	}
 	defer tx.Rollback()
-	l, err := scanListing(tx.QueryRowContext(ctx, `DELETE FROM market WHERE id=? AND (expires<=unixepoch())=? RETURNING id,seller,seller_name,name,category,item,price,expires`, id, expired))
+	l, err := scanListing(tx.QueryRowContext(ctx, `DELETE FROM market WHERE id=? AND (expires<=unixepoch())=? RETURNING `+listingColumns+`,0,0`, id, expired))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrGone
 	}
@@ -118,8 +140,12 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 	if err != nil {
 		return nil, err
 	}
+	return commitMarket(ctx, tx, st)
+}
+
+func commitMarket(ctx context.Context, tx *sql.Tx, st Settlement) ([]Mail, error) {
 	if st.Player != nil {
-		if err = savePlayerTx(ctx, tx, *st.Player); err != nil {
+		if err := savePlayerTx(ctx, tx, *st.Player); err != nil {
 			return nil, err
 		}
 	}
@@ -136,7 +162,7 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 		}
 		sent = append(sent, Mail{ID: mid, AccountID: m.AccountID, Title: m.Title})
 	}
-	if err = tx.Commit(); err != nil {
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return sent, nil

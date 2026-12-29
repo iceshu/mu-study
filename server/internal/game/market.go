@@ -18,11 +18,15 @@ import (
 )
 
 type MarketConfig struct {
-	Fee      int   `json:"fee"`
-	Tax      int   `json:"tax"`
-	Limit    int   `json:"limit"`
-	Hours    []int `json:"hours"`
-	MaxPrice int   `json:"maxPrice" yaml:"maxPrice"`
+	AuctionHours     []int `json:"auctionHours" yaml:"auctionHours"`
+	Increment        int   `json:"increment"`
+	ExtensionMinutes int   `json:"extensionMinutes" yaml:"extensionMinutes"`
+	ExtensionCap     int   `json:"extensionCap" yaml:"extensionCap"`
+	Fee              int   `json:"fee"`
+	Tax              int   `json:"tax"`
+	Limit            int   `json:"limit"`
+	Hours            []int `json:"hours"`
+	MaxPrice         int   `json:"maxPrice" yaml:"maxPrice"`
 }
 
 func LoadMarketConfig(path string) (MarketConfig, error) {
@@ -37,10 +41,17 @@ func LoadMarketConfig(path string) (MarketConfig, error) {
 	if c.Fee < 0 || c.Fee > 100 || c.Tax < 0 || c.Tax >= 100 || c.Limit < 1 || c.MaxPrice < 1 || c.MaxPrice > 1e9 || len(c.Hours) == 0 || slices.Min(c.Hours) < 1 || slices.Max(c.Hours) > 8760 {
 		return c, errors.New("invalid market config")
 	}
+	if len(c.AuctionHours) == 0 || slices.Min(c.AuctionHours) < 1 || slices.Max(c.AuctionHours) > 8760 || c.Increment < 1 || c.Increment > 100 || c.ExtensionMinutes < 1 || c.ExtensionMinutes > 60 || c.ExtensionCap < 1 || c.ExtensionCap > 24 {
+		return c, errors.New("invalid auction config")
+	}
 	return c, nil
 }
 
 type marketRequest struct {
+	Scope    string               `json:"scope"`
+	Auction  bool                 `json:"auction"`
+	Buyout   int                  `json:"buyout"`
+	Watching bool                 `json:"watching"`
 	Action   string               `json:"action"`
 	ID       int64                `json:"id"`
 	Slot     int                  `json:"slot"`
@@ -73,7 +84,7 @@ func (w *World) onMarket(sess *net.Session, f proto.Frame) {
 	w.post(func(w *World) {
 		e := w.playerOf(sess)
 		out := w.market(e, q)
-		if out.OK && q.Action != "browse" {
+		if out.OK && q.Action != "browse" && q.Action != "watch" {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		}
 		_ = sess.Send(proto.CmdS2CMarket, f.Seq, out)
@@ -115,7 +126,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		if q.Mine {
 			owner = e.AccountID
 		}
-		rows, err := db.Browse(ctx, owner, q.Category, strings.TrimSpace(q.Search), q.Sort, q.Page)
+		rows, err := db.BrowseMarket(ctx, owner, q.Category, strings.TrimSpace(q.Search), q.Sort, q.Page, e.AccountID, q.Scope)
 		if err != nil {
 			w.log.Error("market browse", "err", err)
 			return out
@@ -126,6 +137,9 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		}
 		for i := range rows {
 			rows[i].Mine = rows[i].Owner == e.AccountID
+			if rows[i].Increment > 0 {
+				rows[i].Minimum = minimumBid(rows[i], c.MaxPrice)
+			}
 		}
 		out.OK = true
 		out.Rows = rows
@@ -142,8 +156,25 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	var err error
 	var sent []store.Mail
 	switch q.Action {
+	case "watch":
+		err = db.Watch(ctx, q.ID, e.AccountID, q.Watching)
+		out.Msg = "已取消关注"
+		if q.Watching {
+			out.Msg = "已关注拍卖"
+		}
+	case "bid":
+		sent, err = w.bid(ctx, &next, q, c)
+		out.Msg = "出价成功"
 	case "list":
-		if q.Slot < 0 || q.Slot >= bagCapacity(e) || q.Price < 1 || q.Price > c.MaxPrice || !slices.Contains(c.Hours, q.Hours) {
+		hours := c.Hours
+		if q.Auction {
+			hours = c.AuctionHours
+			if q.Buyout != 0 && (q.Buyout <= q.Price || q.Buyout > c.MaxPrice) {
+				out.Msg = "一口价须高于起拍价且不超过上限"
+				return out
+			}
+		}
+		if q.Slot < 0 || q.Slot >= bagCapacity(e) || q.Price < 1 || q.Price > c.MaxPrice || !slices.Contains(hours, q.Hours) {
 			out.Msg = "价格、时长或背包位置无效"
 			return out
 		}
@@ -165,11 +196,18 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600,
 			Item: store.MailAttachment{Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc},
 		}
+		if q.Auction {
+			l.Increment = c.Increment
+			l.Buyout = q.Buyout
+		}
 		err = db.ListMarket(ctx, l, c.Limit, w.snapshotPlayer(&next))
 		out.Msg = "上架成功"
 	case "buy", "cancel":
 		sent, err = db.Settle(ctx, q.ID, false, func(l store.Listing) (store.Settlement, error) {
 			var st store.Settlement
+			if l.Increment > 0 && (q.Action != "cancel" || l.Bidder != 0) {
+				return st, errAuction
+			}
 			if q.Action == "cancel" {
 				if l.Owner != e.AccountID {
 					return st, errMarketOwner
@@ -207,7 +245,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	}
 	if err != nil {
 		switch err {
-		case store.ErrGone, store.ErrLimit, errMarketOwner, errMarketGold:
+		case errAuction, errBid, store.ErrGone, store.ErrLimit, errMarketOwner, errMarketGold:
 			out.Msg = err.Error()
 		default:
 			w.log.Error("market transaction", "err", err)
@@ -231,6 +269,11 @@ func marketReturn(l store.Listing, owner int64, title string) store.MailDraft {
 func (w *World) expireMarket() {
 	ctx := context.Background()
 	db := w.realm.marketDB
+	if sent, err := db.Ending(ctx, w.realm.market.ExtensionMinutes*60); err != nil {
+		w.log.Error("auction reminders", "err", err)
+	} else {
+		w.realm.notifyMails(sent)
+	}
 	ids, err := db.ExpiredMarket(ctx)
 	if err != nil {
 		w.log.Error("market expiry", "err", err)
@@ -238,6 +281,9 @@ func (w *World) expireMarket() {
 	}
 	for _, id := range ids {
 		sent, err := db.Settle(ctx, id, true, func(l store.Listing) (store.Settlement, error) {
+			if l.Bidder != 0 {
+				return store.Settlement{Mail: auctionSale(l, w.realm.market.Tax)}, nil
+			}
 			return store.Settlement{Mail: []store.MailDraft{marketReturn(l, l.Owner, "到期退回")}}, nil
 		})
 		if err != nil && err != store.ErrGone {
