@@ -156,6 +156,7 @@ var pk_count: int = 0
 var pk_level: int = 0 # 0 normal / 1 warn orange / 2 murderer red (1072).
 var party_members: Array = [] # Authoritative 1061 rows (name/mapId; protocol has no entity id).
 var party_leader_id: int = 0 # Account id of current party leader from 1061.
+var guild_leader_id := 0
 var guild_id: int = 0  # 0 = 未入盟，>0 = 当前战盟 ID，由 S2C_GuildSync 1095 维护。
 var party_incoming: Dictionary = {} # Pending 1058 {fromId, fromName}.
 var guild_incoming: Dictionary = {} # Pending 1089 {fromId, fromName, guildId, guildName}.
@@ -1249,6 +1250,7 @@ func end_session(keep_connection := false) -> void:
 	my_account_id = 0
 	my_name = ""
 	guild_id = 0
+	guild_leader_id = 0
 	guild_incoming = {}
 	friend_state = {}
 	marriage_state = {}

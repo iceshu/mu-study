@@ -1,0 +1,14 @@
+# Sunday, Asia/Shanghai. Replaces daily Loren in cmd/server.
+start: "20:00"
+minutes: 30
+radius: 3
+capture: 5
+hold: 1
+crystal: 5
+kill: 10
+wave: 15
+slots: 8
+bid: 20 # non-refundable guild funds per raise
+tax: 1000000 # crown mail pool
+gold: 8 # lord monster gold %
+exp: 5 # lord experience %

@@ -735,6 +735,9 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	e.frac = 0
 	e.ReviveAt = now.Add(playerReviveDelay)
+	if w.war != nil && w.war.cfg.Wave > 0 {
+		e.ReviveAt = w.war.nextWave(now)
+	}
 	zone := w.contest.inside(e)
 	if zone {
 		e.ReviveAt = now.Add(secs(w.contest.cfg.RespawnSec))
@@ -837,6 +840,7 @@ func (w *World) grantExp(e *Entity, gain int) {
 		return
 	}
 	gain *= w.timedMultiplier("exp")
+	gain += gain * w.castleBonus(e).Exp / 100
 	if w.comebackDay(e, time.Now()) > 0 {
 		gain += gain * w.content.Comeback.ExpPct / 100
 	}
@@ -926,7 +930,7 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 	}
 	if gold := w.rollGold(tpl) * loot; gold > 0 {
 		if killer != nil {
-			pct := killer.Gear.GoldKill
+			pct := killer.Gear.GoldKill + w.castleBonus(killer).Gold
 			if w.realm != nil && w.realm.guilds != nil {
 				pct += w.realm.guilds.goldPct(killer.AccountID)
 			}

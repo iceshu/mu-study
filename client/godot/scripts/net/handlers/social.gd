@@ -200,6 +200,7 @@ func handle_guild_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 				members.append(row)
 		sync_payload["members"] = members
 		app.guild_id = int(sync_payload.get("guildId", 0))
+		app.guild_leader_id = int(sync_payload.get("leaderId", 0))
 		app.guild_sync.emit(sync_payload)
 
 func handle_guild_result(_cmd: int, _seq: int, payload: Variant) -> void:

@@ -15,6 +15,7 @@ import (
 )
 
 type GuildWarConfig struct {
+	SiegeRules                                `yaml:",inline"`
 	Start                                     string
 	Minutes, Radius, Capture, Hold, Kill, Tax int
 	Manual                                    bool
@@ -38,7 +39,12 @@ func (c GuildWarConfig) window(now, boot time.Time) (time.Time, time.Time) {
 	clock, _ := time.Parse("15:04", c.Start)
 	start := time.Date(now.Year(), now.Month(), now.Day(), clock.Hour(), clock.Minute(), 0, 0, shanghai)
 	d := time.Duration(c.Minutes) * time.Minute
-	if c.Manual && now.Before(boot.Add(d)) {
+	if c.Slots > 0 {
+		start = start.AddDate(0, 0, (7-int(now.Weekday()))%7)
+		if !now.Before(start.Add(d)) {
+			start = start.AddDate(0, 0, 7)
+		}
+	} else if c.Manual && now.Before(boot.Add(d)) {
 		start = boot.In(shanghai)
 	} else if !now.Before(start.Add(d)) {
 		start = start.AddDate(0, 0, 1)
@@ -59,6 +65,9 @@ type warRank struct {
 	Score int    `json:"score"`
 }
 type warState struct {
+	SiegeRules
+	Bids    []store.SiegeBid `json:"bids"`
+	Ready   bool             `json:"ready"`
 	Start   int64            `json:"start"`
 	End     int64            `json:"end"`
 	Now     int64            `json:"now"`
@@ -86,6 +95,7 @@ type guildWar struct {
 	world                  *World
 	boot, start, end, next time.Time
 	running                bool
+	bids                   []store.SiegeBid
 	flags                  [3]warFlag
 	score                  map[int64]int
 	names                  map[int64]string
@@ -104,6 +114,9 @@ func (r *Realm) startWar(c GuildWarConfig) error {
 	}
 	a := &guildWar{cfg: c, db: db, boot: time.Now(), lord: lord}
 	a.reset(a.boot)
+	if err := a.loadBids(); err != nil {
+		return err
+	}
 	a.publish()
 	w, err := r.startWorld("loren", true, func(w *World) { a.world = w; w.war = a; w.safe = nil; w.OnTick = a.tick })
 	if err != nil {
@@ -116,6 +129,7 @@ func (r *Realm) startWar(c GuildWarConfig) error {
 func (a *guildWar) reset(now time.Time) {
 	a.start, a.end = a.cfg.window(now, a.boot)
 	a.running = false
+	a.bids = []store.SiegeBid{}
 	a.flags = [3]warFlag{{X: 24, Y: 40}, {X: 40, Y: 40}, {X: 56, Y: 40}}
 	a.score = map[int64]int{}
 	a.names = map[int64]string{}
@@ -133,7 +147,7 @@ func (a *guildWar) publish() {
 		}
 		return rows[i].Score > rows[j].Score
 	})
-	a.view.Store(&warState{Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
+	a.view.Store(&warState{SiegeRules: a.cfg.SiegeRules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
 }
 func (w *World) refreshWarGuild(e *Entity) {
 	if w.realm == nil || w.realm.war == nil {
@@ -172,7 +186,7 @@ func (w *World) displayTitle(e *Entity) string {
 func (w *World) sendWar(e *Entity, seq uint32, msg string) {
 	s := *w.realm.war.view.Load()
 	s.Now = time.Now().Unix()
-	s.Open = s.Start <= s.Now && s.Now < s.End
+	s.Open = s.Ready && s.Start <= s.Now && s.Now < s.End
 	s.Msg = msg
 	s.Inside = w.war != nil
 	if s.Inside {
@@ -201,6 +215,10 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 		}
 		a := w.realm.war
 		msg := ""
+		if q.Action == "bid" && a.cfg.Slots > 0 && e.warGuild != 0 {
+			a.bid(w, e, f.Seq)
+			return
+		}
 		if q.Action == "enter" {
 			s := a.view.Load()
 			now := time.Now().Unix()
@@ -209,8 +227,10 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 				msg = "请在普通地图存活时参战"
 			case e.warGuild == 0:
 				msg = "请先加入战盟"
-			case now < s.Start || now >= s.End:
+			case now < s.Start || now >= s.End || !s.Ready:
 				msg = "尚未开战"
+			case !s.qualified(e.warGuild):
+				msg = "未取得本周攻城资格"
 			default:
 				x, y := warSpawn(e.warGuild)
 				w.transfer(e, a.world, x, y)
@@ -224,12 +244,20 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 // One uncontested guild advances per second. An empty/contested circle or
 // a change of challenger breaks the streak. Ownership survives abandonment.
 func (a *guildWar) step(players []*Entity) {
-	for i := range a.flags {
+	// Resolve both gates before the crystal so neither side gets a tick advantage.
+	for _, i := range [...]int{0, 2, 1} {
 		f := &a.flags[i]
+		crystal := i == 1 && a.cfg.Slots > 0
+		if crystal && !a.hasGate(f.Owner) {
+			f.Owner = 0
+		}
 		var id int64
 		for _, e := range players {
 			dx, dy := e.X-f.X, e.Y-f.Y
 			if e.Dead || e.warGuild == 0 || dx*dx+dy*dy > a.cfg.Radius*a.cfg.Radius {
+				continue
+			}
+			if crystal && !a.hasGate(e.warGuild) {
 				continue
 			}
 			if id != 0 && id != e.warGuild {
@@ -254,7 +282,11 @@ func (a *guildWar) step(players []*Entity) {
 			}
 		}
 		if f.Owner != 0 {
-			a.score[f.Owner] += a.cfg.Hold
+			if crystal {
+				a.score[f.Owner] += a.cfg.Crystal
+			} else {
+				a.score[f.Owner] += a.cfg.Hold
+			}
 		}
 	}
 }
@@ -276,10 +308,22 @@ func (a *guildWar) tick(w *World, now time.Time) {
 		}
 		return
 	}
-	a.running = true
+	if !a.running {
+		if err := a.loadBids(); err != nil {
+			w.log.Error("siege qualification", "err", err)
+			return
+		}
+		a.running = true
+		for _, b := range a.bids {
+			a.score[b.ID] = 0
+			a.names[b.ID] = b.Name
+		}
+		a.publish()
+	}
 	players := w.playerEntities()
 	for _, e := range players {
-		if e.warGuild == 0 {
+		if e.warGuild == 0 || !a.view.Load().qualified(e.warGuild) {
+			e.warGuild = 0
 			w.returnHome(e)
 		}
 	}

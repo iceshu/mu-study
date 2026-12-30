@@ -6,7 +6,9 @@ const GOLD := Color("f4ca7e")
 const CREAM := Color("fff0cd")
 const MUTED := Color("bea888")
 const JADE := Color("80dfc6")
-const FLAGS := ["西门", "王座", "东门"]
+const FLAGS := ["西门", "水晶", "东门"]
+var heading: Label
+var confirm_until := 0
 var world: Node3D
 var panel: Panel
 var strip: Button
@@ -94,7 +96,7 @@ func _ready() -> void:
 		meter.add_theme_stylebox_override("fill", _box(GOLD,GOLD))
 		card.add_child(meter)
 		meters.append(meter)
-	_label(panel, "战盟积分榜", Rect2(24,159,300,30), 17, GOLD)
+	heading = _label(panel, "战盟积分榜", Rect2(24,159,300,30), 17, GOLD)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(24,194)
 	scroll.size = Vector2(318,142)
@@ -104,7 +106,7 @@ func _ready() -> void:
 	scroll.add_child(ranks)
 	lord = _label(panel, "", Rect2(365,159,316,30), 17, GOLD)
 	rules = _label(panel, "", Rect2(365,192,318,88), 15, MUTED)
-	enter = _button(panel, "进入战场", Rect2(365,290,315,44), func(): GameApp.send_war("enter"))
+	enter = _button(panel, "进入战场", Rect2(365,290,315,44), _act)
 	GameApp.open_war.connect(show_panel)
 	GameApp.war_changed.connect(_refresh)
 	resized.connect(_layout)
@@ -117,7 +119,18 @@ func _layout() -> void:
 	strip.position = Vector2((size.x-strip.size.x)*0.5, 58 if size.y < 500 else 72)
 	result.position = Vector2((size.x-result.size.x)*0.5, size.y*0.31)
 
+func _act() -> void:
+	if GameApp.war_state.get("open", false):
+		GameApp.send_war("enter")
+	elif confirm_until > Time.get_ticks_msec():
+		confirm_until = 0
+		GameApp.send_war("bid")
+	else:
+		confirm_until = Time.get_ticks_msec() + 4000
+	_refresh()
+
 func show_panel() -> void:
+	confirm_until = 0
 	panel.show()
 	GameApp.send_war("query")
 	_refresh()
@@ -148,28 +161,50 @@ func _refresh() -> void:
 	enter.text = "已在战场" if strip.visible else ("请先加入战盟" if GameApp.guild_id <= 0 else ("尚未开战" if enter.disabled else "进入战场"))
 	if s.is_empty(): return
 	_clock()
-	schedule.text = "每日 %s – %s  北京时间" % [_hm(s.start), _hm(s.end)]
+	var siege := int(s.get("slots",0)) > 0
+	var bidding: bool = siege and not s.open and s.now < s.start
+	schedule.text = ("周日" if siege else "每日") + " %s – %s  北京时间" % [_hm(s.start), _hm(s.end)]
 	var winner := str(s.lord.name)
 	lord.text = "现任城主   " + (winner if winner else "虚位以待")
 	rules.text = "旗旁 %d 格内独占 %d 秒夺旗，阵亡中断\n每旗 +%d 分/秒   ·   击杀 +%d 分\n胜盟平分 %d 金币，获城主称号" % [s.radius,s.capture,s.hold,s.kill,s.tax]
+	heading.text = "战盟积分榜"
+	if siege:
+		var qualified := false
+		for bid in s.get("bids", []):
+			if int(bid.id) == GameApp.guild_id: qualified = true
+		var bonus := "税金 %d  ·  金币 +%d%%  经验 +%d%%" % [s.tax,s.gold,s.exp]
+		if bidding:
+			heading.text = "竞标榜   /   前 %d 盟入围" % s.slots
+			rules.text = "盟主以战盟资金加价，落选不退\n同价按战盟编号升序，开战锁榜\n" + bonus
+			enter.disabled = GameApp.guild_id <= 0 or GameApp.guild_leader_id != GameApp.my_account_id
+			if enter.disabled and GameApp.guild_id > 0: enter.text = "仅盟主可竞标"
+			if not enter.disabled:
+				enter.text = ("确认扣除 %d 资金" % s.bid) if confirm_until > Time.get_ticks_msec() else (("已入围" if qualified else "未入围") + "   ·   竞标 +%d" % s.bid)
+		else:
+			rules.text = "独占 %d 秒夺门，持门方可占水晶\n门 / 晶 +%d / %d 每秒   击杀 +%d   %d 秒复活波\n" % [s.capture,s.hold,s.crystal,s.kill,s.wave] + bonus
+			if s.open and not strip.visible and GameApp.guild_id > 0 and not qualified:
+				enter.disabled = true
+				enter.text = "未取得本周资格"
 	var names := {0:"中立"}
 	var mine := 0
 	for child in ranks.get_children(): child.free()
 	var index := 0
-	for row in s.scores:
+	for row in (s.bids if bidding else s.scores):
 		index += 1
 		names[int(row.id)] = row.name
 		var own := int(row.id) == GameApp.guild_id
-		if own: mine = int(row.score)
+		var points := int(row.amount if bidding else row.score)
+		if own: mine = points
 		var line := _label(ranks, "%02d     %s" % [index,_short(row.name,10)], Rect2(), 16, JADE if own else CREAM)
 		line.custom_minimum_size.y = 29
-		_label(line, str(int(row.score)), Rect2(220,0,80,28), 16, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_label(line, str(points), Rect2(220,0,80,28), 16, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if index == 0: _label(ranks, "暂无参战战盟", Rect2(), 16, MUTED)
 	var summary: Array[String] = []
 	for i in s.flags.size():
 		var f: Dictionary = s.flags[i]
 		var owner := str(names.get(int(f.owner),"中立"))
 		var state := owner
+		if siege and i == 1 and not f.owner and not f.challenger: state = "持门解锁"
 		if f.challenger:
 			state = "%s → %s %d%%" % [_short(owner),_short(names.get(int(f.challenger),"")),100*f.progress/s.capture]
 		cards[i].text = "%s   %d,%d\n%s" % [FLAGS[i],f.x,f.y,state]
@@ -197,18 +232,30 @@ func _flag(i: int, pos: Vector3, text: String, radius: int) -> void:
 		flag.position = pos + Vector3.UP*3.7
 		world.add_child.call_deferred(flag)
 		markers.append(flag)
-		var pole := BoxMesh.new()
-		pole.size = Vector3(0.075,3.2,0.075)
-		_mesh(pole,pos+Vector3.UP*1.6,GOLD)
-		var cloth := BoxMesh.new()
-		cloth.size = Vector3(1.45,0.9,0.06)
-		_mesh(cloth,pos+Vector3(0.72,2.68,0),Color("a93327"))
+		if i == 1:
+			for side in [-1,1]:
+				var gem := CylinderMesh.new()
+				gem.radial_segments = 6
+				gem.top_radius = 0.0 if side == 1 else 0.75
+				gem.bottom_radius = 0.75 if side == 1 else 0.0
+				gem.height = 1.35
+				_mesh(gem,pos+Vector3.UP*(1.8+side*0.675),JADE)
+		else:
+			_banner(pos)
 		if radius > 0:
 			var ring := TorusMesh.new()
 			ring.inner_radius = radius-0.06
 			ring.outer_radius = radius+0.06
 			_mesh(ring,pos+Vector3.UP*0.08,GOLD)
 	markers[i].text = text
+
+func _banner(pos: Vector3) -> void:
+	var pole := BoxMesh.new()
+	pole.size = Vector3(0.075,3.2,0.075)
+	_mesh(pole,pos+Vector3.UP*1.6,GOLD)
+	var cloth := BoxMesh.new()
+	cloth.size = Vector3(1.45,0.9,0.06)
+	_mesh(cloth,pos+Vector3(0.72,2.68,0),Color("a93327"))
 
 func _mesh(mesh: Mesh, pos: Vector3, color: Color) -> void:
 	var item := MeshInstance3D.new()

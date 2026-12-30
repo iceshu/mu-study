@@ -1,0 +1,8 @@
+# G53 — 罗兰攻城战
+
+Sync `configs/siege.yaml` with the server binary (the normal deploy script copies the full configs tree). Missing/invalid siege rules stop startup. Back up SQLite before the automatic `siege_bids` migration. Ship the matching Godot client for bidding. `cmd/server` now uses the Sunday siege instead of daily Loren; `guild_war.yaml` remains for legacy/test realms. Do not change start time during bidding: bids are keyed by the scheduled Unix start. Avoid restarts during combat: bids and the last crown persist, live flags and scores do not.
+
+- Sunday 20:00–20:30 Asia/Shanghai. Between matches, guild leaders can repeatedly spend 20 guild funds per raise. No refunds. Top eight by amount descending, then guild ID ascending qualify; lock at start. No automatic berth for the defending lord.
+- 1134 `action`: `query`, `bid` (one server-configured raise), `enter`. 1135 extends GuildWar with `bid`, `slots`, `bids` (top `{id,name,amount}` rows), `ready`, `wave`, `crystal`, `gold`, `exp`. `flags` order: west gate, crystal, east gate. `revive` is seconds to the next aligned wave for fallen players.
+- Hold uncontested for five seconds within three tiles. A guild must hold either gate to contest or retain the crystal. Gates score 1 each per second; crystal 5; kills 10. Respawn every 15 seconds from opening. Highest positive score wins, lower guild ID breaks ties. No winner leaves the incumbent in place.
+- Existing crown transaction splits the 1,000,000 gold tax pool via mail once per winning date. Current lord members receive the 罗兰城主 title, +8% monster gold and +5% combat experience until replaced. No additional player levy.
