@@ -967,6 +967,7 @@ type SkillState struct {
 
 // SkillSync is S2C_SkillSync (1042), sent after EnterGame.
 type SkillSync struct {
+	Bar    [4]int       `json:"bar"`
 	Skills []SkillState `json:"skills"`
 }
 

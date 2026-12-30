@@ -19,6 +19,8 @@ static var SKILLS: Dictionary = {}
 static var cast_costs: Dictionary = {}
 ## class id -> [skill id]；HUD 第 N 个技能槽按下标取（不足则留空）。
 static var CLASS_SKILL_ORDER: Dictionary = {}
+# Only the HUD/input order changes; the class catalog remains complete.
+static var synced_bars: Dictionary = {}
 ## tplId(int) -> 名称。tplId 0 是金币，不在表里。
 static var ITEM_NAMES: Dictionary = {}
 ## str(tplId) -> 物品模板（与 items.yaml 字段同名）。
@@ -249,7 +251,7 @@ static func skill_targets_self(skill_id: int) -> bool:
 
 ## HUD 第 slot 个技能槽（1 起）对应的服务端技能 id。
 static func slot_skill_id(class_id: int, slot: int) -> int:
-	var order: Array = CLASS_SKILL_ORDER.get(class_id, [])
+	var order: Array = synced_bars.get(class_id, CLASS_SKILL_ORDER.get(class_id, []))
 	if slot < 1 or slot > order.size():
 		return 0
 	return int(order[slot - 1])

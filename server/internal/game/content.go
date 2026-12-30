@@ -341,6 +341,7 @@ type Content struct {
 	Pity         *proto.PityRules
 	Trust        TrustConfig
 	Preset       PresetConfig
+	SkillPreset  SkillPresetConfig
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
@@ -744,6 +745,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadSkillPreset(filepath.Join(dir, "skillpreset.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadPreset(filepath.Join(dir, "preset.yaml")); err != nil {

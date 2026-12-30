@@ -457,6 +457,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SGuildQuery:    (*World).onGuildQuery,
 		proto.CmdC2SGuildDonate:   (*World).onGuildDonate,
 		proto.CmdC2SGuildShop:     (*World).onGuildShop,
+		proto.CmdC2SSkillPreset:   (*World).onSkillPreset,
 		proto.CmdC2SPreset:        (*World).onPreset,
 		proto.CmdC2STrust:         (*World).onTrust,
 		proto.CmdC2SGuildPin:      (*World).onGuildPin,

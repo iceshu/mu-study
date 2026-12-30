@@ -49,6 +49,12 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
+	var presets := _button(header, "技能栏预设", func() -> void:
+		if not has_node("SkillPresetUI"):
+			add_child(preload("res://scripts/ui/skillpreset_ui.gd").new()))
+	presets.name = "SkillPresetEntry"
+	presets.custom_minimum_size.x = 132
+	MuTheme.apply_chrome_button(presets, "secondary")
 	var runes := _button(header, "技能符文", func() -> void:
 		if not has_node("RuneUI"):
 			add_child(preload("res://scripts/ui/rune_ui.gd").new()))

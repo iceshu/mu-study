@@ -18,6 +18,7 @@ func routes() -> Dictionary:
 		Proto.S2C_DROP_DESPAWN: handle_drop_despawn,
 		Proto.S2C_SKILL_LEVEL_UP: handle_skill_level_up,
 		Proto.S2C_SKILL_SYNC: handle_skill_sync,
+		Proto.S2C_SKILL_PRESET: handle_skill_preset,
 		Proto.S2C_LEARN_SKILL_RESULT: handle_learn_skill_result,
 		Proto.S2C_ATTACK_RESULT: handle_attack_result,
 		Proto.S2C_PICK_UP_RESULT: handle_pick_up_result,
@@ -76,8 +77,16 @@ func handle_skill_level_up(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		apply_skill_level_up(payload)
 
+func handle_skill_preset(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.skill_preset_changed.emit(payload)
+
 func handle_skill_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		ServerRules.synced_bars.clear()
+		var bar: Variant = payload.get("bar", [])
+		if bar is Array and bar.size() == 4 and int(bar[0]) > 0:
+			ServerRules.synced_bars[app.my_class] = bar
 		apply_skill_sync(payload.get("skills", []))
 
 func handle_learn_skill_result(_cmd: int, _seq: int, payload: Variant) -> void:
@@ -212,6 +221,7 @@ func send_learn_skill(skill_id: int, level: int) -> bool:
 
 func clear_skill_levels() -> void:
 	ServerRules.cast_costs.clear()
+	ServerRules.synced_bars.clear()
 	app.skill_levels.clear()
 	app.skill_exps.clear()
 	app.skill_levels_version += 1

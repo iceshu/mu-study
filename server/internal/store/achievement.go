@@ -47,7 +47,15 @@ type GearPreset struct {
 	Score int
 }
 
+// Masks follow the skill at the same index, not a quantity of owned runes.
+type SkillPreset struct {
+	Bar   [4]int `json:"bar"`
+	Masks [4]int `json:"masks"`
+}
+
 type Achievements struct {
+	SkillBar                                                [4]int
+	SkillPresets                                            [3]SkillPreset
 	Presets                                                 [3]GearPreset
 	Trust                                                   Trust
 	Quiz                                                    Quiz
