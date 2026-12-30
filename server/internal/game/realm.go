@@ -373,6 +373,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SExpandBag:     (*World).onExpandBag,
 		proto.CmdC2SDiscardItem:   (*World).onDiscard,
 		proto.CmdC2SBossAlert:     (*World).onBossAlert,
+		proto.CmdC2STravel:        (*World).onTravel,
 		proto.CmdC2SGearScore:     (*World).onGearScore,
 		proto.CmdC2SEquip:         (*World).onEquip,
 		proto.CmdC2SUnequip:       (*World).onUnequip,
@@ -741,6 +742,14 @@ func (w *World) handleTeleport(sess *net.Session, seq uint32, mapID string) {
 
 // teleportCheck validates a teleport request and returns the target world.
 func (w *World) teleportCheck(e *Entity, mapID string) (*World, string) {
+	to, msg := w.sharedDestination(e, mapID)
+	if msg == "" && e.Gold < w.realm.defs[mapID].Fee {
+		return nil, msgNotEnoughGold
+	}
+	return to, msg
+}
+
+func (w *World) sharedDestination(e *Entity, mapID string) (*World, string) {
 	if e == nil {
 		return nil, msgNotInGame
 	}
@@ -762,9 +771,6 @@ func (w *World) teleportCheck(e *Entity, mapID string) (*World, string) {
 	}
 	if e.Level < def.MinLevel {
 		return nil, msgLevelLow
-	}
-	if e.Gold < def.Fee {
-		return nil, msgNotEnoughGold
 	}
 	to := w.realm.World(mapID)
 	if to == nil {

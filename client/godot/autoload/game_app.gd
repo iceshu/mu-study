@@ -180,6 +180,7 @@ var timed_rows: Array = []
 var timed_offset_ms := 0
 signal boss_contest_changed
 var boss_contest: Dictionary = {}
+signal travel_changed(data: Dictionary)
 signal boss_alerts_changed
 var boss_alert_ids: Array = []
 var boss_warning_sec := 0
@@ -324,6 +325,11 @@ func mark_tip_intro_seen() -> void:
 
 func mark_tip_dialog_seen() -> void:
 	_settings.mark_tip_dialog_seen()
+
+func request_travel(id := "") -> bool:
+	if offline or not client.is_open():
+		return false
+	return client.send_cmd(Proto.C2S_TRAVEL, {} if id.is_empty() else {"mapId": id}) >= 0
 
 func request_boss_alert(id := "", enabled := false) -> void:
 	if offline or not client.is_open():

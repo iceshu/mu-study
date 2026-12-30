@@ -187,6 +187,8 @@ type HonorProgress struct {
 
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
+	TravelReadyMS int64 `json:"travelReadyMs,omitempty"`
+
 	QuickPhrases [3]string             `json:"quickPhrases"`
 	Bounty       BountyProgress        `json:"bounty"`
 	Story        StoryProgress         `json:"story"`

@@ -306,6 +306,7 @@ type Content struct {
 	Inherit      InheritRules
 	Element      ElementRules
 	MailDays     int
+	Travel       TravelRules
 	BossAlertSec int
 	GearScore    *gearScoreConfig
 	AFKHistory   int
@@ -623,6 +624,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadMail(filepath.Join(dir, "mail.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadTravel(filepath.Join(dir, "travel.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadBossAlert(filepath.Join(dir, "bossalert.yaml")); err != nil {

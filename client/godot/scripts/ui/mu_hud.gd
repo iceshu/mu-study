@@ -137,6 +137,7 @@ var _target_switch_button: Button        ## G8 切换目标（12 格内按距离
 var _shield_minimap: Control             ## 小地图区域点击屏蔽
 var _shield_bottom: Control              ## 底栏区域点击屏蔽
 var _shield_panel: ColorRect             ## 面板打开时的全屏点击+压暗遮罩（U4 A）
+var _travel := preload("res://scripts/ui/travel_ui.gd").new()
 var _panel_host: Control                 ## U11：面板绘制+控件的缩放/淡入宿主（遮罩仍在其下）
 var _panel_layer: Control                ## 面板绘制层：压在遮罩之上，保持面板清晰
 var _panel_tween: Tween                  ## U11 open/close tween（可被开关打断）
@@ -1406,6 +1407,7 @@ func _build_touch_ui_secondary() -> void:
 	_panel_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel_layer.z_index = 0
 	_panel_host.add_child(_panel_layer)
+	_panel_host.add_child(_travel)
 	_panel_layer.draw.connect(_on_panel_layer_draw)
 	for i in range(80 + EQUIP_KEYS.size()):
 		var item_button := Button.new()
@@ -2298,6 +2300,7 @@ func _place_close_button() -> void:
 	var vp := _vp()
 	var safe := _safe_rect()
 	var prect := _panel_rect(vp)
+	_travel.fit(prect, _panel == "map")
 	_close_button.size = Vector2(CLOSE_BTN_SIZE, CLOSE_BTN_SIZE)
 	# Inset from the panel corner so the frame scrollwork / corner gem stay visible.
 	# Previous (+8, -10) sat on the corner and covered the red/green gems.
@@ -2718,6 +2721,8 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 	if title_f == null:
 		title_f = font
 	if _panel == "map":
+		if _travel.expanded:
+			return
 		MuTheme.draw_panel(canvas, rect)
 		_draw_minimap_on(canvas, rect.grow(-6.0))
 		_top_bar.draw_map_atlas_chrome(canvas, rect)

@@ -108,6 +108,8 @@ type Entity struct {
 	RuneMasks  map[int]int
 	Quests     map[int]*QuestState
 
+	travelReadyMS int64
+
 	// AccountID is the store key. 0 means this player is not persisted.
 	AccountID      int64
 	warGuild       int64
