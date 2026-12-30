@@ -32,6 +32,7 @@ func routes() -> Dictionary:
 		Proto.S2C_ACHIEVEMENTS: handle_achievements,
 		Proto.S2C_TITLE: handle_title,
 		Proto.S2C_WARDROBE: handle_wardrobe,
+		Proto.S2C_FASHION: handle_fashion,
 		Proto.S2C_MOUNT_STATE: handle_mount,
 		Proto.S2C_SPRITE_STATE: handle_sprites,
 		Proto.S2C_SPRITE_CHANGE: handle_companion,
@@ -127,6 +128,10 @@ func handle_mount(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_rider(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.rider_changed.emit(int(payload.id), int(payload.mount), int(payload.get("star", 0)), str(payload.get("mountTint", "")))
+
+func handle_fashion(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.fashion_changed.emit(payload)
 
 func handle_wardrobe(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary: return

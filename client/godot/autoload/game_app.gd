@@ -218,6 +218,7 @@ var bounty := {}
 signal story_changed
 var story := {}
 signal codex_changed(state: Dictionary)
+signal fashion_changed(state: Dictionary)
 signal wardrobe_changed
 signal appearance_changed(id: int, look: Dictionary)
 var wardrobe: Dictionary = {}
@@ -914,6 +915,12 @@ func bind_card(id: int, target: int) -> void:
 func request_codex() -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_CODEX, {})
+
+func fashion_action(action := "info", week := "", costume := 0, entry := 0, page := 0) -> void:
+	if offline or not client.is_open():
+		fashion_changed.emit({"msg":"连接服务器后参加时装秀"})
+		return
+	client.send_cmd(Proto.C2S_FASHION, {"action":action, "week":week, "costume":costume, "entry":entry, "page":page})
 
 func wardrobe_action(action := "info", id := 0) -> void:
 	if offline or not client.is_open():

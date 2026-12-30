@@ -145,6 +145,10 @@ var migrations = []string{
 	`CREATE TABLE race_seasons(month TEXT NOT NULL, id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE, points INTEGER NOT NULL, PRIMARY KEY(month,id));
 	CREATE TABLE race_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), month TEXT NOT NULL);`,
 	`CREATE TABLE teamraid_clear(id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, week TEXT NOT NULL);`,
+	`CREATE TABLE fashion_entries(serial INTEGER PRIMARY KEY AUTOINCREMENT, week TEXT NOT NULL, id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE, costume INTEGER NOT NULL, UNIQUE(week,id));
+	CREATE TABLE fashion_votes(week TEXT NOT NULL, voter INTEGER NOT NULL, entry INTEGER NOT NULL REFERENCES fashion_entries(serial) ON DELETE CASCADE, PRIMARY KEY(week,voter));
+	CREATE INDEX fashion_count ON fashion_votes(entry);
+	CREATE TABLE fashion_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), week TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

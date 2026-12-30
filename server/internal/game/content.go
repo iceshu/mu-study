@@ -358,6 +358,7 @@ type Content struct {
 	Fishing      FishingConfig
 	Farm         FarmConfig
 	Housing      HousingConfig
+	Fashion      WeeklyConfig
 	Invasion     invasionConfig
 	Bounty       BountyConfig
 	Story        []Chapter
@@ -812,6 +813,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadWardrobe(filepath.Join(dir, "wardrobe.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFashion(filepath.Join(dir, "fashion.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSprites(filepath.Join(dir, "sprites.yaml")); err != nil {

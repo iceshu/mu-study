@@ -10,6 +10,13 @@ var action := Button.new()
 var selected: Dictionary = {}
 var equipped := 0
 var owned := 0
+var show_mode := false
+var board: Dictionary = {}
+var candidate: Dictionary = {}
+var picked: Dictionary = {}
+var toggle := Button.new()
+var pages := HBoxContainer.new()
+var scroll := ScrollContainer.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -27,7 +34,25 @@ func _ready() -> void:
 	close.size = Vector2(44, 44)
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
-	var scroll := ScrollContainer.new()
+	panel.add_child(toggle)
+	toggle.position = Vector2(310, 7)
+	toggle.size = Vector2(125,44)
+	toggle.text = "每周时装秀"
+	toggle.add_theme_font_override("font", MuTheme.body_font())
+	PanelSkin.chip(toggle, true)
+	toggle.pressed.connect(_toggle_show)
+	panel.add_child(pages)
+	pages.position = Vector2(462,7)
+	pages.hide()
+	for label in ["上页", "刷新", "下页"]:
+		var btn := Button.new()
+		pages.add_child(btn)
+		btn.text = label
+		btn.add_theme_font_override("font", MuTheme.body_font())
+		btn.custom_minimum_size.x = 66
+		PanelSkin.chip(btn)
+		btn.pressed.connect(_page.bind(btn.get_index()-1))
+	GameApp.fashion_changed.connect(_receive_show)
 	panel.add_child(scroll)
 	scroll.position = Vector2(20, 70)
 	scroll.size = Vector2(211, 280)
@@ -58,10 +83,16 @@ func _fit() -> void:
 	panel.scale = Vector2.ONE * minf(1.0, minf((size.x - 12)/752, (size.y - 10)/370))
 	panel.position = ((size - panel.size * panel.scale) / 2).floor()
 
-func _refresh() -> void:
+func _clear_rows() -> void:
 	for b in rows.get_children():
 		rows.remove_child(b)
 		b.queue_free()
+
+func _refresh() -> void:
+	if show_mode:
+		_render_show()
+		return
+	_clear_rows()
 	var state := GameApp.wardrobe
 	equipped = int(state.get("appearance", {}).get("id", 0))
 	var wanted := int(selected.get("id", equipped))
@@ -90,6 +121,12 @@ func _select(row: Dictionary) -> void:
 	else: action.text = "支付 %d 金币" % int(row.gold) if row.gold else "领取时装"
 
 func _submit() -> void:
+	if show_mode:
+		if picked.is_empty():
+			GameApp.fashion_action("enter", board.week, int(candidate.id))
+		else:
+			GameApp.fashion_action("vote", board.week, 0, int(picked.entry))
+		return
 	var id := int(selected.id)
 	GameApp.wardrobe_action("equip" if selected.owned else "unlock", 0 if equipped == id else id)
 
@@ -109,6 +146,9 @@ func _paint_row(b: Button, row: Dictionary) -> void:
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size - Vector2(10,10)))
+	if show_mode:
+		_paint_show()
+		return
 	_text(panel, 23, 37, "时装衣柜", GOLD, 23)
 	var state := GameApp.wardrobe
 	_text(panel, 162, 35, "收藏   %d / %d" % [owned, state.get("rows", []).size()], DIM)
@@ -116,7 +156,11 @@ func _paint() -> void:
 	if selected.is_empty():
 		_text(panel, 523, 202, "等待服务器同步", DIM)
 		return
-	var aura := Color(selected.aura)
+	_paint_halo(selected)
+	_paint_details(state)
+
+func _paint_halo(row: Dictionary) -> void:
+	var aura := Color(row.aura)
 	var center := Vector2(358, 196)
 	for i in range(12): panel.draw_circle(center, 120 - i*8, Color(aura, 0.019))
 	for r in [105, 112]: panel.draw_arc(center, r, 0, TAU, 100, Color(aura, 0.42), 1.0, true)
@@ -124,6 +168,99 @@ func _paint() -> void:
 		var v := Vector2.RIGHT.rotated(i * TAU/24)
 		panel.draw_line(center + v*105, center + v*(120 if i%3 == 0 else 112), Color(aura,0.64), 1.3, true)
 	_text(panel, 304, 342, "拖动旋转预览", DIM, 15)
+
+func _toggle_show() -> void:
+	show_mode = not show_mode
+	toggle.text = "返回衣柜" if show_mode else "每周时装秀"
+	pages.visible = show_mode
+	board = {}
+	scroll.scroll_vertical = 0
+	_refresh()
+	if show_mode: _page(0)
+
+func _page(delta: int) -> void:
+	GameApp.fashion_action("info", "", 0, 0, maxi(0, int(board.get("page",0)) + delta))
+
+func _receive_show(data: Dictionary) -> void:
+	if not show_mode: return
+	board = data if data.get("week", "") else {"msg":data.get("msg", "时装秀暂未开放")}
+	scroll.scroll_vertical = 0
+	_render_show()
+
+func _costume(id: int) -> Dictionary:
+	for row in GameApp.wardrobe.get("rows", []):
+		if int(row.id) == id: return row
+	return {}
+
+func _render_show() -> void:
+	_clear_rows()
+	pages.get_child(0).disabled = int(board.get("page",0)) == 0
+	pages.get_child(2).disabled = not board.get("more",false)
+	var entered := int(board.get("entered",0))
+	var own := selected if entered == 0 else _costume(entered)
+	_show_row({}, own, 0)
+	var rank := int(board.get("page",0))*10
+	for row in board.get("rows",[]):
+		rank += 1
+		_show_row(row, _costume(int(row.costume)), rank)
+	rows.get_child(0).pressed.emit()
+
+func _show_row(entry: Dictionary, outfit: Dictionary, rank: int) -> void:
+	var b := Button.new()
+	rows.add_child(b)
+	b.custom_minimum_size = Vector2(192,55)
+	b.pressed.connect(_pick.bind(b,entry,outfit))
+	b.draw.connect(func():
+		var color := Color(outfit.get("frame","dcc697"))
+		var name_label := "我的参赛装" if rank == 0 else str(entry.name).left(7)
+		var mark := "◆" if rank == 0 else "%02d" % rank
+		_text(b,10,34,mark,GOLD,16)
+		_text(b,45,23,name_label,Color("fff0d5"),16)
+		_text(b,45,44,outfit.get("name","未选择"),color,14)
+		if rank > 0: _text(b,121,44,"%d 票" % int(entry.votes),DIM,14)
+	)
+
+func _pick(button: Button, entry: Dictionary, outfit: Dictionary) -> void:
+	picked = entry
+	candidate = outfit
+	for b in rows.get_children(): PanelSkin.chip(b,b == button)
+	preview._preview_entity.set_appearance(outfit)
+	panel.queue_redraw()
+	action.visible = board.has("week")
+	action.disabled = true
+	if entry.is_empty():
+		if board.get("entered",0): action.text = "本周已报名"
+		elif not outfit.get("owned",false): action.text = "请在衣柜选已收藏时装"
+		else:
+			action.text = "确认报名 · 不可更换"
+			action.disabled = false
+	elif entry.mine: action.text = "自己的作品"
+	elif board.voted: action.text = "已投此作品" if board.voted == entry.entry else "本周已投票"
+	else:
+		action.text = "投一票 · 不可更改"
+		action.disabled = outfit.is_empty()
+
+func _paint_show() -> void:
+	_text(panel,23,37,"时装秀",GOLD,23)
+	_text(panel,127,35,board.get("week","每周评选"),DIM)
+	if not candidate.is_empty(): _paint_halo(candidate)
+	if not board.has("week"):
+		_text(panel,502,197,board.get("msg","等待服务器同步"),DIM)
+		return
+	var title := "我的参赛装" if picked.is_empty() else str(picked.name).left(9)
+	_text(panel,506,91,title,GOLD,21)
+	_text(panel,506,120,candidate.get("name","未选择"),Color(candidate.get("frame","dcc697")),18)
+	if not picked.is_empty(): _text(panel,635,120,"%d 票" % int(picked.votes))
+	panel.draw_line(Vector2(506,136),Vector2(723,136),Color("826039"))
+	_text(panel,506,162,"前三名 · 金币邮件",GOLD)
+	_text(panel,506,187,"%d  /  %d  /  %d" % board.gold, Color("ffdf99"),17)
+	_text(panel,506,214,"周一零点结算 · 每人一票",DIM,15)
+	_text(panel,506,237,"同票先报名优先，零票无奖",DIM,15)
+	var hint := str(board.get("msg",""))
+	if hint.is_empty(): hint = "暂无作品，抢先报名" if board.rows.is_empty() else "第 %d 页 · 选作品看效果" % (int(board.page)+1)
+	_text(panel,506,272,hint,Color("a3decf"),15)
+
+func _paint_details(state: Dictionary) -> void:
 	_text(panel, 512, 106, selected.name, Color(selected.frame), 25)
 	_text(panel, 512, 139, selected.source, DIM)
 	panel.draw_line(Vector2(510,159), Vector2(721,159), Color("705634"))
