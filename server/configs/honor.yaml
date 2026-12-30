@@ -1,0 +1,16 @@
+# Arena victory / guild war kill / siege kill (not cumulative).
+arena: 10
+war: 15
+siege: 25
+ranks:
+  - {name: 新兵, min: 0}
+  - {name: 卫士, min: 100}
+  - {name: 骑士, min: 300}
+  - {name: 统领, min: 800}
+  - {name: 元帅, min: 2000}
+# Quotas keyed by item template, reset Monday 00:00 Asia/Shanghai.
+offers:
+  - {id: 201, cost: 20, limit: 5}
+  - {id: 202, cost: 30, limit: 4}
+  - {id: 204, cost: 50, limit: 3}
+  - {id: 205, cost: 80, limit: 2}

@@ -355,6 +355,7 @@ func (w *World) finishArena(win bool, now time.Time) {
 		s.Result = "胜利"
 		if err == nil {
 			p.ach.Wins++
+			p.gainHonor(w.content.Honor.Arena)
 			p.dirty = true
 			if before, rows, err := r.db.ArenaWindow(p.AccountID, 0); err == nil && len(rows) > 0 && rows[0].ID == p.AccountID && (p.ach.Rank == 0 || before+1 < p.ach.Rank) {
 				p.ach.Rank = before + 1

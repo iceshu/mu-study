@@ -49,6 +49,7 @@ func routes() -> Dictionary:
 		Proto.S2C_SECRET: handle_secret,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
+		Proto.S2C_HONOR: handle_honor,
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
 		Proto.S2C_TIMED: handle_timed,
 		Proto.S2C_BOSS_SCHEDULE: handle_boss_schedule,
@@ -65,6 +66,10 @@ func handle_map_change(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_event_enter(_cmd: int, _seq: int, payload: Variant) -> void:
 	apply_event_enter_result(payload)
+
+func handle_honor(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.honor_changed.emit(payload)
 
 func handle_arena(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

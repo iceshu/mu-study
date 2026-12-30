@@ -98,6 +98,7 @@ type Entity struct {
 	// also marks a skill learned for legacy rows. Both are per skill id.
 	SkillLevel map[int]int
 	SkillExp   map[int]int
+	honor      store.HonorProgress
 	RuneStock  [4]int
 	RuneMasks  map[int]int
 	Quests     map[int]*QuestState

@@ -147,6 +147,9 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		}
 		w.applyDamage(p, bot, 0, 1000000, now, false)
 		w.finishArena(false, now)
+		if p.honor.Balance != 10 || p.honor.Earned != 10 {
+			return fmt.Errorf("arena victory should award honor exactly once: %+v", p.honor)
+		}
 		if p.PKCount != 3 || p.Dead || w.duel.exit.IsZero() {
 			return fmt.Errorf("unexpected death or PK")
 		}
@@ -178,6 +181,9 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		p.Inv[0] = Item{TplID: 401, Count: 1}
 		now := time.Now()
 		w.applyDamage(w.duel.bot, p, 0, 1000000, now, false)
+		if p.honor.Earned != 10 {
+			return fmt.Errorf("arena loss changed honor: %+v", p.honor)
+		}
 		if p.Dead || p.PKCount != 3 || p.Inv[0].TplID != 401 || p.HP < 1 {
 			return fmt.Errorf("arena loss triggered normal death")
 		}

@@ -12,6 +12,11 @@ var leave: Button
 var ladder_tab: Button
 var refresh: Button
 var peak := false
+var honor_tab: Button
+var shopping := false
+var honor: Dictionary = {}
+var purchases: Array[Button] = []
+var jewels: Array[Texture2D] = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -37,6 +42,14 @@ func _ready() -> void:
 		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
 		ladder_tab = _button("巅峰天梯", 424, 7, 118, true)
 		ladder_tab.pressed.connect(_toggle_peak)
+		honor_tab = _button("荣誉商店", 310, 7, 104, true)
+		honor_tab.pressed.connect(_toggle_shop)
+		GameApp.honor_changed.connect(_honor_update)
+		for i in 4:
+			var buy := _button("兑换", 575, 68 + 60*i, 112, true)
+			buy.hide()
+			buy.pressed.connect(_buy.bind(i))
+			purchases.append(buy)
 		for i in 3:
 			var b := _button("挑战", 41 + 230*i, 250, 178, true)
 			b.pressed.connect(_challenge.bind(i))
@@ -80,9 +93,12 @@ func _update(data: Dictionary) -> void:
 	elif active:
 		queue_free()
 	else:
-		ladder_tab.visible = data.has("ladder")
+		honor_tab.visible = not peak
+		honor_tab.position.x = 540 if shopping else 310
+		honor_tab.text = "返回挑战" if shopping else "荣誉商店"
+		ladder_tab.visible = not shopping and data.has("ladder")
 		peak = peak and ladder_tab.visible
-		refresh.visible = not peak
+		refresh.visible = not peak and not shopping
 		ladder_tab.position.x = 530 if peak else 424
 		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
 		var choices: Array = data.get("choices", [])
@@ -91,7 +107,7 @@ func _update(data: Dictionary) -> void:
 		for i in 3:
 			var card: Dictionary = choices[i] if i < choices.size() else {}
 			targets[i] = int(card.get("id", 0))
-			buttons[i].visible = not peak and targets[i] > 0
+			buttons[i].visible = not shopping and not peak and targets[i] > 0
 			buttons[i].text = "免费挑战" if fee == 0 else "挑战 · %d 金币" % fee
 			var path := ClassVisuals.portrait(int(card.get("class", 1)))
 			portraits.append(load(path) if ResourceLoader.exists(path) else null)
@@ -158,6 +174,68 @@ func _paint_peak(d: Dictionary) -> void:
 		_text(550,y+23,"%d" % int(tiers[i].gold),17,MU.GOLD_HI,128)
 	_text(0,335,"竞技场胜 +%d / 负 -%d   ·   超过 %d 天未战每天扣 %d 分   ·   月末按最高段位发邮件" % [int(d.win),int(d.loss),int(d.grace),int(d.decay)],16,MU.TEXT_MAIN,720)
 
+func _toggle_shop() -> void:
+	shopping = not shopping
+	_update(state)
+	_honor_update({"msg": "正在查询荣誉…"})
+	if shopping:
+		GameApp.honor_action("view")
+
+func _buy(i: int) -> void:
+	if shopping and not purchases[i].disabled:
+		for b in purchases:
+			b.disabled = true
+		GameApp.honor_action("buy", int(honor.offers[i].id))
+
+func _honor_update(data: Dictionary) -> void:
+	honor = data
+	jewels.clear()
+	var offers: Array = data.offers if data.get("offers") is Array else []
+	for i in purchases.size():
+		var b := purchases[i]
+		b.visible = shopping and i < offers.size()
+		if b.visible:
+			var row: Dictionary = offers[i]
+			var path := "res://assets/ui/icons/item_%d.png" % int(row.id)
+			jewels.append(load(path) if ResourceLoader.exists(path) else null)
+			b.disabled = int(row.left) <= 0 or int(data.balance) < int(row.cost)
+			b.text = "已兑完" if int(row.left) <= 0 else ("荣誉不足" if b.disabled else "兑换")
+	panel.queue_redraw()
+
+func _paint_shop() -> void:
+	_text(25, 39, "荣誉商店", 26, MU.GOLD_HI)
+	if not honor.get("ranks") or not honor.get("offers"):
+		_text(0, 180, str(honor.get("msg", "暂无商品")), 18, MU.TEXT_SUB, 720)
+		return
+	var tier := int(honor.tier)
+	var ranks: Array = honor.ranks
+	var earned := int(honor.earned)
+	_text(164, 36, "可用荣誉   %d" % int(honor.balance), 19, MU.GOLD_HI)
+	_text(320, 36, str(honor.get("msg", "")), 16, MU.TEXT_MAIN, 210)
+	panel.draw_style_box(PanelSkin.face(false), Rect2(20, 60, 240, 240))
+	_crest(Vector2(140, 118), tier, MU.GOLD_HI)
+	_text(20, 193, str(ranks[tier].name), 24, MU.GOLD_HI, 240)
+	_text(20, 220, "累计荣誉   %d" % earned, 17, MU.TEXT_MAIN, 240)
+	var hint := "已达最高军衔"
+	var progress := 1.0
+	if tier + 1 < ranks.size():
+		var goal := int(ranks[tier+1].min)
+		hint = "距%s还差 %d 荣誉" % [ranks[tier+1].name, goal-earned]
+		progress = 1.0 - float(goal-earned) / (goal-int(ranks[tier].min))
+	panel.draw_rect(Rect2(46, 235, 188, 6), Color("53422f"))
+	panel.draw_rect(Rect2(46, 235, 188*progress, 6), MU.GOLD_HI)
+	_text(20, 273, hint, 16, MU.TEXT_SUB, 240)
+	for i in jewels.size():
+		var row: Dictionary = honor.offers[i]
+		var y := 63 + 60*i
+		panel.draw_style_box(PanelSkin.face(false), Rect2(274, y, 426, 54))
+		if jewels[i]:
+			panel.draw_texture_rect(jewels[i], Rect2(282, y+5, 44, 44), false)
+		_text(335, y+23, str(row.name), 18, MU.TEXT_MAIN)
+		_text(335, y+44, "本周剩余 %d / %d" % [int(row.left), int(row.limit)], 15, MU.TEXT_SUB)
+		_text(462, y+34, "%d 荣誉" % int(row.cost), 18, MU.GOLD_HI, 100)
+	_text(0, 333, "竞技场胜利 +%d    ·    战盟战击杀 +%d    ·    攻城击杀 +%d    /    每周一 00:00 补货" % [int(honor.arena), int(honor.war), int(honor.siege)], 16, MU.TEXT_MAIN, 720)
+
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
 	var msg := str(state.get("msg", ""))
@@ -171,11 +249,14 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
+	if shopping:
+		_paint_shop()
+		return
 	if peak:
 		_paint_peak(state.ladder)
 		return
 	_text(26, 39, "竞技场", 26, MU.GOLD_HI)
-	_text(128, 36, "排名  %d    /    积分  %d" % [int(state.get("rank", 0)), int(state.get("points", 0))], 18, MU.TEXT_MAIN)
+	_text(112, 36, "#%d  /  %d 积分" % [int(state.get("rank", 0)), int(state.get("points", 0))], 16, MU.TEXT_MAIN, 190)
 	var choices: Array = state.get("choices", [])
 	for i in 3:
 		var x := 22 + 230*i

@@ -168,6 +168,13 @@ type StoryProgress struct {
 	Count     int `json:"count"`
 }
 
+type HonorProgress struct {
+	Balance int         `json:"balance"`
+	Earned  int         `json:"earned"`
+	Week    int         `json:"week"`
+	Bought  map[int]int `json:"bought"`
+}
+
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
 	QuickPhrases [3]string             `json:"quickPhrases"`
@@ -204,6 +211,7 @@ type PlayerData struct {
 	Inventory    []InvSlot             `json:"inventory"`
 	Equipment    []EquipSlot           `json:"equipment"`
 	SkillLevels  map[int]int           `json:"skillLevels,omitempty"`
+	Honor        HonorProgress         `json:"honor"`
 	RuneStock    [4]int                `json:"runeStock"`
 	RuneMasks    map[int]int           `json:"runeMasks,omitempty"`
 	SkillExp     map[int]int           `json:"skillExp,omitempty"`

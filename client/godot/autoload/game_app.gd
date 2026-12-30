@@ -192,6 +192,7 @@ var marriage_state: Dictionary = {}
 signal friends_changed(state: Dictionary)
 var friend_state: Dictionary = {}
 signal mentor_changed(state: Dictionary)
+signal honor_changed(state: Dictionary)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
 signal pass_changed
@@ -799,6 +800,12 @@ func mentor_action(action: String, target := "") -> void:
 		if action != "info": toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_MENTOR, {"action": action, "name": target.strip_edges()})
+
+func honor_action(action: String, id := 0) -> void:
+	if offline or not client.is_open():
+		honor_changed.emit({"msg": "请连接服务器"})
+		return
+	client.send_cmd(Proto.C2S_HONOR, {"action": action, "id": id})
 
 func arena_action(action: String, target := 0) -> void:
 	if offline or not client.is_open():
