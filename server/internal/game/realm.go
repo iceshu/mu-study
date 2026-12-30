@@ -380,6 +380,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SAddStatPoint:  (*World).onAddStat,
 		proto.CmdC2STeleport:      (*World).onTeleport,
 		proto.CmdC2SInherit:       (*World).onInherit,
+		proto.CmdC2SSalvage:       (*World).onSalvage,
 		proto.CmdC2SAttune:        (*World).onAttune,
 		proto.CmdC2SReforge:       (*World).onReforge,
 		proto.CmdC2SEnhance:       (*World).onEnhance,

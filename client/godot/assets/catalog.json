@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "f194a0813ee6277f",
+  "version": "ee87779714f6c394",
   "classes": [
     {
       "advanceFrom": 0,
@@ -1518,6 +1518,12 @@
       "name": "幸运符",
       "type": "charm",
       "price": 30000,
+      "stack": 99
+    },
+    {
+      "tplId": 211,
+      "name": "装备精华",
+      "type": "essence",
       "stack": 99
     },
     {

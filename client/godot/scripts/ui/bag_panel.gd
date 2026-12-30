@@ -6,6 +6,7 @@ class_name BagPanel
 var hud: Control
 var page: int = 0
 var recycle_button: Button
+var salvage_button: Button
 var expand_button: Button
 var page_button: Button
 var confirm: ConfirmationDialog
@@ -225,6 +226,13 @@ func _refresh_controls(rect: Rect2) -> void:
 		MuTheme.apply_chrome_button(recycle_button, "primary")
 		recycle_button.pressed.connect(request_recycle)
 		host.add_child(recycle_button)
+		salvage_button = Button.new()
+		salvage_button.text = "分解"
+		MuTheme.apply_chrome_button(salvage_button, "secondary")
+		salvage_button.pressed.connect(func() -> void:
+			if not hud.has_node("SalvageUI"):
+				hud.add_child(preload("res://scripts/ui/salvage_ui.gd").new()))
+		host.add_child(salvage_button)
 		page_button = Button.new()
 		page_button.name = "BagPage"
 		page_button.add_theme_font_size_override("font_size", 14)
@@ -247,8 +255,11 @@ func _refresh_controls(rect: Rect2) -> void:
 	expand_button.disabled = inv.capacity >= inv.maximum
 	if expand_button.disabled:
 		expand_button.text = "%d/%d格 · 已达上限" % [inv.capacity, inv.maximum]
-	page_button.position = rect.position + Vector2(rect.size.x - 204, 12)
-	page_button.size = Vector2(140, 36)
+	salvage_button.visible = expand_button.visible
+	salvage_button.position = rect.position + Vector2(rect.size.x - 252, 8)
+	salvage_button.size = Vector2(76, 44)
+	page_button.position = rect.position + Vector2(rect.size.x - 172, 8)
+	page_button.size = Vector2(110, 44)
 	page_button.text = "翻页 %d/%d" % [page + 1, ceili(inv.capacity / 40.0)]
 
 func recycle_preview(include_blue: bool) -> Dictionary:

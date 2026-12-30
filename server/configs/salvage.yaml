@@ -1,0 +1,9 @@
+# 单件产出 = 白装或蓝装基数 + 强化等级 × perlevel。+10 起保护。
+common: 2
+blue: 8
+perlevel: 1
+shop:
+  - {tpl: 201, cost: 520}
+  - {tpl: 202, cost: 640}
+  - {tpl: 204, cost: 540}
+  - {tpl: 210, cost: 320}

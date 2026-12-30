@@ -305,6 +305,7 @@ type SpawnTpl struct {
 type Content struct {
 	Inherit      InheritRules
 	Element      ElementRules
+	Salvage      SalvageRules
 	Reforge      ReforgeRules
 	Gems         GemRules
 	Mounts       []Mount
@@ -610,6 +611,9 @@ func LoadContent(dir string) (*Content, error) {
 	if err := c.loadInherit(filepath.Join(dir, "inherit.yaml")); err != nil {
 		return nil, err
 	}
+	if err := c.loadSalvage(filepath.Join(dir, "salvage.yaml")); err != nil {
+		return nil, err
+	}
 	if err := c.loadElement(filepath.Join(dir, "element.yaml")); err != nil {
 		return nil, err
 	}
@@ -803,7 +807,7 @@ func validItem(it ItemTpl) error {
 		if it.Amount <= 0 || it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}
-	case "jewel", "horn", "treasure", "charm":
+	case "jewel", "horn", "treasure", "charm", "essence":
 		if it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}

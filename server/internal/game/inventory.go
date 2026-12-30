@@ -289,7 +289,7 @@ func (w *World) equipStarter(e *Entity) {
 
 // stacks reports whether the item piles up in one cell (potions, jewels).
 func stacks(it ItemTpl) bool {
-	return it.Type == "hp" || it.Type == "mp" || it.Type == "jewel" || it.Type == "horn" || it.Type == "treasure" || it.Type == "charm"
+	return it.Type == "hp" || it.Type == "mp" || it.Type == "jewel" || it.Type == "horn" || it.Type == "treasure" || it.Type == "charm" || it.Type == "essence"
 }
 
 func slotEmpty(s Item) bool {
