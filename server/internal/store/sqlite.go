@@ -142,6 +142,8 @@ var migrations = []string{
 	 author TEXT NOT NULL, body TEXT NOT NULL, expires INTEGER NOT NULL);
 	 ALTER TABLE guild_members ADD COLUMN pin_read INTEGER NOT NULL DEFAULT 0;`,
 	wallMigration,
+	`CREATE TABLE race_seasons(month TEXT NOT NULL, id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE, points INTEGER NOT NULL, PRIMARY KEY(month,id));
+	CREATE TABLE race_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), month TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

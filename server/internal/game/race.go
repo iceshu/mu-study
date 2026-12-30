@@ -162,5 +162,5 @@ func (w *World) raceState(e *Entity, now time.Time) any {
 		target = r.next
 		elapsed = now.Sub(r.start).Milliseconds()
 	}
-	return map[string]any{"rules": c, "used": raceUsed(e, now), "best": e.ach.Race.BestMS, "splits": e.ach.Race.Splits, "board": rows, "next": target, "elapsed": elapsed}
+	return map[string]any{"season": w.raceSeasonState(e, now), "rules": c, "used": raceUsed(e, now), "best": e.ach.Race.BestMS, "splits": e.ach.Race.Splits, "board": rows, "next": target, "elapsed": elapsed}
 }

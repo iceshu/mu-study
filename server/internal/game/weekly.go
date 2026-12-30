@@ -31,10 +31,15 @@ func (c *Content) loadWeekly(path string) error {
 }
 func (w *World) persistWeekly(e *Entity, now time.Time, d store.WeeklyScore) error {
 	db, ok := w.players.(*store.SQLiteStore)
-	if !ok || e.AccountID == 0 || len(w.content.Weekly.Gold) == 0 || d == (store.WeeklyScore{}) {
+	points := w.content.seasonPoints(d.Race)
+	week := ""
+	if len(w.content.Weekly.Gold) > 0 {
+		week = hallMonday(now).Format(time.DateOnly)
+	}
+	if !ok || e.AccountID == 0 || (week == "" && points == 0) || d == (store.WeeklyScore{}) {
 		return w.persistBag(e)
 	}
-	if err := db.SaveWeekly(w.snapshotPlayer(e), hallMonday(now).Format(time.DateOnly), d); err != nil {
+	if err := db.SaveWeekly(w.snapshotPlayer(e), week, d, raceMonth(now), points); err != nil {
 		return err
 	}
 	e.dirty = true

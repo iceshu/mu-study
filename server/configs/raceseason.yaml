@@ -1,0 +1,6 @@
+# Gold / silver / bronze finish. Only the highest reached tier pays.
+points: [10, 6, 3]
+tiers:
+  - {need: 60, gold: 30000}
+  - {need: 180, gold: 80000}
+  - {need: 360, gold: 160000}
