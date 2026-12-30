@@ -179,6 +179,8 @@ type Entity struct {
 
 	HomeX      int
 	HomeY      int
+	rushStart  time.Time
+	rushOwner  int64
 	SpawnIdx   int // -1 when this entity is not owned by a spawn group
 	Roam       int
 	AI         aiState

@@ -1,0 +1,3 @@
+# One shared outdoor spawn template per week. Change only at rollover.
+target: 23 # 地下城 · 骷髅王
+gold: [50000, 30000, 15000]

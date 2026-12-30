@@ -260,6 +260,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 signal wanted_changed(state: Dictionary)
 signal caravan_changed(state: Dictionary)
 signal worldraid_changed(state: Dictionary)
+signal bossrush_changed(state: Dictionary)
 signal seasonboss_changed(state: Dictionary)
 signal blessing_changed(state: Dictionary)
 signal totem_changed(state: Dictionary)
@@ -1012,6 +1013,12 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func request_bossrush() -> void:
+	if offline or not client.is_open():
+		bossrush_changed.emit({"msg":"连接服务器后可查看首领竞速榜"})
+		return
+	client.send_cmd(Proto.C2S_BOSSRUSH, {})
 
 func seasonboss_action(month := "", used := 0) -> void:
 	if offline or not client.is_open():

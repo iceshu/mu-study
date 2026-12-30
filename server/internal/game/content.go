@@ -348,6 +348,7 @@ type Content struct {
 	Dice         diceConfig
 	Heist        heistConfig
 	Wanted       wantedConfig
+	BossRush     bossRushConfig
 	SeasonBoss   seasonBossConfig
 	WorldRaid    worldRaidConfig
 	Blessing     blessingConfig
@@ -786,6 +787,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadRuneword(filepath.Join(dir, "runeword.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadBossRush(filepath.Join(dir, "bossrush.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSeasonBoss(filepath.Join(dir, "seasonboss.yaml")); err != nil {

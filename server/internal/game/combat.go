@@ -582,6 +582,9 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 		amount = min(amount, target.HP-1)
 	}
 	w.invasion.hit(attacker, target, amount, now)
+	if target.Kind == "monster" && !w.instance && target.SpawnIdx >= 0 && w.content != nil && target.TplID > 0 && target.TplID == w.content.BossRush.Target {
+		w.rushHit(attacker, target, amount, now)
+	}
 	target.HP -= amount
 	if target.HP < 0 {
 		target.HP = 0

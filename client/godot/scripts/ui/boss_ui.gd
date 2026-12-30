@@ -4,6 +4,10 @@ signal navigate(goal: Dictionary)
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
 
+var rushing := false
+var rush := Button.new()
+var reload_board := Button.new()
+var title: Label
 var panel := PanelContainer.new()
 var list := VBoxContainer.new()
 var summary := Label.new()
@@ -33,12 +37,22 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 18)
 	body.add_child(header)
-	var title := _label("Boss 刷新表", MU.TEXT_GOLD, 23)
+	title = _label("Boss 刷新表", MU.TEXT_GOLD, 23)
 	title.add_theme_font_override("font", MU.title_font())
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
 	summary.add_theme_color_override("font_color", MU.TEXT_SUB)
 	header.add_child(summary)
+	reload_board.text = "刷新"
+	reload_board.hide()
+	PanelSkin.chip(reload_board)
+	reload_board.pressed.connect(GameApp.request_bossrush)
+	header.add_child(reload_board)
+	rush.text = "首领竞速"
+	PanelSkin.chip(rush, true)
+	rush.pressed.connect(_toggle_rush)
+	header.add_child(rush)
+	GameApp.bossrush_changed.connect(_show_rush)
 	var close := Button.new()
 	close.text = "✕"
 	PanelSkin.chip(close, false, true)
@@ -77,15 +91,76 @@ func _label(text: String, color: Color, pixels: int) -> Label:
 	label.add_theme_color_override("font_color", color)
 	return label
 
-func _refresh() -> void:
-	var sec := GameApp.boss_warning_sec
-	hint.visible = sec > 0
-	var lead := "%d 分钟" % (sec / 60) if sec % 60 == 0 else "%d 秒" % sec
-	hint.text = "刷新订阅   ·   提前 %s 提醒，离线发邮件   ·   已订阅 %d" % [lead, GameApp.boss_alert_ids.size()]
+func _clear_rows() -> void:
 	clocks.clear()
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
+
+func _toggle_rush() -> void:
+	rushing = not rushing
+	rush.text = "刷新表" if rushing else "首领竞速"
+	title.text = "首领竞速" if rushing else "Boss 刷新表"
+	reload_board.visible = rushing
+	if rushing:
+		_show_rush({"msg":"正在读取本周排名…"})
+		GameApp.request_bossrush()
+	else:
+		_refresh()
+
+func _time(ms: int) -> String:
+	return "%d.%03d 秒" % [ms / 1000, ms % 1000]
+
+func _show_rush(data: Dictionary) -> void:
+	if not rushing: return
+	_clear_rows()
+	hint.show()
+	summary.text = ""
+	if data.get("gold", []).size() != 3:
+		hint.text = data.get("msg", "榜单暂不可用")
+		return
+	summary.text = "%s 起   ·   周榜" % data.week
+	hint.text = "满血单人击杀   ·   首次伤害起计时   ·   北京时间周一零点结算，前三名邮件领奖"
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation", 14)
+	list.add_child(hero)
+	var path := "res://assets/ui/portraits/boss_%d.png" % int(data.tplId)
+	if ResourceLoader.exists(path):
+		var portrait := TextureRect.new()
+		portrait.custom_minimum_size = Vector2(54, 54)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.texture = load(path)
+		hero.add_child(portrait)
+	var target := _label("本周目标   ·   " + str(data.boss), MU.GOLD_HI, 20)
+	target.size_flags_horizontal = SIZE_EXPAND_FILL
+	target.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hero.add_child(target)
+	var rank := int(data.me.rank)
+	var best := "尚无成绩" if rank == 0 else "第 %d 名    %s" % [rank, _time(data.me.ms)]
+	hero.add_child(_label("我的最佳    " + best, MU.TEXT_MAIN, 17))
+	for i in 3:
+		var row: Dictionary = data.top[i] if i < data.top.size() else {}
+		var card := PanelContainer.new()
+		card.custom_minimum_size.y = 52
+		card.add_theme_stylebox_override("panel", PanelSkin.face(i == 0))
+		list.add_child(card)
+		var line := HBoxContainer.new()
+		card.add_child(line)
+		var fields := ["第 %d 名" % (i + 1), row.get("name", "虚位以待"), "—" if row.is_empty() else _time(row.ms), "%d 金币" % data.gold[i]]
+		for j in 4:
+			var cell := _label(fields[j], MU.GOLD_HI if j == 0 or j == 3 else MU.TEXT_MAIN, 17)
+			cell.size_flags_horizontal = SIZE_EXPAND_FILL
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			line.add_child(cell)
+
+func _refresh() -> void:
+	if rushing: return
+	var sec := GameApp.boss_warning_sec
+	hint.visible = sec > 0
+	var lead := "%d 分钟" % (sec / 60) if sec % 60 == 0 else "%d 秒" % sec
+	hint.text = "刷新订阅   ·   提前 %s 提醒，离线发邮件   ·   已订阅 %d" % [lead, GameApp.boss_alert_ids.size()]
+	_clear_rows()
 	var live := 0
 	for row in GameApp.boss_schedule:
 		_add_row(row)
