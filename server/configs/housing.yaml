@@ -1,0 +1,13 @@
+seconds: 900
+# Stable IDs follow list order. Tier prices are incremental.
+tiers:
+  - {name: 林间木屋, price: 3000, slots: 2, bonus: 2}
+  - {name: 月影别院, price: 9000, slots: 4, bonus: 4}
+  - {name: 星辉庄园, price: 20000, slots: 6, bonus: 6}
+furniture:
+  - {name: 橡木床, price: 600}
+  - {name: 琥珀灯, price: 500}
+  - {name: 天鹅绒椅, price: 800}
+  - {name: 白银镜, price: 900}
+  - {name: 星象仪, price: 1500}
+  - {name: 皇家壁炉, price: 2000}

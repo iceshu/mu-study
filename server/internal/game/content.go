@@ -357,6 +357,7 @@ type Content struct {
 	Craft        CraftConfig
 	Fishing      FishingConfig
 	Farm         FarmConfig
+	Housing      HousingConfig
 	Invasion     invasionConfig
 	Bounty       BountyConfig
 	Story        []Chapter
@@ -730,6 +731,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadDungeon(filepath.Join(dir, "party_dungeon.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadHousing(filepath.Join(dir, "housing.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadFarm(filepath.Join(dir, "farm.yaml")); err != nil {

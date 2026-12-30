@@ -30,8 +30,9 @@ func _ready() -> void:
 	_fit()
 	var close := _button("✕", 739, 7, 44, queue_free)
 	MU.apply_close_button(close)
-	home = _button("我的家园", 483, 7, 107, _request.bind("info", 0, ""))
-	visit = _button("好友家园 ›", 598, 7, 130, _visit)
+	_button("住宅", 483, 7, 70, _housing).name = "Housing"
+	home = _button("我的", 560, 7, 70, _request.bind("info", 0, ""))
+	visit = _button("好友 ›", 637, 7, 91, _visit)
 	for i in 12:
 		var b := _button("", 19 + i % 4 * 134, 67 + floori(i / 4.0) * 83, 128, _tile.bind(i))
 		b.size.y = 76
@@ -43,6 +44,16 @@ func _ready() -> void:
 	potion = _button("", 566, 211, 214, _request.bind("potion"))
 	food = _button("", 566, 262, 214, _request.bind("food"))
 	GameApp.farm_changed.connect(_reply)
+	_request("info")
+
+func _housing() -> void:
+	var ui := preload("res://scripts/ui/housing_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(_return_home)
+	add_child(ui)
+
+func _return_home() -> void:
+	panel.show()
 	_request("info")
 
 func _fit() -> void:
@@ -171,7 +182,7 @@ func _paint() -> void:
 	if state.is_empty():
 		_text(panel, 300, 190, message, 18, MU.TEXT_SUB)
 		return
-	_text(panel, 143, 36, "Lv.%d  (%d/%d)    金币 %d    药草 %d" % [state.level, state.xp, state.goal, state.gold, state.herbs], 16, MU.TEXT_MAIN)
+	_text(panel, 143, 36, "Lv.%d  (%d/%d)    金币 %d    药草 %d" % [state.level, state.xp, state.goal, state.gold, state.herbs], 16, MU.TEXT_MAIN, 333)
 	panel.draw_line(Vector2(556, 68), Vector2(556, 307), MU.GOLD_DIM)
 	if state.peer == "":
 		var c: Dictionary = state.crops[selected]

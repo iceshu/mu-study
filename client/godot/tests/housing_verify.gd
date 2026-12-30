@@ -1,0 +1,71 @@
+extends SceneTree
+
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	print("PASS " if ok else "FAIL ", label)
+	if not ok: failures += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func capture(ui: Control, tag: String) -> void:
+	for dims in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = dims
+		await process_frame
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var box: Rect2 = ui.panel.get_global_rect()
+		check(ui.is_visible_in_tree() and Rect2(Vector2.ZERO, Vector2(dims)).encloses(box), "%s fits %s" % [tag, dims])
+		for item in ui.panel.get_children():
+			if item.visible:
+				check(box.encloses(item.get_global_rect()) and item.get_global_rect().size.y >= 44, item.text)
+		var out := OS.get_environment("HOUSING_OUT")
+		if not out.is_empty():
+			var path := out.path_join("%s-%dx%d.png" % [tag, dims.x, dims.y])
+			var image := root.get_texture().get_image()
+			check(image.get_size() == dims and image.save_png(path) == OK, path)
+
+func run() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app = root.get_node("GameApp")
+	app.offline = true
+	app.my_entity_id = 1
+	app.my_name = "破晓剑士"
+	app.map_id = "lorencia"
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	await process_frame
+	world._hud._ensure_hud_phase2()
+	var daily = world._hud.open_daily()
+	daily.panel.get_node("Farm").pressed.emit()
+	var farm = daily.get_node("FarmUI")
+	farm.panel.get_node("Housing").pressed.emit()
+	var ui = farm.get_node("HousingUI")
+	var data := {"gold":25480,"peer":"","friends":["月影游侠"],"house":{"tier":0,"owned":0,"placed":0},"tiers":[{"name":"林间木屋","price":3000,"slots":2,"bonus":2},{"name":"月影别院","price":9000,"slots":4,"bonus":4},{"name":"星辉庄园","price":20000,"slots":6,"bonus":6}],"furniture":[],"seconds":900,"left":0,"bonus":0}
+	for title in ["橡木床","琥珀灯","天鹅绒椅","白银镜","星象仪","皇家壁炉"]:
+		data.furniture.append({"name":title,"price":1200})
+	app._on_frame(1237,0,data.duplicate(true))
+	check(not ui.buy.disabled and ui.rest.disabled and ui.items[0].disabled,"purchase first")
+	data.house = {"tier":2,"owned":15,"placed":7}
+	app._on_frame(1237,0,data.duplicate(true))
+	check(ui.items[0].text == "收起" and ui.items[3].text == "摆放" and not ui.rest.disabled,"placed and stored")
+	await capture(ui,"housing")
+	data.house.placed = 15
+	data.left = 850
+	data.bonus = 8
+	app._on_frame(1237,0,data.duplicate(true))
+	check(ui.items[4].disabled and ui.rest.disabled,"capacity and rest")
+	data.peer = "月影游侠"
+	data.house = {"tier":3,"owned":63,"placed":63}
+	app._on_frame(1237,0,data)
+	check(not ui.buy.visible and not ui.items[1].visible and not ui.rest.visible,"read-only visit")
+	await capture(ui,"visit")
+	ui.queue_free()
+	await process_frame
+	check(farm.panel.visible,"back to farm")
+	world.queue_free()
+	await process_frame
+	print("housing_verify: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
+	quit(1 if failures else 0)

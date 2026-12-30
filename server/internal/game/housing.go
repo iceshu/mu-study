@@ -1,0 +1,178 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/bits"
+	"os"
+	"time"
+
+	"mirserver/internal/net"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+)
+
+type houseTier struct {
+	Name  string `json:"name"`
+	Price int    `json:"price"`
+	Slots int    `json:"slots"`
+	Bonus int    `json:"bonus"`
+}
+type furniture struct {
+	Name  string `json:"name"`
+	Price int    `json:"price"`
+}
+type HousingConfig struct {
+	Seconds   int
+	Tiers     []houseTier
+	Furniture []furniture
+}
+
+func (c *Content) loadHousing(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	r := &c.Housing
+	if err := readYAML(path, r); err != nil {
+		return err
+	}
+	if len(r.Tiers) != 3 || len(r.Furniture) != 6 || r.Seconds < 1 || r.Seconds > 86400 {
+		return fmt.Errorf("housing.yaml: expected three tiers, six furnishings and valid duration")
+	}
+	slots := 0
+	for _, v := range r.Tiers {
+		if v.Name == "" || v.Price < 1 || v.Price > 10000000 || v.Slots <= slots || v.Slots > len(r.Furniture) || v.Bonus < 1 || v.Bonus > 20 {
+			return fmt.Errorf("housing.yaml: invalid tier %s", v.Name)
+		}
+		slots = v.Slots
+	}
+	for _, v := range r.Furniture {
+		if v.Name == "" || v.Price < 1 || v.Price > 10000000 {
+			return fmt.Errorf("housing.yaml: invalid furniture %s", v.Name)
+		}
+	}
+	return nil
+}
+
+func (r HousingConfig) restMultiplier(e *Entity, now time.Time, mult float64) float64 {
+	g := e.ach.Garden
+	if r.Seconds > 0 && g.RestUntil > now.Unix() {
+		return mult * float64(100+g.RestBonus) / 100
+	}
+	return mult
+}
+
+// Stage the private timed effect and payment alongside the public house.
+func (r HousingConfig) change(e *Entity, h *store.House, q proto.HousingRequest, now time.Time) (string, bool) {
+	if q.Action == "buy" {
+		if q.ID != h.Tier+1 || q.ID > len(r.Tiers) {
+			return "请按顺序升级", false
+		}
+		tier := r.Tiers[q.ID-1]
+		if e.Gold < tier.Price {
+			return "金币不足", false
+		}
+		e.Gold -= tier.Price
+		h.Tier++
+		return "已入住" + tier.Name, true
+	}
+	if h.Tier == 0 {
+		return "请先购置住宅", false
+	}
+	t := r.Tiers[h.Tier-1]
+	count := bits.OnesCount(uint(h.Placed))
+	if q.Action == "rest" {
+		g := &e.ach.Garden
+		if g.RestUntil > now.Unix() {
+			return "休息效果尚未结束", false
+		}
+		g.RestUntil = now.Unix() + int64(r.Seconds)
+		g.RestBonus = t.Bonus + count
+		return "休息完毕，精力充沛", true
+	}
+	if q.ID < 1 || q.ID > len(r.Furniture) {
+		return msgBadPayload, false
+	}
+	mask := 1 << (q.ID - 1)
+	item := r.Furniture[q.ID-1]
+	switch q.Action {
+	case "place":
+		if h.Placed&mask != 0 || count >= t.Slots {
+			return "已摆放或空间不足", false
+		}
+		if h.Owned&mask == 0 {
+			if e.Gold < item.Price {
+				return "金币不足", false
+			}
+			e.Gold -= item.Price
+			h.Owned |= mask
+		}
+		h.Placed |= mask
+		return "已摆放" + item.Name, true
+	case "remove":
+		if h.Placed&mask == 0 {
+			return "尚未摆放", false
+		}
+		h.Placed &^= mask
+		return "已收起" + item.Name, true
+	}
+	return msgBadPayload, false
+}
+
+func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, now time.Time) (map[string]any, bool) {
+	b.Lock()
+	defer b.Unlock()
+	owner, friends := b.gardenOwner(e, q.Peer)
+	if q.Peer != "" && (owner == e.AccountID || q.Action != "info") {
+		return map[string]any{"msg": "仅可参观好友住宅"}, false
+	}
+	r := w.content.Housing
+	f, err := b.db.LoadFarm(owner)
+	h := &f.House
+	fail := map[string]any{"msg": "住宅暂不可用"}
+	if err != nil || h.Tier < 0 || h.Tier > len(r.Tiers) {
+		return fail, false
+	}
+	msg, changed := "", false
+	if q.Action != "info" {
+		if e.Dead || w.trades[e.ID] != nil {
+			return map[string]any{"msg": "死亡或交易期间无法操作"}, false
+		}
+		next := *e
+		msg, changed = r.change(&next, h, q, now)
+		if changed {
+			if b.db.SaveFarm(owner, f, w.snapshotPlayer(&next)) != nil {
+				return fail, false
+			}
+			*e = next
+		}
+	}
+	if q.Peer != "" {
+		h.Owned = h.Placed
+	}
+	g := e.ach.Garden
+	return map[string]any{"msg": msg, "peer": q.Peer, "friends": friends, "house": h, "gold": e.Gold, "tiers": r.Tiers, "furniture": r.Furniture, "seconds": r.Seconds, "left": max(int64(0), g.RestUntil-now.Unix()), "bonus": g.RestBonus}, changed
+}
+
+func (w *World) onHousing(s *net.Session, f proto.Frame) {
+	var q proto.HousingRequest
+	if json.Unmarshal(f.Payload, &q) != nil {
+		q = proto.HousingRequest{}
+	}
+	w.post(func(w *World) {
+		e := w.playerOf(s)
+		if e == nil {
+			return
+		}
+		if w.realm == nil || w.realm.friends == nil || w.content == nil || w.content.Housing.Seconds == 0 {
+			w.send(e, proto.CmdS2CHousing, f.Seq, map[string]string{"msg": "住宅暂未开放"})
+			return
+		}
+		gold := e.Gold
+		reply, _ := w.housingReply(w.realm.friends, e, q, time.Now())
+		w.send(e, proto.CmdS2CHousing, f.Seq, reply)
+		if gold != e.Gold {
+			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+		}
+	})
+}

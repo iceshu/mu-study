@@ -48,6 +48,7 @@ func routes() -> Dictionary:
 		Proto.S2C_CRAFT: handle_craft,
 		Proto.S2C_ESCORT: handle_escort,
 		Proto.S2C_TREASURE: handle_treasure,
+		Proto.S2C_HOUSING: handle_housing,
 		Proto.S2C_FARM: handle_farm,
 		Proto.S2C_SECRET: handle_secret,
 		Proto.S2C_TRIAL: handle_trial,
@@ -186,6 +187,10 @@ func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 	app.achievements = payload
 	app.achievements_changed.emit(payload)
 	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
+
+func handle_housing(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.housing_changed.emit(payload)
 
 func handle_farm(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -254,6 +254,7 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	mult := effectiveMult(skill.Mult, skillLevel(e, skill.ID))
 	if skill.Kind == "magic" || skill.Kind == "phys" {
 		mult = w.content.Farm.foodMultiplier(e, now, mult)
+		mult = w.content.Housing.restMultiplier(e, now, mult)
 	}
 	switch skill.Kind {
 	case "buff":

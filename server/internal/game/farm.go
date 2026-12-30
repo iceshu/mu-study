@@ -164,9 +164,8 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 	return msgBadPayload, false
 }
 
-func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time) (map[string]any, bool) {
-	b.Lock()
-	defer b.Unlock()
+// Caller holds the friend book lock through the farm read and any write.
+func (b *friendBook) gardenOwner(e *Entity, peer string) (int64, []string) {
 	owner := e.AccountID
 	friends := []string{}
 	if u := b.users[owner]; u != nil {
@@ -174,13 +173,20 @@ func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time
 			if p.Sender == mutual && p.Blocks == 0 {
 				v := b.users[id]
 				friends = append(friends, v.name)
-				if q.Peer == v.name {
+				if peer == v.name {
 					owner = id
 				}
 			}
 		}
 	}
 	slices.Sort(friends)
+	return owner, friends
+}
+
+func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time) (map[string]any, bool) {
+	b.Lock()
+	defer b.Unlock()
+	owner, friends := b.gardenOwner(e, q.Peer)
 	if q.Peer != "" && owner == e.AccountID {
 		return map[string]any{"msg": "仅可访问好友家园"}, false
 	}

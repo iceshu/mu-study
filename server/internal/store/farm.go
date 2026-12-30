@@ -12,6 +12,8 @@ type Garden struct {
 	Herbs, Harvests, Taken int
 	Day                    string
 	FoodUntil              int64
+	RestUntil              int64
+	RestBonus              int
 }
 
 // Public plots live separately so visiting an offline or remote character
@@ -22,7 +24,14 @@ type Plot struct {
 	Watered bool   `json:"watered"`
 	Thief   string `json:"thief"`
 }
+type House struct {
+	Tier   int `json:"tier"`
+	Owned  int `json:"owned"`
+	Placed int `json:"placed"`
+}
+
 type Farm struct {
+	House  House
 	Count  int
 	Plots  [12]Plot
 	Notice string

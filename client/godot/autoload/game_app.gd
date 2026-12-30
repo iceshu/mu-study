@@ -264,6 +264,7 @@ signal fishing_changed(state: Dictionary)
 signal escort_changed(state: Dictionary)
 signal treasure_changed(state: Dictionary)
 var treasure: Dictionary = {}
+signal housing_changed(state: Dictionary)
 signal farm_changed(state: Dictionary)
 signal secret_changed(state: Dictionary)
 var secret_state := {}
@@ -934,6 +935,12 @@ func achievement_action(id := -1) -> void:
 
 func daily_ready() -> bool:
 	return daily_state.get("claimable", false) or season_pass.get("claimable", false) or sevenday.get("claimable", false) or not offline_rewards.is_empty()
+
+func housing_action(action: String, id: int, peer: String) -> void:
+	if offline or not client.is_open():
+		housing_changed.emit({"msg": "连接服务器后查看住宅"})
+		return
+	client.send_cmd(Proto.C2S_HOUSING, {"action": action, "id": id, "peer": peer})
 
 func farm_action(action: String, peer: String, plot: int, seed: int) -> void:
 	if offline or not client.is_open():
