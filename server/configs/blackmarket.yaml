@@ -1,0 +1,4 @@
+# Three distinct daily offers. Prices are tenths of items.yaml price.
+pool: [201, 202, 203, 204, 205]
+tenths: [6, 7, 8]
+stock: 3

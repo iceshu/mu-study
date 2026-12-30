@@ -375,6 +375,7 @@ type Content struct {
 	Invasion     invasionConfig
 	Bounty       BountyConfig
 	Hunter       HunterConfig
+	BlackMarket  BlackMarketConfig
 	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
@@ -920,6 +921,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadBounty(dir); err != nil {
+		return nil, err
+	}
+	if err := c.loadBlackMarket(filepath.Join(dir, "blackmarket.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadHunter(filepath.Join(dir, "hunter.yaml")); err != nil {

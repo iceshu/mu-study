@@ -133,6 +133,7 @@ type Entity struct {
 	riding         int
 	race           *raceRun
 	hunter         store.HunterProgress
+	blackMarket    store.BlackMarketProgress
 	bounty         store.BountyProgress
 	story          store.StoryProgress
 	codex          store.Codex

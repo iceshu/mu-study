@@ -213,6 +213,8 @@ signal sevenday_changed
 var sevenday: Dictionary = {}
 signal invasion_changed
 var invasion := {}
+signal blackmarket_changed
+var blackmarket := {}
 signal hunter_changed
 var hunter := {}
 signal bounty_changed
@@ -904,6 +906,10 @@ func sevenday_action(id := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_SEVENDAY, {"action": "claim" if id else "info", "id": id})
 
+func request_blackmarket(action := "info", day := 0, id := 0, price := 0, bought := 0) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_BLACKMARKET, {"action":action, "day":day, "id":id, "price":price, "bought":bought})
+
 func request_hunter(action := "info", id := 0, week := 0, bought := 0) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_HUNTER, {"action":action, "id":id, "week":week, "bought":bought})
@@ -1217,6 +1223,8 @@ func set_daily_state(state: Dictionary) -> void:
 	if state.is_empty():
 		invasion = {}
 		invasion_changed.emit()
+		blackmarket = {}
+		blackmarket_changed.emit()
 		hunter = {}
 		hunter_changed.emit()
 		bounty = {}

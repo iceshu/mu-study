@@ -808,6 +808,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
 		LastSeen:     time.Now().Unix(),
 		Hunter:       e.hunter,
+		BlackMarket:  e.blackMarket,
 		Bounty:       e.bounty,
 		Story:        e.story,
 		Codex:        e.codex.Snapshot(),
@@ -988,6 +989,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.hunter = data.Hunter
+	e.blackMarket = data.BlackMarket
 	e.bounty = data.Bounty
 	e.story = data.Story
 	e.codex = data.Codex.Snapshot()

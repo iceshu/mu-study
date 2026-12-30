@@ -179,6 +179,17 @@ func _go(delta: int) -> void:
 		page += delta
 		_refresh()
 
+func _open_blackmarket() -> void:
+	if committing or not panel.visible:
+		return
+	var shop := preload("res://scripts/ui/blackmarket_ui.gd").new()
+	panel.hide()
+	shop.tree_exited.connect(func():
+		panel.show()
+		_refresh()
+	)
+	add_child(shop)
+
 func _render() -> void:
 	clocks.clear()
 	last_second = -1
@@ -190,6 +201,7 @@ func _render() -> void:
 	title.add_theme_font_override("font", MuTheme.title_font())
 	for i in [0, 3, 4, 5, 1, 2]:
 		_button(top, ["浏览", "我的上架", "出售", "拍卖", "我的竞价", "关注"][i], _change_tab.bind(i), tab == i, 68)
+	_button(top, "黑市", _open_blackmarket).name = "BlackMarket"
 	var wallet := _text(top, "持有金币   %s   " % _amount(GameApp.inventory.gold), GOLD, 16, true)
 	wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_button(top, "✕", queue_free, false, 42)

@@ -186,6 +186,11 @@ type BountySlot struct {
 	Claimed  bool `json:"claimed"`
 }
 
+type BlackMarketProgress struct {
+	Day    int    `json:"day"`
+	Bought [3]int `json:"bought"`
+}
+
 type HunterProgress struct {
 	Week, Kills, Tokens int
 	Claimed             [3]bool
@@ -222,6 +227,7 @@ type PlayerData struct {
 	TravelReadyMS int64 `json:"travelReadyMs,omitempty"`
 
 	QuickPhrases [3]string             `json:"quickPhrases"`
+	BlackMarket  BlackMarketProgress   `json:"blackmarket"`
 	Hunter       HunterProgress        `json:"hunter"`
 	Bounty       BountyProgress        `json:"bounty"`
 	Story        StoryProgress         `json:"story"`
