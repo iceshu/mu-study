@@ -391,6 +391,7 @@ type Content struct {
 	Mentor       MentorConfig
 	Friends      FriendConfig
 	Marriage     MarriageConfig
+	Couple       CoupleConfig
 	Daily        DailyConfig
 	Bag          BagConfig
 	Warehouse    WarehouseConfig
@@ -902,6 +903,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadMarriage(filepath.Join(dir, "marriage.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadCouple(filepath.Join(dir, "coupledungeon.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadFriends(filepath.Join(dir, "friends.yaml")); err != nil {

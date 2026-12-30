@@ -10,6 +10,8 @@ var state: Dictionary
 var picker := OptionButton.new()
 var primary: Button
 var secondary: Button
+signal trial_requested
+var trial: Button
 var claim: Button
 var confirm := false
 var received := 0
@@ -32,6 +34,7 @@ func _ready() -> void:
 	MU.apply_close_button(close)
 	primary = _button("同心传送", 264, 274, 204, _primary, true)
 	secondary = _button("解除姻缘", 480, 274, 222, _secondary)
+	trial = _button("夫妻副本", 46, 291, 162, func() -> void: trial_requested.emit(), true)
 	claim = _button("领取礼金", 563, 201, 139, GameApp.marriage_action.bind("claim"), true)
 	panel.add_child(picker)
 	picker.position = Vector2(264, 132)
@@ -99,6 +102,7 @@ func _remaining(key: String) -> String:
 func _refresh() -> void:
 	if _remaining("expires").is_empty(): proposal = ""
 	picker.visible = not spouse and not proposal
+	trial.visible = not spouse.is_empty() and not confirm
 	claim.visible = not spouse.is_empty() and not confirm and _remaining("claimAt").is_empty()
 	primary.disabled = state.is_empty()
 	secondary.disabled = false
@@ -154,7 +158,7 @@ func _paint() -> void:
 		for r in [32,37]: panel.draw_arc(p,r,0,TAU,80,hue,2,true)
 		panel.draw_polyline(PackedVector2Array([p+Vector2(-8,-44),p+Vector2(0,-53),p+Vector2(8,-44),p+Vector2(0,-35),p+Vector2(-8,-44)]),hue,2,true)
 	_text("永 结 同 心" if spouse else "良 缘 天 定", 20, 242, 23, MU.GOLD_HI, 212, true)
-	_text("同图组队经验 +%d%%" % state.get("bonus",0),20,282,16,JADE,212,true)
+	_text("同图组队经验 +%d%%" % state.get("bonus",0),20,274,16,JADE,212,true)
 	if confirm:
 		_text("确定与 %s 解除姻缘？" % spouse,264,119,23,ROSE)
 		_text("单方解除将扣除 %d 金币。" % state.divorceGold,264,169)

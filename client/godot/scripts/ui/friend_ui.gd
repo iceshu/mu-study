@@ -71,6 +71,10 @@ func _marriage() -> void:
 	if not has_node("MarriageUI"):
 		var ui := preload("res://scripts/ui/marriage_ui.gd").new()
 		ui.name = "MarriageUI"
+		ui.trial_requested.connect(func() -> void:
+			GameApp.dungeon_action("info", false, true)
+			queue_free()
+		)
 		add_child(ui)
 
 func _fit() -> void:

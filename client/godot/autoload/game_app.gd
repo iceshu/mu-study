@@ -885,11 +885,11 @@ func arena_action(action: String, target := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_ARENA, {"action": action, "target": target, "fee": int(arena_state.get("fee", 0))})
 
-func dungeon_action(action: String, raid_info := false) -> void:
+func dungeon_action(action: String, raid_info := false, couple_info := false) -> void:
 	if offline or not client.is_open():
 		toast.emit("请连接服务器")
 		return
-	client.send_cmd(Proto.C2S_PARTY_DUNGEON, {"action": action, "raid": raid_info if action == "info" else dungeon_state.get("raid", false), "fee": int(dungeon_state.get("fee", 0)), "check": int(dungeon_state.get("check", 0))})
+	client.send_cmd(Proto.C2S_PARTY_DUNGEON, {"action": action, "couple": couple_info if action == "info" else dungeon_state.get("couple", false), "raid": raid_info if action == "info" else dungeon_state.get("raid", false), "fee": int(dungeon_state.get("fee", 0)), "check": int(dungeon_state.get("check", 0))})
 
 func set_dungeon_state(data: Dictionary) -> void:
 	dungeon_state = data

@@ -676,7 +676,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	w.broadcastDie(e, killer)
 	// Trials and raids pay at settlement, never for farming partial runs.
-	ordinary := w.trial == nil && (w.dungeon == nil || w.dungeon.raid == nil)
+	ordinary := w.trial == nil && (w.dungeon == nil || w.dungeon.raid == nil && !w.dungeon.isCouple())
 	if ordinary && killer != nil && killer.Kind == "player" && w.content != nil {
 		w.advanceKill(killer)
 		w.dropSecretKey(killer)

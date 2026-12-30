@@ -6,6 +6,7 @@ const (
 )
 
 type DungeonRequest struct {
+	Couple bool   `json:"couple,omitempty"`
 	Raid   bool   `json:"raid,omitempty"`
 	Action string `json:"action"` // info, open, confirm, decline, start, leave
 	Check  int64  `json:"check"`
@@ -20,6 +21,7 @@ type DungeonMember struct {
 }
 
 type DungeonState struct {
+	Couple    bool            `json:"couple,omitempty"`
 	Raid      bool            `json:"raid,omitempty"`
 	Locked    bool            `json:"locked,omitempty"`
 	Boss      string          `json:"boss,omitempty"`

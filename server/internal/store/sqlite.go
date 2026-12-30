@@ -167,6 +167,7 @@ var migrations = []string{
 	priceMigration,
 	`ALTER TABLE market ADD COLUMN stall INTEGER NOT NULL DEFAULT 0;
 	 CREATE INDEX stall_sellers ON market(stall,seller,expires);`,
+	`CREATE TABLE couple_clear(id INTEGER PRIMARY KEY, week TEXT NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

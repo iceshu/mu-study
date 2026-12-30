@@ -68,7 +68,7 @@ func _update(data: Dictionary) -> void:
 	primary.visible = phase != "result"
 	primary.disabled = false
 	var raid := bool(data.get("raid", false))
-	mode.visible = phase == "lobby"
+	mode.visible = phase == "lobby" and not data.get("couple", false)
 	mode.text = "普通副本" if raid else "团队副本 · 4–8 人"
 	mode.position = Vector2(24, 288)
 	mode.size = Vector2(182, 44)
@@ -120,6 +120,10 @@ func _paint() -> void:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		if state.get("phase") == "result":
 			_text(20, 38, str(state.msg), 18, MU.GOLD_HI, 410, true)
+		elif state.get("couple", false):
+			_text(15, 25, "同心试炼   ·   %d / %d 波   剩余 %d" % [state.wave, state.waves, state.remaining], 17, MU.GOLD_HI)
+			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
+			_text(80, 47, "清波后复活" if state.dead else "退出将结束双方试炼", 14, MU.TEXT_SUB)
 		elif state.get("raid", false):
 			_text(15, 25, "团队副本   ·   阶段 %d / %d   %s" % [state.wave, state.waves, state.form], 16, MU.GOLD_HI, 236)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
@@ -131,6 +135,9 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 19)
+	if state.get("couple", false):
+		_couple_lobby(clock)
+		return
 	if state.get("raid", false):
 		_raid_lobby(clock)
 		return
@@ -177,6 +184,22 @@ func _slot(members: Array, i: int, x: int, y: int, w: int) -> void:
 	_text(x+41, y+23, str(m.name), 16, MU.GOLD_HI if lead else MU.TEXT_MAIN, w-175)
 	_text(x+w-128, y+23, "Lv. %d" % m.level, 14, MU.TEXT_SUB)
 	_text(x+w-62, y+23, "队长" if lead else ("已确认" if ready else "待确认"), 15, ink)
+
+func _couple_lobby(clock: String) -> void:
+	var members: Array = state.get("members", [])
+	_text(25, 40, "夫妻副本", 26, MU.GOLD_HI, -1, true)
+	_text(168, 38, "同心试炼    /    %d 波    /    %s" % [state.waves, clock], 17, MU.TEXT_SUB)
+	panel.draw_rect(Rect2(24, 57, 512, 1), Color("806336"))
+	for i in 2:
+		panel.draw_arc(Vector2(56 + i*20, 91), 16, 0, TAU, 48, MU.GOLD_HI if not i else Color("e99486"), 2, true)
+	_text(110, 99, str(state.loot), 23, MU.GOLD_HI, 200, true)
+	_text(326, 97, "每周一 00:00 重置", 16, MU.TEXT_SUB)
+	for i in 2:
+		_slot(members, i, 24, 125 + i*42, 512)
+	_text(25, 233, "首领   ·   " + str(state.boss), 17, MU.GOLD_HI, 500)
+	var hint := str(state.get("msg", ""))
+	_text(25, 268, hint if hint else "双方在线通关可获奖励。每周一次，失败不扣次数。", 16, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
+	_text(25, 316, "仅限伴侣  ·  双人同图组队", 16, MU.TEXT_SUB)
 
 func _raid_lobby(clock: String) -> void:
 	var members: Array = state.get("members", [])

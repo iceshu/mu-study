@@ -55,6 +55,7 @@ func (c DungeonConfig) price(day string, used int, now time.Time) (int, int) {
 
 // Protected by partyBook.mu. Confirmation binds a price to a single invitation.
 type dungeonCheck struct {
+	couple bool
 	raid   bool
 	id     int64
 	until  time.Time
@@ -120,7 +121,7 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 		now := time.Now()
 		team, msg := w.dungeonLobby(e, req, now)
 		if len(team) > 0 {
-			msg = w.launchDungeon(team, req.Raid, now)
+			msg = w.launchDungeonMode(team, req.Raid, req.Couple, now)
 			if msg == "" {
 				return
 			}
@@ -137,6 +138,16 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 	minimum := 2
 	gate := ""
 	r := w.content.TeamRaid
+	var spouse int64
+	if q.Couple {
+		if q.Raid {
+			return nil, "副本模式无效"
+		}
+		c = w.content.Couple.dungeon()
+		if q.Action != "decline" {
+			spouse, gate = w.coupleGate(e.AccountID, now)
+		}
+	}
 	if q.Raid {
 		c = r.dungeon()
 		minimum = 4
@@ -155,17 +166,30 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		p.cancelCheck()
 	}
 	me := memberOf(e, w.mapID)
-	if p != nil && p.check != nil && p.check.raid != q.Raid {
+	if p != nil && p.check != nil && (p.check.raid != q.Raid || p.check.couple != q.Couple) {
 		// The roster's reopen button always requests ordinary info. Show an
 		// outstanding raid invitation, but never reinterpret a mutating action.
-		if q.Action != "info" || q.Raid {
+		if q.Action != "info" || q.Raid || q.Couple {
 			return nil, "请先结束当前集结"
 		}
-		q.Raid = true
-		c = r.dungeon()
+		q.Raid, q.Couple = p.check.raid, p.check.couple
+		if q.Couple {
+			c = w.content.Couple.dungeon()
+		} else {
+			c = r.dungeon()
+		}
+	}
+	if q.Couple && gate == "" && q.Action != "decline" && (p == nil || len(p.members) != 2 || spouse != 0 && b.byAccount[spouse] != p) {
+		gate = "请与伴侣单独组成两人队伍"
 	}
 	state := func(m partyMember) proto.DungeonState {
 		s := p.lobby(c, m, now, w.content.weeklyAffix(now))
+		if q.Couple {
+			s.Couple = true
+			s.Boss = w.content.Monsters[w.content.Couple.Boss].Name
+			s.Loot = fmt.Sprintf("亲密度 +%d", w.content.Couple.Intimacy)
+			s.Free, s.Fee, s.Affix = 1, 0, proto.Affix{}
+		}
 		if q.Raid {
 			s.Raid = true
 			s.Boss = w.content.Monsters[r.Mob].Name
@@ -197,7 +221,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		if p.check != nil {
 			return reply("已有集结，请先取消")
 		}
-		p.check = &dungeonCheck{raid: q.Raid, id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
+		p.check = &dungeonCheck{couple: q.Couple, raid: q.Raid, id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
 	} else {
 		d := p.check
 		if d == nil || q.Check != d.id {
@@ -256,6 +280,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 }
 
 type dungeonRun struct {
+	couple                         [2]int64
 	raid                           *TeamRaidConfig
 	affix                          proto.Affix
 	cfg                            DungeonConfig
@@ -280,8 +305,26 @@ func (d *dungeonRun) scale(m MonsterTpl) MonsterTpl {
 	return m
 }
 func (w *World) launchDungeon(team []*Entity, raid bool, now time.Time) string {
+	return w.launchDungeonMode(team, raid, false, now)
+}
+func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Time) string {
 	r, c := w.realm, w.content.Dungeon
 	d := &dungeonRun{cfg: c, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
+	if couple {
+		if raid || len(team) != 2 {
+			return "夫妻副本仅限两人"
+		}
+		k, msg := w.coupleGate(team[0].AccountID, now)
+		if msg != "" {
+			return msg
+		}
+		if k != team[1].AccountID {
+			return "请与伴侣组队"
+		}
+		d.couple = [2]int64{team[0].AccountID, k}
+		c = w.content.Couple.dungeon()
+		d.cfg, d.affix = c, proto.Affix{}
+	}
 	if raid {
 		if len(team) < 4 || len(team) > 8 {
 			return "团队副本需要 4 至 8 人"
@@ -313,7 +356,7 @@ func (w *World) launchDungeon(team []*Entity, raid bool, now time.Time) string {
 	staged := make([]Entity, len(team))
 	for i, e := range team {
 		v := *e
-		if raid {
+		if raid || couple {
 			staged[i] = v
 			continue
 		}
@@ -376,6 +419,10 @@ func (w *World) disconnectDungeon(e *Entity) {
 	w.realm.parties.report(e, w.mapID)
 }
 func (w *World) leaveDungeon(e *Entity) {
+	if !w.dungeon.done && w.dungeon.isCouple() {
+		w.endDungeon("一方退出，同心试炼结束")
+		return
+	}
 	if !w.dungeon.done && w.dungeon.raid == nil {
 		w.settleStreak(e, false, time.Now())
 	}
@@ -417,7 +464,7 @@ func dungeonKill(w *World, mob, _ *Entity) {
 }
 func (w *World) pushDungeon(e *Entity, now time.Time) {
 	d := w.dungeon
-	s := proto.DungeonState{Phase: "run", Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
+	s := proto.DungeonState{Phase: "run", Couple: d.isCouple(), Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
 	if d.raid != nil && d.wave > 0 {
 		s.Raid = true
 		s.Form = d.raid.Forms[d.wave-1].Name
@@ -485,11 +532,19 @@ func (w *World) endDungeon(reason string) {
 	c := d.cfg
 	c.Gold, c.Exp = affixRewards(c.Gold, c.Exp, d.affix)
 	msg := reason
-	if reason == "" && d.raid == nil {
+	if reason == "" && d.raid == nil && !d.isCouple() {
 		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
 	}
 	now := time.Now()
+	if d.isCouple() && reason == "" {
+		msg = w.coupleReward(now)
+	}
 	settle := func(e *Entity) {
+		if d.isCouple() {
+			w.savePlayer(e)
+			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Couple: true, Msg: msg})
+			return
+		}
 		if d.raid != nil {
 			text := reason
 			if reason == "" {
