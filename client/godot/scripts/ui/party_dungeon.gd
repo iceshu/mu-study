@@ -6,6 +6,7 @@ const Affix = preload("res://scripts/ui/weekly_affix.gd")
 var panel := Control.new()
 var shade := ColorRect.new()
 var primary := Button.new()
+var mode := Button.new()
 var close := Button.new()
 var state: Dictionary = {}
 var action := ""
@@ -21,11 +22,12 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.draw.connect(_paint)
-	for b in [primary, close]:
+	for b in [primary, mode, close]:
 		panel.add_child(b)
 		PanelSkin.chip(b, b == primary)
 		b.add_theme_font_override("font", MU.body_font())
 		b.add_theme_font_size_override("font_size", 17)
+	mode.pressed.connect(func() -> void: GameApp.dungeon_action("info", not state.get("raid", false)))
 	primary.pressed.connect(func() -> void: GameApp.dungeon_action(action))
 	close.text = "✕"
 	MU.apply_close_button(close)
@@ -65,6 +67,11 @@ func _update(data: Dictionary) -> void:
 	close.visible = phase != "run"
 	primary.visible = phase != "result"
 	primary.disabled = false
+	var raid := bool(data.get("raid", false))
+	mode.visible = phase == "lobby"
+	mode.text = "普通副本" if raid else "团队副本 · 4–8 人"
+	mode.position = Vector2(24, 288)
+	mode.size = Vector2(182, 44)
 	if phase == "run":
 		panel.size = Vector2(336, 58)
 		primary.position = Vector2(258, 7)
@@ -75,8 +82,8 @@ func _update(data: Dictionary) -> void:
 		panel.size = Vector2(492, 62)
 		result_timer.start(7)
 	else:
-		panel.size = Vector2(560, 352)
-		primary.position = Vector2(312, 288)
+		panel.size = Vector2(644 if raid else 560, 352)
+		primary.position = Vector2(panel.size.x - 248, 288)
 		primary.size = Vector2(224, 44)
 		var leader: bool = data.get("leader", false)
 		var ready: bool = data.get("ready", false)
@@ -86,14 +93,18 @@ func _update(data: Dictionary) -> void:
 		if phase == "lobby":
 			action = "open"
 			primary.text = "发起集结" if leader else "等待队长集结"
-			primary.disabled = not leader or members.size() < 2
+			primary.disabled = not leader or members.size() < (4 if raid else 2)
 		elif leader:
 			action = "start"
 			primary.text = "确认出发 · " + cost
-			primary.disabled = not members.any(func(m): return m.get("ready", false))
+			var count := members.filter(func(m): return m.get("ready", false)).size() + 1
+			primary.disabled = count < 4 if raid else (count < 2 or count > 5)
 		else:
 			action = "decline" if ready else "confirm"
 			primary.text = "取消确认" if ready else "确认参加 · " + cost
+		if data.get("locked", false):
+			primary.disabled = true
+			primary.text = "不可参加"
 	close.position = Vector2(panel.size.x - 56, 7)
 	_fit()
 	panel.queue_redraw()
@@ -109,6 +120,10 @@ func _paint() -> void:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		if state.get("phase") == "result":
 			_text(20, 38, str(state.msg), 18, MU.GOLD_HI, 410, true)
+		elif state.get("raid", false):
+			_text(15, 25, "团队副本   ·   阶段 %d / %d   %s" % [state.wave, state.waves, state.form], 16, MU.GOLD_HI, 236)
+			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
+			_text(80, 47, "观战 · 转阶段复活" if state.dead else "击败首领的所有形态", 14, MU.TEXT_SUB)
 		else:
 			_text(15, 25, "第 %d / %d 波    ·    剩余 %d" % [state.wave, state.waves, state.remaining], 17, MU.GOLD_HI)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
@@ -116,12 +131,19 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 19)
+	if state.get("raid", false):
+		_raid_lobby(clock)
+		return
 	_text(24, 39, "组队副本", 26, MU.GOLD_HI, -1, true)
 	_text(168, 37, "恶魔广场   /   %d 波试炼   /   %s" % [state.waves, clock], 16, MU.TEXT_SUB)
 	Affix.draw_strip(panel, state, 57)
 	var members: Array = state.get("members", [])
-	for i in 5:
-		var y := 91 + 32*i
+	var compact := members.size() > 5
+	for i in (8 if compact else 5):
+		var y := 91 + (i % 4) * 39 if compact else 91 + 32*i
+		if compact:
+			_slot(members, i, 23 + (i / 4) * 260, y, 254)
+			continue
 		panel.draw_rect(Rect2(23, y, 514, 30), Color("372916") if i == 0 else Color("24201a"))
 		if i >= members.size():
 			_text(44, y+23, "—    空位", 15, MU.TEXT_MUTED)
@@ -138,4 +160,36 @@ func _paint() -> void:
 		_text(455, y+23, status, 15, tint)
 	var hint := str(state.get("msg", ""))
 	_text(25, 271, hint if hint else "至少 2 人出发，清波复活。击败首领后每人领取奖励。", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 510)
-	_text(25, 318, "今日免费剩余   %d 次" % state.free, 18, MU.GOLD_HI)
+	_text(212 if mode.visible else 25, 316, "免费 %d 次" % state.free, 15, MU.GOLD_HI)
+
+func _slot(members: Array, i: int, x: int, y: int, w: int) -> void:
+	var m: Dictionary = members[i] if i < members.size() else {}
+	var lead := bool(m.get("leader", false))
+	var ready := bool(m.get("ready", false))
+	var ink := MU.GOLD_HI if lead else (Color("96deba") if ready else MU.TEXT_SUB)
+	var row := Rect2(x, y, w, 35)
+	panel.draw_rect(row, Color("392a16") if lead else Color("211f1b"))
+	panel.draw_rect(Rect2(x, y+6, 2, 23), ink if not m.is_empty() else Color("4a4033"))
+	_text(x+10, y+23, "%02d" % (i+1), 14, MU.TEXT_MUTED)
+	if m.is_empty():
+		_text(x+41, y+23, "空位", 15, MU.TEXT_MUTED)
+		return
+	_text(x+41, y+23, str(m.name), 16, MU.GOLD_HI if lead else MU.TEXT_MAIN, w-175)
+	_text(x+w-128, y+23, "Lv. %d" % m.level, 14, MU.TEXT_SUB)
+	_text(x+w-62, y+23, "队长" if lead else ("已确认" if ready else "待确认"), 15, ink)
+
+func _raid_lobby(clock: String) -> void:
+	var members: Array = state.get("members", [])
+	_text(24, 39, "团队副本", 26, MU.GOLD_HI, -1, true)
+	_text(160, 37, "%s   /   三阶段   /   %s" % [state.boss, clock], 17, MU.TEXT_MAIN)
+	_text(480, 37, "队伍   %d / 8" % members.size(), 16, MU.GOLD_HI)
+	panel.draw_rect(Rect2(24, 55, 596, 1), Color("806336"))
+	_text(25, 79, "邮件奖励   ·   " + str(state.loot), 16, MU.GOLD_HI)
+	_text(440, 79, "每周一 00:00 重置", 15, MU.TEXT_SUB)
+	for i in 8:
+		_slot(members, i, 24 + (i / 4) * 302, 91 + (i % 4) * 40, 294)
+	var hint := str(state.get("msg", ""))
+	_text(25, 270, hint if hint else "4–8 人同图集结，转阶段复活。每周可通关一次，失败不扣次数。", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 590)
+	if not mode.visible:
+		var count := members.filter(func(m): return m.get("ready", false)).size() + 1
+		_text(25, 318, "出发人数    %d / 8    ·    至少 4 人" % count, 17, MU.GOLD_HI)

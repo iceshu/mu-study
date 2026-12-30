@@ -1,0 +1,81 @@
+package game
+
+import (
+	"fmt"
+	"mirserver/internal/proto"
+	"mirserver/internal/store"
+	"os"
+	"time"
+)
+
+type TeamRaidConfig struct {
+	Mob, Seconds, Gold, Item int
+	Forms                    []struct {
+		Name       string
+		HP, Attack int
+	}
+}
+
+func (c *Content) loadTeamRaid(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	r := &c.TeamRaid
+	if err := readYAML(path, r); err != nil {
+		return err
+	}
+	m := c.Monsters[r.Mob]
+	if !monsterFights(m) || !m.Boss || r.Seconds < 1 || r.Seconds > 3600 || r.Gold < 1 || c.Items[r.Item].Name == "" || len(r.Forms) != 3 {
+		return fmt.Errorf("teamraid.yaml: invalid settings")
+	}
+	for _, f := range r.Forms {
+		if f.Name == "" || min(f.HP, f.Attack) < 0 || max(f.HP, f.Attack) > 1000 {
+			return fmt.Errorf("teamraid.yaml: invalid form")
+		}
+	}
+	return nil
+}
+func (r TeamRaidConfig) dungeon() DungeonConfig {
+	c := DungeonConfig{Seconds: r.Seconds, HPMember: 55, HPLevel: 4, AttackMember: 5, AttackLevel: 1}
+	for range r.Forms {
+		c.Waves = append(c.Waves, struct{ Mob, Count int }{r.Mob, 1})
+	}
+	return c
+}
+
+type raidDB interface {
+	RaidLocked(int64, string) (bool, error)
+	RaidLoot(string, store.MailDraft) (int64, error)
+}
+
+func (w *World) raidGate(id int64, now time.Time) string {
+	db, ok := w.mailStore().(raidDB)
+	if !ok {
+		return "团队副本暂未开放"
+	}
+	locked, err := db.RaidLocked(id, hallMonday(now).Format(time.DateOnly))
+	if err != nil {
+		return "无法查询周进度"
+	}
+	if locked {
+		return "本周已通关，周一重置"
+	}
+	return ""
+}
+func (w *World) raidReward(e *Entity, now time.Time) string {
+	r := w.dungeon.raid
+	db, ok := w.mailStore().(raidDB)
+	if !ok {
+		return "邮件服务不可用"
+	}
+	m := store.MailDraft{AccountID: e.AccountID, Sender: "团队副本", Title: "王冠战利品", Body: "三阶段挑战成功，请领取本周奖励。", Attachments: []store.MailAttachment{{Gold: r.Gold}, {TplID: r.Item, Count: 1}}}
+	id, err := db.RaidLoot(hallMonday(now).Format(time.DateOnly), m)
+	if err != nil {
+		return "结算失败，未扣次数，请重试"
+	}
+	if id == 0 {
+		return "本周已领取"
+	}
+	w.send(e, proto.CmdS2CMailNotify, 0, proto.MailNotify{ID: id, Title: m.Title, Msg: "团队副本奖励已寄达"})
+	return "团队通关 · 本周战利品已寄至邮箱"
+}

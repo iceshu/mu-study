@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	partyMax = 5
+	partyMax = 8
 	// partyInviteTTL is how long an invite can be accepted.
 	partyInviteTTL = 30 * time.Second
 	// partyExpRange is how close (Chebyshev tiles, same map) a member must be

@@ -55,6 +55,7 @@ func (c DungeonConfig) price(day string, used int, now time.Time) (int, int) {
 
 // Protected by partyBook.mu. Confirmation binds a price to a single invitation.
 type dungeonCheck struct {
+	raid   bool
 	id     int64
 	until  time.Time
 	origin string
@@ -119,7 +120,7 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 		now := time.Now()
 		team, msg := w.dungeonLobby(e, req, now)
 		if len(team) > 0 {
-			msg = w.launchDungeon(team, now)
+			msg = w.launchDungeon(team, req.Raid, now)
 			if msg == "" {
 				return
 			}
@@ -133,6 +134,16 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 // Only the origin world reads live entities. No storage or map handoff under the roster lock.
 func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) ([]*Entity, string) {
 	c := w.content.Dungeon
+	minimum := 2
+	gate := ""
+	r := w.content.TeamRaid
+	if q.Raid {
+		c = r.dungeon()
+		minimum = 4
+		if q.Action != "decline" {
+			gate = w.raidGate(e.AccountID, now)
+		}
+	}
 	if len(c.Waves) == 0 || w.instance {
 		return nil, "当前无法进入组队副本"
 	}
@@ -144,15 +155,41 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		p.cancelCheck()
 	}
 	me := memberOf(e, w.mapID)
+	if p != nil && p.check != nil && p.check.raid != q.Raid {
+		// The roster's reopen button always requests ordinary info. Show an
+		// outstanding raid invitation, but never reinterpret a mutating action.
+		if q.Action != "info" || q.Raid {
+			return nil, "请先结束当前集结"
+		}
+		q.Raid = true
+		c = r.dungeon()
+	}
+	state := func(m partyMember) proto.DungeonState {
+		s := p.lobby(c, m, now, w.content.weeklyAffix(now))
+		if q.Raid {
+			s.Raid = true
+			s.Boss = w.content.Monsters[r.Mob].Name
+			s.Loot = fmt.Sprintf("%s ×1  ·  %d 金币", w.content.Items[r.Item].Name, r.Gold)
+			s.Affix = proto.Affix{}
+			if p == nil || len(p.members) < 2 {
+				s.Msg = "请先组队，至少 4 人出发"
+			}
+		}
+		return s
+	}
 	reply := func(msg string) ([]*Entity, string) {
-		s := p.lobby(c, me, now, w.content.weeklyAffix(now))
+		s := state(me)
+		if gate != "" {
+			s.Locked = true
+			s.Msg = gate
+		}
 		if msg != "" {
 			s.Msg = msg
 		}
 		w.send(e, proto.CmdS2CPartyDungeon, 0, s)
 		return nil, ""
 	}
-	if q.Action == "info" || p == nil || len(p.members) < 2 {
+	if q.Action == "info" || gate != "" || p == nil || len(p.members) < minimum {
 		return reply("")
 	}
 	lead := p.leader == e.AccountID
@@ -160,7 +197,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		if p.check != nil {
 			return reply("已有集结，请先取消")
 		}
-		p.check = &dungeonCheck{id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
+		p.check = &dungeonCheck{raid: q.Raid, id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
 	} else {
 		d := p.check
 		if d == nil || q.Check != d.id {
@@ -200,8 +237,11 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 				}
 				team = append(team, v)
 			}
-			if len(team) < 2 {
-				return reply("至少需要一名队友确认")
+			if len(team) < minimum {
+				return reply(fmt.Sprintf("至少需要 %d 人出发", minimum))
+			}
+			if !q.Raid && len(team) > 5 {
+				return reply("普通副本最多 5 人")
 			}
 			p.cancelCheck()
 			return team, ""
@@ -210,12 +250,13 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		}
 	}
 	for _, m := range p.members {
-		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, p.lobby(c, *m, now, w.content.weeklyAffix(now)))
+		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, state(*m))
 	}
 	return nil, ""
 }
 
 type dungeonRun struct {
+	raid                           *TeamRaidConfig
 	affix                          proto.Affix
 	cfg                            DungeonConfig
 	size, average, wave, remaining int
@@ -232,11 +273,29 @@ func (d *dungeonRun) scale(m MonsterTpl) MonsterTpl {
 	m.Atk = m.Atk * atk / 100
 	m.DamageMin = m.DamageMin * atk / 100
 	m.DamageMax = m.DamageMax * atk / 100
+	if d.raid != nil && d.wave > 0 {
+		f := d.raid.Forms[d.wave-1]
+		return (secretTier{HP: f.HP, Attack: f.Attack}).scale(m)
+	}
 	return m
 }
-func (w *World) launchDungeon(team []*Entity, now time.Time) string {
+func (w *World) launchDungeon(team []*Entity, raid bool, now time.Time) string {
 	r, c := w.realm, w.content.Dungeon
 	d := &dungeonRun{cfg: c, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
+	if raid {
+		if len(team) < 4 || len(team) > 8 {
+			return "团队副本需要 4 至 8 人"
+		}
+		for _, e := range team {
+			if msg := w.raidGate(e.AccountID, now); msg != "" {
+				return e.Name + " · " + msg
+			}
+		}
+		d.raid = &w.content.TeamRaid
+		c = d.raid.dungeon()
+		d.cfg = c
+		d.affix = proto.Affix{}
+	}
 	for _, e := range team {
 		d.average += e.Level
 		d.seats[e.AccountID] = nil
@@ -254,6 +313,10 @@ func (w *World) launchDungeon(team []*Entity, now time.Time) string {
 	staged := make([]Entity, len(team))
 	for i, e := range team {
 		v := *e
+		if raid {
+			staged[i] = v
+			continue
+		}
 		_, fee := c.price(v.dungeonUsage.Day, v.dungeonUsage.Used, now)
 		if v.dungeonUsage.Day != dailyDate(now) {
 			v.dungeonUsage = store.TowerProgress{Day: dailyDate(now)}
@@ -313,7 +376,7 @@ func (w *World) disconnectDungeon(e *Entity) {
 	w.realm.parties.report(e, w.mapID)
 }
 func (w *World) leaveDungeon(e *Entity) {
-	if !w.dungeon.done {
+	if !w.dungeon.done && w.dungeon.raid == nil {
 		w.settleStreak(e, false, time.Now())
 	}
 	delete(w.dungeon.seats, e.AccountID)
@@ -332,7 +395,11 @@ func (w *World) nextWave() {
 		if !w.IsWalkable(x, y) {
 			x, y, _ = w.openTileIn(dsArena)
 		}
-		if w.spawnMonster(v.Mob, x, y, -1, 2) != nil {
+		name := ""
+		if d.raid != nil {
+			name = w.content.Monsters[v.Mob].Name + " · " + d.raid.Forms[d.wave-1].Name
+		}
+		if w.spawnNamedMonster(v.Mob, x, y, -1, 2, name) != nil {
 			d.remaining++
 		}
 	}
@@ -350,7 +417,12 @@ func dungeonKill(w *World, mob, _ *Entity) {
 }
 func (w *World) pushDungeon(e *Entity, now time.Time) {
 	d := w.dungeon
-	w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "run", Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead})
+	s := proto.DungeonState{Phase: "run", Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
+	if d.raid != nil && d.wave > 0 {
+		s.Raid = true
+		s.Form = d.raid.Forms[d.wave-1].Name
+	}
+	w.send(e, proto.CmdS2CPartyDungeon, 0, s)
 }
 func tickDungeon(w *World, now time.Time) {
 	d := w.dungeon
@@ -413,11 +485,20 @@ func (w *World) endDungeon(reason string) {
 	c := d.cfg
 	c.Gold, c.Exp = affixRewards(c.Gold, c.Exp, d.affix)
 	msg := reason
-	if reason == "" {
+	if reason == "" && d.raid == nil {
 		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
 	}
 	now := time.Now()
 	settle := func(e *Entity) {
+		if d.raid != nil {
+			text := reason
+			if reason == "" {
+				text = w.raidReward(e, now)
+			}
+			w.savePlayer(e)
+			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Raid: true, Msg: text})
+			return
+		}
 		if reason == "" || reason == "挑战超时" || reason == "队伍覆灭" {
 			w.settleStreak(e, reason == "", now)
 		}

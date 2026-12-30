@@ -1,0 +1,9 @@
+# Each boss form has its own life bar. Bonuses are % over the party-scaled template.
+mob: 13
+seconds: 480
+gold: 18000
+item: 201
+forms:
+  - {name: 铁冠, hp: 60, attack: 0}
+  - {name: 血誓, hp: 100, attack: 30}
+  - {name: 狂怒, hp: 150, attack: 70}

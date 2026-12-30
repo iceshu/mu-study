@@ -12,7 +12,7 @@ func lfgWorld(t *testing.T) (*World, *Entity, *Entity) {
 	if err := w.content.loadLFG("../../configs/lfg.yaml"); err != nil {
 		t.Fatal(err)
 	}
-	for i := int64(1); i <= 6; i++ {
+	for i := int64(1); i <= partyMax+1; i++ {
 		w.entities[i] = &Entity{Kind: "player", ID: i, AccountID: 100 + i, Level: 30}
 	}
 	return w, w.entities[1], w.entities[2]
@@ -59,7 +59,7 @@ func TestLFGJoinRules(t *testing.T) {
 		t.Fatal("self or low level")
 	}
 	b.Level = 20
-	for i := int64(2); i <= 5; i++ {
+	for i := int64(2); i <= partyMax; i++ {
 		m := w.entities[i]
 		if !w.handleLFG(m, join, now).OK || w.realm.parties.sameParty(a.AccountID, m.AccountID) || w.partyReply(m, a.ID, true, now) != msgOK {
 			t.Fatal("invite flow", i)
@@ -68,7 +68,7 @@ func TestLFGJoinRules(t *testing.T) {
 			t.Fatal("member recruited or joined")
 		}
 	}
-	if w.handleLFG(w.entities[6], join, now).OK {
+	if w.handleLFG(w.entities[partyMax+1], join, now).OK {
 		t.Fatal("full party")
 	}
 }
