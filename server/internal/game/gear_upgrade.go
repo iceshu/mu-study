@@ -270,7 +270,7 @@ func (w *World) tryUnsocket(e *Entity, itemSlot, jewelSlot, socket int) proto.Un
 }
 
 // applyUpgrade validates everything before spending; OK includes failed rolls.
-func (w *World) applyUpgrade(e *Entity, itemSlot, jewelSlot int) proto.EnhanceResult {
+func (w *World) applyUpgrade(e *Entity, itemSlot, jewelSlot int, charm bool) proto.EnhanceResult {
 	item, jewel := e.Inv[itemSlot], e.Inv[jewelSlot]
 	res := proto.EnhanceResult{ItemSlot: itemSlot, Level: item.Level}
 	if slotEmpty(jewel) {
@@ -313,17 +313,33 @@ func (w *World) applyUpgrade(e *Entity, itemSlot, jewelSlot int) proto.EnhanceRe
 		res.Msg = msgNotEnoughGold
 		return res
 	}
+	rate := rule.Rate
+	p := w.catalog().Pity
+	if rule.Kind == "enhance" && p != nil {
+		rate = pityRate(p, rate, item.Pity)
+	}
+	if charm {
+		if rule.Kind != "enhance" || p == nil || rate >= 100 || !consumeOne(e, p.Charm) {
+			res.Msg = msgNoCharm
+			return res
+		}
+		rate = min(100, rate+p.Boost)
+	}
 	e.Gold -= rule.Gold
 	e.Inv[jewelSlot].Count--
 	if e.Inv[jewelSlot].Count <= 0 {
 		e.Inv[jewelSlot] = Item{}
 	}
-	res.OK, res.Msg, res.Success = true, msgOK, w.rollIntn(100) < rule.Rate
+	res.OK, res.Msg, res.Success = true, msgOK, w.rollIntn(100) < rate
 	if rule.Kind == "enhance" {
 		if res.Success {
 			e.Inv[itemSlot].Level = rule.Target
+			e.Inv[itemSlot].Pity = 0
 		} else {
 			e.Inv[itemSlot].Level = rule.FailLevel
+			if p != nil {
+				e.Inv[itemSlot].Pity = min(p.Cap, max(0, item.Pity)+1)
+			}
 		}
 	} else if res.Success {
 		if rule.Kind == "add" {

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"gopkg.in/yaml.v3"
+	"mirserver/internal/proto"
 )
 
 // PetrifyGazeTpl configures an optional monster hard-CC pulse in tile units.
@@ -322,6 +323,7 @@ type Content struct {
 	Secret       SecretConfig
 	Tower        TowerConfig
 	Quiz         QuizConfig
+	Pity         *proto.PityRules
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
@@ -684,6 +686,9 @@ func LoadContent(dir string) (*Content, error) {
 	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {
 		return nil, err
 	}
+	if err := c.loadPity(filepath.Join(dir, "pity.yaml")); err != nil {
+		return nil, err
+	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
 		return nil, err
 	}
@@ -794,7 +799,7 @@ func validItem(it ItemTpl) error {
 		if it.Amount <= 0 || it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}
-	case "jewel", "horn", "treasure":
+	case "jewel", "horn", "treasure", "charm":
 		if it.Slot != "" || it.Starter {
 			return fmt.Errorf("item tpl %d is incomplete", it.TplID)
 		}

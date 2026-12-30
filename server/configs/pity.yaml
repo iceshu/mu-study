@@ -1,0 +1,5 @@
+# Consecutive enhancement failures per item; bonuses in percentage points.
+cap: 4
+step: 10
+charm: 210
+boost: 15

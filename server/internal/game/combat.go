@@ -1010,7 +1010,7 @@ func (w *World) rollItems(tpl MonsterTpl, killer *Entity, add func(Item)) {
 func (w *World) spawnDrop(x, y int, it Item, now time.Time) proto.DropInfo {
 	x, y = w.dropTile(x, y)
 	drop := &Drop{
-		Reforge: it.Reforge, ID: w.allocID(), TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: it.Exc, Luck: it.Luck,
+		Pity: it.Pity, Reforge: it.Reforge, ID: w.allocID(), TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: it.Exc, Luck: it.Luck,
 		X: x, Y: y, Expire: now.Add(dropLifetime),
 	}
 	if w.drops == nil {

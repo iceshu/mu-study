@@ -25,6 +25,7 @@ type Account struct {
 // equipment piece; Luck is the lucky flag; rows saved before they existed
 // load as +0, no options, not lucky.
 type InvSlot struct {
+	Pity    int           `json:"pity,omitempty"`
 	Reforge *ReforgeState `json:"reforge,omitempty"`
 	Slot    int           `json:"slot"`
 	TplID   int           `json:"tplId"`
@@ -36,6 +37,7 @@ type InvSlot struct {
 
 // EquipSlot is one worn item. Slot is the equipment name, not a bag index.
 type EquipSlot struct {
+	Pity    int           `json:"pity,omitempty"`
 	Reforge *ReforgeState `json:"reforge,omitempty"`
 	Slot    string        `json:"slot"`
 	TplID   int           `json:"tplId"`

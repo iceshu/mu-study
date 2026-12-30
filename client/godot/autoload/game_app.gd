@@ -1168,8 +1168,8 @@ func apply_skill_level_up(payload: Dictionary) -> void:
 func _clear_skill_levels() -> void:
 	_combat_handler.clear_skill_levels()
 
-func enhance_payload(item_slot: int, jewel_slot: int) -> Dictionary:
-	return _inventory_handler.enhance_payload(item_slot, jewel_slot)
+func enhance_payload(item_slot: int, jewel_slot: int, use_charm := false) -> Dictionary:
+	return _inventory_handler.enhance_payload(item_slot, jewel_slot, use_charm)
 
 func unsocket_payload(item_slot: int, jewel_slot: int, socket: int = 0) -> Dictionary:
 	return _inventory_handler.unsocket_payload(item_slot, jewel_slot, socket)
@@ -1183,8 +1183,8 @@ func send_inherit(payload: Dictionary) -> bool:
 func send_reforge(payload: Dictionary) -> bool:
 	return _inventory_handler.send_gear_cmd(Proto.C2S_REFORGE, payload)
 
-func send_enhance(item_slot: int, jewel_slot: int) -> bool:
-	return _inventory_handler.send_enhance(item_slot, jewel_slot)
+func send_enhance(item_slot: int, jewel_slot: int, use_charm := false) -> bool:
+	return _inventory_handler.send_enhance(item_slot, jewel_slot, use_charm)
 
 func send_unsocket(item_slot: int, jewel_slot: int, socket: int = 0) -> bool:
 	return _inventory_handler.send_unsocket(item_slot, jewel_slot, socket)

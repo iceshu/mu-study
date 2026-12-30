@@ -326,12 +326,12 @@ func (w *World) onEnhance(sess *net.Session, f proto.Frame) {
 		return
 	}
 	seq := f.Seq
-	w.post(func(w *World) { w.handleEnhance(sess, seq, req.ItemSlot, req.JewelSlot) })
+	w.post(func(w *World) { w.handleEnhance(sess, seq, req.ItemSlot, req.JewelSlot, req.UseCharm) })
 }
 
-func (w *World) handleEnhance(sess *net.Session, seq uint32, itemSlot, jewelSlot int) {
+func (w *World) handleEnhance(sess *net.Session, seq uint32, itemSlot, jewelSlot int, useCharm ...bool) {
 	e := w.playerOf(sess)
-	res := w.tryEnhance(e, itemSlot, jewelSlot)
+	res := w.tryEnhance(e, itemSlot, jewelSlot, useCharm...)
 	if res.OK {
 		if res.Success {
 			e.ach.Enhance = max(e.ach.Enhance, res.Level)
@@ -351,7 +351,7 @@ func (w *World) handleEnhance(sess *net.Session, seq uint32, itemSlot, jewelSlot
 // tryEnhance applies a configured enhancement/addition/socket jewel to a bag
 // item. Accepted attempts consume materials even on failure. The legacy path
 // is retained for content-free fixtures; production loads upgrades.yaml.
-func (w *World) tryEnhance(e *Entity, itemSlot, jewelSlot int) proto.EnhanceResult {
+func (w *World) tryEnhance(e *Entity, itemSlot, jewelSlot int, useCharm ...bool) proto.EnhanceResult {
 	res := proto.EnhanceResult{ItemSlot: itemSlot}
 	switch {
 	case e == nil:
@@ -371,8 +371,13 @@ func (w *World) tryEnhance(e *Entity, itemSlot, jewelSlot int) proto.EnhanceResu
 		res.Msg = msgNotEquip
 		return res
 	}
+	charm := len(useCharm) > 0 && useCharm[0]
 	if len(w.upgradeRules()) > 0 {
-		return w.applyUpgrade(e, itemSlot, jewelSlot)
+		return w.applyUpgrade(e, itemSlot, jewelSlot, charm)
+	}
+	if charm {
+		res.Msg = msgNoCharm
+		return res
 	}
 	if slotEmpty(jewel) || (jewel.TplID != tplBless && jewel.TplID != tplSoul) {
 		res.Msg = msgNotJewel

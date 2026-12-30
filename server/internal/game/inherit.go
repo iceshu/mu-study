@@ -35,7 +35,7 @@ func (c *Content) loadInherit(path string) error {
 
 func (w *World) inheritSlot(slot int, it Item) proto.InvSlot {
 	n := w.gemSlots(it)
-	return proto.InvSlot{Slot: slot, TplID: it.TplID, Count: it.Count, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck, GemSlots: &n}
+	return proto.InvSlot{Pity: it.Pity, Slot: slot, TplID: it.TplID, Count: it.Count, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck, GemSlots: &n}
 }
 
 // Plan on a private bag snapshot. Exc slices and reforge pointers initially

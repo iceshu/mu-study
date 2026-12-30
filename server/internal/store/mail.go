@@ -14,6 +14,7 @@ var (
 
 // MailAttachment is one item attached to a system mail.
 type MailAttachment struct {
+	Pity    int           `json:"pity,omitempty"`
 	Reforge *ReforgeState `json:"reforge,omitempty"`
 	Gold    int           `json:"gold,omitempty"`
 	TplID   int           `json:"tplId"`

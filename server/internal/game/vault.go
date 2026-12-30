@@ -175,7 +175,7 @@ func (w *World) vaultSyncOf(e *Entity) proto.VaultSync {
 	}
 	for i, it := range e.Vault {
 		if !slotEmpty(it) {
-			out.Slots = append(out.Slots, proto.InvSlot{Slot: i, TplID: it.TplID, Count: it.Count, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
+			out.Slots = append(out.Slots, proto.InvSlot{Pity: it.Pity, Slot: i, TplID: it.TplID, Count: it.Count, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
 		}
 	}
 	return out

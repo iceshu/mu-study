@@ -2,6 +2,7 @@
 # atkMin/atkMax 加在力量伤害两端上。只写 atk 时两端都加这个值。
 # 法杖只加 matk，不改物理段。卖出价是 price 的一半。
 items:
+  - {tplId: 210, name: 幸运符, type: charm, stack: 99, price: 30000}
   - {tplId: 208, name: 藏宝图, type: treasure, stack: 99, price: 1000}
   - {tplId: 209, name: 高级藏宝图, type: treasure, stack: 99, price: 5000}
   - {tplId: 206, name: 小喇叭, type: horn, stack: 99, price: 5000}

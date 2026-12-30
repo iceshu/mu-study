@@ -197,7 +197,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		next.Inv[q.Slot] = Item{}
 		l := store.Listing{
 			Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600,
-			Item: store.MailAttachment{Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc},
+			Item: store.MailAttachment{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc},
 		}
 		if q.Auction {
 			l.Increment = c.Increment
@@ -234,7 +234,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				out.Msg = "购买成功"
 			}
 			it := l.Item
-			if !w.addItem(&next, Item{Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: it.Exc, Luck: it.Luck}) {
+			if !w.addItem(&next, Item{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: it.Exc, Luck: it.Luck}) {
 				st.Mail = append(st.Mail, marketReturn(l, e.AccountID, out.Msg))
 				out.Msg += "，物品已寄至邮箱"
 			}

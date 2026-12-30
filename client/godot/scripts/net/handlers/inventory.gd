@@ -245,8 +245,8 @@ func apply_vault_sync(payload: Dictionary) -> void:
 			app.vault_slots[index] = item.duplicate(true)
 	app.vault_sync.emit(payload)
 
-func enhance_payload(item_slot: int, jewel_slot: int) -> Dictionary:
-	return {"itemSlot": item_slot, "jewelSlot": jewel_slot}
+func enhance_payload(item_slot: int, jewel_slot: int, use_charm := false) -> Dictionary:
+	return {"itemSlot": item_slot, "jewelSlot": jewel_slot, "useCharm": use_charm}
 
 func unsocket_payload(item_slot: int, jewel_slot: int, socket: int = 0) -> Dictionary:
 	return {"itemSlot": item_slot, "jewelSlot": jewel_slot, "socket": socket}
@@ -254,8 +254,8 @@ func unsocket_payload(item_slot: int, jewel_slot: int, socket: int = 0) -> Dicti
 func chaos_payload(npc_id: int, slots: Array) -> Dictionary:
 	return {"npcId": npc_id, "slots": slots.duplicate()}
 
-func send_enhance(item_slot: int, jewel_slot: int) -> bool:
-	return send_gear_cmd(Proto.C2S_ENHANCE, enhance_payload(item_slot, jewel_slot))
+func send_enhance(item_slot: int, jewel_slot: int, use_charm := false) -> bool:
+	return send_gear_cmd(Proto.C2S_ENHANCE, enhance_payload(item_slot, jewel_slot, use_charm))
 
 func send_unsocket(item_slot: int, jewel_slot: int, socket: int = 0) -> bool:
 	return send_gear_cmd(Proto.C2S_UNSOCKET, unsocket_payload(item_slot, jewel_slot, socket))

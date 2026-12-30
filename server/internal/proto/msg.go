@@ -551,6 +551,7 @@ type AddStatResult struct {
 // enhancement level (+0..+9) and Exc the excellent option codes of equipment.
 // Luck marks whether the item carries the lucky flag.
 type InvSlot struct {
+	Pity       int          `json:"pity,omitempty"`
 	Reforge    *ReforgeView `json:"reforge,omitempty"`
 	GemSlots   *int         `json:"gemSlots,omitempty"`
 	PowerDelta *int         `json:"powerDelta,omitempty"` // signed swap preview; zero is distinct from absent
@@ -564,6 +565,7 @@ type InvSlot struct {
 
 // WornSlot is one equipped item inside an inventory sync.
 type WornSlot struct {
+	Pity     int          `json:"pity,omitempty"`
 	Reforge  *ReforgeView `json:"reforge,omitempty"`
 	GemSlots *int         `json:"gemSlots,omitempty"`
 	Slot     string       `json:"slot"`
@@ -576,8 +578,9 @@ type WornSlot struct {
 // EnhanceReq is C2S_Enhance (1045): put the jewel in JewelSlot on the bag
 // item in ItemSlot. Both are bag indexes.
 type EnhanceReq struct {
-	ItemSlot  int `json:"itemSlot"`
-	JewelSlot int `json:"jewelSlot"`
+	UseCharm  bool `json:"useCharm"`
+	ItemSlot  int  `json:"itemSlot"`
+	JewelSlot int  `json:"jewelSlot"`
 }
 
 // EnhanceResult is S2C_EnhanceResult (1046). OK means the jewel was used;
@@ -606,8 +609,17 @@ type ChaosResult struct {
 	Rate        int    `json:"rate"`
 }
 
+// PityRules describes enhancement bonuses in percentage points for 1026.
+type PityRules struct {
+	Cap   int `yaml:"cap" json:"cap"`
+	Step  int `yaml:"step" json:"step"`
+	Charm int `yaml:"charm" json:"charm"`
+	Boost int `yaml:"boost" json:"boost"`
+}
+
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
 type InventorySync struct {
+	PityRules    *PityRules `json:"pityRules,omitempty"`
 	UnsocketGold int        `json:"unsocketGold,omitempty"`
 	Capacity     int        `json:"capacity"`
 	Maximum      int        `json:"maximum"`

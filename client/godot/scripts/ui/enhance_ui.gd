@@ -1,4 +1,8 @@
 extends "res://scripts/ui/gear_panel.gd"
+var pity_row: HBoxContainer
+var pity_label: Label
+var charm_btn: Button
+var use_charm := false
 var summary_scroll: ScrollContainer
 var inheritance: Control
 var inherit_tab: Button
@@ -25,6 +29,14 @@ func _ready() -> void:
 	summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(summary_scroll)
 	box.move_child(summary_scroll, summary.get_index())
+	pity_row = HBoxContainer.new()
+	box.add_child(pity_row)
+	box.move_child(pity_row, summary_scroll.get_index())
+	pity_label = label("")
+	pity_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	pity_label.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	pity_row.add_child(pity_label)
+	charm_btn = button(pity_row, "", toggle_charm)
 	summary.reparent(summary_scroll)
 	summary.size_flags_horizontal = SIZE_EXPAND_FILL
 	summary.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
@@ -66,6 +78,7 @@ func switch_inherit() -> void:
 	toggle_workshop(inheritance, inherit_tab, "装备传承")
 
 func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
+	use_charm = false
 	if pending or waiting_sync or tab.busy: return
 	var opening := not tab.visible
 	for b in [wing_tab, forge_tab, inherit_tab]:
@@ -88,6 +101,7 @@ func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
 
 func switch_wings() -> void:
 	if pending or waiting_sync or reforge.visible: return
+	use_charm = false
 	wings = not wings
 	forge_tab.visible = not wings
 	inherit_tab.visible = not wings
@@ -130,7 +144,12 @@ func select_wing(slot: int) -> void:
 	wing_slot = slot
 	rebuild()
 
+func synced() -> void:
+	use_charm = false
+	super.synced()
+
 func open_item(slot: int) -> void:
+	use_charm = false
 	item_slot = slot
 	displayed_level = int(GameApp.inventory.bag.get(slot,{}).get("lvl",0))
 	rebuild()
@@ -186,7 +205,40 @@ func selected_unsocket_rule(it: Dictionary, jewel: Dictionary) -> Dictionary:
 		if int(rule.get("target",0)) == sockets: return rule
 	return {}
 
+func toggle_charm() -> void:
+	if charm_btn.disabled: return
+	use_charm = not use_charm
+	rebuild()
+
+func show_pity(it: Dictionary, rule: Dictionary) -> int:
+	var rate := int(rule.get("rate", 0))
+	var p: Dictionary = GameApp.inventory.pity_rules
+	if p.is_empty() or rule.get("kind", "enhance") != "enhance" or ServerRules.item_data(int(it.get("tplId", 0))).get("type", "") != "equip":
+		use_charm = false
+		return rate
+	pity_row.show()
+	var cap := int(p.cap)
+	var n := mini(cap, int(it.get("pity", 0)))
+	charm_btn.visible = not rule.is_empty()
+	if rule.is_empty():
+		use_charm = false
+		var hint := "下次必成" if n == cap else "每次失败 +%d%%" % int(p.step)
+		pity_label.text = "强化保底  %d / %d    %s" % [n, cap, hint]
+		return rate
+	var have := 0
+	for entry in GameApp.inventory.bag.values():
+		if int(entry.tplId) == int(p.charm): have += int(entry.count)
+	rate = 100 if n >= cap else mini(100, rate + n * int(p.step))
+	if have == 0 or rate == 100: use_charm = false
+	charm_btn.disabled = pending or waiting_sync or have == 0 or rate == 100
+	charm_btn.text = ("✓ 消耗" if use_charm else "使用") + "幸运符 +%d%%  ·  持有 %d" % [int(p.boost), have]
+	if use_charm: rate = mini(100, rate + int(p.boost))
+	var detail := "本次必成" if rate == 100 else "每次失败 +%d%%" % int(p.step)
+	pity_label.text = "强化保底  %d / %d    %s    成功率 %d%%" % [n, cap, detail, rate]
+	return rate
+
 func rebuild() -> void:
+	pity_row.hide()
 	if inheritance and inheritance.visible:
 		inheritance.refresh()
 		return
@@ -211,6 +263,7 @@ func rebuild() -> void:
 	var it: Dictionary = GameApp.inventory.bag.get(item_slot,{})
 	var jewel: Dictionary = GameApp.inventory.bag.get(jewel_slot,{})
 	var rule := selected_rule(it,jewel)
+	var rate := show_pity(it, rule)
 	var u_rule := selected_unsocket_rule(it,jewel)
 	var sockets := int(ItemAttrView.parse_exc(it).socket) if not it.is_empty() else 0
 	# B4: full config — 强化 / 追加 / 镶嵌孔 / 卓越短名; next-tier rate/gold kept.
@@ -228,8 +281,8 @@ func rebuild() -> void:
 				kind_cn = "追加"
 			"socket":
 				kind_cn = "镶嵌"
-		summary.text += "\n下一档 · %s → %d · 成功率 %d%% · 金币 %d" % [kind_cn, int(rule.get("target", 0)), int(rule.get("rate", 0)), int(rule.get("gold", 0))]
-		if kind == "enhance":
+		summary.text += "\n下一档 · %s → %d · 成功率 %d%% · 金币 %d" % [kind_cn, int(rule.get("target", 0)), rate, int(rule.get("gold", 0))]
+		if kind == "enhance" and rate < 100:
 			summary.text += "\n失败后强化等级 +%d" % int(rule.get("failLevel", 0))
 	if sockets > 0:
 		if not u_rule.is_empty():
@@ -238,7 +291,7 @@ func rebuild() -> void:
 			summary.text += "\n卸孔 · 已镶嵌 %d 孔（需种子宝石）" % sockets
 	if not jewel.is_empty():
 		summary.text += "\n宝石：" + item_text(jewel)
-	confirm.text = "确认强化 · 消耗 1 颗宝石"
+	confirm.text = "确认强化 · 消耗 1 颗宝石" + (" + 1 张幸运符" if use_charm else "")
 	confirm.disabled = pending or waiting_sync or not reason().is_empty()
 	if unsocket_btn:
 		unsocket_btn.visible = sockets > 0
@@ -251,12 +304,14 @@ func rebuild() -> void:
 
 func select_item(slot: int) -> void:
 	if pending or waiting_sync: return
+	use_charm = false
 	item_slot = slot
 	displayed_level = int(GameApp.inventory.bag[slot].get("lvl",0))
 	rebuild()
 
 func select_jewel(slot: int) -> void:
 	if pending or waiting_sync: return
+	use_charm = false
 	jewel_slot = slot
 	rebuild()
 
@@ -269,7 +324,8 @@ func submit() -> void:
 		return
 	if pending or waiting_sync or not reason().is_empty(): return
 	mode = "enhance"
-	pending = GameApp.send_enhance(item_slot,jewel_slot)
+	pending = GameApp.send_enhance(item_slot,jewel_slot,use_charm)
+	use_charm = false
 	if pending: message.text = "等待服务器结果…"
 	rebuild()
 

@@ -289,7 +289,7 @@ func (w *World) exchange(t *trade) string {
 }
 
 func sameItem(x, y Item) bool {
-	return x.Reforge == y.Reforge && x.TplID == y.TplID && x.Count == y.Count && x.Level == y.Level && slices.Equal(x.Exc, y.Exc)
+	return x.Pity == y.Pity && x.Reforge == y.Reforge && x.TplID == y.TplID && x.Count == y.Count && x.Level == y.Level && slices.Equal(x.Exc, y.Exc)
 }
 
 // closeTrade ends the window for both: 1069 open=false, then 1070 with the

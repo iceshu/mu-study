@@ -23,4 +23,5 @@ shops:
       # 生命/种子宝石：按 items.yaml price=50000 与升级耗金尺度定买入价。
       - {tplId: 204, price: 50000}
       - {tplId: 205, price: 50000}
+      - {tplId: 210, price: 30000}
       - {tplId: 206, price: 5000}

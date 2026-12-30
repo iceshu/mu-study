@@ -25,7 +25,7 @@ func run() -> void:
 		var found := tags.search_all(re.search(server).get_string(1))
 		check(found.size()==spec[1].size(),spec[0]+" field count")
 		for tag in found: check(spec[1].has(tag.get_string(1)),spec[0]+" "+tag.get_string(1))
-	check(app.enhance_payload(2,3)=={"itemSlot":2,"jewelSlot":3},"bag indexes exact")
+	check(app.enhance_payload(2,3)=={"itemSlot":2,"jewelSlot":3,"useCharm":false},"bag indexes exact")
 	check(app.chaos_payload(7,[1,2])=={"npcId":7,"slots":[1,2]},"NPC and slot array exact")
 	check(app.unsocket_payload(2,3,0)=={"itemSlot":2,"jewelSlot":3,"socket":0},"unsocket payload socket=0")
 	check(app.unsocket_payload(2,3,2)=={"itemSlot":2,"jewelSlot":3,"socket":2},"unsocket payload socket=2")
