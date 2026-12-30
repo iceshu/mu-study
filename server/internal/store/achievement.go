@@ -73,6 +73,8 @@ type Achievements struct {
 	Garden                                                  Garden
 	CastleWon                                               bool
 	SquareBest                                              int
+	FirstClaimed                                            uint64 // G86: stable reward IDs, independent of config order
+	SecretWon                                               bool
 	SweepDay                                                string
 	SweepUsed                                               [3]int // castle, square, party (stable order)
 	SevenStart                                              int64  // Unix seconds, per character

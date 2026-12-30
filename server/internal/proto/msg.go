@@ -186,8 +186,8 @@ const (
 	CmdS2CFishing            uint16 = 1172 // timing, stock, records and leaderboard
 	CmdC2STreasure           uint16 = 1163 // {action: info|dig}
 	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush}
-	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep, kind?, fee?}
-	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed}
+	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep|first, kind?, fee?, id?}
+	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed,first,best}
 	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}
 	CmdS2CStory              uint16 = 1183 // {chapter,completed,total,count,msg}
 	CmdC2SCodex              uint16 = 1159 // {} read-only

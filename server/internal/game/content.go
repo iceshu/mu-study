@@ -344,6 +344,7 @@ type Content struct {
 	SkillPreset  SkillPresetConfig
 	Follow       FollowConfig
 	Sweep        SweepConfig
+	FirstClear   []FirstReward
 	Escort       EscortConfig
 	Treasure     TreasureConfig
 	Mining       MiningConfig
@@ -759,6 +760,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadTrust(filepath.Join(dir, "trust.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFirstClear(filepath.Join(dir, "firstclear.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSweep(filepath.Join(dir, "sweep.yaml")); err != nil {

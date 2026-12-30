@@ -21,6 +21,9 @@ func _ready() -> void:
 	var close := _button("✕", Vector2(734, 6), 44)
 	MU.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	var first := _button("首通奖励", Vector2(480, 6), 108)
+	first.name = "First"
+	first.pressed.connect(_open_first)
 	var trust := _button("离线托管", Vector2(600, 6), 120)
 	trust.name = "Trust"
 	trust.pressed.connect(_open_trust)
@@ -35,8 +38,13 @@ func _ready() -> void:
 		source.connect(_refresh)
 	_request("info")
 
+func _open_first() -> void:
+	_open_child(preload("res://scripts/ui/first_ui.gd").new())
+
 func _open_trust() -> void:
-	var ui := preload("res://scripts/ui/trust_ui.gd").new()
+	_open_child(preload("res://scripts/ui/trust_ui.gd").new())
+
+func _open_child(ui: Control) -> void:
 	panel.hide()
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
@@ -91,7 +99,7 @@ func _paint() -> void:
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(25, 40, "副本扫荡", 26, MU.GOLD_HI, true)
-	_text(158, 37, "个人通关后解锁   /   北京时间 00:00 刷新", 15, MU.TEXT_SUB)
+	_text(158, 37, "通关后解锁   /   北京时间 00:00 刷新", 15, MU.TEXT_SUB)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		var y := 88 + i * 55

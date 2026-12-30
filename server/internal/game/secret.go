@@ -65,6 +65,8 @@ type secretRun struct {
 
 func (e *Entity) secretWeek(now time.Time) {
 	if week := hallMonday(now).Format(time.DateOnly); week != e.secret.Week {
+		// Preserve a pre-G86 clear before the weekly record expires.
+		e.ach.SecretWon = e.ach.SecretWon || e.secret.Best > 0
 		e.secret.Week, e.secret.Best = week, 0
 	}
 }
@@ -133,6 +135,7 @@ func (w *World) secretKill(e *Entity, now time.Time) {
 		return
 	}
 	e.secretWeek(now)
+	e.ach.SecretWon = true
 	e.secret.Best = max(e.secret.Best, r.level)
 	gold, exp := affixRewards(r.tier.reward(r.cfg.Gold), r.tier.reward(r.cfg.Exp), r.affix)
 	gems := make([]int, r.tier.Gems)

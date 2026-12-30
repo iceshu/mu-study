@@ -28,7 +28,7 @@ func (c *Content) loadSweep(path string) error {
 
 type sweepRequest struct {
 	Action, Kind string
-	Fee          int
+	Fee, ID      int
 }
 type sweepRow struct {
 	Kind    string `json:"kind"`
@@ -239,6 +239,8 @@ func (w *World) onSweep(s *net.Session, f proto.Frame) {
 		claimed := false
 		switch q.Action {
 		case "info":
+		case "first":
+			msg = w.claimFirst(e, q.ID)
 		case "sweep":
 			msg = w.runSweep(e, q, now)
 			if q.Kind == "tower" {
@@ -256,6 +258,6 @@ func (w *World) onSweep(s *net.Session, f proto.Frame) {
 				w.syncPass(e, now, true, 0, "")
 			}
 		}
-		w.send(e, proto.CmdS2CSweep, f.Seq, map[string]any{"rows": w.sweepRows(e, now), "msg": msg, "claimed": claimed})
+		w.send(e, proto.CmdS2CSweep, f.Seq, map[string]any{"rows": w.sweepRows(e, now), "first": w.firstRows(e), "best": e.tower.Best, "msg": msg, "claimed": claimed})
 	})
 }
