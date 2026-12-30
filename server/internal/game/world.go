@@ -65,6 +65,7 @@ type World struct {
 	dungeon  *dungeonRun
 	secret   *secretRun
 	tower    *towerRun
+	trial    *trialRun
 	// OnTick runs on the world goroutine after the built-in tick steps.
 	// Event scripts use it to drive waves and timers.
 	OnTick func(w *World, now time.Time)
@@ -342,6 +343,9 @@ func (w *World) tick(dt float64) {
 	} else {
 		w.tickAI(now)
 	}
+	if w.trial != nil {
+		w.tickTrial(now)
+	}
 	w.tickRespawn(now)
 	w.tickTame(now)
 	w.tickDrops(now)
@@ -535,6 +539,10 @@ func (w *World) admit(sess *net.Session, data store.PlayerData) {
 	}
 	if w.secret != nil {
 		w.startSecret(e, time.Now())
+	}
+	if w.trial != nil {
+		w.trial.player = e.ID
+		w.tickTrial(time.Now())
 	}
 	if w.tower != nil {
 		w.startFloor(e)
@@ -787,7 +795,7 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	if w.duel != nil {
 		w.finishArena(false, time.Now())
 	}
-	if w.secret != nil || w.tower != nil || w.duel != nil {
+	if w.secret != nil || w.tower != nil || w.trial != nil || w.duel != nil {
 		w.realm.DestroyInstance(w)
 	}
 	e := w.entities[id]

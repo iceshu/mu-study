@@ -809,6 +809,8 @@ func map_display_name() -> String:
 		return "竞技场"
 	if int(GameApp.secret_state.get("tier", 0)) > 0:
 		return "秘境"
+	if int(GameApp.trial_state.get("wave", 0)) > 0:
+		return "无尽试炼"
 	if int(GameApp.tower_state.get("floor", 0)) > 0:
 		return "万魔塔"
 	for key in ["name", "englishName"]:

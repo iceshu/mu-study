@@ -475,7 +475,7 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 		e.PathIdx = 0
 		e.frac = 0
 	}
-	if chebyshevXY(target.X, target.Y, e.HomeX, e.HomeY) > leashTiles {
+	if w.trial == nil && chebyshevXY(target.X, target.Y, e.HomeX, e.HomeY) > leashTiles {
 		w.startReturn(e)
 		return
 	}

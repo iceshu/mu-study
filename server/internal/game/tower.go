@@ -60,6 +60,9 @@ type towerRun struct {
 }
 
 func (w *World) towerStats(m MonsterTpl) MonsterTpl {
+	if r := w.trial; r != nil {
+		return r.scale(m)
+	}
 	if w.secret != nil {
 		return affixStats(w.secret.tier.scale(m), w.secret.affix)
 	}

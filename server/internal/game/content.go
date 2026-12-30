@@ -336,6 +336,7 @@ type Content struct {
 	Dungeon      DungeonConfig
 	Advancement  []advanceStage
 	Secret       SecretConfig
+	Trial        TrialConfig
 	Tower        TowerConfig
 	lfg          lfgConfig
 	affixes      []proto.Affix
@@ -784,6 +785,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadAffixes(filepath.Join(dir, "affix.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadTrial(filepath.Join(dir, "trial.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTower(filepath.Join(dir, "tower.yaml")); err != nil {

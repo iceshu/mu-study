@@ -145,6 +145,7 @@ type Entity struct {
 	dungeonUsage   store.TowerProgress
 	trial          store.AdvanceProgress
 	secret         store.SecretProgress
+	trialBest      int
 	tower          store.TowerProgress
 	chain          store.ChainProgress
 	daily          store.DailyProgress

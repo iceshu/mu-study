@@ -407,6 +407,11 @@ func _ready() -> void:
 	tower.name = "TowerBanner"
 	tower.banner = true
 	add_child(tower)
+	var trial := preload("res://scripts/ui/trial_ui.gd").new()
+	trial.name = "TrialBanner"
+	trial.banner = true
+	add_child(trial)
+	GameApp.trial_changed.connect(_on_tower_changed)
 	GameApp.dungeon_changed.connect(_on_tower_changed)
 	GameApp.tower_changed.connect(_on_tower_changed)
 	var arena := preload("res://scripts/ui/arena_ui.gd").new()
@@ -2029,6 +2034,9 @@ func _sync_panel_chrome_visibility() -> void:
 	var secret := get_node_or_null("SecretBanner") as Control
 	if secret:
 		secret.visible = show_chrome and int(GameApp.secret_state.get("tier", 0)) > 0
+	var trial := get_node_or_null("TrialBanner") as Control
+	if trial:
+		trial.visible = show_chrome and int(GameApp.trial_state.get("wave", 0)) > 0
 	var banner := get_node_or_null("TowerBanner") as Control
 	if banner:
 		banner.visible = show_chrome and int(GameApp.tower_state.get("floor", 0)) > 0

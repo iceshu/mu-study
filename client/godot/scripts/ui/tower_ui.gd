@@ -30,6 +30,14 @@ func _ready() -> void:
 		close.text = "✕"
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
+		var trial := _button(Vector2(167, 7), 132, true, false)
+		trial.name = "TrialEntry"
+		trial.text = "无尽试炼"
+		trial.pressed.connect(func() -> void:
+			var ui := preload("res://scripts/ui/trial_ui.gd").new()
+			ui.name = "TrialUI"
+			get_parent().add_child(ui)
+			queue_free())
 		var secret := _button(Vector2(313, 7), 125, true, false)
 		secret.name = "SecretEntry"
 		secret.text = "秘境钥匙"
@@ -98,7 +106,6 @@ func _paint() -> void:
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(26, 39, "万魔塔", 26, MU.GOLD_HI, true)
-	_text(132, 37, "单人试炼   /   百层挑战", 16, MU.TEXT_SUB)
 	# Tiered crest and ten notches, one per milestone.
 	var mid := Vector2(79, 121)
 	panel.draw_circle(mid, 50, Color("321c17"))

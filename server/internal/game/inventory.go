@@ -811,6 +811,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Sprites:      e.sprites,
 		Advance:      e.trial,
 		Secret:       e.secret,
+		TrialBest:    e.trialBest,
 		Tower:        e.tower,
 		Chain:        e.chain,
 		Daily:        e.daily,
@@ -982,6 +983,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.riding = 0
 	e.trial = data.Advance
 	e.secret = data.Secret
+	e.trialBest = data.TrialBest
 	e.tower = data.Tower
 	e.chain = data.Chain
 	e.daily = data.Daily

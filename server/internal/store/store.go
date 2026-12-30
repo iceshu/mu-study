@@ -248,6 +248,7 @@ type PlayerData struct {
 	Dungeon      TowerProgress         `json:"partyDungeon"`
 	Advance      AdvanceProgress       `json:"advance"`
 	Secret       SecretProgress        `json:"secret"`
+	TrialBest    int                   `json:"trialBest,omitempty"`
 	Tower        TowerProgress         `json:"tower"`
 	Chain        ChainProgress         `json:"chain"`
 	Daily        DailyProgress         `json:"daily"`

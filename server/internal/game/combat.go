@@ -674,7 +674,8 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	e.Path = nil
 	e.PathIdx = 0
 	w.broadcastDie(e, killer)
-	if killer != nil && killer.Kind == "player" && w.content != nil {
+	// Repeatable trial instances pay only for fully cleared waves.
+	if w.trial == nil && killer != nil && killer.Kind == "player" && w.content != nil {
 		w.advanceKill(killer)
 		w.dropSecretKey(killer)
 		w.dropRune(killer)
@@ -732,7 +733,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 			w.killHeal(killer)
 		}
 	}
-	if killer == nil || killer.Kind != "guard" {
+	if w.trial == nil && (killer == nil || killer.Kind != "guard") {
 		w.rollDrops(e, killer, now)
 	}
 

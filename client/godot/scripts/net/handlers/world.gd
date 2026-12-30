@@ -50,6 +50,7 @@ func routes() -> Dictionary:
 		Proto.S2C_TREASURE: handle_treasure,
 		Proto.S2C_FARM: handle_farm,
 		Proto.S2C_SECRET: handle_secret,
+		Proto.S2C_TRIAL: handle_trial,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_HONOR: handle_honor,
@@ -247,6 +248,13 @@ func handle_secret(_cmd: int, _seq: int, payload: Variant) -> void:
 		if not str(payload.get("msg", "")).is_empty():
 			app.toast.emit(str(payload.msg))
 
+func handle_trial(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.trial_state = payload
+		app.trial_changed.emit(payload)
+		if not str(payload.get("msg", "")).is_empty():
+			app.toast.emit(str(payload.msg))
+
 func handle_tower(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.tower_state = payload.duplicate(true)
@@ -407,6 +415,8 @@ func apply_map_change(p: Dictionary) -> void:
 		app.set_dungeon_state({})
 	app.secret_state = {}
 	app.secret_changed.emit({})
+	app.trial_state = {}
+	app.trial_changed.emit({})
 	app.tower_state = {}
 	app.tower_changed.emit(app.tower_state)
 	if not app.event_state.is_empty() and app.map_id != str(app.event_state.get("eventId", "")):

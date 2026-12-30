@@ -1,0 +1,10 @@
+# Solo survival: additive percent of template stats per additional wave.
+mob: 3
+count: 4
+hpStep: 35
+attackStep: 18
+breakSec: 3
+# Gold and experience per clear multiplied by min(wave, rewardCap).
+gold: 30
+exp: 15
+rewardCap: 30
