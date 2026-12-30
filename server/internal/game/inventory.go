@@ -783,6 +783,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Pass:         e.pass,
 		Arena:        e.arenaUsage,
 		Dungeon:      e.dungeonUsage,
+		Merc:         e.merc,
 		Mounts:       e.mounts,
 		Sprites:      e.sprites,
 		Advance:      e.trial,
@@ -938,6 +939,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.pass = data.Pass
 	e.arenaUsage = data.Arena
 	e.dungeonUsage = data.Dungeon
+	e.merc = data.Merc
 	e.mounts = data.Mounts
 	e.sprites = data.Sprites
 	e.riding = 0

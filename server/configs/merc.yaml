@@ -1,0 +1,4 @@
+# Order is the persistent tier ID. Hire includes the current Shanghai day.
+- {name: 铁卫, hire: 3000, wage: 300, revive: 150, attack: 18}
+- {name: 星术师, hire: 12000, wage: 850, revive: 400, attack: 42}
+- {name: 苍羽猎手, hire: 36000, wage: 1800, revive: 900, attack: 85}

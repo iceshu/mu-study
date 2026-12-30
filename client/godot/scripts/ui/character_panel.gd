@@ -11,6 +11,10 @@ var hud: Control
 var plus: Array[Button] = []
 var ritual := false
 var quote := {}
+var merc_page := false
+var confirming := false
+var merc_entry: Button
+var merc_buttons: Array[Button] = []
 var trial := false
 var advance: Button
 var entry: Button
@@ -32,6 +36,14 @@ func _ready() -> void:
 	entry = _button("Rebirth", "转生", Vector2(20, 292))
 	advance = _button("Advance", "转职进阶", Vector2(132, 292))
 	advance.pressed.connect(_show_trial)
+	merc_entry = _button("Merc", "佣兵", Vector2(174, 292))
+	merc_entry.pressed.connect(_show_merc)
+	for i in 3:
+		var hire := _button("Hire%d" % i, "招募", Vector2(355, 79 + 64 * i))
+		hire.custom_minimum_size.x = 128
+		hire.add_theme_font_size_override("font_size", 16)
+		hire.pressed.connect(_merc_action.bind(i))
+		merc_buttons.append(hire)
 	back = _button("Back", "返回属性", Vector2(22, 290))
 	action = _button("Proceed", "开始转生", Vector2(277, 290))
 	for b in [entry, advance, back, action]:
@@ -64,6 +76,7 @@ func _button(id: String, caption: String, pos: Vector2) -> Button:
 func open() -> void:
 	if hud._panel != "" or hud._has_blocking_overlay(): return
 	move_to_front()
+	merc_page = false
 	ritual = false
 	trial = false
 	quote.clear()
@@ -101,14 +114,25 @@ func _refresh(_payload = null) -> void:
 	if not visible: return
 	var a: Dictionary = GameApp.latest_attrs.get("advance", {})
 	if a.is_empty(): trial = false
+	var state: Dictionary = GameApp.latest_attrs.get("merc", {})
+	if state.is_empty(): merc_page = false
+	for b in merc_buttons: b.hide()
+	merc_entry.visible = not state.is_empty() and not ritual and not trial and not merc_page
+	if merc_page:
+		_refresh_merc(state)
+		return
 	for b in plus:
 		b.visible = not ritual and not trial
 		b.disabled = GameApp.free_points <= 0
 	entry.visible = not ritual and not trial
 	entry.text = "转生%s" % _combat_value("rebirth")
 	advance.visible = entry.visible and not a.is_empty()
-	for b in [entry, advance]:
+	advance.position.x = 91 if merc_entry.visible else 132
+	for b in [entry, advance, merc_entry]:
+		b.add_theme_font_size_override("font_size", 15 if merc_entry.visible else 17)
 		b.custom_minimum_size.x = 102 if advance.visible else 210
+		if merc_entry.visible:
+			b.custom_minimum_size.x = 77 if b == advance else 65
 		b.size.x = b.custom_minimum_size.x
 	var offer: Dictionary = GameApp.latest_attrs.get("rebirthOffer", {})
 	entry.disabled = offer.is_empty()
@@ -146,6 +170,7 @@ func _show_trial() -> void:
 	_refresh()
 
 func _back() -> void:
+	merc_page = false
 	trial = false
 	_show_ritual(not quote.is_empty())
 
@@ -160,6 +185,12 @@ func _gems(tpl: int) -> int:
 
 func _proceed() -> void:
 	if action.disabled: return
+	if merc_page:
+		if confirming:
+			GameApp.request_merc("dismiss", int(GameApp.latest_attrs.merc.contract.tier), 0)
+		confirming = not confirming
+		_refresh()
+		return
 	if trial:
 		GameApp.request_class_advance(int(GameApp.latest_attrs.advance.tier) + 1)
 		return
@@ -233,8 +264,78 @@ func _draw_trial(a: Dictionary) -> void:
 			draw_rect(Rect2(28, y + 42, 452 * float(a.kills) / s.goal, 3), GOLD)
 	_text(24, 268, 460, "达级后自动开始试炼，亲自击杀野外怪物。" if n < a.stages.size() else "已完成全部试炼，专属称号已显示在名牌上。", IVORY, 16)
 
+func _show_merc() -> void:
+	merc_page = true
+	confirming = false
+	_refresh()
+
+func _refresh_merc(s: Dictionary) -> void:
+	for b in plus: b.hide()
+	entry.hide()
+	advance.hide()
+	back.show()
+	back.text = "返回属性"
+	var hired := int(s.contract.tier) > 0
+	action.visible = hired
+	action.disabled = false
+	action.text = "确认解雇 · 清空进度" if confirming else "解雇佣兵"
+	if not hired: confirming = false
+	for i in 3:
+		var b := merc_buttons[i]
+		b.visible = not hired or (i == 0 and (s.due or s.contract.fallen))
+		if not b.visible: continue
+		var row: Dictionary = s.rows[int(s.contract.tier) - 1 if hired else i]
+		var fee := int((row.wage if s.due else row.revive) if hired else row.hire)
+		b.text = (("续薪" if s.due else "复活") if hired else "招募") + "  %d" % fee
+		b.disabled = GameApp.inventory.gold < fee
+		PanelSkin.chip(b, not b.disabled)
+	queue_redraw()
+
+func _merc_action(i: int) -> void:
+	var s: Dictionary = GameApp.latest_attrs.merc
+	var n := int(s.contract.tier)
+	if not n:
+		GameApp.request_merc("hire", i + 1, int(s.rows[i].hire))
+	elif s.due:
+		GameApp.request_merc("wage", n, int(s.rows[n - 1].wage))
+	elif s.contract.fallen:
+		GameApp.request_merc("revive", n, int(s.rows[n - 1].revive))
+
+func _draw_merc(s: Dictionary) -> void:
+	var m: Dictionary = s.contract
+	_text(22, 37, 160, "佣兵伙伴", GOLD, 22)
+	_text(200, 36, 236, "金币   %d" % GameApp.inventory.gold, IVORY, 17, true)
+	if not int(m.tier):
+		for i in 3:
+			var r: Dictionary = s.rows[i]
+			var y := 72 + 64 * i
+			draw_style_box(PanelSkin.face(false), Rect2(18, y, 472, 58))
+			_text(30, y + 36, 122, ["Ⅰ", "Ⅱ", "Ⅲ"][i] + "   " + str(r.name), GOLD, 18)
+			_text(166, y + 35, 185, "基础 +%d    日薪 %d" % [r.attack, r.wage], IVORY, 16)
+		_text(24, 277, 460, "招募含当日薪酬 · 每日零点到期，手动续薪后出战。", SUB, 15)
+		return
+	var row: Dictionary = s.rows[int(m.tier) - 1]
+	draw_style_box(PanelSkin.face(true), Rect2(18, 72, 472, 58))
+	_text(32, 108, 186, "%s   Lv.%d" % [row.name, m.level], GOLD, 20)
+	_text(218, 107, 120, "待续薪" if s.due else ("已阵亡" if m.fallen else "跟随中"), IVORY, 17)
+	_text(26, 161, 220, "对怪协击   +%d" % s.attack, GOLD, 18)
+	_text(266, 161, 210, "日薪   %d 金币" % row.wage, IVORY, 17)
+	for i in 2:
+		var x := 26 + 240 * i
+		var v := int(m.loyalty if i else m.xp)
+		var cap := 100 if i else 10
+		var full := not i and int(m.level) >= 20
+		_text(x, 199, 210, ("忠诚" if i else "历练") + ("   已满级" if full else "   %d / %d" % [v, cap]), IVORY, 16)
+		draw_rect(Rect2(x, 209, 210, 5), LINE)
+		draw_rect(Rect2(x, 209, 210 if full else 210.0 * v / cap, 5), GOLD)
+	_text(26, 244, 460, "每 2 秒可协击一次，等级和忠诚提升伤害。", SUB, 15)
+	_text(26, 268, 460, "每日零点续薪 · 随主人阵亡，复活需 %d 金币。" % row.revive, SUB, 15)
+
 func _draw() -> void:
 	PanelSkin.draw_window(self, Rect2(Vector2.ZERO, size))
+	if merc_page:
+		_draw_merc(GameApp.latest_attrs.merc)
+		return
 	if trial:
 		_draw_trial(GameApp.latest_attrs.advance)
 		return

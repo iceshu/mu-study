@@ -258,6 +258,9 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 		if id == GameApp.my_entity_id: set_appearance(GameApp.wardrobe.get("appearance", {}))
 		GameApp.spouse_changed.connect(_spouse_changed)
 		GameApp.rider_changed.connect(_on_rider)
+		GameApp.merc_changed.connect(_on_merc)
+		if id == GameApp.my_entity_id:
+			set_merc(int(GameApp.latest_attrs.get("merc", {}).get("active", 0)))
 		GameApp.companion_changed.connect(_on_companion)
 		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)), int(GameApp.sprites.get("stage",0)))
 		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)), int(GameApp.mounts.get("star", 0)))
@@ -373,6 +376,8 @@ func _process(delta: float) -> void:
 	if _model:
 		_model.rotation.y = lerp_angle(_model.rotation.y, _target_yaw + _yaw_offset, clampf(delta * 14.0, 0.0, 1.0))
 	_update_region_grounding()
+	if _merc:
+		_follow_merc(delta)
 	if _mount and _model:
 		_mount.rotation.y = _model.rotation.y
 		_model.position.y = _seat_height
@@ -1321,6 +1326,49 @@ func _visual_top_y() -> float:
 
 func _nameplate_label_y() -> float:
 	return maxf(_visual_top_y() + NAMEPLATE_PAD, NAMEPLATE_MIN_Y)
+
+# A cosmetic child, not another target or inventory owner. Reuse class clips.
+var _merc: EntityView
+var merc_tier := 0
+
+func set_merc(tier: int) -> void:
+	if kind != 0 or tier == merc_tier or tier < 0 or tier > 3: return
+	if _merc:
+		_merc.queue_free()
+		_merc = null
+	merc_tier = tier
+	if not tier: return
+	_merc = EntityView.new()
+	_merc.name = "Mercenary"
+	_merc.entity_id = -1
+	_merc._class_id = tier
+	add_child(_merc)
+	_merc.scale = Vector3.ONE * 0.76
+	_merc.position = Vector3(-1.2, 0, -0.9)
+	if _merc._try_instance_glb(_merc._glb_path(tier)):
+		while not _merc._prepare_animation_step():
+			pass
+		_merc._play_idle()
+
+func _on_merc(p: Dictionary) -> void:
+	if int(p.id) != entity_id: return
+	set_merc(int(p.tier))
+	if _merc and p.has("x"):
+		_merc.play_attack_towards(Vector3(p.x * GameConfig.TILE, 0, p.y * GameConfig.TILE) - position)
+
+func _follow_merc(delta: float) -> void:
+	var offset := Vector3(-1.2, 0, -0.9).rotated(Vector3.UP, _target_yaw)
+	_merc.position = _merc.position.lerp(offset, minf(1.0, 6.0 * delta))
+	var pos := position + _merc.position
+	_merc.position.y = _sample_height(pos.x / GameConfig.TILE, pos.z / GameConfig.TILE) - position.y
+	if _merc._attack_remaining > 0:
+		_merc._moving = false
+		return
+	_merc._target_yaw = _target_yaw
+	var walking := _moving or _net_has_target
+	if walking != _merc._moving:
+		if walking: _merc._play_walk()
+		else: _merc._play_idle()
 
 var mount_tier := 0
 const WarWolf = preload("res://scripts/game/war_wolf.gd")

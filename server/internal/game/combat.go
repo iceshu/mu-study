@@ -393,6 +393,7 @@ func (w *World) strike(attacker, target *Entity, skill SkillTpl, mult float64, n
 	if exc {
 		amount = amount * 3 / 2
 	}
+	amount += w.mercAssist(attacker, target, now)
 	w.applyDamage(attacker, target, skill.ID, amount, now, exc, crit)
 	return crit, false
 }
@@ -740,6 +741,7 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 		return
 	}
 	clearCombatStatus(e)
+	w.fallMerc(e, now)
 	e.Dead = true
 	e.HP = 0
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncAt(e, now))
@@ -1143,6 +1145,7 @@ func (w *World) attrSyncAt(e *Entity, now time.Time) proto.AttrSync {
 		MaxMP:        e.MaxMP,
 		Level:        e.Level,
 		Rebirth:      e.Rebirth,
+		Merc:         w.mercState(e, now),
 		Advance:      w.advanceState(e),
 		RebirthOffer: w.rebirthOffer(e),
 		Exp:          e.Exp,

@@ -48,6 +48,7 @@ type World struct {
 	content         *Content
 	spawns          []spawnGroup
 	drops           map[int64]*Drop
+	mercDay         string
 	dailyDate       string
 	passSwept       int
 	passRetry       time.Time
@@ -341,6 +342,7 @@ func (w *World) tick(dt float64) {
 	w.tickTame(now)
 	w.tickDrops(now)
 	w.tickRevive(now)
+	w.tickMerc(now)
 	w.tickDaily(now)
 	w.tickAchievements(now)
 	w.tickAutosave(now)
@@ -849,6 +851,7 @@ func (w *World) snapshots(ids []int64) []proto.AOIEntity {
 		}
 		if e.Kind == "player" || (w.duel != nil && e == w.duel.bot) {
 			snap.Mount = e.riding
+			snap.MercTier = w.activeMerc(e, time.Now())
 			snap.MountStar = e.riderStar()
 			snap.Sprite = w.activeSprite(e)
 			snap.SpriteStage = w.spriteStage(e)

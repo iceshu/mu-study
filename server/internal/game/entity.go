@@ -114,6 +114,8 @@ type Entity struct {
 	Gear           gearBonus
 	lastSave       time.Time
 	lastSeen       int64
+	merc           store.Mercenary
+	mercNext       time.Time
 	mounts         store.Mounts
 	sprites        store.Sprites
 	riding         int

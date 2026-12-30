@@ -81,6 +81,15 @@ type Capture struct {
 	Defense int    `json:"defense"`
 }
 
+type Mercenary struct {
+	Tier    int    `json:"tier"`
+	Level   int    `json:"level"`
+	XP      int    `json:"xp"`
+	Loyalty int    `json:"loyalty"`
+	Paid    string `json:"paid"`
+	Fallen  bool   `json:"fallen"`
+}
+
 type Mounts struct {
 	Stable                                    [4]Capture
 	ActiveCapture, LastCapture, DailyCaptures int
@@ -164,6 +173,7 @@ type PlayerData struct {
 	Story        StoryProgress         `json:"story"`
 	Codex        Codex                 `json:"codex"`
 	Sprites      Sprites               `json:"sprites"`
+	Merc         Mercenary             `json:"merc"`
 	Mounts       Mounts                `json:"mounts"`
 	Pass         PassProgress          `json:"pass"`
 	Achievements Achievements          `json:"achievements"`

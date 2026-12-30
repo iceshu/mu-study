@@ -224,6 +224,7 @@ func sprite_action(action := "info", id := 0, fee := 0, lv := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_SPRITE, {"action":action,"id":id,"fee":fee,"level":lv})
 
+signal merc_changed(payload: Dictionary)
 signal mounts_changed(state: Dictionary)
 signal rider_changed(id: int, tier: int, star: int)
 var mounts: Dictionary = {}
@@ -1036,6 +1037,12 @@ func send_shop_sell(bag_slot: int, count: int) -> bool:
 
 func add_stat_payload(stat: String) -> Dictionary:
 	return _inventory_handler.add_stat_payload(stat)
+
+func request_merc(action: String, tier: int, fee: int) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_MERC, {"action": action, "tier": tier, "fee": fee})
 
 func request_class_advance(tier: int) -> void:
 	if offline or not client.is_open():

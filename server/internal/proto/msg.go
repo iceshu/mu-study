@@ -188,6 +188,8 @@ const (
 	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}
 	CmdS2CStory              uint16 = 1183 // {chapter,completed,total,count,msg}
 	CmdC2SCodex              uint16 = 1159 // {} read-only
+	CmdC2SMerc               uint16 = 1191
+	CmdS2CMercAOI            uint16 = 1192
 	CmdC2SClassAdvance       uint16 = 1190 // {tier}, reply via AttrSync
 	CmdC2SSecret             uint16 = 1188 // {action:info|enter|leave,tier}
 	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg}
@@ -326,6 +328,7 @@ type AOIEntity struct {
 	Wild        int         `json:"wild,omitempty"`
 	Rebirth     int         `json:"rebirth,omitempty"`
 	Mount       int         `json:"mount,omitempty"`
+	MercTier    int         `json:"mercTier,omitempty"`
 	MountStar   int         `json:"mountStar,omitempty"`
 	Sprite      int         `json:"sprite,omitempty"`
 	SpriteStage int         `json:"sprite_stage,omitempty"`
@@ -495,6 +498,8 @@ type RebirthOffer struct {
 type AttrSync struct {
 	Rebirth      int           `json:"rebirth"`
 	Advance      *Advancement  `json:"advance,omitempty"`
+	Merc         any           `json:"merc,omitempty"`
+	MercMsg      string        `json:"mercMsg,omitempty"`
 	AdvanceMsg   string        `json:"advanceMsg,omitempty"`
 	RebirthOffer *RebirthOffer `json:"rebirthOffer,omitempty"`
 	Power        int           `json:"power"`

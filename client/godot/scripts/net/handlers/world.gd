@@ -36,6 +36,7 @@ func routes() -> Dictionary:
 		Proto.S2C_SPRITE_STATE: handle_sprites,
 		Proto.S2C_SPRITE_CHANGE: handle_companion,
 		Proto.S2C_RIDER: handle_rider,
+		Proto.S2C_MERC_AOI: handle_merc,
 		Proto.S2C_SWEEP: handle_sweep,
 		Proto.S2C_FISHING: handle_fishing,
 		Proto.S2C_WEEKLY: handle_weekly,
@@ -86,6 +87,10 @@ func handle_sprites(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_companion(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.companion_changed.emit(int(payload.id), int(payload.sprite), int(payload.get("stage",0)))
+
+func handle_merc(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.merc_changed.emit(payload)
 
 func handle_mount(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return

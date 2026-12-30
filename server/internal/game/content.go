@@ -306,6 +306,7 @@ type Content struct {
 	Reforge      ReforgeRules
 	Gems         GemRules
 	Mounts       []Mount
+	Merc         []MercTier
 	Tame         TameConfig
 	WingRecipe   AdvanceRule
 	Sprites      []Sprite
@@ -713,6 +714,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadMounts(filepath.Join(dir, "mounts.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadMerc(filepath.Join(dir, "merc.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTame(filepath.Join(dir, "tame.yaml")); err != nil {
