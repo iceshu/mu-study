@@ -146,6 +146,8 @@ func apply_skill_sync(skills: Variant) -> void:
 			var sid := int(sk.get("skillId", -1))
 			if sid < 0:
 				continue
+			if sk.has("mp") and sk.has("cdMs"):
+				ServerRules.cast_costs[sid] = {"mp": int(sk.mp), "cdMs": int(sk.cdMs)}
 			app.skill_levels[sid] = int(sk.get("level", 0))
 			if sk.has("exp"):
 				app.skill_exps[sid] = int(sk.get("exp", 0))
@@ -209,6 +211,7 @@ func send_learn_skill(skill_id: int, level: int) -> bool:
 	return app.client.send_cmd(Proto.C2S_LEARN_SKILL, {"skillId": skill_id, "level": level}) >= 0
 
 func clear_skill_levels() -> void:
+	ServerRules.cast_costs.clear()
 	app.skill_levels.clear()
 	app.skill_exps.clear()
 	app.skill_levels_version += 1

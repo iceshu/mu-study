@@ -1,0 +1,8 @@
+# Percent points; drop is per 1000 monster kills (one random bound rune).
+drop: 5
+cost: 120
+damage: 12
+cooldown: 10
+mana: 20
+crit: 6
+set: 8

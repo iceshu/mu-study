@@ -49,6 +49,12 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
+	var runes := _button(header, "技能符文", func() -> void:
+		if not has_node("RuneUI"):
+			add_child(preload("res://scripts/ui/rune_ui.gd").new()))
+	runes.name = "RuneEntry"
+	runes.custom_minimum_size.x = 112
+	MuTheme.apply_chrome_button(runes, "secondary")
 	var close_btn := _button(header, "✕", queue_free)
 	MuTheme.apply_close_button(close_btn)
 	close_btn.custom_minimum_size = Vector2(48, 44)

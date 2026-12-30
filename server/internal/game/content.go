@@ -305,6 +305,7 @@ type SpawnTpl struct {
 type Content struct {
 	Inherit      InheritRules
 	Element      ElementRules
+	Rune         RuneRules
 	Salvage      SalvageRules
 	Reforge      ReforgeRules
 	Gems         GemRules
@@ -609,6 +610,9 @@ func LoadContent(dir string) (*Content, error) {
 		}
 	}
 	if err := c.loadInherit(filepath.Join(dir, "inherit.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadRune(filepath.Join(dir, "rune.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSalvage(filepath.Join(dir, "salvage.yaml")); err != nil {

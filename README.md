@@ -99,6 +99,11 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G63 战盟远征：全盟周首领、三阶段、个人贡献邮件与击破资金
 - [x] G64 元素克制：主手武器附魔、怪物弱点表与克制飘字染色
 - [x] G65 装备分解：跨页批量选择、蓝装保护、装备精华商店
+- [x] G66 技能符文：攻击技能独立四槽、打怪掉落、精华兑换、镶嵌与卸下、四件套
+
+G66 部署须同步 `server/configs/rune.yaml` 并重启服务端，配套更新 Godot 客户端。技能 → 技能符文：本职业已学物理或魔法攻击技能（不含普攻）各有强攻、迅捷、凝神、会心四槽。每次击杀怪物有 5‰ 概率直接获得随机绑定符文，也可用 120 装备精华（211）兑换指定一种，卸下免费返还。默认技能倍率 +12%、冷却 −10%、耗蓝 −20%（向下取整，最低 1）、暴击率 +6 个百分点；同一技能四槽齐全再加 8% 倍率（共 +20%）。库存与槽位保存在角色 JSON，无需迁表。
+
+协议：1200 `{action:"view"}`、`{action:"buy",kind}`、`{action:"equip"|"unequip",skill,kind}`。1201 返回 `ok,msg,balance,cost,set,effects,stock,skills:[{id,name,learned,mask}]`，掉落主动推送。`kind` 顺序为 `damage,cooldown,mana,crit`，对应两个数组及 mask 低四位。购买后发 1026，装卸后发 1042（新增实际 `mp,cdMs`，`cooldownMs` 为剩余时间）。
 
 G65 部署须同步 `server/configs/salvage.yaml` 和 `server/configs/items.yaml` 并重启服务端，客户端同步 `assets/catalog.json`。背包 → 分解：白装每件 2 + 强化等级，蓝装（+7 至 +9）每件 8 + 强化等级，蓝装默认保护。排除穿戴中、翅膀、+10 及以上、幸运、卓越、追加、镶嵌、元素、保底或重铸状态装备。精华为背包物品 211（99 一组），可换祝福、灵魂、生命宝石及幸运符。调整价格时注意商店买装备 → 分解 → 兑换卖店的套利风险。1198 `{action:"view"}` 查询，`{action:"break",token,slots,blue}` 确认分解，`{action:"buy",token,tpl}` 兑换一件；1199 返回 `ok,msg,token,balance,protected,pieces,shop`，变更成功后发 1026。报价过期、交易中、死亡、空间不足或保存失败不扣物品。
 

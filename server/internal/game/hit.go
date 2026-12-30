@@ -176,7 +176,11 @@ func (w *World) critRatePct(attacker *Entity) int {
 }
 
 func (w *World) rollCrit(attacker *Entity) bool {
-	pct := w.critRatePct(attacker)
+	return w.rollCritBonus(attacker, 0)
+}
+
+func (w *World) rollCritBonus(attacker *Entity, bonus int) bool {
+	pct := w.critRatePct(attacker) + bonus
 	if pct <= 0 {
 		return false
 	}

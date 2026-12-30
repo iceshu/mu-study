@@ -209,6 +209,7 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	if !hasLearnedSkill(e, skill.ID) {
 		return false, msgSkillNotLearned, false, false
 	}
+	skill = w.content.Rune.apply(e, skill)
 	if skill.Kind == "dash" {
 		var dir *proto.Point
 		if len(direction) > 0 {
@@ -368,7 +369,11 @@ func (w *World) strike(attacker, target *Entity, skill SkillTpl, mult float64, n
 		w.broadcastDamage(attacker, target, skill.ID, 0, false, false, true)
 		return false, true
 	}
-	crit = w.rollCrit(attacker)
+	extraCrit := 0
+	if runeSkill(skill) && attacker.RuneMasks[skill.ID]&critSocket != 0 {
+		extraCrit = w.content.Rune.Crit
+	}
+	crit = w.rollCritBonus(attacker, extraCrit)
 	var amount int
 	isMagic := skill.Kind == "magic" || (skill.ID == 0 && attacker.characterStats() && w.rootClassOf(attacker.Class) == classMage)
 	if isMagic {
@@ -658,6 +663,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	if killer != nil && killer.Kind == "player" && w.content != nil {
 		w.advanceKill(killer)
 		w.dropSecretKey(killer)
+		w.dropRune(killer)
 		killer.ach.Kills++
 		killer.recordKill(e.TplID, now)
 		if every := w.content.Farm.Drop; every > 0 && killer.ach.Kills%every == 0 {

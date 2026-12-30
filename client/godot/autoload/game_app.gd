@@ -1025,6 +1025,11 @@ signal gem_result(payload: Dictionary)
 func send_gem(payload: Dictionary) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_GEM, payload)
 
+signal rune_result(payload: Dictionary)
+
+func send_rune(payload: Dictionary) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_RUNE, payload)
+
 signal salvage_result(payload: Dictionary)
 
 func send_salvage(payload: Dictionary) -> void:

@@ -22,6 +22,7 @@ func routes() -> Dictionary:
 		Proto.S2C_EXPAND_BAG_RESULT: handle_bag_result,
 		Proto.S2C_RECYCLE_RESULT: handle_recycle_result,
 		Proto.S2C_SALVAGE_RESULT: handle_salvage_result,
+		Proto.S2C_RUNE_RESULT: handle_rune_result,
 		Proto.S2C_GEM_RESULT: handle_gem_result,
 		Proto.S2C_DAILY_STATE: handle_daily_state,
 		Proto.S2C_DAILY_RESULT: handle_daily_result,
@@ -56,6 +57,12 @@ func handle_gem_result(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.gem_result.emit(payload)
 		app.toast.emit(str(payload.get("msg", "")))
+
+func handle_rune_result(_cmd: int, seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		if seq == 0 and payload.get("msg", "") != "":
+			app.toast.emit(str(payload.msg))
+		app.rune_result.emit(payload)
 
 func handle_salvage_result(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

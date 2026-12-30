@@ -98,6 +98,8 @@ type Entity struct {
 	// also marks a skill learned for legacy rows. Both are per skill id.
 	SkillLevel map[int]int
 	SkillExp   map[int]int
+	RuneStock  [4]int
+	RuneMasks  map[int]int
 	Quests     map[int]*QuestState
 
 	// AccountID is the store key. 0 means this player is not persisted.

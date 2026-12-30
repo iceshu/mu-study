@@ -933,6 +933,8 @@ type QuestResult struct {
 // SkillState is one skill this class can cast. Level 0 means unlearned
 // (except innate 普攻/突进 which always report at least 1).
 type SkillState struct {
+	MP         int   `json:"mp"`
+	CDMs       int   `json:"cdMs"`
 	CooldownMs int64 `json:"cooldownMs"`
 	SkillID    int   `json:"skillId"`
 	Level      int   `json:"level"`

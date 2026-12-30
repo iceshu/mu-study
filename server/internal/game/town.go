@@ -593,15 +593,17 @@ func skillSyncOf(w *World, e *Entity) proto.SkillSync {
 	}
 	sort.Ints(ids)
 	for _, id := range ids {
+		s := w.content.Rune.apply(e, w.content.Skills[id])
+		cd := w.effectiveSkillCD(e, s)
 		remaining := int64(0)
 		if last, ok := e.SkillCD[id]; ok {
-			remaining = time.Until(last.Add(time.Duration(w.content.Skills[id].CDMs) * time.Millisecond)).Milliseconds()
+			remaining = time.Until(last.Add(cd)).Milliseconds()
 			if remaining < 0 {
 				remaining = 0
 			}
 		}
 		out.Skills = append(out.Skills, proto.SkillState{
-			SkillID: id, Level: reportedSkillLevel(e, id),
+			SkillID: id, Level: reportedSkillLevel(e, id), MP: s.MP, CDMs: int(cd.Milliseconds()),
 			Exp: skillExpOf(e, id), CooldownMs: remaining,
 		})
 	}

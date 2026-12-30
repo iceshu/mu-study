@@ -734,10 +734,12 @@ func _auto_adventure_enabled() -> bool:
 	return adv != null and bool(adv.get("enabled"))
 
 func _input(event: InputEvent) -> void:
-	var salvage := get_node_or_null("SalvageUI")
-	if salvage:
+	var modal := get_node_or_null("SkillsPanel/RuneUI")
+	if not modal:
+		modal = get_node_or_null("SalvageUI")
+	if modal:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			salvage.queue_free()
+			modal.queue_free()
 			get_viewport().set_input_as_handled()
 		return
 	var chat := get_node_or_null("ChatBox")

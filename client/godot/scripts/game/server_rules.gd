@@ -16,6 +16,7 @@ static var version: String = ""
 static var CLASSES: Dictionary = {}
 ## skill id -> {name, kind, range, cdMs, mp, aoe, classes: [int]}
 static var SKILLS: Dictionary = {}
+static var cast_costs: Dictionary = {}
 ## class id -> [skill id]；HUD 第 N 个技能槽按下标取（不足则留空）。
 static var CLASS_SKILL_ORDER: Dictionary = {}
 ## tplId(int) -> 名称。tplId 0 是金币，不在表里。
@@ -215,10 +216,10 @@ static func effective_skill_range(skill_id: int, class_id: int) -> int:
 	return skill_range(skill_id)
 
 static func skill_cd_ms(skill_id: int) -> int:
-	return int(skill(skill_id).get("cdMs", 600))
+	return int(cast_costs.get(skill_id, skill(skill_id)).get("cdMs", 600))
 
 static func skill_mp(skill_id: int) -> int:
-	return int(skill(skill_id).get("mp", 0))
+	return int(cast_costs.get(skill_id, skill(skill_id)).get("mp", 0))
 
 static func skill_duration_ms(skill_id: int) -> int:
 	return int(skill(skill_id).get("durationMs", 0))

@@ -61,6 +61,25 @@ func (w *World) salvageView(e *Entity) proto.SalvageResult {
 	return v
 }
 
+// spendEssence consumes visible stacks on a staged player copy only.
+func spendEssence(e *Entity, cost int) bool {
+	for i, it := range bagItems(e) {
+		if it.TplID != essenceID || it.Count <= 0 {
+			continue
+		}
+		n := min(it.Count, cost)
+		e.Inv[i].Count -= n
+		cost -= n
+		if e.Inv[i].Count == 0 {
+			e.Inv[i] = Item{}
+		}
+		if cost == 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *World) trySalvage(e *Entity, q proto.SalvageReq) proto.SalvageResult {
 	if e == nil || e.Kind != "player" {
 		return proto.SalvageResult{Msg: msgNotInGame}
@@ -114,22 +133,8 @@ func (w *World) trySalvage(e *Entity, q proto.SalvageReq) proto.SalvageResult {
 		if cost == 0 {
 			return fail(msgBadPayload)
 		}
-		if v.Balance < cost {
+		if !spendEssence(&next, cost) {
 			return fail("装备精华不足")
-		}
-		for i, it := range bagItems(&next) {
-			if it.TplID != essenceID || it.Count <= 0 {
-				continue
-			}
-			n := min(it.Count, cost)
-			next.Inv[i].Count -= n
-			cost -= n
-			if next.Inv[i].Count == 0 {
-				next.Inv[i] = Item{}
-			}
-			if cost == 0 {
-				break
-			}
 		}
 		if !w.addItem(&next, Item{TplID: q.Tpl, Count: 1}) {
 			return fail(msgBagFull)

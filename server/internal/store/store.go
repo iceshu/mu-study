@@ -204,6 +204,8 @@ type PlayerData struct {
 	Inventory    []InvSlot             `json:"inventory"`
 	Equipment    []EquipSlot           `json:"equipment"`
 	SkillLevels  map[int]int           `json:"skillLevels,omitempty"`
+	RuneStock    [4]int                `json:"runeStock"`
+	RuneMasks    map[int]int           `json:"runeMasks,omitempty"`
 	SkillExp     map[int]int           `json:"skillExp,omitempty"`
 	Arena        TowerProgress         `json:"arena"`
 	Dungeon      TowerProgress         `json:"partyDungeon"`
