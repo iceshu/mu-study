@@ -253,6 +253,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 
 signal wanted_changed(state: Dictionary)
 signal caravan_changed(state: Dictionary)
+signal worldraid_changed(state: Dictionary)
 signal blessing_changed(state: Dictionary)
 signal totem_changed(state: Dictionary)
 signal runeword_changed(state: Dictionary)
@@ -986,6 +987,12 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func worldraid_action(week := "", used := 0) -> void:
+	if offline or not client.is_open():
+		worldraid_changed.emit({"msg":"连接服务器后可挑战世界首领"})
+		return
+	client.send_cmd(Proto.C2S_WORLDRAID, {"action":"info" if week.is_empty() else "strike", "week":week, "used":used})
 
 func blessing_action(day := "", used := 0) -> void:
 	if offline or not client.is_open():

@@ -115,6 +115,12 @@ func open_farm() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func open_worldraid() -> void:
+	var ui := preload("res://scripts/ui/worldraid_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_blessing() -> void:
 	var ui := preload("res://scripts/ui/blessing_ui.gd").new()
 	panel.hide()
@@ -188,82 +194,73 @@ func refresh() -> void:
 	quiz.name = "Quiz"
 	quiz.text = "答题"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(quiz, true)
-	quiz.position = Vector2(62, 4)
-	quiz.size = Vector2(64, 44)
 	quiz.pressed.connect(open_quiz)
 	panel.add_child(quiz)
 	var bounty := Button.new()
 	bounty.name = "Bounty"
 	bounty.text = "悬赏"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(bounty, true)
-	bounty.position = Vector2(320, 4)
-	bounty.size = Vector2(61, 44)
 	bounty.pressed.connect(open_bounty)
 	panel.add_child(bounty)
 	var sweep := Button.new()
 	sweep.name = "Sweep"
 	sweep.text = "扫荡"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(sweep, true)
-	sweep.position = Vector2(132, 4)
-	sweep.size = Vector2(56, 44)
 	sweep.pressed.connect(open_sweep)
 	panel.add_child(sweep)
 	var farm := Button.new()
 	farm.name = "Farm"
 	farm.text = "种植"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(farm, true)
-	farm.position = Vector2(194, 4)
-	farm.size = Vector2(56, 44)
 	farm.pressed.connect(open_farm)
 	panel.add_child(farm)
 	var wheel := Button.new()
 	wheel.name = "Wheel"
 	wheel.text = "转盘"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(wheel, true)
-	wheel.position = Vector2(256, 4)
-	wheel.size = Vector2(58, 44)
 	wheel.pressed.connect(open_wheel)
 	panel.add_child(wheel)
 	var fishing := Button.new()
 	fishing.name = "Fishing"
 	fishing.text = "钓鱼"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(fishing, true)
-	fishing.position = Vector2(388, 4)
-	fishing.size = Vector2(60, 44)
 	fishing.pressed.connect(open_fishing)
 	panel.add_child(fishing)
 	var mining := Button.new()
 	mining.name = "Mining"
 	mining.text = "挖矿"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(mining, true)
-	mining.position = Vector2(453, 4)
-	mining.size = Vector2(60, 44)
 	mining.pressed.connect(open_mining)
 	panel.add_child(mining)
 	var craft := Button.new()
 	craft.name = "Craft"
 	craft.text = "锻造"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(craft, true)
-	craft.position = Vector2(518, 4)
-	craft.size = Vector2(60, 44)
 	craft.pressed.connect(open_craft)
 	panel.add_child(craft)
 	var contest := Button.new()
 	contest.name = "Contest"
 	contest.text = "周赛中心"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(contest, true)
-	contest.position = Vector2(583, 4)
-	contest.size = Vector2(84, 44)
 	contest.pressed.connect(open_contest)
 	panel.add_child(contest)
 	var chain := Button.new()
 	chain.name = "Chain"
 	chain.text = "任务链"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(chain, true)
-	chain.position = Vector2(672, 4)
-	chain.size = Vector2(67, 44)
 	chain.pressed.connect(open_chain)
 	panel.add_child(chain)
+	var raid := Button.new()
+	raid.name = "WorldRaid"
+	raid.text = "团本"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(raid, true)
+	raid.pressed.connect(open_worldraid)
+	panel.add_child(raid)
+	var x := 62
+	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid]:
+		b.position = Vector2(x, 4)
+		b.size = Vector2(52 + 16 * (b.text.length() - 2), 44)
+		x += int(b.size.x) + 5
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)

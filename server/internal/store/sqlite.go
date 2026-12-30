@@ -161,6 +161,7 @@ var migrations = []string{
 	`CREATE TABLE blessing_water(character_id INTEGER PRIMARY KEY, day TEXT NOT NULL, used INTEGER NOT NULL);`,
 	`CREATE TABLE fish_contest(ends INTEGER NOT NULL,id INTEGER NOT NULL,grams INTEGER NOT NULL,PRIMARY KEY(ends,id));
 	CREATE TABLE fish_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), through INTEGER NOT NULL);`,
+	`CREATE TABLE worldraid(id INTEGER PRIMARY KEY, week TEXT NOT NULL, used INTEGER NOT NULL, damage INTEGER NOT NULL, tier INTEGER NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

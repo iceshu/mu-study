@@ -155,6 +155,8 @@ const (
 	CmdS2CTotem              uint16 = 1254 // pole levels and aura
 	CmdC2SBlessing           uint16 = 1255 // info | water
 	CmdS2CBlessing           uint16 = 1256 // shared tree and personal quota
+	CmdC2SWorldRaid          uint16 = 1257 // info | strike (week, used)
+	CmdS2CWorldRaid          uint16 = 1258 // shared boss HP and personal tiers
 	CmdC2SRuneword           uint16 = 1251 // info | socket | remove
 	CmdS2CRuneword           uint16 = 1252 // worn gear and recipes
 	CmdC2SCaravan            uint16 = 1247 // info | buy | sell
