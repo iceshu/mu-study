@@ -1,0 +1,3 @@
+# Fixed player contribution and maximum gold per red name.
+step: 1000
+cap: 100000

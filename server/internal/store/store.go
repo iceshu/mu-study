@@ -268,7 +268,9 @@ type PlayerData struct {
 	Quests       map[int]QuestProgress `json:"quests,omitempty"`
 	// PKCount is the murderer counter: each kill of an innocent player adds 1,
 	// online time takes it back down.
-	PKCount int `json:"pkCount,omitempty"`
+	PKCount    int   `json:"pkCount,omitempty"`
+	WantedGold int   `json:"wantedGold,omitempty"`
+	WantedRev  int64 `json:"wantedRev,omitempty"`
 	// Vault is the account's storage at the vault keeper (仓库), occupied slots only.
 	// SQLite hydrates these separately; ordinary character saves must never replace account storage.
 	Vault         []InvSlot `json:"-"`

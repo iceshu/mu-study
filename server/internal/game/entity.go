@@ -167,6 +167,8 @@ type Entity struct {
 	// PKCount decay. defendUntil lists attackers this player may hit back
 	// (self-defence) without PK mode and without a PK penalty.
 	PKCount     int
+	wantedGold  int
+	wantedRev   int64
 	PKMode      bool
 	pkClock     float64
 	defendUntil map[int64]time.Time

@@ -288,6 +288,25 @@ func (s *SQLiteStore) SavePlayer(ctx context.Context, data PlayerData) error {
 	return err
 }
 
+// SaveWanted commits both sides of a contribution or kill payout together.
+func (s *SQLiteStore) SaveWanted(ctx context.Context, a, b PlayerData) error {
+	if a.AccountID <= 0 || b.AccountID <= 0 || a.AccountID == b.AccountID {
+		return errors.New("invalid wanted transfer")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := savePlayerTx(ctx, tx, a); err != nil {
+		return err
+	}
+	if err := savePlayerTx(ctx, tx, b); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // LoadPlayer reads one character document, or ErrNotFound when it is missing.
 func (s *SQLiteStore) LoadPlayer(ctx context.Context, accountID int64) (PlayerData, error) {
 	var blob, slots string

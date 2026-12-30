@@ -882,6 +882,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data.RuneMasks, data.RuneStock = copyIntMap(e.RuneMasks), e.RuneStock
 	data.Quests = questSnapshot(e)
 	data.PKCount = e.PKCount
+	data.WantedGold, data.WantedRev = e.wantedGold, e.wantedRev
 	data.VaultCapacity, data.VaultGold, data.VaultRevision = e.VaultCapacity, e.VaultGold, e.VaultRevision
 	for i, s := range e.Vault {
 		if !slotEmpty(s) {
@@ -1089,6 +1090,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.visit(data.MapID)
 	w.applyWarehouse(e, data)
 	e.PKCount = max(data.PKCount, 0)
+	e.wantedGold, e.wantedRev = max(data.WantedGold, 0), data.WantedRev
 	e.Str = data.Str
 	e.Agi = data.Agi
 	e.Vit = data.Vit

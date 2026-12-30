@@ -63,9 +63,27 @@ func (m *MemoryStore) SavePlayer(ctx context.Context, data PlayerData) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.saveLocked(data)
+	return nil
+}
+
+func (m *MemoryStore) saveLocked(data PlayerData) {
 	old := m.players[data.AccountID]
 	data.Vault, data.VaultCapacity, data.VaultGold, data.VaultRevision = old.Vault, old.VaultCapacity, old.VaultGold, old.VaultRevision
 	m.players[data.AccountID] = clonePlayer(data)
+}
+
+func (m *MemoryStore) SaveWanted(ctx context.Context, a, b PlayerData) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if a.AccountID <= 0 || b.AccountID <= 0 || a.AccountID == b.AccountID {
+		return errors.New("invalid wanted transfer")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.saveLocked(a)
+	m.saveLocked(b)
 	return nil
 }
 

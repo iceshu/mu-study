@@ -106,6 +106,10 @@ func (w *World) notePlayerKill(killer, victim *Entity, now time.Time) {
 		}
 		return
 	}
+	if victim.PKCount >= pkMurderer {
+		w.claimWanted(killer, victim)
+		return
+	}
 	if victim.PKCount > 0 || killer.defending(victim.ID, now) {
 		return
 	}

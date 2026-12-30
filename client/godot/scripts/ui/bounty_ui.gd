@@ -59,9 +59,17 @@ func _button(title: String, x: int, y: int, width: int, action: String, id: int,
 	b.disabled = not enabled
 	if action == "close":
 		b.pressed.connect(queue_free)
+	elif action == "wanted":
+		b.pressed.connect(_open_wanted)
 	else:
 		b.pressed.connect(GameApp.request_bounty.bind(action, id))
 	panel.add_child(b)
+
+func _open_wanted() -> void:
+	var ui := preload("res://scripts/ui/wanted_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
 
 func refresh() -> void:
 	for child in panel.get_children():
@@ -69,12 +77,13 @@ func refresh() -> void:
 		child.queue_free()
 	panel.queue_redraw()
 	_label("悬赏任务板", 25, 12, 23, MU.TEXT_GOLD)
+	_button("通缉令", 157, 9, 90, "wanted", 0, true)
 	_button("×", 738, 9, 44, "close", 0, true)
 	var s: Dictionary = GameApp.bounty
 	if s.is_empty():
 		_label("连接服务器后查看悬赏", 308, 164, 18, SOFT)
 		return
-	_label("◆  %s    声望 %d" % [s.rank, s.points], 187, 18, 16, MU.TEXT_GOLD)
+	_label("◆  %s    声望 %d" % [s.rank, s.points], 264, 18, 15, MU.TEXT_GOLD)
 	_label("今日接取   %d / %d" % [s.accepted, s.limit], 436, 18, 16, SOFT)
 	_button("刷新  ·  %d 次" % s.remaining, 590, 9, 130, "refresh", 0, s.remaining > 0 and s.accepted < s.limit)
 	for i in range(s.rows.size()):
