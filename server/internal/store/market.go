@@ -89,34 +89,41 @@ func savePlayerTx(ctx context.Context, tx *sql.Tx, p PlayerData) error {
 }
 
 func (s *SQLiteStore) ListMarket(ctx context.Context, l Listing, limit int, p PlayerData) error {
+	_, err := s.ListWithAlerts(ctx, l, limit, p, 0)
+	return err
+}
+
+func (s *SQLiteStore) ListWithAlerts(ctx context.Context, l Listing, limit int, p PlayerData, cooldown int) ([]Mail, error) {
 	raw, err := json.Marshal(l.Item)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `INSERT INTO market(seller,seller_name,name,category,item,price,expires,increment,buyout,bidder,extensions)
  SELECT ?,?,?,?,?,?,?,?,?,nullif(?,0),? WHERE (SELECT count(*) FROM market WHERE seller=? AND expires>unixepoch())<?`, p.AccountID, p.Name, l.Name, l.Category, string(raw), l.Price, l.Expires, l.Increment, l.Buyout, l.Bidder, l.Extensions, p.AccountID, limit)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if n == 0 {
-		return ErrLimit
+		return nil, ErrLimit
 	}
-	if err = savePlayerTx(ctx, tx, p); err != nil {
-		return err
+	drafts, err := priceAlerts(ctx, tx, l, p.AccountID, cooldown)
+	if err != nil {
+		return nil, err
 	}
-	return tx.Commit()
+	return commitMarket(ctx, tx, Settlement{Player: &p, Mail: drafts})
 }
 
 type Settlement struct {
+	Sold   bool
 	Player *PlayerData
 	Mail   []MailDraft
 }
@@ -139,6 +146,11 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 	st, err := prepare(l)
 	if err != nil {
 		return nil, err
+	}
+	if st.Sold {
+		if err = recordSale(ctx, tx, l); err != nil {
+			return nil, err
+		}
 	}
 	return commitMarket(ctx, tx, st)
 }

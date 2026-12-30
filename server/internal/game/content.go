@@ -376,6 +376,7 @@ type Content struct {
 	Bounty       BountyConfig
 	Hunter       HunterConfig
 	BlackMarket  BlackMarketConfig
+	PriceWatch   PriceWatchConfig
 	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
@@ -922,6 +923,12 @@ func LoadContent(dir string) (*Content, error) {
 	}
 	if err := c.loadBounty(dir); err != nil {
 		return nil, err
+	}
+	if err := readYAML(filepath.Join(dir, "pricewatch.yaml"), &c.PriceWatch); err != nil {
+		return nil, err
+	}
+	if p := c.PriceWatch; p.Limit < 1 || p.Limit > 20 || p.CooldownMinutes < 1 || p.CooldownMinutes > 1440 {
+		return nil, fmt.Errorf("invalid pricewatch.yaml")
 	}
 	if err := c.loadBlackMarket(filepath.Join(dir, "blackmarket.yaml")); err != nil {
 		return nil, err

@@ -1,0 +1,3 @@
+# Sync with G114 before restart. Per character; cooldown per item.
+limit: 5
+cooldownMinutes: 30

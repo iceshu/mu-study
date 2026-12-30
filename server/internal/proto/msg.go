@@ -152,6 +152,8 @@ const (
 	CmdC2SGuildCapture       uint16 = 1261
 	CmdC2SHunter             uint16 = 1262 // info | claim | buy, week, id, bought
 	CmdS2CHunter             uint16 = 1263 // hunter rank, hunts and shop
+	CmdC2SPriceWatch         uint16 = 1266 // info | set | remove, id, price
+	CmdS2CPriceWatch         uint16 = 1267 // items, history, limit, cooldown, msg
 	CmdC2SBlackMarket        uint16 = 1264 // info | buy, day, id, price, bought
 	CmdS2CBlackMarket        uint16 = 1265 // day, gold, offers, msg
 	CmdC2SArtifact           uint16 = 1249 // info | combine | upgrade | equip | unequip

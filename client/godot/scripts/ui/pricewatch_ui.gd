@@ -1,0 +1,138 @@
+extends Control
+
+const DESIGN := Vector2(800,364)
+const GOLD := Color("f3c779")
+const EDGE := Color("70512c")
+const SOFT := Color("c5b49a")
+const JADE := Color("83e0c1")
+var panel := Control.new()
+var items := VBoxContainer.new()
+var search := LineEdit.new()
+var price := LineEdit.new()
+var status: Label
+var state := {}
+var selected := 0
+
+func _ready() -> void:
+	name = "PriceWatchUI"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	panel.size = DESIGN
+	add_child(panel)
+	panel.draw.connect(_board)
+	resized.connect(_fit)
+	_fit()
+	_label("价格监控", 22, 10, 140, 24, GOLD)
+	_button("刷新",640,10,80,func(): GameApp.request_pricewatch("info",selected))
+	_button("×",732,10,46,queue_free).name = "close"
+	_field(search,22,64,212,"搜索物品")
+	search.text_changed.connect(_list)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(22,110)
+	scroll.size = Vector2(212,232)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	items.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(items)
+	_field(price,252,270,206,"提醒单价上限（金）")
+	price.max_length = 10
+	_button("保存监控",470,270,144,_save,true).name = "save"
+	_button("取消监控",626,270,150,func(): GameApp.request_pricewatch("remove",selected)).name = "remove"
+	status = _label("连接服务器后查看行情",252,320,528,14,SOFT)
+	GameApp.pricewatch_reply.connect(_reply)
+	GameApp.request_pricewatch()
+
+func _fit() -> void:
+	var factor := minf(1.45,minf((size.x-16)/DESIGN.x,(size.y-16)/DESIGN.y))
+	panel.scale = Vector2.ONE * factor
+	panel.position = (size-DESIGN*factor)/2
+
+func _label(text: String,x: int,y: int,width: int,px: int,color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = Vector2(x,y)
+	l.size.x = width
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.add_theme_font_size_override("font_size",px)
+	l.add_theme_color_override("font_color",color)
+	panel.add_child(l)
+	return l
+
+func _field(field: LineEdit,x: int,y: int,width: int,hint: String) -> void:
+	field.placeholder_text = hint
+	field.position = Vector2(x,y)
+	field.size = Vector2(width,42)
+	field.add_theme_stylebox_override("normal",MuTheme._flat_box(Color("0b0b0e"),EDGE,1,4))
+	panel.add_child(field)
+
+func _button(text: String,x: int,y: int,width: int,cb: Callable,active := false,parent: Control = panel) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = Vector2(x,y)
+	b.custom_minimum_size = Vector2(width,42)
+	b.clip_text = true
+	b.add_theme_stylebox_override("normal",MuTheme._flat_box(GOLD if active else Color("25201b"),EDGE,1,4))
+	b.add_theme_color_override("font_color",Color("271a0e") if active else GOLD)
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func _save() -> void:
+	if not price.text.is_valid_int() or price.text.to_int() <= 0:
+		status.text = "请输入正整数单价"
+		return
+	GameApp.request_pricewatch("set",selected,price.text.to_int())
+
+func _list(query: String) -> void:
+	for child in items.get_children():
+		items.remove_child(child)
+		child.queue_free()
+	for item in state.get("items",[]):
+		if query.strip_edges() not in item.name: continue
+		var caption := str(item.name)
+		if item.price: caption += "   ≤ %d" % item.price
+		_button(caption,0,0,0,GameApp.request_pricewatch.bind("info",item.id),item.id == selected,items)
+
+func _reply(data: Dictionary) -> void:
+	status.text = data.msg
+	if not data.has("items"): return
+	if selected != int(data.id): price.release_focus()
+	state = data
+	selected = data.id
+	_list(search.text)
+	for child in panel.get_children():
+		if child.has_meta("dynamic"): child.queue_free()
+	for item in data.items:
+		if item.id == selected:
+			price.text = str(int(item.price)) if item.price else ""
+			panel.get_node("remove").disabled = not item.price
+			_label(item.name,268,74,218,20,GOLD).set_meta("dynamic",true)
+	_label("我的监控   %d / %d     ·     新增一口价上架时寄信" % [data.count,data.limit],166,20,460,15,SOFT).set_meta("dynamic",true)
+	var h: Array = data.history
+	if h.is_empty():
+		_label("暂无成交记录",454,153,200,18,SOFT).set_meta("dynamic",true)
+	else:
+		_label("最近成交   %d 金 / 件" % h.back().unit,512,78,256,16,JADE).set_meta("dynamic",true)
+		_label("近 %d 笔成交单价     ·     从旧到新     ·     金币" % h.size(),268,225,490,14,SOFT).set_meta("dynamic",true)
+	status.text = (str(data.msg)+"   " if data.msg else "") + "单价向上取整，低于或等于上限提醒，同物品间隔 %d 分钟" % data.cooldown
+	panel.queue_redraw()
+
+func _board() -> void:
+	panel.draw_style_box(MuTheme._flat_box(Color("101013"),GOLD,2,8),Rect2(Vector2.ZERO,DESIGN))
+	panel.draw_style_box(MuTheme._flat_box(Color("201d1b"),EDGE,1,6),Rect2(252,64,524,192))
+	var h: Array = state.get("history",[])
+	if h.is_empty(): return
+	var values := h.map(func(p): return int(p.unit))
+	var low: int = values.min()
+	var high: int = values.max()
+	var font := MuTheme.body_font()
+	for i in 3:
+		var y := 118 + i*44
+		panel.draw_line(Vector2(365,y),Vector2(755,y),EDGE)
+		panel.draw_string(font,Vector2(268,y+5),str(roundi(lerpf(high,low,i*0.5))),HORIZONTAL_ALIGNMENT_LEFT,-1,13,SOFT)
+	var prev := Vector2.ZERO
+	for i in values.size():
+		var ratio := 0.5 if high == low else float(values[i]-low)/(high-low)
+		var point := Vector2(755-390.0*(values.size()-1-i)/maxi(1,values.size()-1),206-88*ratio)
+		if i: panel.draw_line(prev,point,JADE,2,true)
+		panel.draw_circle(point,4,GOLD)
+		prev = point

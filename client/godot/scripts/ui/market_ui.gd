@@ -179,10 +179,10 @@ func _go(delta: int) -> void:
 		page += delta
 		_refresh()
 
-func _open_blackmarket() -> void:
+func _open_shop(script: Script) -> void:
 	if committing or not panel.visible:
 		return
-	var shop := preload("res://scripts/ui/blackmarket_ui.gd").new()
+	var shop: Control = script.new()
 	panel.hide()
 	shop.tree_exited.connect(func():
 		panel.show()
@@ -196,12 +196,13 @@ func _render() -> void:
 	for child in layout.get_children():
 		layout.remove_child(child)
 		child.queue_free()
-	var top := _line(layout)
+	var top := _line(layout, 4)
 	var title := _text(top, "  交易行  ", GOLD, 24)
 	title.add_theme_font_override("font", MuTheme.title_font())
 	for i in [0, 3, 4, 5, 1, 2]:
-		_button(top, ["浏览", "我的上架", "出售", "拍卖", "我的竞价", "关注"][i], _change_tab.bind(i), tab == i, 68)
-	_button(top, "黑市", _open_blackmarket).name = "BlackMarket"
+		_button(top, ["浏览", "我的上架", "出售", "拍卖", "我的竞价", "关注"][i], _change_tab.bind(i), tab == i, 52)
+	_button(top, "黑市", _open_shop.bind(preload("res://scripts/ui/blackmarket_ui.gd")), false, 50).name = "BlackMarket"
+	_button(top, "价格监控", _open_shop.bind(preload("res://scripts/ui/pricewatch_ui.gd"))).name = "PriceWatch"
 	var wallet := _text(top, "持有金币   %s   " % _amount(GameApp.inventory.gold), GOLD, 16, true)
 	wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_button(top, "✕", queue_free, false, 42)

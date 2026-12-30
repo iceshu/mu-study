@@ -203,7 +203,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			l.Increment = c.Increment
 			l.Buyout = q.Buyout
 		}
-		err = db.ListMarket(ctx, l, c.Limit, w.snapshotPlayer(&next))
+		sent, err = db.ListWithAlerts(ctx, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60)
 		out.Msg = "上架成功"
 	case "buy", "cancel":
 		sent, err = db.Settle(ctx, q.ID, false, func(l store.Listing) (store.Settlement, error) {
@@ -225,6 +225,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				}
 				next.Gold -= l.Price
 				next.ach.Trades++
+				st.Sold = true
 				tax := int(int64(l.Price) * int64(c.Tax) / 100)
 				st.Mail = append(st.Mail, store.MailDraft{
 					AccountID: l.Owner, Title: "交易行 · 出售成功",
@@ -285,7 +286,7 @@ func (w *World) expireMarket() {
 	for _, id := range ids {
 		sent, err := db.Settle(ctx, id, true, func(l store.Listing) (store.Settlement, error) {
 			if l.Bidder != 0 {
-				return store.Settlement{Mail: auctionSale(l, w.realm.market.Tax)}, nil
+				return store.Settlement{Sold: true, Mail: auctionSale(l, w.realm.market.Tax)}, nil
 			}
 			return store.Settlement{Mail: []store.MailDraft{marketReturn(l, l.Owner, "到期退回")}}, nil
 		})

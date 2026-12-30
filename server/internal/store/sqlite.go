@@ -164,6 +164,7 @@ var migrations = []string{
 	`CREATE TABLE worldraid(id INTEGER PRIMARY KEY, week TEXT NOT NULL, used INTEGER NOT NULL, damage INTEGER NOT NULL, tier INTEGER NOT NULL);`,
 	`CREATE TABLE seasonboss(month TEXT NOT NULL, id INTEGER NOT NULL, used INTEGER NOT NULL, damage INTEGER NOT NULL, PRIMARY KEY(month,id));
 	 CREATE TABLE seasonboss_clock(singleton INTEGER PRIMARY KEY, month TEXT NOT NULL);`,
+	priceMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

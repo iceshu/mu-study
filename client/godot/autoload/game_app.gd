@@ -213,6 +213,7 @@ signal sevenday_changed
 var sevenday: Dictionary = {}
 signal invasion_changed
 var invasion := {}
+signal pricewatch_reply(payload: Dictionary)
 signal blackmarket_changed
 var blackmarket := {}
 signal hunter_changed
@@ -905,6 +906,10 @@ func sevenday_action(id := 0) -> void:
 		if id: toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_SEVENDAY, {"action": "claim" if id else "info", "id": id})
+
+func request_pricewatch(action := "info", id := 0, price := 0) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_PRICEWATCH, {"action":action, "id":id, "price":price})
 
 func request_blackmarket(action := "info", day := 0, id := 0, price := 0, bought := 0) -> void:
 	if not offline and client.is_open():
