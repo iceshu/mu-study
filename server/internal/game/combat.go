@@ -399,7 +399,7 @@ func (w *World) strike(attacker, target *Entity, skill SkillTpl, mult float64, n
 		amount = amount * 3 / 2
 	}
 	amount += w.mercAssist(attacker, target, now)
-	w.applyDamage(attacker, target, skill.ID, amount, now, exc, crit)
+	w.resolveDamage(attacker, target, skill.ID, amount, now, exc, crit, true)
 	return crit, false
 }
 
@@ -535,11 +535,24 @@ func (w *World) gainSkillExp(e *Entity, skillID int) {
 // and the mage shield shrink it; a player with excellent reflect sends a
 // share of a monster's hit back. exc marks an excellent hit for clients.
 func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now time.Time, exc bool, crit ...bool) {
+	w.resolveDamage(attacker, target, skillID, amount, now, exc, len(crit) > 0 && crit[0], false)
+}
+
+func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now time.Time, exc, isCrit, direct bool) {
 	if target == nil || target.Dead || target.HP <= 0 || amount <= 0 || target.Kind == "npc" || target.Kind == "guard" || target.Invulnerable {
 		return
 	}
+	if target.wildSkin != 0 && target.HP <= 1 {
+		return
+	}
+	var combo *proto.Combo
+	if direct && w.content != nil {
+		combo = w.content.Combo.hit(attacker, now)
+		if combo != nil {
+			amount += amount * combo.Bonus / 100
+		}
+	}
 	amount, element := w.elementalDamage(attacker, target, amount)
-	isCrit := len(crit) > 0 && crit[0]
 	cut := min(target.Gear.Absorb+target.Gear.DmgRed, 90)
 	if shieldActive(target, now) {
 		cut = min(cut+target.ShieldPct, 100)
@@ -563,9 +576,6 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 	}
 	// Auto-attack must leave a window to tame; wild mounts expire without kill rewards.
 	if target.wildSkin != 0 {
-		if target.HP <= 1 {
-			return
-		}
 		amount = min(amount, target.HP-1)
 	}
 	w.invasion.hit(attacker, target, amount, now)
@@ -576,7 +586,7 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 	if w.OnDamage != nil {
 		w.OnDamage(w, attacker, target, amount)
 	}
-	w.broadcastElementDamage(attacker, target, skillID, amount, exc, isCrit, false, element)
+	w.broadcastElementDamage(attacker, target, skillID, amount, exc, isCrit, false, element, combo)
 	if target.Gear.Reflect > 0 && target.HP > 0 && attacker != nil && attacker.Kind == "monster" {
 		w.applyDamage(target, attacker, 0, max(amount*target.Gear.Reflect/100, 1), now, false)
 	}
@@ -600,10 +610,10 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 }
 
 func (w *World) broadcastDamage(attacker, target *Entity, skillID, amount int, exc, crit, miss bool) {
-	w.broadcastElementDamage(attacker, target, skillID, amount, exc, crit, miss, "")
+	w.broadcastElementDamage(attacker, target, skillID, amount, exc, crit, miss, "", nil)
 }
 
-func (w *World) broadcastElementDamage(attacker, target *Entity, skillID, amount int, exc, crit, miss bool, element string) {
+func (w *World) broadcastElementDamage(attacker, target *Entity, skillID, amount int, exc, crit, miss bool, element string, combo *proto.Combo) {
 	if target == nil {
 		return
 	}
@@ -612,6 +622,7 @@ func (w *World) broadcastElementDamage(attacker, target *Entity, skillID, amount
 		w.dismount(target)
 	}
 	msg := proto.Damage{
+		Combo:       combo,
 		Element:     element,
 		AttackerID:  idOf(attacker),
 		TargetID:    target.ID,
@@ -1235,6 +1246,7 @@ func clearCombatStatus(e *Entity) {
 	if e == nil {
 		return
 	}
+	e.combo = comboChain{}
 	e.PetrifiedUntil = time.Time{}
 	e.ShieldUntil = time.Time{}
 	e.ShieldPct = 0
@@ -1416,6 +1428,6 @@ func (w *World) dashCleave(e *Entity, traversed []Point, skill SkillTpl, now tim
 	power := max(e.Atk, e.Matk)
 	for _, tgt := range targets {
 		dmg := max(1, int(math.Round(float64(power)*0.95))-tgt.Def)
-		w.applyDamage(e, tgt, skill.ID, dmg, now, false, false)
+		w.resolveDamage(e, tgt, skill.ID, dmg, now, false, false, true)
 	}
 }

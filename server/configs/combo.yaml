@@ -1,0 +1,6 @@
+# Direct player attacks, including basic attacks. Highest reached tier only.
+window_ms: 3000
+tiers:
+  - {hits: 3, bonus: 5}
+  - {hits: 5, bonus: 10}
+  - {hits: 10, bonus: 20}

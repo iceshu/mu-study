@@ -305,6 +305,7 @@ type SpawnTpl struct {
 type Content struct {
 	Inherit      InheritRules
 	Element      ElementRules
+	Combo        ComboRules
 	Streak       StreakRules
 	Honor        HonorRules
 	Rune         RuneRules
@@ -614,6 +615,9 @@ func LoadContent(dir string) (*Content, error) {
 		}
 	}
 	if err := c.loadInherit(filepath.Join(dir, "inherit.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadCombo(filepath.Join(dir, "combo.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadStreak(filepath.Join(dir, "streak.yaml")); err != nil {

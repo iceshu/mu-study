@@ -374,6 +374,7 @@ type AttackResult struct {
 // excellent hit (卓越一击, x1.5) so clients can show it.
 // Crit is the luck-style critical (max roll); Miss is a failed hit check (amount 0).
 type Damage struct {
+	Combo       *Combo `json:"combo,omitempty"`
 	Element     string `json:"element,omitempty"`
 	AttackerID  int64  `json:"attackerId"`
 	TargetID    int64  `json:"targetId"`
@@ -384,6 +385,13 @@ type Damage struct {
 	Exc         bool   `json:"exc,omitempty"`
 	Crit        bool   `json:"crit,omitempty"`
 	Miss        bool   `json:"miss,omitempty"`
+}
+
+type Combo struct {
+	Hits     int `json:"hits"`
+	Best     int `json:"best"`
+	Bonus    int `json:"bonus"`
+	WindowMS int `json:"windowMs"`
 }
 
 // EntityDie is S2C_EntityDie (1017).

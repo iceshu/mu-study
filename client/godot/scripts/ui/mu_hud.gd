@@ -172,6 +172,7 @@ var _tower_button: Button
 var _market_button: Button
 var _boss_button: Button
 var _invasion := preload("res://scripts/ui/invasion_banner.gd").new()
+var _combo := preload("res://scripts/ui/combo_meter.gd").new()
 var _contest := preload("res://scripts/ui/worldboss.gd").new()
 var _event_button: Button                ## G1 菜单面板内「活动」（不进 _fn_buttons，保持旧测试的三项）
 var _settings_button: Button             ## X1 菜单面板内「设置」（同样不进 _fn_buttons）
@@ -556,6 +557,8 @@ func _build_hud_phase2() -> void:
 	_event_banner = preload("res://scripts/ui/event_banner.gd").new()
 	add_child(_event_banner)
 	var target_frame := preload("res://scripts/ui/target_frame.gd").new()
+	add_child(_combo)
+	_combo.fit(_safe_rect())
 	add_child(target_frame)
 	target_frame.visibility_changed.connect(_sync_contest_lane)
 	add_child(preload("res://scripts/ui/death_revive_ui.gd").new())
@@ -1851,6 +1854,7 @@ func _layout_touch_ui() -> void:
 	var vp := _vp()
 	_last_vp = vp
 	var safe := _safe_rect()
+	_combo.fit(safe)
 	if _offline_entry:
 		_offline_entry.position = Vector2(safe.get_center().x - 51, safe.position.y + 68)
 	# On short-width screens keep the row below the centered target frame.
@@ -1996,6 +2000,8 @@ func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	var show_chrome := (_panel == "") and not _has_blocking_overlay()
+	_combo.chrome = show_chrome
+	_combo.visible = show_chrome and _combo.remaining > 0
 	_contest.chrome = show_chrome
 	_sync_contest_lane()
 	_timed.visible = show_chrome and not GameApp.timed_rows.is_empty()
