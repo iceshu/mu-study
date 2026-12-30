@@ -31,6 +31,14 @@ func _ready() -> void:
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	_title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	header.add_child(_title)
+	var finder := Button.new()
+	finder.name = "PartyFinderButton"
+	finder.text = "招募"
+	PanelSkin.chip(finder, true)
+	finder.pressed.connect(func() -> void:
+		set_open(false)
+		GameApp.lfg_ui.reopen())
+	header.add_child(finder)
 	var dungeon := Button.new()
 	dungeon.name = "PartyDungeonButton"
 	dungeon.text = "副本"
@@ -84,7 +92,7 @@ func _layout() -> void:
 	if hud.has_method("_safe_rect"): safe = hud._safe_rect()
 	var small := safe.size.y < 520
 	var count := clampi(_list.get_child_count(), 1, 2 if small else 4)
-	size = Vector2(248 if small else 256, 52 + count * ROW_HEIGHT)
+	size = Vector2(304 if small else 312, 52 + count * ROW_HEIGHT)
 	position = Vector2(safe.position.x + 8, safe.end.y - 160 if small else safe.position.y + 214)
 	get_child(0).size = size
 

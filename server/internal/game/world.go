@@ -27,6 +27,7 @@ const worldTick = 100 * time.Millisecond
 // All entity, AOI, and path mutations run on its goroutine. A Realm owns
 // several worlds; a World built with NewWorld stands alone (tests).
 type World struct {
+	lfg       []*lfgEntry
 	oreReady  map[int]time.Time // world-loop owned, keyed by configured node ID
 	wild      *Entity
 	nextWild  time.Time
@@ -790,6 +791,7 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	w.cancelTrade(id)
 	neighbors := w.grid.Neighbors9(e.X, e.Y)
 	w.grid.Remove(id)
+	w.removeLFG(id)
 	delete(w.entities, id)
 	payload := proto.AOIDespawn{IDs: []int64{id}}
 	for _, nid := range neighbors {

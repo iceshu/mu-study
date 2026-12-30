@@ -76,6 +76,7 @@ type Realm struct {
 	content     *Content
 	contentMu   sync.RWMutex
 	log         *slog.Logger
+	lfgSerial   atomic.Int64
 	ids         atomic.Int64
 	events      *eventManager
 	bosses      *worldBossManager
@@ -391,6 +392,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SMarriage:      (*World).onMarriage,
 		proto.CmdC2SFriend:        (*World).onFriend,
 		proto.CmdC2SMentor:        (*World).onMentor,
+		proto.CmdC2SLFG:           (*World).onLFG,
 		proto.CmdC2SPartyInvite:   (*World).onPartyInvite,
 		proto.CmdC2SPartyReply:    (*World).onPartyReply,
 		proto.CmdC2SPartyLeave:    (*World).onPartyLeave,

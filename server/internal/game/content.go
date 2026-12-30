@@ -325,6 +325,7 @@ type Content struct {
 	Advancement  []advanceStage
 	Secret       SecretConfig
 	Tower        TowerConfig
+	lfg          lfgConfig
 	affixes      []proto.Affix
 	Quiz         QuizConfig
 	Pity         *proto.PityRules
@@ -712,6 +713,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSecret(filepath.Join(dir, "realm.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadLFG(filepath.Join(dir, "lfg.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadAffixes(filepath.Join(dir, "affix.yaml")); err != nil {

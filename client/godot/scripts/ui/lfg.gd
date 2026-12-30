@@ -1,0 +1,155 @@
+extends Control
+
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const MU = preload("res://scripts/ui/mu_theme.gd")
+var panel := Control.new()
+var tabs := HBoxContainer.new()
+var rows := VBoxContainer.new()
+var status: Label
+var level := SpinBox.new()
+var activity := ""
+var state: Dictionary = {}
+var post: Button
+var queue: Button
+var cancel: Button
+var refresh_in := 0.0
+
+func _label(parent: Control, text: String, width: int, color := MU.TEXT_MAIN) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.custom_minimum_size.x = width
+	l.clip_text = true
+	if width == 0: l.size_flags_horizontal = SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+func _button(parent: Control, text: String, cb: Callable, active := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	PanelSkin.chip(b, active)
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func _ready() -> void:
+	name = "PartyFinder"
+	hide()
+	z_index = 29
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	theme = Theme.new()
+	MU.apply_widget_theme(theme)
+	var shade := ColorRect.new()
+	shade.color = Color("08090db0")
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	add_child(panel)
+	panel.name = "Board"
+	panel.draw.connect(func(): PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size)))
+	var col := VBoxContainer.new()
+	panel.add_child(col)
+	col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	col.offset_left = 16
+	col.offset_right = -16
+	col.offset_top = 8
+	col.offset_bottom = -12
+	col.add_theme_constant_override("separation", 7)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var title := _label(head, "组队招募大厅", 164, MU.TEXT_GOLD)
+	title.add_theme_font_size_override("font_size", 22)
+	_label(head, "当前地图   /   Lv.%d" % GameApp.level, 0, MU.TEXT_MUTED).name = "MapLevel"
+	_button(head, "刷新", _request.bind("view")).name = "Refresh"
+	_button(head, "✕", hide).name = "Close"
+	col.add_child(tabs)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	status = _label(col, "", 0, MU.TEXT_SUB)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	col.add_child(foot)
+	_label(foot, "招募等级 ≥", 96, MU.TEXT_SUB)
+	level.min_value = 1
+	level.custom_minimum_size = Vector2(108, 44)
+	foot.add_child(level)
+	post = _button(foot, "发布招募", _request.bind("post"), true)
+	queue = _button(foot, "自动匹配", _request.bind("queue"))
+	cancel = _button(foot, "撤销", _request.bind("cancel"))
+	for b in [post, queue, cancel]: b.size_flags_horizontal = SIZE_EXPAND_FILL
+	resized.connect(_fit)
+	GameApp.party_invite_changed.connect(func():
+		if not GameApp.party_incoming.is_empty(): hide())
+
+func _fit() -> void:
+	panel.size = Vector2(minf(size.x - 32, 764), minf(size.y - 24, 476))
+	panel.position = ((size - panel.size) / 2).floor()
+	panel.queue_redraw()
+
+func reopen() -> void:
+	show()
+	_fit()
+	panel.find_child("MapLevel", true, false).text = "当前地图   /   Lv.%d" % GameApp.level
+	level.max_value = maxi(1, GameApp.level)
+	apply_state({"msg":"正在获取招募信息…"})
+	_request("view")
+
+func _request(action: String, id := 0) -> void:
+	refresh_in = 10
+	level.apply()
+	if not GameApp.request_lfg({"action":action, "activity":activity, "minLevel":int(level.value), "id":id}):
+		status.text = "未连接服务器"
+
+func _process(delta: float) -> void:
+	if visible and not GameApp.offline:
+		refresh_in -= delta
+		if refresh_in <= 0: _request("view")
+
+func _select(a: String) -> void:
+	activity = a
+	apply_state(state)
+
+func apply_state(data: Dictionary) -> void:
+	state = data
+	for box in [tabs, rows]:
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+	var options: Array = data.activities if data.get("activities") is Array else []
+	if not options.is_empty() and not options.has(activity): activity = options[0]
+	for a in options:
+		var tab := _button(tabs, a, _select.bind(a), a == activity)
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+	var waiting := str(data.get("queue", ""))
+	var mine := ""
+	var listings: Array = data.rows if data.get("rows") is Array else []
+	for r in listings:
+		if r.mine: mine = r.activity
+		if r.activity != activity: continue
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", PanelSkin.face(false))
+		rows.add_child(card)
+		var line := HBoxContainer.new()
+		card.add_child(line)
+		_label(line, "Lv.%d" % r.level, 78, MU.TEXT_SUB)
+		_label(line, r.name, 0)
+		var allowed: bool = GameApp.level >= r.minLevel
+		_label(line, "要求 Lv.%d" % r.minLevel, 128, MU.TEXT_MUTED if allowed else MU.TEXT_WARN)
+		_label(line, "%d / %d 人" % [r.count, data.capacity], 104, MU.TEXT_SUB)
+		_label(line, "%d 秒" % r.seconds, 90, MU.TEXT_MUTED)
+		var join := _button(line, "我的招募" if r.mine else "申请加入", _request.bind("join", int(r.id)), allowed and not r.mine)
+		join.disabled = r.mine or not allowed or not GameApp.party_members.is_empty()
+	if rows.get_child_count() == 0:
+		var empty := _label(rows, "暂无招募，发布队伍或自动匹配同伴", 0, MU.TEXT_MUTED)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.custom_minimum_size.y = 84
+	post.disabled = options.is_empty()
+	queue.disabled = post.disabled or not GameApp.party_members.is_empty()
+	cancel.disabled = mine.is_empty() and waiting.is_empty()
+	status.text = "匹配所选活动，收到邀请后确认入队。发布或匹配会替换当前招募。"
+	if not mine.is_empty(): status.text = "正在招募  ·  " + mine
+	if not waiting.is_empty(): status.text = "匹配中  ·  %s   剩余 %d 秒" % [waiting, data.seconds]
+	if not str(data.get("msg", "")).is_empty(): status.text = data.msg

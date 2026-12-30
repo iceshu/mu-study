@@ -8,6 +8,7 @@ func _init(owner: Node) -> void:
 
 func routes() -> Dictionary:
 	return {
+		Proto.S2C_LFG: handle_lfg,
 		Proto.S2C_PARTY_INVITE: handle_party_invite,
 		Proto.S2C_PARTY_SYNC: handle_party_sync,
 		Proto.S2C_PARTY_RESULT: handle_party_result,
@@ -55,6 +56,10 @@ func handle_mentor(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.mentor_changed.emit(payload)
 		if payload.get("msg", "") != "": app.toast.emit(str(payload.msg))
+
+func handle_lfg(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and app.lfg_ui:
+		app.lfg_ui.apply_state(payload)
 
 func handle_party_invite(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

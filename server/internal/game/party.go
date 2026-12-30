@@ -53,8 +53,9 @@ type party struct {
 }
 
 type partyInvite struct {
-	from int64
-	at   time.Time
+	listing *lfgEntry
+	from    int64
+	at      time.Time
 }
 
 // partyBook holds every party of the realm. Members are keyed by account id
@@ -107,6 +108,9 @@ func (b *partyBook) accept(to, from *Entity, mapID string, now time.Time) string
 		return msgInParty
 	}
 	p := b.byAccount[from.AccountID]
+	if l := inv.listing; l != nil && (!now.Before(l.until) || l.owner != from.ID || to.Level < l.minLevel || (p != nil && p.leader != from.AccountID)) {
+		return msgNoInvite
+	}
 	if p == nil {
 		lead := memberOf(from, mapID)
 		p = &party{leader: from.AccountID, members: []*partyMember{&lead}}
@@ -431,6 +435,7 @@ func (w *World) tickParty(dt float64) {
 		return
 	}
 	w.partyClock = 0
+	w.pruneLFG(time.Now())
 	for _, e := range w.entities {
 		if e.Kind == "player" && e.AccountID != 0 {
 			w.realm.parties.report(e, w.mapID)
