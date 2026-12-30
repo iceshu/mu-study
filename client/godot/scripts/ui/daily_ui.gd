@@ -115,6 +115,12 @@ func open_farm() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func open_caravan() -> void:
+	var ui := preload("res://scripts/ui/caravan_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_heist() -> void:
 	var ui := preload("res://scripts/ui/heist_ui.gd").new()
 	panel.hide()
@@ -246,17 +252,25 @@ func refresh() -> void:
 	heist.text = "金库"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(heist, true)
 	heist.position = Vector2(634, 53)
-	heist.size = Vector2(58, 44)
+	heist.size = Vector2(46, 44)
 	heist.pressed.connect(open_heist)
 	panel.add_child(heist)
 	var dice := Button.new()
 	dice.name = "Dice"
 	dice.text = "骰子"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(dice, true)
-	dice.position = Vector2(696, 53)
-	dice.size = Vector2(82, 44)
+	dice.position = Vector2(683, 53)
+	dice.size = Vector2(46, 44)
 	dice.pressed.connect(open_dice)
 	panel.add_child(dice)
+	var caravan := Button.new()
+	caravan.name = "Caravan"
+	caravan.text = "商队"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(caravan, true)
+	caravan.position = Vector2(732, 53)
+	caravan.size = Vector2(46, 44)
+	caravan.pressed.connect(open_caravan)
+	panel.add_child(caravan)
 	var s: Dictionary = GameApp.daily_state
 	if s.is_empty():
 		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"math/rand"
 	"slices"
@@ -881,6 +882,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data.Honor.Bought = copyIntMap(e.honor.Bought)
 	data.RuneMasks, data.RuneStock = copyIntMap(e.RuneMasks), e.RuneStock
 	data.Quests = questSnapshot(e)
+	data.Cargo = maps.Clone(e.cargo)
 	data.PKCount = e.PKCount
 	data.WantedGold, data.WantedRev = e.wantedGold, e.wantedRev
 	data.VaultCapacity, data.VaultGold, data.VaultRevision = e.VaultCapacity, e.VaultGold, e.VaultRevision
@@ -1089,6 +1091,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	w.backfillCodex(e)
 	e.visit(data.MapID)
 	w.applyWarehouse(e, data)
+	e.cargo = maps.Clone(data.Cargo)
 	e.PKCount = max(data.PKCount, 0)
 	e.wantedGold, e.wantedRev = max(data.WantedGold, 0), data.WantedRev
 	e.Str = data.Str

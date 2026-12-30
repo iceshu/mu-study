@@ -41,6 +41,7 @@ func routes() -> Dictionary:
 		Proto.S2C_DICE: handle_dice,
 		Proto.S2C_HEIST: handle_heist,
 		Proto.S2C_WANTED: handle_wanted,
+		Proto.S2C_CARAVAN: handle_caravan,
 		Proto.S2C_QUIZ: handle_quiz,
 		Proto.S2C_TRUST: handle_trust,
 		Proto.S2C_PRESET: handle_preset,
@@ -228,6 +229,10 @@ func handle_treasure(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.has("stage"):
 		app.treasure = payload
 		app.treasure_changed.emit(payload)
+
+func handle_caravan(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.caravan_changed.emit(payload)
 
 func handle_wanted(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

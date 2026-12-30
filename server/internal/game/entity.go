@@ -169,6 +169,7 @@ type Entity struct {
 	PKCount     int
 	wantedGold  int
 	wantedRev   int64
+	cargo       map[string]int
 	PKMode      bool
 	pkClock     float64
 	defendUntil map[int64]time.Time

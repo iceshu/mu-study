@@ -1,0 +1,13 @@
+# Stable goods IDs are persisted on characters. Prices before daily variation.
+capacity: 6
+markets: {lorencia: 勇者大陆, noria: 仙踪林, devias: 冰风谷}
+goods:
+  - id: wine
+    name: 橡木酒
+    prices: {lorencia: 300, noria: 590, devias: 810}
+  - id: silk
+    name: 月光绸
+    prices: {lorencia: 760, noria: 340, devias: 550}
+  - id: crystal
+    name: 霜水晶
+    prices: {lorencia: 630, noria: 900, devias: 400}
