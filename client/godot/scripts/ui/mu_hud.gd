@@ -361,7 +361,19 @@ func _skill_label_offset(index: int) -> Vector2:
 func _draw_static_skills() -> void:
 	_skill_pad._draw_static_skills()
 
+func _on_afk_report(state: Dictionary) -> void:
+	var action: String = state.get("action", "")
+	if action != "history" and not (action == "stop" and not state.get("history", []).is_empty()):
+		return
+	var report = get_node_or_null("AFKReport")
+	if report == null:
+		report = preload("res://scripts/ui/afk_report.gd").new()
+		report.name = "AFKReport"
+		add_child(report)
+	report.present(state)
+
 func _ready() -> void:
+	GameApp.afk_report.connect(_on_afk_report)
 	# O11 phase 1: stick (scene), skill pad, vitals helpers, portrait — keep first-frame cost low.
 	_vitals = HudVitals.new(self)
 	_skill_pad = HudSkillPad.new(self)
@@ -737,7 +749,9 @@ func _auto_adventure_enabled() -> bool:
 	return adv != null and bool(adv.get("enabled"))
 
 func _input(event: InputEvent) -> void:
-	var modal := get_node_or_null("SkillsPanel/RuneUI")
+	var modal := get_node_or_null("AFKReport")
+	if not modal:
+		modal = get_node_or_null("SkillsPanel/RuneUI")
 	if not modal:
 		modal = get_node_or_null("SalvageUI")
 	if modal:

@@ -22,7 +22,10 @@ func _init(owner_world: Node) -> void:
 	world = owner_world
 
 func set_enabled(value: bool) -> void:
+	var was_enabled := enabled
 	enabled = value and is_instance_valid(world._me) and world._me.hp > 0
+	if enabled != was_enabled:
+		GameApp.request_afk("start" if enabled else "stop")
 	world.cancel_target()
 	_stop_roaming()
 	aggressor = null

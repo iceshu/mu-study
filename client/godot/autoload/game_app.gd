@@ -194,6 +194,7 @@ var friend_state: Dictionary = {}
 signal mentor_changed(state: Dictionary)
 signal honor_changed(state: Dictionary)
 signal streak_changed(state: Dictionary)
+signal afk_report(state: Dictionary)
 signal arena_changed(state: Dictionary)
 var arena_state: Dictionary = {}
 signal pass_changed
@@ -801,6 +802,11 @@ func mentor_action(action: String, target := "") -> void:
 		if action != "info": toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_MENTOR, {"action": action, "name": target.strip_edges()})
+
+func request_afk(action: String) -> void:
+	if offline or not client.is_open() or client.send_cmd(Proto.C2S_AFK, {"action": action}) < 0:
+		if action == "history":
+			afk_report.emit({"action": action, "msg": "请连接服务器"})
 
 func query_streak() -> void:
 	if offline or not client.is_open():

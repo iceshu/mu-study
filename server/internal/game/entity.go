@@ -98,6 +98,8 @@ type Entity struct {
 	// also marks a skill learned for legacy rows. Both are per skill id.
 	SkillLevel map[int]int
 	SkillExp   map[int]int
+	afk        *afkSession
+	afkHistory []proto.AFKReport
 	combo      comboChain
 	comboBest  int
 	streak     store.StreakProgress

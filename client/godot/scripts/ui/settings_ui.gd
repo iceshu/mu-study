@@ -191,6 +191,11 @@ func _build_audio_page(page: VBoxContainer) -> void:
 	_hint(page, "将音量调至 0% 即可单独静音。")
 
 func _build_auto_page(page: VBoxContainer) -> void:
+	var history := Button.new()
+	history.text = "查看挂机收益记录"
+	PanelSkin.chip(history, true)
+	history.pressed.connect(GameApp.request_afk.bind("history"))
+	page.add_child(history)
 	_section(page, "自动战斗")
 	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
 	_value_slider(page, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")

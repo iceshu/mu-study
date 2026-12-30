@@ -448,6 +448,9 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	}
 	if d.TplID == 0 {
 		if d.Count > 0 {
+			if e.afk != nil {
+				e.afk.Gold += d.Count
+			}
 			e.Gold += d.Count
 			e.ach.Earned += d.Count
 		}
@@ -471,6 +474,9 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 		if w.mailStore() == nil {
 			return false, msgBagFull, d.TplID, bagCount(e, d.TplID), 0, 0
 		}
+	}
+	if e.afk != nil {
+		e.afk.Drops += d.Count
 	}
 	tplID := d.TplID
 	x, y = d.X, d.Y
@@ -850,6 +856,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	}
 	data.SkillLevels = copyIntMap(e.SkillLevel)
 	data.SkillExp = copyIntMap(e.SkillExp)
+	data.AFKHistory = e.afkHistory
 	data.ComboBest = e.comboBest
 	data.Streak = e.streak
 	data.Honor = e.honor
@@ -990,6 +997,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		e.SkillLevel[id] = lv
 	}
 	e.SkillExp = copyIntMap(data.SkillExp)
+	e.afkHistory = data.AFKHistory
 	e.comboBest = data.ComboBest
 	e.combo = comboChain{}
 	e.streak = data.Streak

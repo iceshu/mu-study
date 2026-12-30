@@ -392,6 +392,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SMarriage:      (*World).onMarriage,
 		proto.CmdC2SFriend:        (*World).onFriend,
 		proto.CmdC2SMentor:        (*World).onMentor,
+		proto.CmdC2SAFK:           (*World).onAFK,
 		proto.CmdC2SStreak:        (*World).onStreak,
 		proto.CmdC2SHonor:         (*World).onHonor,
 		proto.CmdC2SLFG:           (*World).onLFG,
@@ -671,6 +672,9 @@ func (w *World) transfer(e *Entity, to *World, x, y int) bool {
 		return false
 	}
 	sess := e.sess
+	if e.afk != nil {
+		w.send(e, proto.CmdS2CAFK, 0, w.afkAction(e, "stop", time.Now()))
+	}
 	w.savePlayer(e)
 	data := w.snapshotPlayer(e)
 	data.MapID, data.X, data.Y = to.mapID, x, y

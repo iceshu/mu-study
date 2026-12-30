@@ -744,6 +744,7 @@ func (w *World) announce(text, kind string) {
 // handleLeave is a logout: save, and leave the party like 奇迹 does.
 func (w *World) handleLeave(sessionID string) {
 	if e := w.removePlayer(sessionID); e != nil {
+		w.afkAction(e, "stop", time.Now())
 		w.savePlayer(e)
 		if w.realm != nil && e.AccountID != 0 {
 			defer w.realm.activeCharacters.CompareAndDelete(e.AccountID, sessionID)

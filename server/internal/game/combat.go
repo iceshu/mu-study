@@ -675,6 +675,9 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		w.advanceKill(killer)
 		w.dropSecretKey(killer)
 		w.dropRune(killer)
+		if killer.afk != nil {
+			killer.afk.Kills++
+		}
 		killer.ach.Kills++
 		killer.recordKill(e.TplID, now)
 		if every := w.content.Farm.Drop; every > 0 && killer.ach.Kills%every == 0 {
@@ -764,6 +767,9 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 		return
 	}
 	clearCombatStatus(e)
+	if e.afk != nil {
+		e.afk.Deaths++
+	}
 	w.fallMerc(e, now)
 	e.Dead = true
 	e.HP = 0
@@ -890,6 +896,9 @@ func (w *World) grantExp(e *Entity, gain int) {
 	gain += gain * w.mentorBonus(e.AccountID) / 100
 	gain += gain * w.spriteBonus(e, 3) / 100
 	gain += gain * e.Gear.SetExpPct / 100
+	if e.afk != nil {
+		e.afk.XP += gain
+	}
 	leveled := w.applyExp(e, gain)
 	if leveled {
 		w.savePlayer(e)
