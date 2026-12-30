@@ -478,8 +478,12 @@ func (w *World) shareExp(killer, mob *Entity, exp int) {
 	if len(classes) >= w.classCount() {
 		bonus += partySetBonusPct
 	}
-	total := exp * bonus / 100
+	// Resolve on the same living roster as XP; ExpGain also syncs HP/MP.
+	aura := w.totemAura(near)
+	total := exp * (bonus + aura[0]) / 100
 	for _, e := range near {
+		e.HP = min(e.MaxHP, e.HP+aura[1])
+		e.MP = min(e.MaxMP, e.MP+aura[2])
 		w.grantExp(e, max(1, total*max(e.Level, 1)/levels))
 	}
 }

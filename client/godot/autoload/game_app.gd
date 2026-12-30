@@ -253,6 +253,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 
 signal wanted_changed(state: Dictionary)
 signal caravan_changed(state: Dictionary)
+signal totem_changed(state: Dictionary)
 signal runeword_changed(state: Dictionary)
 signal artifact_changed(state: Dictionary)
 signal heist_changed(state: Dictionary)
@@ -984,6 +985,13 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func totem_action(id := 0, level := 0, cost := 0) -> void:
+	if offline or not client.is_open():
+		totem_changed.emit({"msg":"连接服务器后可收集图腾"})
+		return
+	var action := "info" if not id else ("upgrade" if level else "collect")
+	client.send_cmd(Proto.C2S_TOTEM, {"action":action, "id":id, "level":level, "cost":cost})
 
 func runeword_action(action := "info", gear := {}, rune := "", cost := 0) -> void:
 	if offline or not client.is_open():

@@ -74,6 +74,7 @@ type Achievements struct {
 	Presets                                                 [3]GearPreset
 	Trust                                                   Trust
 	Artifact                                                Artifact
+	Totems                                                  [3]int
 	Heist                                                   Heist
 	Dice                                                    Dice
 	Quiz                                                    Quiz

@@ -1,0 +1,6 @@
+# Gold to collect, then upgrade each pole.
+costs: [1000, 2500, 5000, 10000, 20000]
+# Per level: party XP percentage points, HP, MP per shared kill.
+exp: 3
+hp: 4
+mp: 3

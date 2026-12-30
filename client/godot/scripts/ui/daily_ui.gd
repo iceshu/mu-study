@@ -39,7 +39,7 @@ func _draw_panel() -> void:
 		panel.draw_rect(Rect2(18, 50 + i * 46, 442, 44), Color(0.05, 0.09, 0.16, 0.65 if i % 2 == 0 else 0.32))
 	panel.draw_line(Vector2(469, 55), Vector2(469, 275), Color(SOFT, 0.4))
 	panel.draw_line(Vector2(20, 282), Vector2(780, 282), Color(SOFT, 0.4))
-	MuTheme.draw_bar(panel, Rect2(482, 80, 144, 13), minf(1.0, float(GameApp.daily_state.points) / 100.0), "xp")
+	MuTheme.draw_bar(panel, Rect2(457, 290, 120, 11), minf(1.0, float(GameApp.daily_state.points) / 100.0), "xp")
 
 func _label(text: String, rect: Rect2, color: Color, px: int = 15) -> void:
 	var label := Label.new()
@@ -111,6 +111,12 @@ func open_fishing() -> void:
 
 func open_farm() -> void:
 	var ui := preload("res://scripts/ui/farm_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
+func open_totem() -> void:
+	var ui := preload("res://scripts/ui/totem_ui.gd").new()
 	panel.hide()
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
@@ -259,6 +265,14 @@ func refresh() -> void:
 	close.size = Vector2(44, 44)
 	close.pressed.connect(queue_free)
 	panel.add_child(close)
+	var totem := Button.new()
+	totem.name = "Totem"
+	totem.text = "图腾"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(totem, true)
+	totem.position = Vector2(487, 53)
+	totem.size = Vector2(46, 44)
+	totem.pressed.connect(open_totem)
+	panel.add_child(totem)
 	var word := Button.new()
 	word.name = "Runeword"
 	word.text = "符语"
@@ -313,7 +327,7 @@ func refresh() -> void:
 		_label("%d / %d" % [t.count, t.target], Rect2(232, y, 70, 44), MuTheme.TEXT_OK if complete else MUTED)
 		_label("+%d 活跃" % t.points, Rect2(299, y, 78, 44), SOFT, 14)
 		_button("task", t.id, "已领取" if t.claimed else ("领取" if complete else "进行中"), Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
-	_label("活跃宝箱\n%d/100" % s.points, Rect2(469, 51, 65, 48), GOLD, 14)
+	_label("活跃宝箱 %d/100" % s.points, Rect2(322, 283, 135, 25), GOLD, 14)
 	for i in range(s.chests.size()):
 		var c: Dictionary = s.chests[i]
 		var y := 106 + i * 58
@@ -322,7 +336,7 @@ func refresh() -> void:
 		_label("%d%% 概率获得祝福宝石" % c.chance, Rect2(483, y + 22, 208, 22), SOFT, 13)
 		_button("chest", c.points, "已领取" if c.claimed else ("开宝箱" if unlocked else "未解锁"), Rect2(696, y, 82, 44), unlocked and not c.claimed, c.claimed)
 	_label("七日签到", Rect2(22, 283, 100, 25), GOLD, 16)
-	_label("连续签到领取金币，断签或满七天后从第一天重新开始", Rect2(115, 283, 500, 25), MUTED, 13)
+	_label("断签或满七天后重新开始", Rect2(115, 283, 201, 25), MUTED, 13)
 	for i in range(7):
 		var day := i + 1
 		var done: bool = day < s.day or (day == s.day and s.signed)
