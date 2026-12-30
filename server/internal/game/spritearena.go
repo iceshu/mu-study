@@ -20,13 +20,12 @@ type SpriteArenaConfig struct {
 	LossGold int `yaml:"loss_gold"`
 }
 
-func (c *Content) loadSpriteArena(path string) error {
-	a := &c.SpriteArena
+func (a *SpriteArenaConfig) load(path string) error {
 	if err := readYAML(path, a); err != nil {
 		return err
 	}
 	if a.Daily < 1 || a.Daily > 20 || a.Gain < 1 || a.Gain > 100 || a.Loss < 0 || a.Loss > a.Gain || a.WinGold < 1 || a.WinGold > 100000 || a.LossGold < 0 || a.LossGold > a.WinGold {
-		return fmt.Errorf("spritearena.yaml: invalid entries, points or gold")
+		return fmt.Errorf("%s: invalid entries, points or gold", path)
 	}
 	return nil
 }

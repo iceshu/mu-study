@@ -20,6 +20,7 @@ const (
 // rankCandidate is one character considered for the level board. AccountID
 // dedupes online overlays against the persisted row.
 type rankCandidate struct {
+	Beast     beastTeam
 	Mirror    spriteMirror
 	Rebirth   int
 	RaceMS    int
@@ -41,6 +42,8 @@ type rankBoard struct {
 	mu          sync.RWMutex
 	updated     time.Time
 	entries     []proto.RankEntry
+	beasts      []beastTeam
+	beastRanks  map[int64]int
 	mirrors     []spriteMirror
 	mirrorRanks map[int64]int
 	arena       []proto.RankEntry
@@ -158,6 +161,7 @@ func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
 			continue
 		}
 		out = append(out, rankCandidate{
+			Beast:     makeBeast(p.AccountID, p.Name, p.Mounts, p.Sprites),
 			Mirror:    makeMirror(p.AccountID, p.Name, p.Sprites),
 			AccountID: p.AccountID,
 			Name:      p.Name,
@@ -266,6 +270,11 @@ func (r *Realm) refreshRankSnapshot() {
 	week := hallMonday(now).Format(time.DateOnly)
 	quiz := quizBoard(cands, week)
 	race := raceBoard(cands)
+	beasts := beastLadder(cands)
+	beastRanks := make(map[int64]int, len(beasts))
+	for i, t := range beasts {
+		beastRanks[t.account] = i + 1
+	}
 	mirrors := spriteLadder(cands)
 	positions := make(map[int64]int, len(mirrors))
 	for i, m := range mirrors {
@@ -273,6 +282,7 @@ func (r *Realm) refreshRankSnapshot() {
 	}
 	r.ranks.mu.Lock()
 	if complete && liveOK {
+		r.ranks.beasts, r.ranks.beastRanks = beasts, beastRanks
 		r.ranks.mirrors = mirrors
 		r.ranks.mirrorRanks = positions
 	}
@@ -304,6 +314,7 @@ func (r *Realm) onlineRankCandidates() ([]rankCandidate, bool) {
 					continue
 				}
 				rows = append(rows, rankCandidate{
+					Beast:     makeBeast(e.AccountID, e.Name, e.mounts, e.sprites),
 					Mirror:    makeMirror(e.AccountID, e.Name, e.sprites),
 					AccountID: e.AccountID,
 					Name:      e.Name,

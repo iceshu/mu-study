@@ -11,6 +11,7 @@ var buttons: Array[Button] = []
 var tabs: Array[Button] = []
 var tab := 0
 var replay := false
+var beast_report := false
 var deadline := 0
 var remaining := 0
 var trip_clock := 0
@@ -36,11 +37,11 @@ func _ready() -> void:
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
-	for label in ["陪伴", "进化", "孵化", "精华商店", "竞技", "宠物收藏", "远征"]:
+	for label in ["陪伴", "进化", "孵化", "商店", "竞技", "宠物", "远征", "神兽"]:
 		var b := Button.new()
 		panel.add_child(b)
-		b.position = Vector2(122 + 80*tabs.size(),7)
-		b.size = Vector2(77,44)
+		b.position = Vector2(122 + 70*tabs.size(),7)
+		b.size = Vector2(67,44)
 		b.add_theme_font_size_override("font_size", 15)
 		b.text = label
 		b.add_theme_font_override("font",MuTheme.body_font())
@@ -75,6 +76,10 @@ func _action(x:int,y:int,width:int,label:String,action:String,id:int,fee:int,lv:
 		b.pressed.connect(func() -> void:
 			agent = id
 			_refresh())
+	elif action == "beast_report":
+		b.pressed.connect(func() -> void:
+			beast_report = not beast_report
+			_refresh())
 	elif action == "replay":
 		b.pressed.connect(func() -> void:
 			replay = not replay
@@ -108,6 +113,8 @@ func _process(_delta:float) -> void:
 func _update(data: Dictionary) -> void:
 	if tab == 4 and int(data.get("arena",{}).get("serial",0)) > int(state.get("arena",{}).get("serial",0)):
 		replay = true
+	if tab == 7 and state.has("beast") and int(data.get("beast",{}).get("serial",0)) > int(state.beast.serial):
+		beast_report = true
 	state = data
 	trip_clock = int(data.get("expedition",{}).get("now",0))
 	trip_tick = Time.get_ticks_msec()
@@ -124,6 +131,15 @@ func _refresh() -> void:
 	buttons.clear()
 	panel.queue_redraw()
 	if data.is_empty() or (tab>0 and not data.has("stages")): return
+	if tab == 7:
+		if not data.has("beast"): return
+		var beast: Dictionary = data.beast
+		var blocked := not bool(beast.me.ready) or not bool(beast.rival.ready) or not int(beast.left)
+		_action(18,300,84,"刷新","info",0,0,0)
+		_action(422,300,136,"返回对阵" if beast_report else "上场战报","beast_report",0,0,0,str(beast.replay).is_empty())
+		_action(566,300,161,"挑战神兽" if int(beast.left) else "今日已达上限","beast",int(beast.ticket),0,int(beast.serial),blocked)
+		PanelSkin.chip(buttons.back(),not blocked)
+		return
 	if tab == 6:
 		if trip_clock: _trip_actions(data.expedition)
 		return
@@ -171,12 +187,59 @@ func _refresh() -> void:
 func _text(x: int, y: int, s: String, ink: Color, px := 16) -> void:
 	panel.draw_string(MuTheme.body_font(),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
+func _paint_beast(a: Dictionary) -> void:
+	_text(23,84,"神兽竞技",GOLD,21)
+	_text(145,83,"今日剩余  %d / %d" % [a.left,a.daily],DIM)
+	_text(307,83,"积分  %d" % a.me.points,GOLD)
+	var rank: String = "第 %d 名" % a.rank if int(a.rank) else "未上榜"
+	_text(522,83,"天梯榜   ·   " + rank,GOLD,18)
+	for rect in [Rect2(18,97,480,188),Rect2(509,97,218,188)]:
+		panel.draw_rect(rect,Color("191718"))
+		panel.draw_rect(rect,Color("80603c"),false,1)
+	var leaders: Array = a.top if a.top is Array else []
+	if leaders.is_empty(): _text(559,175,"等待队伍入榜",DIM)
+	for i in leaders.size():
+		var y := 132 + 45*i
+		_text(521,y,"0%d" % (i+1),[GOLD,Color("bad5ea"),Color("da956b")][i],18)
+		_text(552,y,str(leaders[i].name).left(5),DIM)
+		_text(644,y,str(leaders[i].points),GOLD)
+	_text(534,270,"每 5 分钟更新一次",DIM,15)
+	if beast_report:
+		var lines := str(a.replay).split("\n")
+		for i in lines.size(): _text(104,131+i*31,lines[i],GOLD if i==0 or i==4 else DIM,18)
+	else:
+		for i in 2:
+			var t: Dictionary = a.me if not i else a.rival
+			var x := 34 + 264*i
+			var ink := Color("90d9dc") if not i else Color("f8a17e")
+			panel.draw_rect(Rect2(x,113,4,19),ink)
+			_text(x+11,129,"我的战队" if not i else str(t.name).left(8) if t.ready else "暂无对手",ink,18)
+			if i and not t.ready:
+				_text(x,182,"等待其他队伍入榜",DIM)
+				continue
+			_text(x,165,str(t.mount).left(6),DIM,17)
+			_text(x,199,str(t.pet).left(6),DIM,17)
+			_text(x+109,165,"冲锋 %d" % t.charge,GOLD)
+			_text(x+109,199,"追击 %d" % t.strike,GOLD)
+			_text(x,234,"合计战力   %d" % (int(t.charge)+int(t.strike)),ink,18)
+		panel.draw_colored_polygon(PackedVector2Array([Vector2(258,139),Vector2(284,175),Vector2(258,211),Vector2(232,175)]),Color("51351e"))
+		_text(244,182,"VS",GOLD,21)
+		_text(34,271,"胜  +%d 分  +%d 金币      败  −%d 分  +%d 金币" % [a.gain,a.gold,a.loss,a.consolation],DIM,15)
+	var hint := "三轮总伤害决胜，平局守方胜"
+	if not a.me.ready: hint = "请装备坐骑并让宠物跟随"
+	if state.get("msg","") != "": hint = state.msg
+	_text(117,328,hint,DIM,15)
+
 func _paint() -> void:
 	PanelSkin.draw_window(panel,Rect2(Vector2.ZERO,panel.size))
 	MuTheme.draw_gold_corners(panel,Rect2(Vector2(5,5),panel.size-Vector2(10,10)))
 	_text(24,37,"精灵陪伴",GOLD,23)
 	if state.is_empty() or (tab>0 and not state.has("stages")):
 		_text(300,188,"等待服务器同步",DIM)
+		return
+	if tab == 7:
+		if state.has("beast"): _paint_beast(state.beast)
+		else: _text(282,188,"神兽竞技暂未开放",DIM)
 		return
 	if tab == 6:
 		if trip_clock: _paint_trips(state.expedition)

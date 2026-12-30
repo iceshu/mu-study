@@ -1,0 +1,6 @@
+# G111: sync before server restart. Attacker only; permanent ladder.
+daily: 5
+gain: 24
+loss: 8
+win_gold: 2000
+loss_gold: 400

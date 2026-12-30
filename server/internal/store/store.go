@@ -83,6 +83,7 @@ type Sprites struct {
 	Expeditions [3]Expedition `json:"expeditions"`
 	Pets        Pets          `json:"pets"`
 	Arena       SpriteArena   `json:"arena"`
+	Beast       SpriteArena   `json:"beast"`
 	Stages      [4]int        `json:"stages"`
 	Quality     [4]int        `json:"quality"`
 	Eggs        int           `json:"eggs"`

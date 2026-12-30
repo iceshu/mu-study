@@ -52,7 +52,10 @@ func (c *Content) loadSprites(path string) error {
 	if err := c.loadExpedition(filepath.Join(filepath.Dir(path), "expedition.yaml")); err != nil {
 		return err
 	}
-	return c.loadSpriteArena(filepath.Join(filepath.Dir(path), "spritearena.yaml"))
+	if err := c.Beast.load(filepath.Join(filepath.Dir(path), "beast.yaml")); err != nil {
+		return err
+	}
+	return c.SpriteArena.load(filepath.Join(filepath.Dir(path), "spritearena.yaml"))
 }
 func (s Sprite) bonus(level int) int { return s.Base + (max(1, level)-1)/s.Step }
 func (w *World) activeSprite(e *Entity) int {
@@ -93,6 +96,10 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 		}
 	case "pet_hatch", "pet_feed", "pet_follow", "pet_rest":
 		if msg := w.petAction(&next, q); msg != "" {
+			return msg
+		}
+	case "beast":
+		if msg := w.beastDuel(&next, q, now); msg != "" {
 			return msg
 		}
 	case "duel":
@@ -222,6 +229,7 @@ func (w *World) sendSprites(e *Entity, seq uint32, msg string) {
 	w.send(e, proto.CmdS2CSpriteState, seq, map[string]any{
 		"expedition": w.expeditionState(e, time.Now()),
 		"pets":       w.petState(e),
+		"beast":      w.beastState(e, time.Now()),
 		"arena":      w.spriteArenaState(e, time.Now()),
 		"stage":      w.spriteStage(e), "stages": c.Stages, "eggs": p.Eggs, "essence": p.Essence,
 		"seconds": c.Seconds, "instant": c.Instant, "price": c.Price, "brood": p.Brood,

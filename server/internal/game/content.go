@@ -332,6 +332,7 @@ type Content struct {
 	Race         RaceConfig
 	RaceSeason   RaceSeasonConfig
 	SpriteArena  SpriteArenaConfig
+	Beast        SpriteArenaConfig
 	Arena        ArenaConfig
 	Ladder       LadderConfig
 	Hall         HallConfig
