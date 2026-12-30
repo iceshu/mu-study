@@ -26,7 +26,15 @@ type RaceRecord struct {
 	Splits       [12]int
 }
 
+type Quiz struct {
+	Day, Week                                string
+	Answered, Correct, Streak, Score, Weekly int
+	StartedMS                                int64
+	Claimed                                  bool
+}
+
 type Achievements struct {
+	Quiz                                                    Quiz
 	Race                                                    RaceRecord
 	Costumes                                                uint64
 	Costume                                                 int

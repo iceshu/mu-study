@@ -109,6 +109,13 @@ func open_farm() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func open_quiz() -> Control:
+	var ui := preload("res://scripts/ui/quiz_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+	return ui
+
 func open_sweep() -> Control:
 	var ui := preload("res://scripts/ui/sweep_ui.gd").new()
 	panel.hide()
@@ -121,7 +128,15 @@ func refresh() -> void:
 		panel.remove_child(child)
 		child.queue_free()
 	panel.queue_redraw()
-	_label("日常任务", Rect2(26, 7, 160, 38), GOLD, 21)
+	_label("日常", Rect2(14, 7, 48, 38), GOLD, 20)
+	var quiz := Button.new()
+	quiz.name = "Quiz"
+	quiz.text = "答题"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(quiz, true)
+	quiz.position = Vector2(62, 4)
+	quiz.size = Vector2(64, 44)
+	quiz.pressed.connect(open_quiz)
+	panel.add_child(quiz)
 	var bounty := Button.new()
 	bounty.name = "Bounty"
 	bounty.text = "悬赏"

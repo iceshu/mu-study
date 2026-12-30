@@ -1,0 +1,17 @@
+# Answers are one-based. Update the bank at Beijing midnight, not mid-round.
+seconds: 15
+gold: 500
+exp: 250
+questions:
+  - {text: '哪座城镇是勇士们熟悉的起点？', options: [冰风谷, 勇者大陆, 失落之塔, 天空之城], answer: 2}
+  - {text: '想挑战层层递进的百层试炼，该去哪？', options: [万魔塔, 血色城堡, 恶魔广场, 家园], answer: 1}
+  - {text: '万魔塔每隔多少层会遇到首领？', options: [两层, 三层, 五层, 十层], answer: 3}
+  - {text: '哪种宝石常用于强化装备？', options: [铁矿石, 鱼饵, 种子, 祝福宝石], answer: 4}
+  - {text: '哪片区域以终年积雪闻名？', options: [勇者大陆, 冰风谷, 仙踪林, 地下城], answer: 2}
+  - {text: '想让佣兵在新的一天继续出战，需要做什么？', options: [支付日薪, 种植作物, 开启宝箱, 参加钓鱼], answer: 1}
+  - {text: '在家园里播下种子，成熟后可以做什么？', options: [转职, 转生, 收获, 强化], answer: 3}
+  - {text: '哪项活动需要抛竿和收竿？', options: [押镖, 锻造, 挖矿, 钓鱼], answer: 4}
+  - {text: '每日任务按北京时间几点刷新？', options: [正午十二点, 凌晨零点, 早上六点, 晚上八点], answer: 2}
+  - {text: '哪位伙伴会跟随主人协助攻击怪物？', options: [仓库管理员, 铁匠, 佣兵, 商人], answer: 3}
+  - {text: '想快速结算已通关的副本，应选择哪项功能？', options: [副本扫荡, 装备回收, 好友申请, 家园种植], answer: 1}
+  - {text: '哪种职业最擅长使用弓箭？', options: [剑士, 魔法师, 铁匠, 弓箭手], answer: 4}

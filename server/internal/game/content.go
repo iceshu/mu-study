@@ -321,6 +321,7 @@ type Content struct {
 	Advancement  []advanceStage
 	Secret       SecretConfig
 	Tower        TowerConfig
+	Quiz         QuizConfig
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
@@ -681,6 +682,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSweep(filepath.Join(dir, "sweep.yaml")); err != nil {

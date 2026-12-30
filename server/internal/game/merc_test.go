@@ -38,6 +38,8 @@ func TestMercContract(t *testing.T) {
 		t.Fatal("PvP assist")
 	}
 	w.rnd = alwaysLow
+	// Isolate the assist delta: physicalDamage rolls independently of w.rnd.
+	e.DmgMin = e.Atk
 	w.strike(e, mob, SkillTpl{}, 1, now)
 	first := mob.MaxHP - mob.HP
 	w.strike(e, mob, SkillTpl{}, 1, now)
