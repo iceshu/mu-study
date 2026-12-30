@@ -50,6 +50,28 @@ func run() -> void:
 	ui.tabs[-1].pressed.emit()
 	await process_frame
 	check(ui.selected == "称号" and ui.list.get_child_count()>1,"titles filter")
+	state.shop = {"balance":120,"lifetime":160,"tier":2,"tiers":[0,100,250],"offers":[
+		{"id":1,"tier":1,"cost":20,"gems":1,"title":"","defense":0},
+		{"id":61,"tier":2,"cost":70,"gems":0,"title":"星辉行者","defense":2},
+		{"id":62,"tier":3,"cost":150,"gems":0,"title":"荣耀之巅","defense":4}]}
+	rows.append({"id":61,"metric":"shop","group":"点数商店","title":"星辉行者","defense":2,"name":"70 点","done":false})
+	app._on_frame(1124,0,state)
+	ui.shop_button.pressed.emit()
+	await process_frame
+	check(ui.list.get_child_count() == 3 and not ui.list.get_child(1).get_child(0).disabled and ui.list.get_child(2).get_child(0).disabled, "shop tier gates")
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		for i in 5: await process_frame
+		await RenderingServer.frame_post_draw
+		check(Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()) and ui.scroll.get_global_rect().encloses(ui.list.get_child(2).get_global_rect()), "shop fits %s" % dims)
+		if out:
+			check(root.get_texture().get_image().save_png(out.path_join("shop-%dx%d.png" % [dims.x,dims.y])) == OK,"shop screenshot")
+	rows[-1].done = true
+	state.shop.balance = 50
+	app._on_frame(1124,0,state)
+	await process_frame
+	check(ui.list.get_child(1).get_child(0).text == "已收藏", "purchase refresh")
+	ui.tabs[-1].pressed.emit()
 	state.equipped = 0
 	state.title = ""
 	state.unlocks = [rows[0].id]

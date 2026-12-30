@@ -354,6 +354,7 @@ type Content struct {
 	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
+	AchievShop   achievementShop
 	titleTiers   []titleTier
 	Wardrobe     []Costume
 	Comeback     ComebackConfig
@@ -841,6 +842,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadCodex(dir); err != nil {
+		return nil, err
+	}
+	if err := c.loadAchievementShop(filepath.Join(dir, "achievshop.yaml")); err != nil {
 		return nil, err
 	}
 	return c, nil

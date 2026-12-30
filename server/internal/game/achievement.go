@@ -52,7 +52,7 @@ func (c *Content) loadAchievements(path string) error {
 func (a Achievement) count(e *Entity) int {
 	p := &e.ach
 	switch a.Metric {
-	case "pass":
+	case "pass", "shop":
 		if p.Unlocked&a.bit() != 0 {
 			return 1
 		}
@@ -149,6 +149,8 @@ func (w *World) onAchievement(s *net.Session, f proto.Frame) {
 		msg := ""
 		if q.Action == "equip" && q.ID != nil {
 			msg = w.equipTitle(e, *q.ID)
+		} else if q.Action == "buy" && q.ID != nil {
+			msg = w.buyAchievement(e, *q.ID)
 		}
 		w.sendAchievements(e, f.Seq, nil, msg)
 	})
@@ -172,6 +174,7 @@ func (w *World) sendAchievements(e *Entity, seq uint32, unlocks []int, msg strin
 		}
 	}
 	w.send(e, proto.CmdS2CAchievements, seq, map[string]any{
+		"shop": w.content.AchievShop.wallet(e),
 		"rows": rows, "equipped": t.ID, "title": t.Title, "wall": w.titleWall(e),
 		"unlocks": unlocks, "pending": e.ach.PendingGems, "msg": msg,
 	})
@@ -200,7 +203,7 @@ func (w *World) grantAchievements(e *Entity) {
 	gold, gems := 0, 0
 	var bits uint64
 	for _, a := range w.content.Achievements {
-		if a.Metric == "codex" || e.ach.Unlocked&a.bit() != 0 {
+		if a.Metric == "codex" || a.Metric == "shop" || e.ach.Unlocked&a.bit() != 0 {
 			continue
 		}
 		n := a.count(e)

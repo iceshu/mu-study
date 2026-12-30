@@ -1,0 +1,6 @@
+# IDs 61–64 are permanent title bits; never recycle them.
+tiers: [0, 100, 250]
+offers:
+  - {id: 1, tier: 1, cost: 20, gems: 1}
+  - {id: 61, tier: 2, cost: 70, title: 星辉行者, defense: 2}
+  - {id: 62, tier: 3, cost: 150, title: 荣耀之巅, defense: 4}

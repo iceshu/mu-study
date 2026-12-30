@@ -15,7 +15,7 @@ func TestTitleWallOwnershipAndWear(t *testing.T) {
 	base := e.Def
 	// Two titles, one ordinary achievement and a reserved bit.
 	e.ach.Unlocked = 7 | 1<<63
-	if wall := w.titleWall(e); wall.Total != 31 || wall.Owned != 2 || wall.Defense != 0 {
+	if wall := w.titleWall(e); wall.Total != 33 || wall.Owned != 2 || wall.Defense != 0 {
 		t.Fatal(wall)
 	}
 	e.ach.Kills = 100

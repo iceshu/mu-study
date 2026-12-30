@@ -82,5 +82,5 @@ type Achievements struct {
 	Kills, Bosses, Enhance, Excellent, Wings                int
 	Wins, Rank, Trades, Contribution, Clears, Signs, Earned int
 	Unlocked                                                uint64
-	Title, PendingGems                                      int
+	Title, PendingGems, PointsSpent                         int
 }

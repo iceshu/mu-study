@@ -9,6 +9,8 @@ var panel: Control
 var scroll: ScrollContainer
 var list: VBoxContainer
 var tabs: Array[Button] = []
+const SHOP := "点数商店"
+var shop_button: Button
 var selected := ""
 var total := 0
 var completed := 0
@@ -29,6 +31,8 @@ func _ready() -> void:
 	var close := _button(panel, "✕", Vector2(683,6), 44)
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	shop_button = _button(panel, SHOP, Vector2(358,6), 101)
+	shop_button.pressed.connect(_select.bind(SHOP))
 	var closet := _button(panel, "时装衣柜", Vector2(467,6), 101)
 	closet.name = "WardrobeButton"
 	closet.pressed.connect(_open_wardrobe)
@@ -83,13 +87,16 @@ func _button(parent: Control, caption: String, pos: Vector2, width: int) -> Butt
 func _update(state: Dictionary) -> void:
 	var rows: Array = state.get("rows", [])
 	var groups: Array[String] = []
-	total = rows.size()
+	shop_button.visible = state.get("shop", {}).get("offers") is Array
+	total = 0
 	completed = 0
 	for row in rows:
+		if row.metric == "shop": continue
+		total += 1
 		if row.done: completed += 1
 		if not groups.has(row.group): groups.append(row.group)
 	groups.append("称号")
-	if not groups.has(selected): selected = groups[0] if total else ""
+	if not groups.has(selected) and not (selected == SHOP and shop_button.visible): selected = groups[0] if total else ""
 	for tab in tabs: tab.queue_free()
 	tabs.clear()
 	for group in groups:
@@ -102,14 +109,18 @@ func _update(state: Dictionary) -> void:
 func _select(group: String, reset := true) -> void:
 	selected = group
 	var wall := selected == "称号" and GameApp.achievements.has("wall")
-	scroll.position.y = 142 if wall else 67
-	scroll.size.y = 211 if wall else 286
+	PanelSkin.chip(shop_button, selected == SHOP)
+	scroll.position.y = 142 if wall or selected == SHOP else 67
+	scroll.size.y = 211 if wall or selected == SHOP else 286
 	panel.queue_redraw()
 	for tab in tabs: PanelSkin.chip(tab, tab.text == ("称号墙" if selected == "称号" else selected))
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
 	if reset: scroll.scroll_vertical = 0
+	if selected == SHOP:
+		_shop_cards(GameApp.achievements.shop)
+		return
 	for row in GameApp.achievements.get("rows", []):
 		if row.group != selected and not (selected == "称号" and row.title != ""): continue
 		var card := Control.new()
@@ -133,12 +144,62 @@ func _paint() -> void:
 	_text(panel, 150, 35, "已解锁   %d / %d" % [completed,total], PAPER, 16)
 	panel.draw_rect(Rect2(274,26,66,6), Color("443729"))
 	panel.draw_rect(Rect2(274,26,66.0 * completed / maxi(1,total),6), GOLD)
-	var title := str(GameApp.achievements.get("title", ""))
 	var pending := int(GameApp.achievements.get("pending", 0))
-	_text(panel, 350, 35, "待发宝石 ×%d" % pending if pending else (title.left(8) if title else "未佩戴称号"), GOLD, 13)
+	if not shop_button.visible:
+		_text(panel, 350, 35, "待发宝石 ×%d" % pending if pending else str(GameApp.achievements.get("title", "")), GOLD, 13)
+	if selected == SHOP: _paint_shop(GameApp.achievements.shop)
 	if not total: _text(panel, 326, 207, "等待服务器同步", DIM, 18)
 	if selected == "称号" and GameApp.achievements.has("wall"):
 		_paint_tiers(GameApp.achievements.wall)
+
+func _shop_cards(shop: Dictionary) -> void:
+	var owned := {}
+	for row in GameApp.achievements.rows:
+		if row.metric == "shop" and row.done: owned[int(row.id)] = true
+	for offer in shop.offers:
+		var card := Control.new()
+		card.custom_minimum_size.y = 65
+		card.mouse_filter = MOUSE_FILTER_PASS
+		list.add_child(card)
+		var collected := owned.has(int(offer.id))
+		var gated: bool = offer.tier > shop.tier
+		var caption := "兑换"
+		if collected: caption = "已收藏"
+		elif gated: caption = "%d 阶开放" % offer.tier
+		elif offer.cost > shop.balance: caption = "点数不足"
+		var buy := _button(card, caption, Vector2(460,10), 104)
+		buy.disabled = collected or gated or offer.cost > shop.balance
+		PanelSkin.chip(buy, not buy.disabled)
+		buy.pressed.connect(GameApp.buy_achievement.bind(int(offer.id)))
+		card.draw.connect(_paint_offer.bind(card, offer, gated))
+
+func _paint_shop(shop: Dictionary) -> void:
+	panel.draw_rect(Rect2(147,67,579,68), Color("151310"))
+	panel.draw_rect(Rect2(147,67,579,68), Color("785b32"), false)
+	_text(panel, 162, 93, "可用  %d 点" % shop.balance, GOLD, 19)
+	_text(panel, 308, 92, "累计 %d 点   ·   %d 阶" % [shop.lifetime, shop.tier], PAPER, 16)
+	_text(panel, 511, 92, "每项成就 +10  ·  消费不降阶", DIM, 14)
+	var width: float = 555.0 / shop.tiers.size()
+	for i in shop.tiers.size():
+		var x: float = 160 + i * width
+		var active: bool = i < shop.tier
+		panel.draw_rect(Rect2(x,102,width-4,25), Color("533819") if active else Color("2d2823"))
+		_text(panel, int(x)+14,120,"%d 阶    ·    %d 点" % [i+1, shop.tiers[i]], GOLD if active else DIM,14)
+
+func _paint_offer(c: Control, o: Dictionary, gated: bool) -> void:
+	var gem: bool = o.gems > 0
+	var ink := DIM if gated else GOLD
+	var accent := Color("72dad7") if gem else ink
+	c.draw_rect(Rect2(Vector2.ZERO,c.size), Color("211e1c") if gated else Color("302419"))
+	c.draw_rect(Rect2(Vector2.ZERO,c.size), Color("534433") if gated else Color("886436"), false)
+	c.draw_circle(Vector2(35,32),24,Color("151411"))
+	c.draw_arc(Vector2(35,32),24,0,TAU,48,accent,1.0,true)
+	var icon := [Vector2(20,28),Vector2(27,20),Vector2(43,20),Vector2(50,28),Vector2(35,46),Vector2(20,28),Vector2(50,28)] if gem else [Vector2(21,24),Vector2(29,31),Vector2(35,20),Vector2(41,31),Vector2(49,24),Vector2(45,40),Vector2(25,40),Vector2(21,24)]
+	c.draw_polyline(PackedVector2Array(icon),accent,2,true)
+	c.draw_polyline(PackedVector2Array([Vector2(29,28),Vector2(35,46),Vector2(41,28)] if gem else [Vector2(25,44),Vector2(45,44)]),accent,1.5,true)
+	_text(c, 75,27,"祝福宝石 ×%d" % o.gems if gem else "【%s】" % o.title,accent,18)
+	_text(c, 75,50,"强化材料  ·  可重复兑换" if gem else "永久称号  ·  佩戴防御 +%d" % o.defense,DIM,14)
+	_text(c, 346,39,"%d 点" % o.cost,ink,18)
 
 func _paint_tiers(wall: Dictionary) -> void:
 	panel.draw_rect(Rect2(147,67,579,68), Color("171411"))
@@ -175,7 +236,8 @@ func _paint_row(c: Control, r: Dictionary) -> void:
 		_text(c, 63, 50, "佩戴防御 +%d" % r.defense if r.defense else "装饰称号", DIM, 14)
 		_text(c, 220, 26, "来源  ·  %s / %s" % [r.group,r.name], PAPER)
 		var source := str(METRICS.get(r.metric,r.metric))
-		if r.metric == "rank": source += " 前%d" % r.goal
+		if r.metric == "shop": source = "成就点兑换 · 不额外赠点"
+		elif r.metric == "rank": source += " 前%d" % r.goal
 		elif r.metric not in ["pass","sevenday"]: source += "  %d / %d" % [mini(int(r.count),int(r.goal)),r.goal]
 		_text(c, 220, 49, source, DIM, 14)
 		if not done: _text(c, 490, 39, "未收藏", DIM)

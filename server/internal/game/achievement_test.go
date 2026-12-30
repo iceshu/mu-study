@@ -14,7 +14,7 @@ import (
 func TestAchievementLifecycle(t *testing.T) {
 	w := newWorld("newbie", loadNewbie(t), nil, discardLog(), new(atomic.Int64))
 	w.content = loadTestContent(t)
-	if len(w.content.Achievements) != 40+maxRebirth+3 {
+	if len(w.content.Achievements) != 40+maxRebirth+3+2 {
 		t.Fatal("missing catalog")
 	}
 	ctx := context.Background()
