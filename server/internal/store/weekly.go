@@ -13,9 +13,12 @@ type WeeklyScore struct {
 	Fish, Ore, Race, Sprite int
 }
 
+// Invert grams for the minimum-score ledger; fishing.yaml caps weight at 1,000,000 g.
+const FishScoreBase = 1000001
+
 // SaveWeekly commits the action and its score together. A world tick queued
 // across settlement belongs to the open week, never a paid week.
-func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64) error {
+func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64, fishSeason bool) error {
 	ctx := context.Background()
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -24,6 +27,11 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 	defer tx.Rollback()
 	if err = savePlayerTx(ctx, tx, p); err != nil {
 		return err
+	}
+	if fishSeason && d.Fish > 0 {
+		if err := recordRushTx(tx, FishSeason, month, int64(FishScoreBase-d.Fish), p.AccountID); err != nil {
+			return err
+		}
 	}
 	// Never reopen a settled hour if a world was queued across the cutoff.
 	if fishEnd > 0 && d.Fish > 0 {

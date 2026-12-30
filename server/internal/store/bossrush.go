@@ -20,6 +20,7 @@ const (
 	DungeonSpeed SpeedEvent = "dungeon"
 	// Tower uses the same minimum-score ledger, keyed by month rather than week.
 	TowerSeason SpeedEvent = "tower"
+	FishSeason  SpeedEvent = "fish"
 	ArenaSeason SpeedEvent = "arena" // negative net points; positive totals qualify
 )
 
@@ -31,14 +32,18 @@ func (s *SQLiteStore) RecordRush(event SpeedEvent, week string, ms int64, ids ..
 	}
 	defer tx.Rollback()
 	for _, id := range ids {
-		_, err = tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
- SELECT ?,?,?,? WHERE ?>0 AND NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
- ON CONFLICT(event,week,id) DO UPDATE SET ms=excluded.ms WHERE excluded.ms<ms`, event, week, id, ms, ms, event, week)
-		if err != nil {
+		if err := recordRushTx(tx, event, week, ms, id); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
+}
+
+func recordRushTx(tx *sql.Tx, event SpeedEvent, week string, ms, id int64) error {
+	_, err := tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
+ SELECT ?,?,?,? WHERE ?>0 AND NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
+ ON CONFLICT(event,week,id) DO UPDATE SET ms=excluded.ms WHERE excluded.ms<ms`, event, week, id, ms, ms, event, week)
+	return err
 }
 
 // Preview and settlement use the same deterministic tie breaker.

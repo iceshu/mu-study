@@ -94,6 +94,9 @@ func TestWeeklyActionHooks(t *testing.T) {
 	if fish == 0 {
 		t.Fatal("no fish")
 	}
+	if me := w.fishSeasonBoard(p.ID, now)["me"].(store.FishPlace); me.Grams != fish || me.Rank != 1 {
+		t.Fatal("season did not record server catch", me)
+	}
 	e.X, e.Y = 46, 57
 	w.mine(e, miningRequest{"mine", 1}, now)
 	w.mine(e, miningRequest{"mine", 1}, now)

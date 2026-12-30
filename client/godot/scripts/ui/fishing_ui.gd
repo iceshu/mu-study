@@ -22,6 +22,9 @@ var records: Array[Label] = []
 var sales: Array[Button] = []
 var meals: Array[Button] = []
 var switch_tab: Button
+var season_tab: Button
+var board_title: Label
+var showing_season := false
 var handbook: Array[Node] = []
 var contest_nodes: Array[Node] = []
 var countdown: Label
@@ -70,9 +73,11 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_text("湖畔垂钓", 22, 14, 120, 23, GOLD)
-	info = _text("连接中…", 144, 14, 445, 16)
-	switch_tab = _button("钓鱼大赛",600,6,126,_toggle_contest,true)
+	info = _text("连接中…", 136, 14, 367, 15)
+	switch_tab = _button("钓鱼大赛",508,6,106,_toggle_contest,true)
 	switch_tab.hide()
+	season_tab = _button("赛季榜",622,6,106,_toggle_season,true)
+	season_tab.hide()
 	_button("×", 738, 6, 44, queue_free)
 	_bar(Rect2(18,55,756,1),Color("886831"))
 	_bar(Rect2(381,68,1,270),Color("66502f"))
@@ -104,7 +109,7 @@ func _ready() -> void:
 	food = _text("",402,312,370,14,MINT)
 	handbook = panel.get_children().slice(first)
 	first = panel.get_child_count()
-	_text("钓鱼大赛",402,65,110,18,GOLD)
+	board_title = _text("钓鱼大赛",402,65,110,18,GOLD)
 	countdown = _text("",520,65,250,15,MINT)
 	_text("单尾最重   ·   前三名奖励通过邮件发放",402,96,365,14,SOFT)
 	for i in 3:
@@ -121,11 +126,41 @@ func _ready() -> void:
 	GameApp.fishing_action("info")
 
 func _toggle_contest() -> void:
+	showing_season = false
 	showing_contest = not showing_contest
-	for node in handbook: node.visible = not showing_contest
-	for node in contest_nodes: node.visible = showing_contest
+	_show_board()
+
+func _toggle_season() -> void:
+	showing_contest = false
+	showing_season = not showing_season
+	_show_board()
+
+func _show_board() -> void:
+	var opened := showing_contest or showing_season
+	for node in handbook: node.visible = not opened
+	for node in contest_nodes: node.visible = opened
 	switch_tab.text = "渔获手册" if showing_contest else "钓鱼大赛"
-	if showing_contest and not cursor.visible: GameApp.fishing_action("info")
+	season_tab.text = "渔获手册" if showing_season else "赛季榜"
+	if opened:
+		_draw_board()
+		if not cursor.visible: GameApp.fishing_action("info")
+
+func _draw_board() -> void:
+	var c: Dictionary = state.season if showing_season else state.contest
+	board_title.text = "钓鱼赛季" if showing_season else "钓鱼大赛"
+	countdown.text = "%s   ·   北京时间自然月" % c.get("month", "") if showing_season else ""
+	var active := showing_season or bool(c.get("active", false))
+	for i in 3:
+		contest_rows[i].text = "虚位以待" if active else "等待开赛"
+		if i < c.get("top", []).size():
+			contest_rows[i].text = "%d g   %s" % [c.top[i].grams,c.top[i].name]
+		prizes[i].text = "%d 金币" % c.gold[i] if c.has("gold") else ""
+	if c.has("msg"):
+		personal.text = c.msg
+	elif active:
+		personal.text = "我的最佳   %d g   ·   第 %d 名" % [c.me.grams,c.me.rank] if c.me.rank else "成功收竿钓到鱼即可上榜"
+	else:
+		personal.text = "每小时整点开赛 · 持续 %d 分钟" % c.minutes
 
 func _fit() -> void:
 	var k := minf(1.36,minf((size.x-16)/DESIGN.x,(size.y-16)/DESIGN.y))
@@ -163,18 +198,13 @@ func _reply(data: Dictionary) -> void:
 		sales[i].disabled = data.stock[i] <= 0 or cursor.visible
 	refresh_sent = false
 	switch_tab.visible = data.get("contest") is Dictionary
-	if switch_tab.visible:
-		var c: Dictionary = data.contest
-		for i in 3:
-			contest_rows[i].text = "虚位以待" if c.active else "等待开赛"
-			if i < c.top.size():
-				contest_rows[i].text = "%d g   %s" % [c.top[i].grams,c.top[i].name]
-			prizes[i].text = "%d 金币" % c.gold[i]
-		personal.text = "每小时整点开赛 · 持续 %d 分钟" % c.minutes
-		if c.active:
-			personal.text = "我的最佳   %d g   ·   第 %d 名" % [c.me.grams,c.me.rank] if c.me.rank else "成功收竿钓到鱼即可上榜"
-	elif showing_contest:
-		_toggle_contest()
+	season_tab.visible = data.get("season") is Dictionary
+	if (showing_contest and not switch_tab.visible) or (showing_season and not season_tab.visible):
+		showing_season = false
+		showing_contest = false
+		_show_board()
+	elif showing_contest or showing_season:
+		_draw_board()
 	_process(0)
 
 func _process(_dt: float) -> void:

@@ -238,6 +238,7 @@ func (w *World) onFishing(s *net.Session, frame proto.Frame) {
 			"elapsed": elapsed, "open": c.open.Sub(c.start).Milliseconds(), "end": c.end.Sub(c.start).Milliseconds(),
 			"bonus": w.content.Farm.Bonus, "seconds": w.content.Farm.Seconds, "food": max(0, e.ach.Garden.FoodUntil-now.Unix()), "stock": f.Stock, "best": f.Best, "species": r.Species, "board": board,
 			"contest": w.fishContest(e.AccountID, now),
+			"season":  w.fishSeasonBoard(e.AccountID, now),
 		})
 	})
 }
