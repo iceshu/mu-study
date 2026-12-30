@@ -68,7 +68,13 @@ type SkillPreset struct {
 	Masks [4]int `json:"masks"`
 }
 
+type CampfireProgress struct {
+	Day string
+	Exp int
+}
+
 type Achievements struct {
+	Campfire                                                CampfireProgress
 	SkillBar                                                [4]int
 	SkillPresets                                            [3]SkillPreset
 	Presets                                                 [3]GearPreset

@@ -35,6 +35,7 @@ const (
 // partyMember is one member's last report. Worlds refresh it once a second;
 // the book sends 1061 to everyone when something changed.
 type partyMember struct {
+	fire      proto.Campfire
 	entryDay  string
 	entries   int
 	accountID int64
@@ -241,7 +242,9 @@ func (b *partyBook) report(e *Entity, mapID string) {
 		if m.accountID != e.AccountID {
 			continue
 		}
-		if next := memberOf(e, mapID); *m != next {
+		next := memberOf(e, mapID)
+		next.fire = e.fire.status
+		if *m != next {
 			*m = next
 			b.push(p)
 		}
@@ -316,7 +319,12 @@ func (b *partyBook) push(p *party) {
 	}
 	for _, m := range p.members {
 		if m.sess != nil {
-			_ = m.sess.Send(proto.CmdS2CPartySync, 0, msg)
+			personal := msg
+			if m.fire.Cap > 0 {
+				status := m.fire
+				personal.Campfire = &status
+			}
+			_ = m.sess.Send(proto.CmdS2CPartySync, 0, personal)
 		}
 	}
 }
@@ -435,7 +443,9 @@ func (w *World) tickParty(dt float64) {
 		return
 	}
 	w.partyClock = 0
-	w.pruneLFG(time.Now())
+	now := time.Now()
+	w.pruneLFG(now)
+	w.tickCampfire(now)
 	for _, e := range w.entities {
 		if e.Kind == "player" && e.AccountID != 0 {
 			w.realm.parties.report(e, w.mapID)

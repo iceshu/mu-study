@@ -1054,8 +1054,19 @@ type PartyMember struct {
 // PartySync is S2C_PartySync (1061), pushed on every change. No members
 // means the player is not in a party.
 type PartySync struct {
+	Campfire *Campfire     `json:"campfire,omitempty"`
 	LeaderID int64         `json:"leaderId"`
 	Members  []PartyMember `json:"members"`
+}
+
+// Campfire is personal, even when the roster is shared.
+type Campfire struct {
+	Range   int `json:"range"`
+	Seconds int `json:"seconds"`
+	Exp     int `json:"exp"`
+	Cap     int `json:"cap"`
+	Earned  int `json:"earned"`
+	Nearby  int `json:"nearby"`
 }
 
 // PartyKickReq is C2S_PartyKick (1099). TargetAccountID is the stable

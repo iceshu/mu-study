@@ -138,6 +138,7 @@ type Entity struct {
 	story          store.StoryProgress
 	codex          store.Codex
 	cast           fishingCast
+	fire           campfireState
 	ach            store.Achievements
 	sevenSent      sevenProgress
 	journeySent    journeyProgress

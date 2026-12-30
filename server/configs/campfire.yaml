@@ -1,0 +1,5 @@
+# Standing together, same map. Fixed XP (no multipliers), per character.
+range: 5
+seconds: 30
+exp: 60
+cap: 3600

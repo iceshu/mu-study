@@ -654,6 +654,7 @@ func apply_party_sync(payload: Dictionary) -> void:
 	if app.party_leader_id != int(payload.get("leaderId", 0)):
 		app.following = false
 	app.party_leader_id = int(payload.get("leaderId", 0))
+	app.campfire = payload.get("campfire", {}) if payload.get("campfire") is Dictionary else {}
 	app.party_members = []
 	for row in payload.get("members", []):
 		if row is Dictionary:
@@ -687,6 +688,7 @@ func clear_party_pk_state() -> void:
 	app.pk_count = 0
 	app.pk_level = 0
 	app.following = false
+	app.campfire = {}
 	app.party_members.clear()
 	app.party_leader_id = 0
 	app.party_incoming = {}

@@ -351,6 +351,7 @@ type Content struct {
 	SeasonBoss   seasonBossConfig
 	WorldRaid    worldRaidConfig
 	Blessing     blessingConfig
+	Campfire     campfireConfig
 	Totem        totemConfig
 	Artifact     artifactConfig
 	Runeword     wordConfig
@@ -792,6 +793,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadBlessing(filepath.Join(dir, "blessing.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadCampfire(filepath.Join(dir, "campfire.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTotem(filepath.Join(dir, "totem.yaml")); err != nil {

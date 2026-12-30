@@ -47,6 +47,16 @@ func _ready() -> void:
 		set_open(false)
 		GameApp.dungeon_ui.reopen())
 	header.add_child(dungeon)
+	var fire := Button.new()
+	fire.name = "CampfireButton"
+	fire.text = "篝火"
+	PanelSkin.chip(fire, true)
+	fire.pressed.connect(func() -> void:
+		set_open(false)
+		var ui := preload("res://scripts/ui/campfire.gd").new()
+		get_parent().add_child(ui)
+		ui.closed.connect(set_open.bind(true)))
+	header.add_child(fire)
 	_leave = Button.new()
 	_leave.name = "LeavePartyButton"
 	_leave.text = "离队"
@@ -92,7 +102,7 @@ func _layout() -> void:
 	if hud.has_method("_safe_rect"): safe = hud._safe_rect()
 	var small := safe.size.y < 520
 	var count := clampi(_list.get_child_count(), 1, 2 if small else 4)
-	size = Vector2(304 if small else 312, 52 + count * ROW_HEIGHT)
+	size = Vector2(356 if small else 364, 52 + count * ROW_HEIGHT)
 	position = Vector2(safe.position.x + 8, safe.end.y - 160 if small else safe.position.y + 214)
 	get_child(0).size = size
 

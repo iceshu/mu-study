@@ -158,6 +158,7 @@ var skill_pad_offset: int = 0
 var pk_mode := false
 var pk_count: int = 0
 var pk_level: int = 0 # 0 normal / 1 warn orange / 2 murderer red (1072).
+var campfire: Dictionary = {}
 var party_members: Array = [] # Authoritative 1061 rows (name/mapId; protocol has no entity id).
 var party_leader_id: int = 0 # Account id of current party leader from 1061.
 var guild_leader_id := 0
