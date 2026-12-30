@@ -53,6 +53,28 @@ func (r FarmConfig) foodMultiplier(e *Entity, now time.Time, mult float64) float
 	return mult
 }
 
+type FarmHelpConfig struct {
+	Limit, Water, Points, Cost, Herbs int
+}
+
+func (c *Content) loadFarmHelp(path string) error {
+	r := &c.FarmHelp
+	if err := readYAML(path, r); err != nil {
+		return err
+	}
+	if r.Water < 1 || r.Water+c.Farm.Water >= 100 || r.Limit < 1 || r.Limit > 100 || r.Points < 1 || r.Points > 999 || r.Cost < 1 || r.Cost > 999 || r.Herbs < 1 || r.Herbs > 999 {
+		return fmt.Errorf("farmhelp.yaml: invalid growth or exchange rules")
+	}
+	return nil
+}
+
+func (r FarmHelpConfig) left(g store.Garden, now time.Time) int {
+	if g.HelpDay != dailyDate(now) {
+		return r.Limit
+	}
+	return max(0, r.Limit-g.Helped)
+}
+
 type farmRequest struct {
 	Action, Peer string
 	Plot, Seed   int
@@ -76,7 +98,16 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 	if e.Dead || w.trades[e.ID] != nil {
 		return "死亡或交易期间无法操作", false
 	}
-	if (q.Peer != "") != (q.Action == "steal") || q.Plot < 0 || q.Plot >= f.Count {
+	h := w.content.FarmHelp
+	if q.Action == "exchange" {
+		if h.Cost <= 0 || g.Friendship < h.Cost {
+			return "友情点不足", false
+		}
+		g.Friendship -= h.Cost
+		g.Herbs += h.Herbs
+		return fmt.Sprintf("兑换成功 · 药草 +%d", h.Herbs), true
+	}
+	if (q.Peer != "") != (q.Action == "steal" || q.Action == "help") || q.Plot < 0 || q.Plot >= f.Count {
 		return msgBadPayload, false
 	}
 	p := &f.Plots[q.Plot]
@@ -111,6 +142,22 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 		g.Seeds[i]--
 		*p = store.Plot{Seed: q.Seed, Ready: now.Unix() + int64(c.Grow)}
 		return "已种下" + c.Name, true
+	case "help":
+		if p.Seed == 0 || p.Helper != "" || p.Ready <= now.Unix() {
+			return "仅可为生长中的作物互助一次", false
+		}
+		if h.left(*g, now) == 0 {
+			return "今日互助次数已用完", false
+		}
+		if g.HelpDay != dailyDate(now) {
+			g.HelpDay, g.Helped = dailyDate(now), 0
+		}
+		p.Helper = e.Name
+		p.Ready = max(now.Unix(), p.Ready-int64(r.Crops[p.Seed-1].Grow*h.Water/100))
+		g.Helped++
+		g.Friendship += h.Points
+		f.Notice = fmt.Sprintf("%s 帮你的 %d 号地浇了水", e.Name, q.Plot+1)
+		return fmt.Sprintf("互助浇水成功 · 友情点 +%d", h.Points), true
 	case "water":
 		if p.Seed == 0 || p.Watered || p.Ready <= now.Unix() {
 			return "无需浇水", false
@@ -208,7 +255,7 @@ func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time
 			return fail, false
 		}
 		*e = next
-		if owner != e.AccountID {
+		if owner != e.AccountID && q.Action != "exchange" {
 			b.push(owner, 0, f.Notice, "", nil)
 		}
 	}
@@ -217,7 +264,10 @@ func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time
 		notice = f.Notice
 	}
 	g := e.ach.Garden
+	h := w.content.FarmHelp
 	return map[string]any{
+		"friendship": g.Friendship, "helpLeft": h.left(g, now), "helpLimit": h.Limit,
+		"helpWater": h.Water, "helpPoints": h.Points, "exchangeCost": h.Cost, "exchangeHerbs": h.Herbs,
 		"peer": q.Peer, "friends": friends, "plots": f.Plots[:f.Count],
 		"now": now.Unix(), "msg": msg, "notice": notice,
 		"gold": e.Gold, "seeds": g.Seeds, "herbs": g.Herbs,

@@ -13,6 +13,7 @@ var potion: Button
 var food: Button
 var visit: Button
 var home: Button
+var exchange: Button
 var state := {}
 var selected := 0
 var stamp := 0
@@ -43,6 +44,7 @@ func _ready() -> void:
 	buy = _button("", 566, 118, 214, _request.bind("buy"))
 	potion = _button("", 566, 211, 214, _request.bind("potion"))
 	food = _button("", 566, 262, 214, _request.bind("food"))
+	exchange = _button("", 566, 313, 214, _exchange)
 	GameApp.farm_changed.connect(_reply)
 	_request("info")
 
@@ -76,6 +78,9 @@ func _button(caption: String, x: int, y: int, width: int, callback: Callable) ->
 func _visit() -> void:
 	var names: Array = state.friends
 	_request("info", 0, names[(names.find(state.peer) + 1) % names.size()])
+
+func _exchange() -> void:
+	_request("exchange", 0, state.peer)
 
 func _cycle() -> void:
 	selected = (selected + 1) % state.crops.size()
@@ -112,7 +117,9 @@ func _action(i: int) -> String:
 		return "expand" if own and i == state.plots.size() else ""
 	var p: Dictionary = state.plots[i]
 	if p.seed == 0: return "plant" if own and state.level > selected and state.seeds[selected] > 0 else ""
-	if p.ready > clock: return "water" if own and not p.watered else ""
+	if p.ready > clock:
+		if own: return "water" if not p.watered else ""
+		return "help" if p.get("helper", "") == "" and state.get("helpLeft", 0) > 0 else ""
 	if own: return "harvest"
 	return "steal" if p.thief == "" and state.left > 0 else ""
 
@@ -120,6 +127,11 @@ func _refresh() -> void:
 	panel.queue_redraw()
 	home.disabled = busy
 	visit.disabled = busy or state.is_empty() or state.friends.is_empty()
+	exchange.visible = state.has("exchangeCost")
+	if exchange.visible:
+		exchange.disabled = busy or state.friendship < state.exchangeCost
+		exchange.text = "%d 友情点  ›  药草 ×%d" % [state.exchangeCost, state.exchangeHerbs]
+		exchange.position.y = 313 if state.peer == "" else 262
 	for b in [seed, buy, food, potion]:
 		b.visible = not state.is_empty() and state.peer == ""
 	for i in tiles.size():
@@ -161,7 +173,12 @@ func _plot(i: int) -> void:
 			ratio = clampf(1.0 - float(left) / c.grow, 0.0, 1.0)
 			ink = LEAF if left == 0 else Color("acd4ea")
 			if left > 0:
-				hint = "%s %02d:%02d" % ["浇水" if actions[i] == "water" else "生长", floori(left / 60.0), left % 60]
+				var verb := "已助" if p.get("helper", "") != "" else "生长"
+				if actions[i] == "water": verb = "浇水"
+				if actions[i] == "help":
+					verb = "帮浇"
+					ink = LEAF
+				hint = "%s %02d:%02d" % [verb, floori(left / 60.0), left % 60]
 			elif state.peer == "": hint = "收获 +%d" % (c.yield - (1 if p.thief != "" else 0))
 			else: hint = "偷摘 +1" if actions[i] == "steal" else "不可采摘"
 	elif actions[i] == "expand":
@@ -187,12 +204,19 @@ func _paint() -> void:
 	if state.peer == "":
 		var c: Dictionary = state.crops[selected]
 		_text(panel, 575, 191, "生长 %ds    产出 %d 药草" % [c.grow, c.yield], 15, MU.TEXT_SUB)
-		_text(panel, 566, 340, "物魔倍率 +%d%%  /  %d 秒" % [state.bonus, state.seconds], 15, LEAF)
+		if exchange.visible:
+			_text(panel, 390, 341, "友情点  %d" % state.friendship, 16, LEAF, 160)
+		else:
+			_text(panel, 566, 340, "物魔倍率 +%d%%  /  %d 秒" % [state.bonus, state.seconds], 15, LEAF)
 	else:
-		_text(panel, 575, 110, state.peer, 22, MU.GOLD_HI, 200)
-		_text(panel, 575, 145, "好友家园 · 今日可摘 %d 次" % state.left, 16, MU.TEXT_MAIN)
-		_text(panel, 575, 200, "每株成熟作物限摘一次", 16, MU.TEXT_SUB)
-		_text(panel, 575, 230, "采摘后会通知主人", 16, MU.TEXT_SUB)
+		_text(panel, 575, 91, state.peer, 22, MU.GOLD_HI, 200)
+		_text(panel, 575, 122, "好友家园 · 今日可摘 %d 次" % state.left, 16, MU.TEXT_MAIN)
+		if exchange.visible:
+			_text(panel, 575, 157, "互助浇水    %d / %d 次可用" % [state.helpLeft, state.helpLimit], 16, LEAF)
+			_text(panel, 575, 185, "生长期 −%d%%  ·  友情点 +%d" % [state.helpWater, state.helpPoints], 15, MU.TEXT_SUB)
+			panel.draw_line(Vector2(575, 203), Vector2(770, 203), MU.GOLD_DIM)
+			_text(panel, 575, 239, "我的友情点    %d" % state.friendship, 19, MU.GOLD_HI, 200)
 	var tip := message if message != "" else str(state.notice)
-	if tip == "": tip = "点击地块操作  ·  每击杀 %d 只怪物获得一颗初级种子" % state.drop
-	_text(panel, 23, 341, tip, 16, MU.GOLD_HI, 525)
+	if tip == "":
+		tip = "击杀 %d 怪得种子 · 药膳 +%d%% / %ds" % [state.drop, state.bonus, state.seconds] if state.peer == "" else "每株限帮浇一次 · 成熟后可采摘 · 操作会通知主人"
+	_text(panel, 23, 341, tip, 16, MU.GOLD_HI, 360 if state.peer == "" else 525)

@@ -14,6 +14,8 @@ type Garden struct {
 	FoodUntil              int64
 	RestUntil              int64
 	RestBonus              int
+	HelpDay                string
+	Helped, Friendship     int
 }
 
 // Public plots live separately so visiting an offline or remote character
@@ -22,6 +24,7 @@ type Plot struct {
 	Seed    int    `json:"seed"`
 	Ready   int64  `json:"ready"`
 	Watered bool   `json:"watered"`
+	Helper  string `json:"helper"`
 	Thief   string `json:"thief"`
 }
 type House struct {

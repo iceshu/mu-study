@@ -1,0 +1,7 @@
+# Daily assists per character, growth reduction (% of original duration),
+# friendship earned per assist, exchange cost and herb payout.
+limit: 8
+water: 15
+points: 2
+cost: 6
+herbs: 5
