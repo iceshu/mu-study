@@ -1,0 +1,10 @@
+# Ordered weekly slots. Change only at Shanghai Monday rollover.
+# Tier is zero-based in bounty.yaml. Each purchase grants one item.
+hunts:
+  - {goal: 2, tokens: 10, points: 20}
+  - {goal: 5, tokens: 20, points: 30}
+  - {goal: 10, tokens: 30, points: 50}
+shop:
+  - {id: 201, tier: 0, cost: 10, limit: 3}
+  - {id: 202, tier: 1, cost: 15, limit: 2}
+  - {id: 204, tier: 2, cost: 25, limit: 1}

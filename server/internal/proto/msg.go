@@ -150,6 +150,8 @@ const (
 	CmdC2SGuildShop          uint16 = 1177
 	CmdC2SGuildRaid          uint16 = 1195
 	CmdC2SGuildCapture       uint16 = 1261
+	CmdC2SHunter             uint16 = 1262 // info | claim | buy, week, id, bought
+	CmdS2CHunter             uint16 = 1263 // hunter rank, hunts and shop
 	CmdC2SArtifact           uint16 = 1249 // info | combine | upgrade | equip | unequip
 	CmdS2CArtifact           uint16 = 1250 // forge state
 	CmdC2STotem              uint16 = 1253 // info | collect | upgrade

@@ -807,6 +807,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
 		LastSeen:     time.Now().Unix(),
+		Hunter:       e.hunter,
 		Bounty:       e.bounty,
 		Story:        e.story,
 		Codex:        e.codex.Snapshot(),
@@ -986,6 +987,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 }
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
+	e.hunter = data.Hunter
 	e.bounty = data.Bounty
 	e.story = data.Story
 	e.codex = data.Codex.Snapshot()

@@ -374,6 +374,7 @@ type Content struct {
 	Fashion      WeeklyConfig
 	Invasion     invasionConfig
 	Bounty       BountyConfig
+	Hunter       HunterConfig
 	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
@@ -919,6 +920,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadBounty(dir); err != nil {
+		return nil, err
+	}
+	if err := c.loadHunter(filepath.Join(dir, "hunter.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadStory(dir); err != nil {

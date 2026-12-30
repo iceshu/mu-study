@@ -708,6 +708,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 			w.bountyEvent(killer, "boss", 0, 1, now)
 		} else if tpl.Rank == "elite" {
 			w.bountyEvent(killer, "elite", 0, 1, now)
+			w.hunterKill(killer, now)
 		}
 		if !killer.Dead {
 			if !killer.LastKillAt.IsZero() && now.Sub(killer.LastKillAt) <= 10*time.Second {

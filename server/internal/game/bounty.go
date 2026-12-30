@@ -94,12 +94,16 @@ func acceptedBounties(p store.BountyProgress) int {
 	}
 	return n
 }
+func (b *BountyConfig) tier(points int) int {
+	return min(points/b.Step, len(b.Ranks)-1)
+}
+
 func (b *BountyConfig) state(p store.BountyProgress, msg string) map[string]any {
 	rows := make([]bountyRow, 0, 3)
 	for _, s := range p.Slots {
 		rows = append(rows, bountyRow{b.byID[s.ID], s.Count, s.Accepted, s.Claimed})
 	}
-	return map[string]any{"date": p.Date, "refresh": p.Refresh, "remaining": b.Refreshes - p.Refresh, "limit": b.Limit, "accepted": acceptedBounties(p), "rank": b.Ranks[min(p.Points/b.Step, len(b.Ranks)-1)], "points": p.Points, "rows": rows, "msg": msg}
+	return map[string]any{"date": p.Date, "refresh": p.Refresh, "remaining": b.Refreshes - p.Refresh, "limit": b.Limit, "accepted": acceptedBounties(p), "rank": b.Ranks[b.tier(p.Points)], "points": p.Points, "rows": rows, "msg": msg}
 }
 func (w *World) bountyEvent(e *Entity, kind string, target, count int, now time.Time) {
 	if w.content == nil || w.content.Bounty.Limit == 0 || e.bounty.Date != dailyDate(now) {
