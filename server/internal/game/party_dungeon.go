@@ -313,6 +313,9 @@ func (w *World) disconnectDungeon(e *Entity) {
 	w.realm.parties.report(e, w.mapID)
 }
 func (w *World) leaveDungeon(e *Entity) {
+	if !w.dungeon.done {
+		w.settleStreak(e, false, time.Now())
+	}
 	delete(w.dungeon.seats, e.AccountID)
 	w.realm.mu.Lock()
 	delete(w.realm.dungeonSeats, e.AccountID)
@@ -413,11 +416,17 @@ func (w *World) endDungeon(reason string) {
 	if reason == "" {
 		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
 	}
+	now := time.Now()
 	settle := func(e *Entity) {
+		if reason == "" || reason == "挑战超时" || reason == "队伍覆灭" {
+			w.settleStreak(e, reason == "", now)
+		}
 		if reason == "" {
 			e.ach.Clears++
 			w.dailyAction(e, "event")
 			w.rewardNamed(e, c.Exp, c.Gold, w.rollGem([]int{c.Item}, w.content.Gems.Dungeon), "组队副本")
+		}
+		if reason == "" || e.dirty {
 			w.savePlayer(e)
 		}
 		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Affix: d.affix, Msg: msg})

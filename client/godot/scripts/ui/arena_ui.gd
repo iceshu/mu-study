@@ -12,6 +12,9 @@ var leave: Button
 var ladder_tab: Button
 var refresh: Button
 var peak := false
+var streak_tab: Button
+var streak_open := false
+var streak: Dictionary = {}
 var honor_tab: Button
 var shopping := false
 var honor: Dictionary = {}
@@ -42,6 +45,9 @@ func _ready() -> void:
 		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
 		ladder_tab = _button("巅峰天梯", 424, 7, 118, true)
 		ladder_tab.pressed.connect(_toggle_peak)
+		streak_tab = _button("首胜连胜", 200, 7, 100, true)
+		streak_tab.pressed.connect(_toggle_streak)
+		GameApp.streak_changed.connect(_streak_update)
 		honor_tab = _button("荣誉商店", 310, 7, 104, true)
 		honor_tab.pressed.connect(_toggle_shop)
 		GameApp.honor_changed.connect(_honor_update)
@@ -93,12 +99,15 @@ func _update(data: Dictionary) -> void:
 	elif active:
 		queue_free()
 	else:
-		honor_tab.visible = not peak
+		streak_tab.visible = not peak and not shopping
+		streak_tab.position.x = 540 if streak_open else 200
+		streak_tab.text = "返回挑战" if streak_open else "首胜连胜"
+		honor_tab.visible = not peak and not streak_open
 		honor_tab.position.x = 540 if shopping else 310
 		honor_tab.text = "返回挑战" if shopping else "荣誉商店"
-		ladder_tab.visible = not shopping and data.has("ladder")
+		ladder_tab.visible = not streak_open and not shopping and data.has("ladder")
 		peak = peak and ladder_tab.visible
-		refresh.visible = not peak and not shopping
+		refresh.visible = not peak and not shopping and not streak_open
 		ladder_tab.position.x = 530 if peak else 424
 		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
 		var choices: Array = data.get("choices", [])
@@ -107,7 +116,7 @@ func _update(data: Dictionary) -> void:
 		for i in 3:
 			var card: Dictionary = choices[i] if i < choices.size() else {}
 			targets[i] = int(card.get("id", 0))
-			buttons[i].visible = not shopping and not peak and targets[i] > 0
+			buttons[i].visible = not streak_open and not shopping and not peak and targets[i] > 0
 			buttons[i].text = "免费挑战" if fee == 0 else "挑战 · %d 金币" % fee
 			var path := ClassVisuals.portrait(int(card.get("class", 1)))
 			portraits.append(load(path) if ResourceLoader.exists(path) else null)
@@ -173,6 +182,56 @@ func _paint_peak(d: Dictionary) -> void:
 		_text(413,y+23,"%d 分" % int(tiers[i].min),16,MU.TEXT_MAIN,86)
 		_text(550,y+23,"%d" % int(tiers[i].gold),17,MU.GOLD_HI,128)
 	_text(0,335,"竞技场胜 +%d / 负 -%d   ·   超过 %d 天未战每天扣 %d 分   ·   月末按最高段位发邮件" % [int(d.win),int(d.loss),int(d.grace),int(d.decay)],16,MU.TEXT_MAIN,720)
+
+func _toggle_streak() -> void:
+	streak_open = not streak_open
+	_update(state)
+	if streak_open:
+		_streak_update({"msg": "正在查询战绩…"})
+		GameApp.query_streak()
+
+func _streak_update(data: Dictionary) -> void:
+	streak = data
+	panel.queue_redraw()
+
+func _paint_streak() -> void:
+	_text(25, 39, "首胜连胜", 26, MU.GOLD_HI)
+	if not streak.get("milestones"):
+		_text(0, 183, str(streak.get("msg", "暂无战绩")), 18, MU.TEXT_SUB, 720)
+		return
+	var count := int(streak.current)
+	_text(155, 36, "竞技场  /  组队副本     ·     奖励自动到账", 16, MU.TEXT_MAIN)
+	panel.draw_style_box(PanelSkin.face(false), Rect2(20, 60, 334, 246))
+	_text(38, 94, "每日首胜", 20, MU.GOLD_HI)
+	_text(141, 93, "+%d 金币" % int(streak.first), 17, MU.TEXT_MAIN)
+	_text(265, 93, "已领取" if streak.claimed else "待首胜", 17, Color("91dbbd") if streak.claimed else MU.GOLD_HI)
+	panel.draw_line(Vector2(38,108), Vector2(336,108), MU.GOLD_DIM)
+	_text(38, 148, "%d 连胜" % count, 29, MU.GOLD_HI)
+	_text(198, 146, "历史最佳   %d" % int(streak.best), 17, MU.TEXT_MAIN, 140)
+	for i in range(streak.milestones.size()):
+		var m: Dictionary = streak.milestones[i]
+		var y := 162 + i * 45
+		var earned := count >= int(m.wins)
+		panel.draw_rect(Rect2(36,y,302,38), Color("48341d") if earned else Color("111015"))
+		panel.draw_rect(Rect2(36,y+36,302*minf(1.0,float(count)/float(m.wins)),2), MU.GOLD_HI)
+		_text(47,y+25,"%d 连胜" % int(m.wins),17,MU.TEXT_MAIN)
+		_text(136,y+25,"+%d 金币" % int(m.gold),17,MU.GOLD_HI)
+		_text(271,y+25,"已达成" if earned else "%d / %d" % [count,int(m.wins)],16,Color("91dbbd") if earned else MU.TEXT_SUB)
+	_text(378, 88, "历史连胜榜", 21, MU.GOLD_HI)
+	_text(553, 87, "每 5 分钟更新", 16, MU.TEXT_SUB, 142)
+	var board: Array = streak.board if streak.get("board") is Array else []
+	if board.is_empty():
+		_text(370, 210, "暂无上榜勇士", 18, MU.TEXT_SUB, 330)
+	for i in mini(board.size(), 5):
+		var row: Dictionary = board[i]
+		var y := 102 + i * 41
+		var tint: Color = [MU.GOLD_HI, Color("cfdeea"), Color("e7a16a"), MU.TEXT_SUB, MU.TEXT_SUB][int(row.rank)-1]
+		panel.draw_rect(Rect2(370,y,330,38), Color("392b1d") if int(row.rank) == 1 else Color("131116"))
+		panel.draw_rect(Rect2(370,y+5,3,28), tint)
+		_text(380,y+26,"#%d" % int(row.rank),18,tint,40)
+		_text(431,y+26,str(row.name).left(8),17,MU.TEXT_MAIN)
+		_text(586,y+26,"%d 连胜" % int(row.best),17,tint,108)
+	_text(0,334,"每日 00:00 重置首胜   ·   连胜可跨日，战败或中途退出副本后重新累计",16,MU.TEXT_MAIN,720)
 
 func _toggle_shop() -> void:
 	shopping = not shopping
@@ -249,6 +308,9 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
+	if streak_open:
+		_paint_streak()
+		return
 	if shopping:
 		_paint_shop()
 		return
@@ -256,7 +318,7 @@ func _paint() -> void:
 		_paint_peak(state.ladder)
 		return
 	_text(26, 39, "竞技场", 26, MU.GOLD_HI)
-	_text(112, 36, "#%d  /  %d 积分" % [int(state.get("rank", 0)), int(state.get("points", 0))], 16, MU.TEXT_MAIN, 190)
+	_text(112, 36, "#%d" % int(state.get("rank", 0)), 16, MU.TEXT_MAIN, 82)
 	var choices: Array = state.get("choices", [])
 	for i in 3:
 		var x := 22 + 230*i
@@ -278,5 +340,5 @@ func _paint() -> void:
 		_text(x+4, 196, str(p.name), 20, MU.GOLD_HI, 208)
 		_text(x, 217, "%s  ·  Lv.%d" % [ServerRules.class_name_of(int(p["class"])), int(p.level)], 15, MU.TEXT_SUB, 216)
 		_text(x, 239, "战力  %d" % int(p.get("power", 0)), 17, MU.TEXT_MAIN, 216)
-	_text(26, 336, "今日免费剩余   %d 次" % int(state.get("free", 0)), 16, MU.GOLD_HI)
+	_text(26, 336, "%d 积分  ·  免费 %d 次" % [int(state.get("points", 0)), int(state.get("free", 0))], 16, MU.GOLD_HI)
 	_text(225, 336, msg if msg else "挑战对手的防守镜像   ·   每日按排名发放邮件奖励", 16, MU.TEXT_SUB, 475)

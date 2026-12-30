@@ -1,0 +1,6 @@
+# Shared arena / party dungeon track; gold is not scaled by affixes.
+first: 3000
+milestones:
+  - {wins: 3, gold: 2000}
+  - {wins: 5, gold: 5000}
+  - {wins: 10, gold: 12000}

@@ -168,6 +168,12 @@ type StoryProgress struct {
 	Count     int `json:"count"`
 }
 
+type StreakProgress struct {
+	Day     string `json:"day"`
+	Current int    `json:"current"`
+	Best    int    `json:"best"`
+}
+
 type HonorProgress struct {
 	Balance int         `json:"balance"`
 	Earned  int         `json:"earned"`
@@ -211,6 +217,7 @@ type PlayerData struct {
 	Inventory    []InvSlot             `json:"inventory"`
 	Equipment    []EquipSlot           `json:"equipment"`
 	SkillLevels  map[int]int           `json:"skillLevels,omitempty"`
+	Streak       StreakProgress        `json:"streak"`
 	Honor        HonorProgress         `json:"honor"`
 	RuneStock    [4]int                `json:"runeStock"`
 	RuneMasks    map[int]int           `json:"runeMasks,omitempty"`

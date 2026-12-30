@@ -850,6 +850,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	}
 	data.SkillLevels = copyIntMap(e.SkillLevel)
 	data.SkillExp = copyIntMap(e.SkillExp)
+	data.Streak = e.streak
 	data.Honor = e.honor
 	data.Honor.Bought = copyIntMap(e.honor.Bought)
 	data.RuneMasks, data.RuneStock = copyIntMap(e.RuneMasks), e.RuneStock
@@ -988,6 +989,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		e.SkillLevel[id] = lv
 	}
 	e.SkillExp = copyIntMap(data.SkillExp)
+	e.streak = data.Streak
 	e.honor = data.Honor
 	e.honor.Bought = copyIntMap(data.Honor.Bought)
 	e.RuneMasks, e.RuneStock = copyIntMap(data.RuneMasks), data.RuneStock

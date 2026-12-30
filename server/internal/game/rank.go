@@ -24,6 +24,7 @@ type rankCandidate struct {
 	Rebirth   int
 	RaceMS    int
 	Quiz      store.Quiz
+	Streak    int
 	Fish      int
 	Best      int
 	Power     int
@@ -46,6 +47,7 @@ type rankBoard struct {
 	race        []raceEntry
 	quizWeek    string
 	quiz        []proto.RankEntry
+	streak      []proto.RankEntry
 	fish        []proto.RankEntry
 	tower       []proto.RankEntry
 	hall        []proto.HallWeek
@@ -165,6 +167,7 @@ func candidatesFromPlayers(rows []store.PlayerData) []rankCandidate {
 			Class:     p.Class,
 			RaceMS:    p.Achievements.Race.BestMS,
 			Quiz:      p.Achievements.Quiz,
+			Streak:    p.Streak.Best,
 			Fish:      slices.Max(p.Achievements.Fishing.Best[:]),
 			Best:      p.Tower.Best,
 			Power:     p.Power,
@@ -247,11 +250,15 @@ func (r *Realm) refreshRankSnapshot() {
 	now := time.Now()
 	r.settleWeekly(now)
 	arena := r.arenaBoard(now)
-	fish := slices.Clone(cands)
-	for i := range fish {
-		fish[i].Best = fish[i].Fish
+	scores := slices.Clone(cands)
+	for i := range scores {
+		scores[i].Best = scores[i].Fish
 	}
-	board := buildTowerBoard(fish)
+	fish := buildTowerBoard(scores)
+	for i := range scores {
+		scores[i].Best = scores[i].Streak
+	}
+	streak := buildTowerBoard(scores)
 	week := hallMonday(now).Format(time.DateOnly)
 	quiz := quizBoard(cands, week)
 	race := raceBoard(cands)
@@ -267,7 +274,8 @@ func (r *Realm) refreshRankSnapshot() {
 	}
 	r.ranks.quizWeek, r.ranks.quiz = week, quiz
 	r.ranks.race = race
-	r.ranks.fish = board[:min(len(board), 5)]
+	r.ranks.streak = streak[:min(len(streak), 5)]
+	r.ranks.fish = fish[:min(len(fish), 5)]
 	r.ranks.arena = arena
 	r.ranks.entries = entries
 	r.ranks.tower = tower
@@ -301,6 +309,7 @@ func (r *Realm) onlineRankCandidates() ([]rankCandidate, bool) {
 					Class:     e.Class,
 					RaceMS:    e.ach.Race.BestMS,
 					Quiz:      e.ach.Quiz,
+					Streak:    e.streak.Best,
 					Fish:      slices.Max(e.ach.Fishing.Best[:]),
 					Best:      e.tower.Best,
 					Power:     w.combatPower(e),

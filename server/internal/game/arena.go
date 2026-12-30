@@ -367,6 +367,9 @@ func (w *World) finishArena(win bool, now time.Time) {
 		s.Ladder = nil
 		s.Msg = "积分结算失败"
 		s.Delta = 0
+	} else {
+		w.settleStreak(p, win, now)
+		w.savePlayer(p)
 	}
 	w.send(p, proto.CmdS2CArenaState, 0, s)
 }

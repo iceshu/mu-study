@@ -63,6 +63,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 				mate.AccountID = b.ID
 				fillBag(mate, 1)
 				initial := mate.Gold
+				mate.streak.Current = 1
 				w.nextWave()
 				w.killPlayer(mate, nil, now)
 				w.tickRevive(now.Add(time.Minute))
@@ -79,7 +80,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 						now = d.ends
 					}
 					tickDungeon(w, now)
-					if !d.done || mate.Gold != initial || lead.daily.Counts[1] != 0 {
+					if !d.done || mate.streak.Current != 0 || mate.Gold != initial || lead.daily.Counts[1] != 0 {
 						return fmt.Errorf("failure paid or not retired")
 					}
 					return nil
@@ -105,7 +106,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 					}
 				}
 				w.endDungeon("") // settlement must be idempotent
-				if !d.done || mate.Gold != initial+c.Gold*(100+d.affix.Reward)/100 || mate.Exp != c.Exp*(100+d.affix.Reward)/100 || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
+				if !d.done || mate.streak.Current != 2 || mate.Gold != initial+w.content.Streak.First+c.Gold*(100+d.affix.Reward)/100 || mate.Exp != c.Exp*(100+d.affix.Reward)/100 || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
 					return fmt.Errorf("bad settlement done=%t gold=%d exp=%d bag=%d daily=%v %v", d.done, mate.Gold, mate.Exp, bagCount(lead, c.Item), lead.daily, mate.daily)
 				}
 				mails, err := db.ListMails(ctx, b.ID, 10)
@@ -113,7 +114,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 					return fmt.Errorf("mail overflow %+v %v", mails, err)
 				}
 				saved, err := db.LoadPlayer(ctx, b.ID)
-				if err != nil || saved.Gold != mate.Gold || saved.MapID != "lorencia" {
+				if err != nil || saved.Streak != mate.streak || saved.Gold != mate.Gold || saved.MapID != "lorencia" {
 					return fmt.Errorf("missing saved result %v", err)
 				}
 				return nil

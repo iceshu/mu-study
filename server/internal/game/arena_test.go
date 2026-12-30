@@ -147,6 +147,9 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		}
 		w.applyDamage(p, bot, 0, 1000000, now, false)
 		w.finishArena(false, now)
+		if p.streak.Current != 1 || p.Gold != w.content.Streak.First {
+			return fmt.Errorf("incorrect first win: %+v gold=%d", p.streak, p.Gold)
+		}
 		if p.honor.Balance != 10 || p.honor.Earned != 10 {
 			return fmt.Errorf("arena victory should award honor exactly once: %+v", p.honor)
 		}
@@ -181,6 +184,9 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		p.Inv[0] = Item{TplID: 401, Count: 1}
 		now := time.Now()
 		w.applyDamage(w.duel.bot, p, 0, 1000000, now, false)
+		if p.streak.Current != 0 || p.streak.Best != 1 {
+			return fmt.Errorf("incorrect streak after defeat: %+v", p.streak)
+		}
 		if p.honor.Earned != 10 {
 			return fmt.Errorf("arena loss changed honor: %+v", p.honor)
 		}
