@@ -218,7 +218,7 @@ func (w *World) recompute(e *Entity, fill bool) {
 	}
 	stars := w.starBonus(e)
 	hp += stars.HP
-	def += w.codexDefense(e) + w.collectionDefense(e) + stars.Def
+	def += w.codexDefense(e) + w.collectionDefense(e) + w.titleWall(e).Defense + stars.Def
 	if def < 0 {
 		def = 0
 	}

@@ -171,7 +171,10 @@ func (w *World) sendAchievements(e *Entity, seq uint32, unlocks []int, msg strin
 			t.Title = champion
 		}
 	}
-	w.send(e, proto.CmdS2CAchievements, seq, map[string]any{"rows": rows, "equipped": t.ID, "title": t.Title, "unlocks": unlocks, "pending": e.ach.PendingGems, "msg": msg})
+	w.send(e, proto.CmdS2CAchievements, seq, map[string]any{
+		"rows": rows, "equipped": t.ID, "title": t.Title, "wall": w.titleWall(e),
+		"unlocks": unlocks, "pending": e.ach.PendingGems, "msg": msg,
+	})
 }
 
 // Coalesce bursts of kills and evaluate only real characters, outside event
@@ -223,6 +226,9 @@ func (w *World) grantAchievements(e *Entity) {
 	}
 	next.Gold = balance
 	next.ach.Unlocked |= bits
+	if bits != 0 {
+		w.recompute(&next, false)
+	}
 	next.ach.PendingGems += gems
 	delivered := false
 	for next.ach.PendingGems > 0 && w.addItem(&next, Item{TplID: tplBless, Count: 1}) {

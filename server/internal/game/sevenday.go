@@ -249,6 +249,7 @@ func (w *World) stageSeven(e *Entity, id int) string {
 	}
 	if id == 36 {
 		next.ach.Unlocked |= Achievement{ID: sevenTitle}.bit()
+		w.recompute(&next, false)
 	}
 	*e = next
 	return ""

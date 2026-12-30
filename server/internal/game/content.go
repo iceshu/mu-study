@@ -350,6 +350,7 @@ type Content struct {
 	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
+	titleTiers   []titleTier
 	Wardrobe     []Costume
 	Comeback     ComebackConfig
 	Seven        SevenConfig
@@ -758,6 +759,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadAchievements(filepath.Join(dir, "achievements.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadTitleWall(filepath.Join(dir, "titlewall.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadWardrobe(filepath.Join(dir, "wardrobe.yaml")); err != nil {

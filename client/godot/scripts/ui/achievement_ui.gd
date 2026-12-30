@@ -93,7 +93,7 @@ func _update(state: Dictionary) -> void:
 	for tab in tabs: tab.queue_free()
 	tabs.clear()
 	for group in groups:
-		var tab := _button(panel, group, Vector2(17,67 + tabs.size()*48), 115)
+		var tab := _button(panel, "称号墙" if group == "称号" else group, Vector2(17,67 + tabs.size()*48), 115)
 		tab.pressed.connect(_select.bind(group))
 		tabs.append(tab)
 	_select(selected, false)
@@ -101,7 +101,11 @@ func _update(state: Dictionary) -> void:
 
 func _select(group: String, reset := true) -> void:
 	selected = group
-	for tab in tabs: PanelSkin.chip(tab, tab.text == selected)
+	var wall := selected == "称号" and GameApp.achievements.has("wall")
+	scroll.position.y = 142 if wall else 67
+	scroll.size.y = 211 if wall else 286
+	panel.queue_redraw()
+	for tab in tabs: PanelSkin.chip(tab, tab.text == ("称号墙" if selected == "称号" else selected))
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
@@ -133,6 +137,25 @@ func _paint() -> void:
 	var pending := int(GameApp.achievements.get("pending", 0))
 	_text(panel, 350, 35, "待发宝石 ×%d" % pending if pending else (title.left(8) if title else "未佩戴称号"), GOLD, 13)
 	if not total: _text(panel, 326, 207, "等待服务器同步", DIM, 18)
+	if selected == "称号" and GameApp.achievements.has("wall"):
+		_paint_tiers(GameApp.achievements.wall)
+
+func _paint_tiers(wall: Dictionary) -> void:
+	panel.draw_rect(Rect2(147,67,579,68), Color("171411"))
+	panel.draw_rect(Rect2(147,67,579,68), Color("785b32"), false)
+	_text(panel, 160, 91, "称号收藏   %d / %d" % [wall.owned,wall.total], GOLD, 17)
+	_text(panel, 330, 91, "常驻防御 +%d" % wall.defense, PAPER, 16)
+	_text(panel, 498, 91, "取最高档 · 可与佩戴加成叠加", DIM, 14)
+	if not wall.get("tiers"):
+		_text(panel, 160, 121, "收藏加成暂未开放", DIM)
+		return
+	var width: float = 560.0 / wall.tiers.size()
+	for i in wall.tiers.size():
+		var tier: Dictionary = wall.tiers[i]
+		var active: bool = wall.owned >= tier.count
+		var x: float = 157 + i * width
+		panel.draw_rect(Rect2(x,101,width-3,26), Color("503818") if active else Color("29241f"))
+		_text(panel, int(x)+10, 120, "%d 枚  ·  防御 +%d" % [tier.count,tier.defense], GOLD if active else DIM, 14)
 
 func _paint_row(c: Control, r: Dictionary) -> void:
 	var done: bool = r.done
@@ -147,6 +170,16 @@ func _paint_row(c: Control, r: Dictionary) -> void:
 		for i in 9: pts.append(center + Vector2.UP.rotated(i*PI/4)*radius)
 		c.draw_polyline(pts, edge, 1.5, true)
 	_text(c, 21, 40, "★" if done else "◇", ink, 20)
+	if selected == "称号":
+		_text(c, 63, 27, r.title, ink, 18)
+		_text(c, 63, 50, "佩戴防御 +%d" % r.defense if r.defense else "装饰称号", DIM, 14)
+		_text(c, 220, 26, "来源  ·  %s / %s" % [r.group,r.name], PAPER)
+		var source := str(METRICS.get(r.metric,r.metric))
+		if r.metric == "rank": source += " 前%d" % r.goal
+		elif r.metric not in ["pass","sevenday"]: source += "  %d / %d" % [mini(int(r.count),int(r.goal)),r.goal]
+		_text(c, 220, 49, source, DIM, 14)
+		if not done: _text(c, 490, 39, "未收藏", DIM)
+		return
 	_text(c, 63, 24, r.name, GOLD if done else PAPER, 17)
 	var goal := int(r.goal)
 	var count := int(r.count)

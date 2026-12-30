@@ -271,6 +271,7 @@ func (w *World) stagePass(e *Entity, q passRequest) (int, string) {
 			}
 			if cell.Title != "" {
 				next.ach.Unlocked |= Achievement{ID: passTitle}.bit()
+				w.recompute(&next, false)
 			}
 		}
 	}

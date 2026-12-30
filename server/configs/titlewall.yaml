@@ -1,0 +1,5 @@
+# Permanent physical defense for owned wearable titles. Highest tier only.
+- {count: 3, defense: 2}
+- {count: 8, defense: 5}
+- {count: 15, defense: 9}
+- {count: 25, defense: 15}

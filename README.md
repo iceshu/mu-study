@@ -111,6 +111,9 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G75 坐骑皮肤：金币收藏染色、全坐骑通用装扮、附近玩家同步与常驻防御
 - [x] G76 邮件：一键领取、背包不足部分领取、删除已读、过期清理、未读徽标
 - [x] G77 快速旅行：地图 → 快速旅行，到访解锁、金币传送、跨图与重登保留冷却
+- [x] G78 称号墙：成就殿堂 → 称号墙，查看来源、收集进度和常驻防御，直接佩戴或卸下。
+
+G78 部署须同步 `server/configs/titlewall.yaml`，重启服务端并更新 Godot 客户端。按已解锁的可佩戴称号数取最高档（3/8/15/25 枚分别 +2/5/9/15 物防），可叠加佩戴属性，临时头衔不计；缺文件不加成。沿用成就存档和 1123 `{action:"info"}` / `{action:"equip",id}`（0 卸下），1124 新增 `wall:{owned,total,defense,tiers:[{count,defense}]}`，来源沿用 `rows`。无需迁表。
 
 G77 部署须同步 `server/configs/travel.yaml`，重启服务端并更新 Godot 客户端；缺文件关闭。每张支持普通传送的共享地图有一个旅行点（TMJ 出生点），沿用角色图鉴到访记录，角色 JSON 新增 `travelReadyMs`，无需迁表。1214 `{}` 查询或 `{mapId}` 传送 → 1215 `{moved,msg?,gold,cooldownSec,remaining,points:[{mapId,name,minLevel,fee,current,unlocked}]}`，剩余时间单位为秒。服务端校验目标、到访、存活、等级、非副本、余额和冷却；成功扣 `gold`（默认 300），开始 `cooldownSec`（默认 60 秒）全点共享冷却，随后走原跨图同步。普通传送 1049 仍按原价和等级开放，可用于首次到访。
 
