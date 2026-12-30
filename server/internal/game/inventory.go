@@ -234,6 +234,13 @@ func (w *World) recompute(e *Entity, fill bool) {
 			*value += *value * pct / 100
 		}
 	}
+	if w.content != nil && e.ach.Artifact.Equipped {
+		attack, defense := w.content.Artifact.bonus(e.ach.Artifact.Stars)
+		dmgMin += attack
+		dmgMax += attack
+		matk += attack
+		def += defense
+	}
 	e.MaxHP, e.MaxMP, e.DmgMin, e.Atk, e.Def, e.Matk, e.Mdef = hp, mp, dmgMin, dmgMax, def, matk, mdef
 	if fill {
 		e.HP, e.MP = e.MaxHP, e.MaxMP

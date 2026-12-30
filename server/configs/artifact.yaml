@@ -1,0 +1,6 @@
+# Chance per ordinary monster kill (%); one shard per successful roll.
+drop: 10
+# Fragments consumed for each successive star, starting with synthesis.
+costs: [5, 10, 15, 25, 40]
+attack: 4
+defense: 2

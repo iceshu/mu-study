@@ -681,6 +681,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		w.advanceKill(killer)
 		w.dropSecretKey(killer)
 		w.dropRune(killer)
+		w.dropArtifact(killer)
 		if killer.afk != nil {
 			killer.afk.Kills++
 		}

@@ -149,6 +149,8 @@ const (
 	CmdC2SGuildDonate        uint16 = 1120
 	CmdC2SGuildShop          uint16 = 1177
 	CmdC2SGuildRaid          uint16 = 1195
+	CmdC2SArtifact           uint16 = 1249 // info | combine | upgrade | equip | unequip
+	CmdS2CArtifact           uint16 = 1250 // forge state
 	CmdC2SCaravan            uint16 = 1247 // info | buy | sell
 	CmdS2CCaravan            uint16 = 1248 // current market, quotes and cargo
 	CmdC2SWanted             uint16 = 1245 // info | fund(target,rev,step), page

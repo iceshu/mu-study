@@ -253,6 +253,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 
 signal wanted_changed(state: Dictionary)
 signal caravan_changed(state: Dictionary)
+signal artifact_changed(state: Dictionary)
 signal heist_changed(state: Dictionary)
 signal dice_changed(state: Dictionary)
 signal quiz_changed(state: Dictionary)
@@ -982,6 +983,12 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func artifact_action(action := "info", state := {}) -> void:
+	if offline or not client.is_open():
+		artifact_changed.emit({"msg":"连接服务器后可锻造神器"})
+		return
+	client.send_cmd(Proto.C2S_ARTIFACT, {"action":action, "stars":state.get("stars", 0), "cost":state.get("cost", 0)})
 
 func caravan_action(action := "info", state := {}, row := {}) -> void:
 	if offline or not client.is_open():
