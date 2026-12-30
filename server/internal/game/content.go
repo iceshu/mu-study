@@ -323,6 +323,7 @@ type Content struct {
 	Merc         []MercTier
 	Tame         TameConfig
 	WingRecipe   AdvanceRule
+	Pets         PetConfig
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
 	Weekly       WeeklyConfig

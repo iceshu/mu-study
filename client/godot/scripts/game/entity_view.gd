@@ -262,7 +262,10 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 		if id == GameApp.my_entity_id:
 			set_merc(int(GameApp.latest_attrs.get("merc", {}).get("active", 0)))
 		GameApp.companion_changed.connect(_on_companion)
-		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)), int(GameApp.sprites.get("stage",0)))
+		if id == GameApp.my_entity_id:
+			set_companion(int(GameApp.sprites.get("active", 0)), int(GameApp.sprites.get("stage",0)))
+			GameApp.sprites_changed.connect(_sync_pet)
+			_sync_pet(GameApp.sprites)
 		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)), int(GameApp.mounts.get("star", 0)), str(GameApp.mounts.get("mountTint", "")))
 	_class_id = class_id
 	tile = Vector2i(x, y)
@@ -1374,6 +1377,18 @@ var mount_tier := 0
 const WarWolf = preload("res://scripts/game/war_wolf.gd")
 const Companion := preload("res://scripts/game/companion.gd")
 var companion: Companion
+var pet: Companion
+
+func _sync_pet(data: Dictionary) -> void:
+	var tier := int(data.get("pets", {}).get("collection", {}).get("active", 0))
+	if pet:
+		if pet.tier == tier: return
+		pet.queue_free()
+		pet = null
+	if tier in [1, 2, 3, 4]:
+		pet = Companion.new(tier)
+		pet.is_pet = true
+		add_child(pet)
 
 func _on_companion(id: int, tier: int, stage: int) -> void:
 	if entity_id == id: set_companion(tier, stage)

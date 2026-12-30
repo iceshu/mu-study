@@ -63,7 +63,14 @@ type SpriteArena struct {
 	Replay string `json:"replay"`
 }
 
+type Pets struct {
+	Eggs   int    `json:"eggs"`
+	Active int    `json:"active"`
+	Levels [4]int `json:"levels"`
+}
+
 type Sprites struct {
+	Pets    Pets        `json:"pets"`
 	Arena   SpriteArena `json:"arena"`
 	Stages  [4]int      `json:"stages"`
 	Quality [4]int      `json:"quality"`

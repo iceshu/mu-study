@@ -33,11 +33,12 @@ func _ready() -> void:
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
-	for label in ["陪伴", "进化", "孵化", "精华商店", "竞技"]:
+	for label in ["陪伴", "进化", "孵化", "精华商店", "竞技", "宠物收藏"]:
 		var b := Button.new()
 		panel.add_child(b)
-		b.position = Vector2(146 + 106*tabs.size(),7)
-		b.size = Vector2(100,44)
+		b.position = Vector2(138 + 90*tabs.size(),7)
+		b.size = Vector2(86,44)
+		b.add_theme_font_size_override("font_size", 16)
 		b.text = label
 		b.add_theme_font_override("font",MuTheme.body_font())
 		b.pressed.connect(_select.bind(tabs.size()))
@@ -99,6 +100,9 @@ func _refresh() -> void:
 	buttons.clear()
 	panel.queue_redraw()
 	if data.is_empty() or (tab>0 and not data.has("stages")): return
+	if tab == 5:
+		if data.has("pets"): _pet_actions(data.pets)
+		return
 	if tab == 4:
 		if not data.has("arena"): return
 		var a: Dictionary = data.arena
@@ -147,6 +151,10 @@ func _paint() -> void:
 	if state.is_empty() or (tab>0 and not state.has("stages")):
 		_text(300,188,"等待服务器同步",DIM)
 		return
+	if tab == 5:
+		if state.has("pets"): _paint_pets(state.pets)
+		else: _text(282,188,"宠物收藏暂未开放",DIM)
+		return
 	if tab == 4:
 		if state.has("arena"): _arena(state.arena)
 		else: _text(282,188,"竞技场暂未开放",DIM)
@@ -182,6 +190,54 @@ func _paint() -> void:
 		if not r.level: _text(380,y+6,r.requirement,DIM)
 		elif int(r.level) == int(state.cap): _text(451,y+6,"已满级",GOLD)
 		if active: _text(639,y+6,"陪伴中",GOLD,18)
+
+func _pet_actions(data: Dictionary) -> void:
+	var p: Dictionary = data.collection
+	for i in 4:
+		var x := 28 + i*179
+		var lv := int(p.levels[i])
+		if lv == 0:
+			_action(x,266,153,"孵化  ×1 蛋","pet_hatch",i+1,0,0,int(p.eggs)<1)
+			continue
+		var full := lv >= int(data.rules.cap)
+		var fee := lv * int(data.rules.feed)
+		_action(x,216,153,"已满级" if full else "喂养 %d 金币" % fee,"pet_feed",i+1,fee,lv,full)
+		var active := int(p.active) == i+1
+		_action(x,266,153,"收回" if active else "跟随","pet_rest" if active else "pet_follow",i+1,0,lv)
+
+func _paint_pets(data: Dictionary) -> void:
+	var p: Dictionary = data.collection
+	var rules: Dictionary = data.rules
+	var owned := 0
+	for i in 4:
+		var lv := int(p.levels[i])
+		if lv: owned += 1
+		var x := 104 + i*179
+		var active := int(p.active) == i+1
+		var ink: Color = COLORS[i] if lv else Color("948778")
+		var rect := Rect2(x-85,91,171,227)
+		panel.draw_rect(rect,Color("33251b") if active else Color("191617"))
+		panel.draw_rect(rect,GOLD if active else Color("695036"),false,1)
+		var center := Vector2(x,133)
+		for r in [29,34]: panel.draw_arc(center,r,0,TAU,48,Color(ink,0.45),1,true)
+		for r in 18: panel.draw_circle(center,29-r,Color(ink,0.04))
+		if lv:
+			for side in [-1,1]:
+				for j in 3:
+					var tip := Vector2(side*(49-j*8),-22+j*13)
+					panel.draw_colored_polygon(PackedVector2Array([center,center+tip,center+tip+Vector2(-side*10,11)]),ink.darkened(j*0.17))
+		panel.draw_circle(center,14,ink.darkened(0.45))
+		panel.draw_circle(center,10,ink.lightened(0.45))
+		panel.draw_circle(center-Vector2(3,3),4,Color.WHITE)
+		var title := str(rules.names[i]) + ("  ·  跟随中" if active else "")
+		_text(x-MuTheme.body_font().get_string_size(title,0,-1,18).x/2,187,title,ink,18)
+		if lv:
+			_text(x-62,208,"Lv.%02d    防御 +%d" % [lv,int(rules.defense)+(lv-1)/int(rules.step)],DIM,15)
+		else: _text(x-24,241,"未收藏",DIM)
+	_text(24,78,"宠物蛋  ×%d    /    已收藏  %d / 4" % [int(p.eggs),owned],DIM,17)
+	_text(536,78,"收藏总防御   +%d" % int(data.bonus),GOLD,18)
+	_text(24,345,"塔外首领掉蛋   ·   每升 %d 级防御 +1   ·   无需跟随" % int(rules.step),DIM,15)
+	_text(470,345,str(state.get("msg","")),GOLD,15)
 
 func _arena(a: Dictionary) -> void:
 	for rect in [Rect2(18,58,326,264),Rect2(354,58,374,264)]:

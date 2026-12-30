@@ -1,0 +1,7 @@
+# Stable IDs 1–4 in save order; chance per non-tower boss kill (%).
+names: [焰羽, 霜翎, 暮星, 曦光]
+chance: 25
+cap: 10
+feed: 800
+defense: 2
+step: 3

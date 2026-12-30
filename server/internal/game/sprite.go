@@ -43,6 +43,9 @@ func (c *Content) loadSprites(path string) error {
 			return fmt.Errorf("sprites.yaml: invalid tier %d", i+1)
 		}
 	}
+	if err := c.loadPets(filepath.Join(filepath.Dir(path), "pet.yaml")); err != nil {
+		return err
+	}
 	if err := c.loadSpriteEvo(filepath.Join(filepath.Dir(path), "spriteevo.yaml")); err != nil {
 		return err
 	}
@@ -81,6 +84,10 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 	now := time.Now()
 	var score store.WeeklyScore
 	switch q.Action {
+	case "pet_hatch", "pet_feed", "pet_follow", "pet_rest":
+		if msg := w.petAction(&next, q); msg != "" {
+			return msg
+		}
 	case "duel":
 		if msg := w.spriteDuel(&next, q, now); msg != "" {
 			return msg
@@ -202,6 +209,7 @@ func (w *World) sendSprites(e *Entity, seq uint32, msg string) {
 	}
 	p, c := e.sprites, w.content.SpriteEvo
 	w.send(e, proto.CmdS2CSpriteState, seq, map[string]any{
+		"pets":  w.petState(e),
 		"arena": w.spriteArenaState(e, time.Now()),
 		"stage": w.spriteStage(e), "stages": c.Stages, "eggs": p.Eggs, "essence": p.Essence,
 		"seconds": c.Seconds, "instant": c.Instant, "price": c.Price, "brood": p.Brood,

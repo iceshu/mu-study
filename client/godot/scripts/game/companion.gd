@@ -5,6 +5,7 @@ const COLORS := [Color("ff7459"), Color("56daff"), Color("c683ff"), Color("ffca4
 var tier: int
 var wings: Node3D
 var phase := 0.0
+var is_pet := false
 
 var stage: int
 
@@ -55,4 +56,7 @@ func _process(delta: float) -> void:
 	if camera == null: return
 	global_basis = camera.global_basis.scaled(Vector3.ONE * (1.0 + stage * 0.16))
 	position = camera.global_basis.x * (1.1 + 0.08*cos(phase*2)) + Vector3.UP * (2.05 + 0.15*sin(phase*3))
+	if is_pet:
+		position = -camera.global_basis.x * 1.05 + Vector3.UP * (1.15 + 0.12*sin(phase*3))
+		global_basis = camera.global_basis.scaled(Vector3.ONE * 0.78)
 	wings.scale = Vector3(0.35, 0.3 + 0.09*sin(phase*10), 0.35)

@@ -690,6 +690,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 			killer.ach.Bosses++
 			if w.tower == nil {
 				w.dropEgg(killer, w.content.SpriteEvo.Boss)
+				w.dropPetEgg(killer)
 			}
 		}
 		killer.dirty = true
