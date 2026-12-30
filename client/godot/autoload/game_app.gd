@@ -936,6 +936,9 @@ func send_mail_list() -> bool:
 func send_mail_claim(mail_id: int) -> bool:
 	return _social_handler.send_mail_claim(mail_id)
 
+func send_guild_raid(gid: int, day: String, hit: int) -> bool:
+	return _social_handler.send_guild_raid(gid, day, hit)
+
 func send_guild_shop(gid: int, action: String, id: int) -> bool:
 	return _social_handler.send_guild_shop(gid, action, id)
 

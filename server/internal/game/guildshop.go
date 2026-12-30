@@ -49,7 +49,7 @@ func (c *GuildConfig) LoadShop(path string, items map[int]ItemTpl) error {
 }
 
 func (c GuildConfig) supplySnapshot(exp int, s store.GuildSupply, b *guildBonus) *proto.GuildSupply {
-	out := &proto.GuildSupply{Funds: exp - s.Used, Offers: slices.Clone(c.Shop.Offers), Skills: slices.Clone(c.Shop.Skills)}
+	out := &proto.GuildSupply{Funds: exp + s.RaidFunds - s.Used, Offers: slices.Clone(c.Shop.Offers), Skills: slices.Clone(c.Shop.Skills)}
 	for i, o := range out.Offers {
 		out.Offers[i].Stock = s.Stock[o.Tpl]
 	}
@@ -85,7 +85,7 @@ func (c GuildConfig) changeSupply(req proto.GuildShopReq) store.SupplyChange {
 					return nil, supplyDenied("战盟等级不足")
 				case k.Parent != 0 && !s.Active[k.Parent]:
 					return nil, supplyDenied("请先激活前置技能")
-				case exp-s.Used < k.Cost:
+				case exp+s.RaidFunds-s.Used < k.Cost:
 					return nil, supplyDenied("可用盟经验不足")
 				}
 				s.Used += k.Cost

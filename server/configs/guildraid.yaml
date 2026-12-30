@@ -1,0 +1,12 @@
+# Shanghai Monday 00:00. Damage multipliers in three equal HP bands.
+boss: 深渊魔龙
+hp: 60000
+daily: 3
+base: 400
+cap: 1200
+scale: [100, 85, 70]
+funds: 180
+tiers:
+  - {damage: 500, tpl: 201}
+  - {damage: 3000, tpl: 202}
+  - {damage: 7500, tpl: 204}

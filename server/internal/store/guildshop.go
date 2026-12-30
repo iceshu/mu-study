@@ -7,16 +7,28 @@ import (
 	"errors"
 )
 
+// Paid tracks rewarded tiers even if a member leaves and rejoins.
+type RaidProgress struct {
+	Defeated bool
+	Week     string
+	Damage   int
+	Members  map[int64]int
+	Paid     map[int64]int
+}
+
 // Lifetime experience and contribution stay intact for levels and rankings.
 type GuildSupply struct {
-	Used   int
-	Active map[int]bool
-	Stock  map[int]int
+	Raid      RaidProgress
+	RaidFunds int
+	Used      int
+	Active    map[int]bool
+	Stock     map[int]int
 }
 type GuildQuota struct {
-	Bought map[int]int `json:"bought"`
-	Taken  map[int]int `json:"taken"`
-	Spent  int         `json:"-"` // Membership lifetime, stored separately from daily counts.
+	RaidHits int         `json:"raidHits,omitempty"`
+	Bought   map[int]int `json:"bought"`
+	Taken    map[int]int `json:"taken"`
+	Spent    int         `json:"-"` // Membership lifetime, stored separately from daily counts.
 }
 
 func supplyRow(row *sql.Row) (GuildSupply, error) {

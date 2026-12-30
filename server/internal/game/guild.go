@@ -38,6 +38,7 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
+	Raid                *RaidConfig        `yaml:"-"`
 	Shop                *proto.GuildSupply `yaml:"-"`
 	DonateOptions       []int              `yaml:"donateOptions"`
 	DonateDailyMax      int                `yaml:"donateDailyMax"`
@@ -211,7 +212,8 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	}
 	cfg := b.cfg
 	level, into, next := guildLevel(g.Exp, cfg)
-	today := dailyDate(time.Now())
+	now := time.Now()
+	today := dailyDate(now)
 	out := proto.GuildSync{
 		Level: level, Exp: into, ExpNext: next, MemberCap: memberCap(cfg, level), ExpBonusPct: expBonusPct(cfg, level),
 		DonateOptions: cfg.DonateOptions, DonateDailyMax: cfg.DonateDailyMax, DonateExpPerGold: cfg.DonateExpPerGold,
@@ -220,13 +222,20 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	}
 	var quotas map[int64]store.GuildQuota
 	bonus := guildBonus{exp: out.ExpBonusPct}
-	if cfg.Shop != nil {
+	var damage map[int64]int
+	if cfg.Shop != nil || cfg.Raid != nil {
 		s, q, err := b.db.GuildSupply(context.Background(), guildID, today)
 		if err != nil {
 			return proto.GuildSync{}, err
 		}
 		quotas = q
-		out.Supply = cfg.supplySnapshot(g.Exp, s, &bonus)
+		if cfg.Shop != nil {
+			out.Supply = cfg.supplySnapshot(g.Exp, s, &bonus)
+		}
+		if cfg.Raid != nil {
+			out.Raid = cfg.Raid.snapshot(&s.Raid, now)
+			damage = s.Raid.Members
+		}
 		out.ExpBonusPct = bonus.exp
 	}
 	b.mu.Lock()
@@ -241,6 +250,7 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		}
 		q := quotas[m.AccountID]
 		out.Members = append(out.Members, proto.GuildMemberRow{
+			RaidDamage: damage[m.AccountID], RaidHits: q.RaidHits,
 			Balance: m.Contribution - q.Spent, Bought: q.Bought, Taken: q.Taken,
 			Contribution: m.Contribution, DonateLeft: left,
 			AccountID: m.AccountID, Name: m.Name, Class: m.Class, Level: m.Level,

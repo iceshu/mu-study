@@ -27,7 +27,7 @@ func (s *SQLiteStore) RaiseSiegeBid(start, gid, account int64, step int) error {
 	if err != nil {
 		return err
 	}
-	if step <= 0 || xp-supply.Used < step {
+	if step <= 0 || xp+supply.RaidFunds-supply.Used < step {
 		return errors.New("战盟资金不足")
 	}
 	if time.Now().Unix() >= start {

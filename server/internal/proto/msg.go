@@ -146,6 +146,7 @@ const (
 	CmdS2CArenaState         uint16 = 1119
 	CmdC2SGuildDonate        uint16 = 1120
 	CmdC2SGuildShop          uint16 = 1177
+	CmdC2SGuildRaid          uint16 = 1195
 	CmdC2SPass               uint16 = 1150 // {action:info|unlock|claim|all, season, tier?, track?:free|elite}
 	CmdS2CPass               uint16 = 1151 // {season,end,xp,step,tier,cost,elite,rows,claimable,msg}
 	CmdC2SJourney            uint16 = 1167 // {action:info|daily|guide,id?:1-based,start?:daily cycle}
@@ -1258,6 +1259,8 @@ type GuildDonateReq struct {
 
 // GuildMemberRow is one row of S2C_GuildSync.
 type GuildMemberRow struct {
+	RaidDamage   int         `json:"raidDamage,omitempty"`
+	RaidHits     int         `json:"raidHits,omitempty"`
 	Balance      int         `json:"balance"`
 	Bought       map[int]int `json:"bought,omitempty"`
 	Taken        map[int]int `json:"taken,omitempty"`
@@ -1273,6 +1276,7 @@ type GuildMemberRow struct {
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Raid             *GuildRaid       `json:"raid,omitempty"`
 	Supply           *GuildSupply     `json:"supply,omitempty"`
 	Level            int              `json:"level"`
 	Exp              int              `json:"exp"`

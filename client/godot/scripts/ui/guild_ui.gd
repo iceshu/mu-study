@@ -17,6 +17,7 @@ var members_box: VBoxContainer
 var chat_box: VBoxContainer
 var donate_box: HBoxContainer
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
+var raid := preload("res://scripts/ui/guild_raid.gd").new()
 var snapshot: Dictionary = {}
 var offers: VBoxContainer
 var ranking: VBoxContainer
@@ -88,9 +89,9 @@ func _ready() -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	layout.add_child(tabs)
-	for pair in [["成员", "members"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"]]:
+	for pair in [["成员", "members"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
-		tb.custom_minimum_size.x = 60
+		tb.custom_minimum_size.x = 54
 		tb.name = pair[1]
 		tb.size_flags_horizontal = SIZE_EXPAND_FILL
 	body = Control.new()
@@ -105,6 +106,12 @@ func _ready() -> void:
 	body.add_child(donate_box)
 	offers = _scroll_column(1.65)
 	ranking = _scroll_column(1.0)
+	body.add_child(raid)
+	raid.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	raid.request.connect(func(day: String, hit: int):
+		if not GameApp.send_guild_raid(guild_id, day, hit):
+			status.text = "未连接服务器"
+	)
 	body.add_child(supplies)
 	supplies.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	supplies.request.connect(func(action: String, id: int):
@@ -291,6 +298,7 @@ func _show_tab(name_: String) -> void:
 	chat_box.visible = name_ == "chat"
 	donate_box.visible = name_ == "donate"
 	supplies.render(_tab, snapshot)
+	raid.render(_tab, snapshot)
 	_fit()
 
 func _request() -> void:
@@ -348,6 +356,7 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	_render_members()
 	snapshot = payload
 	supplies.render(_tab, snapshot)
+	raid.render(_tab, snapshot)
 	_render_donate(payload)
 	if guild_id <= 0:
 		status.text = "未加入战盟"
@@ -398,7 +407,9 @@ func _render_members() -> void:
 func _on_guild_result(payload: Dictionary) -> void:
 	pending = false
 	if bool(payload.get("ok", false)):
-		if _tab != "donate" and payload.get("msg", "") != "ok" and not supplies.visible:
+		if _tab == "raid":
+			status.text = str(payload.get("msg", ""))
+		elif _tab != "donate" and payload.get("msg", "") != "ok" and not supplies.visible:
 			_request()
 	else:
 		status.text = str(payload.get("msg", "操作失败"))
