@@ -1,0 +1,5 @@
+# Three ascending daily-activity milestones. Change thresholds only at weekly reset.
+milestones:
+  - {points: 100, gold: 10000}
+  - {points: 300, gold: 30000}
+  - {points: 500, gold: 60000}

@@ -881,7 +881,7 @@ type OfflineSummary struct {
 
 type DailyClaim struct {
 	Date string `json:"date"`
-	Kind string `json:"kind"` // task, chest, signin
+	Kind string `json:"kind"` // task, chest, signin, weeklyact
 	ID   int    `json:"id"`   // stable task slot (1-based), threshold or cycle day
 }
 type DailyResult struct {
@@ -904,15 +904,27 @@ type DailyChest struct {
 	Chance  int  `json:"chance"`
 	Claimed bool `json:"claimed"`
 }
+type WeeklyActTier struct {
+	Points  int  `json:"points"`
+	Gold    int  `json:"gold"`
+	Claimed bool `json:"claimed"`
+}
+type WeeklyActState struct {
+	Week       string          `json:"week"`
+	Points     int             `json:"points"`
+	Milestones []WeeklyActTier `json:"milestones"`
+}
+
 type DailyState struct {
-	Date      string       `json:"date"`
-	Tasks     []DailyTask  `json:"tasks"`
-	Points    int          `json:"points"`
-	Chests    []DailyChest `json:"chests"`
-	Signin    []int        `json:"signin"`
-	Day       int          `json:"day"`
-	Signed    bool         `json:"signed"`
-	Claimable bool         `json:"claimable"`
+	WeeklyAct *WeeklyActState `json:"weeklyact,omitempty"`
+	Date      string          `json:"date"`
+	Tasks     []DailyTask     `json:"tasks"`
+	Points    int             `json:"points"`
+	Chests    []DailyChest    `json:"chests"`
+	Signin    []int           `json:"signin"`
+	Day       int             `json:"day"`
+	Signed    bool            `json:"signed"`
+	Claimable bool            `json:"claimable"`
 }
 
 type OfflineClaimResult struct {

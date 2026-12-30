@@ -140,6 +140,7 @@ func (w *World) dailyState(e *Entity, now time.Time) proto.DailyState {
 	d := e.daily
 	cfg := w.content.Daily
 	s := proto.DailyState{Date: d.Date, Points: d.Points, Day: d.Streak, Signed: d.LastSign == d.Date, Signin: cfg.Signin}
+	w.fillWeeklyAct(e, now, &s)
 	if !s.Signed {
 		s.Day++
 		s.Claimable = true
@@ -191,6 +192,9 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 	if e.Dead || w.trades[e.ID] != nil {
 		return proto.DailyResult{Msg: "请复活或结束交易后再领取"}
 	}
+	if req.Kind == "weeklyact" {
+		return w.claimWeeklyAct(e, req, now)
+	}
 	next := *e
 	res := w.stageDaily(&next, req, now)
 	if !res.OK {
@@ -225,6 +229,9 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 			if req.ID == t.ID && !t.Claimed && t.Count >= t.Target {
 				d.Claimed[t.ID-1] = true
 				d.Points += t.Points
+				if s.WeeklyAct != nil {
+					next.ach.WeeklyAct.Points += t.Points
+				}
 				w.gainPass(&next, now, "daily", t.Points)
 				gold, exp = t.Gold, t.Exp
 				break

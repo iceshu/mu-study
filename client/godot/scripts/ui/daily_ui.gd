@@ -183,6 +183,13 @@ func open_wheel() -> Control:
 	add_child(ui)
 	return ui
 
+func open_weeklyact() -> Control:
+	var ui := preload("res://scripts/ui/weeklyact_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+	return ui
+
 func open_sweep() -> Control:
 	var ui := preload("res://scripts/ui/sweep_ui.gd").new()
 	panel.hide()
@@ -246,7 +253,7 @@ func refresh() -> void:
 	panel.add_child(craft)
 	var contest := Button.new()
 	contest.name = "Contest"
-	contest.text = "周赛中心"
+	contest.text = "周赛"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(contest, true)
 	contest.pressed.connect(open_contest)
 	panel.add_child(contest)
@@ -268,10 +275,16 @@ func refresh() -> void:
 	preload("res://scripts/ui/hud_panel_style.gd").chip(boss, true)
 	boss.pressed.connect(open_seasonboss)
 	panel.add_child(boss)
+	var feast := Button.new()
+	feast.name = "WeeklyAct"
+	feast.text = "宴席"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(feast, true)
+	feast.pressed.connect(open_weeklyact)
+	panel.add_child(feast)
 	var x := 62
-	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss]:
+	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss, feast]:
 		b.position = Vector2(x, 4)
-		b.size = Vector2(49 + 16 * (b.text.length() - 2), 44)
+		b.size = Vector2(47 + 16 * (b.text.length() - 2), 44)
 		x += int(b.size.x) + 3
 	var close := Button.new()
 	close.text = "✕"

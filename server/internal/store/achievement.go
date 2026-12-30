@@ -75,6 +75,7 @@ type CampfireProgress struct {
 
 type Achievements struct {
 	Campfire                                                CampfireProgress
+	WeeklyAct                                               WeeklyActProgress
 	SkillBar                                                [4]int
 	SkillPresets                                            [3]SkillPreset
 	Presets                                                 [3]GearPreset
