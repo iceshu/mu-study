@@ -204,6 +204,7 @@ signal honor_changed(state: Dictionary)
 signal streak_changed(state: Dictionary)
 signal afk_report(state: Dictionary)
 signal arena_changed(state: Dictionary)
+signal arena_season_changed(board: Dictionary)
 var arena_state: Dictionary = {}
 signal pass_changed
 var season_pass: Dictionary = {}
@@ -837,6 +838,10 @@ func quest_id_payload(quest_id: int) -> Dictionary:
 	return _social_handler.quest_id_payload(quest_id)
 
 func set_arena_state(data: Dictionary) -> void:
+	# Season replies carry no challenge offers or fee quote.
+	if data.get("season") is Dictionary:
+		arena_season_changed.emit(data.season)
+		return
 	arena_state = data
 	arena_changed.emit(data)
 

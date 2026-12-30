@@ -117,6 +117,11 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		if p.arenaUsage.Used != 0 {
 			return fmt.Errorf("accepted unoffered target")
 		}
+		choices := p.arenaChoices
+		w.arenaAction(p, proto.ArenaRequest{Action: "season", Target: b.ID}, 1)
+		if choices != p.arenaChoices || p.arenaUsage.Used != 0 {
+			return fmt.Errorf("season query changed challenge state")
+		}
 		p.arenaUsage.Used = 5
 		w.arenaAction(p, q, 2)
 		if p.arenaUsage.Used != 5 {
@@ -147,6 +152,9 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		}
 		w.applyDamage(p, bot, 0, 1000000, now, false)
 		w.finishArena(false, now)
+		if me := w.arenaSeasonBoard(a.ID, now)["me"].(arenaPlace); me.Points != 16 || me.Rank != 1 {
+			return fmt.Errorf("season should count first win once: %+v", me)
+		}
 		if p.streak.Current != 1 || p.Gold != w.content.Streak.First {
 			return fmt.Errorf("incorrect first win: %+v gold=%d", p.streak, p.Gold)
 		}

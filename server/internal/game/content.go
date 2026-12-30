@@ -335,6 +335,7 @@ type Content struct {
 	SpriteArena  SpriteArenaConfig
 	Beast        SpriteArenaConfig
 	Arena        ArenaConfig
+	ArenaSeason  []int
 	Ladder       LadderConfig
 	Hall         HallConfig
 	Dungeon      DungeonConfig
@@ -754,6 +755,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadArena(filepath.Join(dir, "arena.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadArenaSeason(filepath.Join(dir, "arenaseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadDungeon(filepath.Join(dir, "party_dungeon.yaml")); err != nil {

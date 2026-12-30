@@ -9,6 +9,9 @@ var buttons: Array[Button] = []
 var portraits: Array[Texture2D] = []
 var targets := [0, 0, 0]
 var leave: Button
+var season_tab: Button
+var season_open := false
+var board: Dictionary = {}
 var ladder_tab: Button
 var refresh: Button
 var peak := false
@@ -41,6 +44,9 @@ func _ready() -> void:
 		var close := _button("✕", 662, 7, 44, false)
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
+		season_tab = _button("赛季榜", 111, 7, 81, true)
+		season_tab.pressed.connect(_toggle_season)
+		GameApp.arena_season_changed.connect(_season_update)
 		refresh = _button("换一批", 552, 7, 96, false)
 		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
 		ladder_tab = _button("巅峰天梯", 424, 7, 118, true)
@@ -66,6 +72,46 @@ func _ready() -> void:
 	_update(GameApp.arena_state)
 	if not banner:
 		GameApp.arena_action("info")
+
+func _toggle_season() -> void:
+	season_open = not season_open
+	_update(state)
+	if not season_open:
+		return
+	board = {"msg": "正在查询…"}
+	if GameApp.offline or not GameApp.client.is_open():
+		board.msg = "请连接服务器"
+	else:
+		GameApp.arena_action("season")
+
+func _season_update(data: Dictionary) -> void:
+	if season_open:
+		board = data
+		panel.queue_redraw()
+
+func _paint_season() -> void:
+	_text(25, 39, "竞技赛季", 26, MU.GOLD_HI)
+	if not board.has("month"):
+		_text(0, 182, str(board.get("msg", "暂无榜单")), 18, MU.TEXT_SUB, 720)
+		return
+	_text(164, 36, "%s   /   主动挑战净积分榜" % board.month, 17, MU.TEXT_MAIN)
+	var me: Dictionary = board.me
+	panel.draw_style_box(PanelSkin.face(false), Rect2(20, 62, 241, 235))
+	_crest(Vector2(140, 124), -1, MU.GOLD_HI)
+	_text(20, 204, "我的积分   %+d" % int(me.points), 21, MU.GOLD_HI, 241)
+	_text(20, 242, "第 %d 名" % int(me.rank) if int(me.rank) > 0 else "暂未上榜", 19, MU.TEXT_MAIN, 241)
+	_text(20, 276, "净积分大于 0 即可上榜", 16, MU.TEXT_SUB, 241)
+	for i in 3:
+		var y := 62 + i*80
+		var tint: Color = [MU.GOLD_HI, Color("c6d8e5"), Color("e7a16a")][i]
+		var row: Dictionary = board.top[i] if i < board.top.size() else {}
+		panel.draw_style_box(PanelSkin.face(false), Rect2(277, y, 423, 74))
+		panel.draw_rect(Rect2(278,y+8,3,58), tint)
+		_text(282, y+46, "#%d" % (i+1), 23, tint, 65)
+		_text(352, y+32, str(row.get("name", "虚位以待")).left(9), 19, MU.TEXT_MAIN)
+		_text(352, y+57, "%d 积分" % int(row.points) if row else "—", 16, tint)
+		_text(534, y+44, "%d 金币" % int(board.gold[i]), 17, MU.GOLD_HI, 158)
+	_text(0, 332, "防守不计分  ·  同分按角色 ID 升序  ·  北京时间每月 1 日零点换季，前三名邮件领奖", 16, MU.TEXT_SUB, 720)
 
 func _toggle_peak() -> void:
 	peak = not peak
@@ -99,15 +145,19 @@ func _update(data: Dictionary) -> void:
 	elif active:
 		queue_free()
 	else:
-		streak_tab.visible = not peak and not shopping
+		season_tab.visible = not peak and not shopping and not streak_open
+		season_tab.position.x = 530 if season_open else 111
+		season_tab.text = "返回挑战" if season_open else "赛季榜"
+		season_tab.size.x = 118 if season_open else 81
+		streak_tab.visible = not season_open and not peak and not shopping
 		streak_tab.position.x = 540 if streak_open else 200
 		streak_tab.text = "返回挑战" if streak_open else "首胜连胜"
-		honor_tab.visible = not peak and not streak_open
+		honor_tab.visible = not season_open and not peak and not streak_open
 		honor_tab.position.x = 540 if shopping else 310
 		honor_tab.text = "返回挑战" if shopping else "荣誉商店"
-		ladder_tab.visible = not streak_open and not shopping and data.has("ladder")
+		ladder_tab.visible = not season_open and not streak_open and not shopping and data.has("ladder")
 		peak = peak and ladder_tab.visible
-		refresh.visible = not peak and not shopping and not streak_open
+		refresh.visible = not season_open and not peak and not shopping and not streak_open
 		ladder_tab.position.x = 530 if peak else 424
 		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
 		var choices: Array = data.get("choices", [])
@@ -116,7 +166,7 @@ func _update(data: Dictionary) -> void:
 		for i in 3:
 			var card: Dictionary = choices[i] if i < choices.size() else {}
 			targets[i] = int(card.get("id", 0))
-			buttons[i].visible = not streak_open and not shopping and not peak and targets[i] > 0
+			buttons[i].visible = not season_open and not streak_open and not shopping and not peak and targets[i] > 0
 			buttons[i].text = "免费挑战" if fee == 0 else "挑战 · %d 金币" % fee
 			var path := ClassVisuals.portrait(int(card.get("class", 1)))
 			portraits.append(load(path) if ResourceLoader.exists(path) else null)
@@ -141,7 +191,7 @@ func _crest(center: Vector2, tier: int, tint: Color) -> void:
 		panel.draw_colored_polygon(shield, tint if scale_factor == 1.0 else Color("141216"))
 		panel.draw_polyline(shield + PackedVector2Array([shield[0]]), MU.GOLD_HI if scale_factor == 1.0 else tint, 1.5, true)
 	panel.draw_set_transform(center)
-	_text(-31, 10, ["I","II","III","IV","V","VI"][tier], 30, tint, 62)
+	_text(-31, 10, "★" if tier < 0 else ["I","II","III","IV","V","VI"][tier], 30, tint, 62)
 	panel.draw_set_transform(Vector2.ZERO)
 
 func _paint_peak(d: Dictionary) -> void:
@@ -308,6 +358,9 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
+	if season_open:
+		_paint_season()
+		return
 	if streak_open:
 		_paint_streak()
 		return
@@ -318,7 +371,6 @@ func _paint() -> void:
 		_paint_peak(state.ladder)
 		return
 	_text(26, 39, "竞技场", 26, MU.GOLD_HI)
-	_text(112, 36, "#%d" % int(state.get("rank", 0)), 16, MU.TEXT_MAIN, 82)
 	var choices: Array = state.get("choices", [])
 	for i in 3:
 		var x := 22 + 230*i
@@ -340,5 +392,5 @@ func _paint() -> void:
 		_text(x+4, 196, str(p.name), 20, MU.GOLD_HI, 208)
 		_text(x, 217, "%s  ·  Lv.%d" % [ServerRules.class_name_of(int(p["class"])), int(p.level)], 15, MU.TEXT_SUB, 216)
 		_text(x, 239, "战力  %d" % int(p.get("power", 0)), 17, MU.TEXT_MAIN, 216)
-	_text(26, 336, "%d 积分  ·  免费 %d 次" % [int(state.get("points", 0)), int(state.get("free", 0))], 16, MU.GOLD_HI)
-	_text(225, 336, msg if msg else "挑战对手的防守镜像   ·   每日按排名发放邮件奖励", 16, MU.TEXT_SUB, 475)
+	_text(26, 336, "#%d   ·   %d 积分   ·   免费 %d 次" % [int(state.get("rank", 0)), int(state.get("points", 0)), int(state.get("free", 0))], 16, MU.GOLD_HI)
+	_text(312, 336, msg if msg else "挑战防守镜像   ·   每日按排名发放邮件奖励", 16, MU.TEXT_SUB, 388)

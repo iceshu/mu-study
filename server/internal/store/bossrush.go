@@ -20,6 +20,7 @@ const (
 	DungeonSpeed SpeedEvent = "dungeon"
 	// Tower uses the same minimum-score ledger, keyed by month rather than week.
 	TowerSeason SpeedEvent = "tower"
+	ArenaSeason SpeedEvent = "arena" // negative net points; positive totals qualify
 )
 
 // Record the whole party together so settlement cannot split a clear.
@@ -48,7 +49,7 @@ func rushPlaces(q interface {
  SELECT c.id,c.username,b.ms,row_number() OVER (ORDER BY b.ms,c.id) AS place
  FROM weekly_speed b JOIN characters c ON c.id=b.id
  WHERE b.event=? AND b.week=? AND c.slot IS NOT NULL AND c.delete_at=0)
- SELECT id,username,ms,place FROM board WHERE place<=3 OR id=? ORDER BY place`, event, week, me)
+ SELECT id,username,ms,place FROM board WHERE (place<=3 AND (?<>? OR ms<0)) OR id=? ORDER BY place`, event, week, event, ArenaSeason, me)
 	if err != nil {
 		return nil, err
 	}

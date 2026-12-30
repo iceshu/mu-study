@@ -153,6 +153,11 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 		reply("竞技场暂未开放")
 		return
 	}
+	if q.Action == "season" {
+		s.Season = w.arenaSeasonBoard(e.AccountID, time.Now())
+		reply("")
+		return
+	}
 	c := w.content.Arena
 	s.Free, s.Fee = e.arenaPrice(c, time.Now())
 	start, rows, err := db.ArenaWindow(e.AccountID, c.Band)
@@ -349,7 +354,7 @@ func (w *World) finishArena(win bool, now time.Time) {
 			s.Ladder = l.state(*progress, now)
 		}
 	}
-	delta, err := r.db.ArenaScore(p.AccountID, r.defense.AccountID, func(a, b int) int { return arenaDelta(a, b, win) }, ladderSeason(now), advance)
+	delta, err := r.db.ArenaScore(p.AccountID, r.defense.AccountID, func(a, b int) int { return arenaDelta(a, b, win) }, ladderSeason(now), advance, len(w.content.ArenaSeason) > 0)
 	s.Delta = delta
 	if win {
 		s.Result = "胜利"

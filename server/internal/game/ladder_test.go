@@ -95,7 +95,7 @@ func TestLadderSeasonSettle(t *testing.T) {
 		t.Fatal(prev, current)
 	}
 	for _, s := range []string{prev, current} {
-		_, err = db.ArenaScore(1, 2, func(int, int) int { return 16 }, s, func(p *store.LadderProgress) { p.Score = 90; p.Peak = 100 })
+		_, err = db.ArenaScore(1, 2, func(int, int) int { return 16 }, s, func(p *store.LadderProgress) { p.Score = 90; p.Peak = 100 }, false)
 		if err != nil {
 			t.Fatal(err)
 		}

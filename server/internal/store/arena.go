@@ -63,7 +63,7 @@ func (s *SQLiteStore) ArenaWindow(id int64, limit int) (int, []ArenaRow, error) 
 	return start, out, rows.Err()
 }
 
-func (s *SQLiteStore) ArenaScore(id, other int64, change func(int, int) int, season string, advance func(*LadderProgress)) (int, error) {
+func (s *SQLiteStore) ArenaScore(id, other int64, change func(int, int) int, season string, advance func(*LadderProgress), rankSeason bool) (int, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
@@ -76,6 +76,16 @@ func (s *SQLiteStore) ArenaScore(id, other int64, change func(int, int) int, sea
 	d := max(-a, min(b, change(a, b)))
 	if _, err = tx.Exec(`UPDATE arena SET points=points+CASE id WHEN ? THEN ? ELSE -? END WHERE id IN (?,?)`, id, d, d, id, other); err != nil {
 		return 0, err
+	}
+	// Only the challenger plays. Store negative net points for ascending
+	// ledger order; retain losses even while the player is off the board.
+	if rankSeason {
+		_, err = tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
+ SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
+ ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, ArenaSeason, season, id, -d, ArenaSeason, season)
+		if err != nil {
+			return 0, err
+		}
 	}
 	if advance != nil {
 		p, err := readLadder(tx, season, id)

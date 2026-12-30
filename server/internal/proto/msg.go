@@ -1193,7 +1193,7 @@ type VaultSync struct {
 	Slots      []InvSlot `json:"slots"`
 }
 
-// ArenaRequest accepts info, refresh, challenge (offered target and quoted fee), or leave.
+// ArenaRequest accepts info, season, refresh, challenge (offered target and quoted fee), or leave.
 type ArenaRequest struct {
 	Action string `json:"action"`
 	Target int64  `json:"target"`
@@ -1221,16 +1221,17 @@ type LadderState struct {
 	Divisions []LadderDivision `json:"divisions"`
 }
 type ArenaState struct {
-	Ladder  *LadderState `json:"ladder,omitempty"`
-	Rank    int          `json:"rank"`
-	Points  int          `json:"points"`
-	Free    int          `json:"free"`
-	Fee     int          `json:"fee"`
-	Choices []RankEntry  `json:"choices"`
-	Active  bool         `json:"active"`
-	Result  string       `json:"result"`
-	Delta   int          `json:"delta"`
-	Msg     string       `json:"msg"`
+	Season  map[string]any `json:"season,omitempty"`
+	Ladder  *LadderState   `json:"ladder,omitempty"`
+	Rank    int            `json:"rank"`
+	Points  int            `json:"points"`
+	Free    int            `json:"free"`
+	Fee     int            `json:"fee"`
+	Choices []RankEntry    `json:"choices"`
+	Active  bool           `json:"active"`
+	Result  string         `json:"result"`
+	Delta   int            `json:"delta"`
+	Msg     string         `json:"msg"`
 }
 
 // RankEntry is one row of S2C_RankResult (1081). Equal rebirth+level+exp share a
