@@ -571,6 +571,19 @@ func (w *World) handleUseItem(sess *net.Session, seq uint32, tplID int) {
 	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 }
 
+func (w *World) equipRestriction(e *Entity, tpl ItemTpl) string {
+	if e.Level < tpl.ReqLevel {
+		return msgLevelLow
+	}
+	if !w.catalog().allowsClass(tpl.Classes, e.Class) {
+		return msgClassMismatch
+	}
+	if e.Str < tpl.ReqStr || e.Agi < tpl.ReqAgi || e.Ene < tpl.ReqEne {
+		return msgStatLow
+	}
+	return ""
+}
+
 func (w *World) tryEquip(e *Entity, slot int) (ok bool, msg, equipSlot string) {
 	if e == nil {
 		return false, msgNotInGame, ""
@@ -589,14 +602,8 @@ func (w *World) tryEquip(e *Entity, slot int) (ok bool, msg, equipSlot string) {
 	if !known || tpl.Type != "equip" || !validEquipSlot(tpl.Slot) {
 		return false, msgNotEquip, ""
 	}
-	if tpl.ReqLevel > 0 && e.Level < tpl.ReqLevel {
-		return false, msgLevelLow, ""
-	}
-	if !w.catalog().allowsClass(tpl.Classes, e.Class) {
-		return false, msgClassMismatch, ""
-	}
-	if e.Str < tpl.ReqStr || e.Agi < tpl.ReqAgi || e.Ene < tpl.ReqEne {
-		return false, msgStatLow, ""
+	if reason := w.equipRestriction(e, tpl); reason != "" {
+		return false, reason, ""
 	}
 	if e.Equip == nil {
 		e.Equip = make(map[string]Item)
@@ -764,6 +771,12 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 			slots[i] = proto.InvSlot{Pity: s.Pity, Reforge: w.reforgeView(s), GemSlots: slotsOf(s), Slot: i, TplID: s.TplID, Count: s.Count, Lvl: s.Level, Exc: s.Exc, Luck: s.Luck}
 		}
 		w.previewPower(e, slots)
+		for i, it := range bagItems(e) {
+			if score := w.gearScore(it); score > 0 {
+				delta := score - w.gearScore(e.Equip[w.content.Items[it.TplID].Slot])
+				slots[i].Score, slots[i].ScoreDelta = score, &delta
+			}
+		}
 		keys := make([]string, 0, len(e.Equip))
 		for k := range e.Equip {
 			keys = append(keys, k)
@@ -774,13 +787,13 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 			if it.TplID <= 0 {
 				continue
 			}
-			worn = append(worn, proto.WornSlot{Attune: w.elementView(it), Pity: it.Pity, Reforge: w.reforgeView(it), GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
+			worn = append(worn, proto.WornSlot{Score: w.gearScore(it), Attune: w.elementView(it), Pity: it.Pity, Reforge: w.reforgeView(it), GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
 		}
 	}
 	if worn == nil {
 		worn = []proto.WornSlot{}
 	}
-	return proto.InventorySync{PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
+	return proto.InventorySync{GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
 }
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {

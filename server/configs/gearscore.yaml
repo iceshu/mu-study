@@ -1,0 +1,10 @@
+# Positive integer weights per point; physical attack uses the midpoint.
+attack: 10
+defense: 8
+hp: 2
+mp: 1
+wing: 30
+enhance: 35
+excellent: 60
+luck: 40
+gem: 25

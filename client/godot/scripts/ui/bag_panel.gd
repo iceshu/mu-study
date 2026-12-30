@@ -9,6 +9,8 @@ var recycle_button: Button
 var salvage_button: Button
 var expand_button: Button
 var page_button: Button
+var sort_button: Button
+var best_button: Button
 var confirm: ConfirmationDialog
 
 func _init(p_hud: Control) -> void:
@@ -156,6 +158,7 @@ func _refresh_inventory() -> void:
 			enhance.visible = tex != null and lvl > 0
 			if tex:
 				b.text = "" if i < 80 else ""
+		_score_badge(b, item)
 		if item.is_empty():
 			for child in b.get_children():
 				if child is Control and child.name != "SlotArt":
@@ -164,6 +167,28 @@ func _refresh_inventory() -> void:
 				slot_art.show()
 	_refresh_controls(rect)
 	hud.queue_redraw()
+
+func _score_badge(button: Button, item: Dictionary) -> void:
+	var badge := button.get_node_or_null("Score") as Label
+	if not item.has("score"):
+		if badge:
+			badge.hide()
+		return
+	if not badge:
+		badge = Label.new()
+		badge.name = "Score"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		MuTheme.apply_tiny_outlined(badge, 3)
+		badge.add_theme_font_size_override("font_size", 11)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.add_child(badge)
+	var delta := int(item.get("scoreDelta", 0))
+	var arrow := "↑" if delta > 0 else ("↓" if delta < 0 else "")
+	badge.text = arrow + str(int(item.score))
+	badge.add_theme_color_override("font_color", Color("8ff5ab") if delta > 0 else (Color("ff9280") if delta < 0 else MuTheme.GOLD_HI))
+	badge.size = Vector2(button.size.x, 16)
+	badge.position = Vector2(0, button.size.y - badge.size.y)
+	badge.show()
 
 func _on_item_pressed(index: int) -> void:
 	if index >= 80:
@@ -242,6 +267,22 @@ func _refresh_controls(rect: Rect2) -> void:
 			page = (page + 1) % maxi(1, ceili(GameApp.inventory.capacity / 40.0))
 			_refresh_inventory())
 		host.add_child(page_button)
+		sort_button = Button.new()
+		best_button = Button.new()
+		sort_button.text = "评分排序"
+		best_button.text = "一键最优"
+		for btn in [sort_button, best_button]:
+			MuTheme.apply_chrome_button(btn, "primary" if btn == best_button else "secondary")
+			btn.add_theme_font_size_override("font_size", 13)
+			host.add_child(btn)
+		sort_button.pressed.connect(func() -> void:
+			hud.item_detail.close()
+			page = 0
+			_refresh_inventory()
+			GameApp.send_gear_score("sort"))
+		best_button.pressed.connect(func() -> void:
+			hud.item_detail.close()
+			GameApp.send_gear_score("best"))
 	var inv = GameApp.inventory
 	page = mini(page, maxi(0, ceili(inv.capacity / 40.0) - 1))
 	expand_button.visible = hud._panel == "bag"
@@ -261,6 +302,18 @@ func _refresh_controls(rect: Rect2) -> void:
 	page_button.position = rect.position + Vector2(rect.size.x - 172, 8)
 	page_button.size = Vector2(110, 44)
 	page_button.text = "翻页 %d/%d" % [page + 1, ceili(inv.capacity / 40.0)]
+	sort_button.visible = expand_button.visible and inv.gear_score
+	best_button.visible = sort_button.visible
+	if sort_button.visible:
+		sort_button.position = rect.position + Vector2(92, 8)
+		best_button.position = sort_button.position + Vector2(82, 0)
+		sort_button.size = Vector2(78, 44)
+		best_button.size = Vector2(78, 44)
+		salvage_button.position = best_button.position + Vector2(82, 0)
+		salvage_button.size = Vector2(60, 44)
+		page_button.position = salvage_button.position + Vector2(64, 0)
+		page_button.text = "%d / %d" % [page + 1, ceili(inv.capacity / 40.0)]
+		page_button.size = Vector2(72, 44)
 
 func recycle_preview(include_blue: bool) -> Dictionary:
 	var result := {"count": 0, "gold": 0, "exp": 0}

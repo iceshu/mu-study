@@ -18,6 +18,7 @@ func routes() -> Dictionary:
 		Proto.S2C_VAULT_SYNC: handle_vault_sync,
 		Proto.S2C_SHOP_RESULT: handle_shop_result,
 		Proto.S2C_EQUIP_RESULT: handle_equip_result,
+		Proto.S2C_GEAR_SCORE: handle_bag_result,
 		Proto.S2C_DISCARD_RESULT: handle_bag_result,
 		Proto.S2C_EXPAND_BAG_RESULT: handle_bag_result,
 		Proto.S2C_RECYCLE_RESULT: handle_recycle_result,

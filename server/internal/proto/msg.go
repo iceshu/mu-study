@@ -44,6 +44,8 @@ const (
 	CmdS2CEquipResult     uint16 = 1027
 	CmdC2SDiscardItem     uint16 = 1028
 	CmdS2CDiscardResult   uint16 = 1029
+	CmdC2SGearScore       uint16 = 1210
+	CmdS2CGearScore       uint16 = 1211
 	CmdC2SEquip           uint16 = 1030
 	CmdC2SUnequip         uint16 = 1031
 	CmdC2SNpcTalk         uint16 = 1032
@@ -561,6 +563,8 @@ type AddStatResult struct {
 // enhancement level (+0..+9) and Exc the excellent option codes of equipment.
 // Luck marks whether the item carries the lucky flag.
 type InvSlot struct {
+	Score      int          `json:"score,omitempty"`
+	ScoreDelta *int         `json:"scoreDelta,omitempty"`
 	Pity       int          `json:"pity,omitempty"`
 	Reforge    *ReforgeView `json:"reforge,omitempty"`
 	GemSlots   *int         `json:"gemSlots,omitempty"`
@@ -575,6 +579,7 @@ type InvSlot struct {
 
 // WornSlot is one equipped item inside an inventory sync.
 type WornSlot struct {
+	Score    int          `json:"score,omitempty"`
 	Attune   *ElementView `json:"attune,omitempty"`
 	Pity     int          `json:"pity,omitempty"`
 	Reforge  *ReforgeView `json:"reforge,omitempty"`
@@ -630,6 +635,7 @@ type PityRules struct {
 
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
 type InventorySync struct {
+	GearScore    bool       `json:"gearScore,omitempty"`
 	PityRules    *PityRules `json:"pityRules,omitempty"`
 	UnsocketGold int        `json:"unsocketGold,omitempty"`
 	Capacity     int        `json:"capacity"`
@@ -660,6 +666,15 @@ type DiscardResult struct {
 	OK   bool   `json:"ok"`
 	Msg  string `json:"msg"`
 	Slot int    `json:"slot"`
+}
+
+type GearScoreReq struct {
+	Action string `json:"action"`
+}
+
+type GearScoreResult struct {
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
 }
 
 // EquipReq is C2S_Equip (1030). Slot is a bag index.

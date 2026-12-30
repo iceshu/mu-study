@@ -305,6 +305,7 @@ type SpawnTpl struct {
 type Content struct {
 	Inherit      InheritRules
 	Element      ElementRules
+	GearScore    *gearScoreConfig
 	AFKHistory   int
 	Combo        ComboRules
 	Streak       StreakRules
@@ -616,6 +617,9 @@ func LoadContent(dir string) (*Content, error) {
 		}
 	}
 	if err := c.loadInherit(filepath.Join(dir, "inherit.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadGearScore(filepath.Join(dir, "gearscore.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadAFK(filepath.Join(dir, "afkreport.yaml")); err != nil {

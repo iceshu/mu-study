@@ -11,6 +11,7 @@ var expand_step: int = 8
 var expand_cost: int = 50000
 var bag: Dictionary = {} # bag index -> item
 var equip: Dictionary = {} # equipment slot -> item
+var gear_score := false
 var gold: int = 0
 var unsocket_gold := 0
 var pity_rules: Dictionary = {}
@@ -19,6 +20,7 @@ var last_equip_result: Dictionary = {}
 func reset() -> void:
 	bag.clear()
 	equip.clear()
+	gear_score = false
 	gold = 0
 	unsocket_gold = 0
 	pity_rules = {}
@@ -32,6 +34,7 @@ func reset() -> void:
 func apply_sync(payload: Dictionary) -> void:
 	bag.clear()
 	equip.clear()
+	gear_score = bool(payload.get("gearScore", false))
 	capacity = clampi(int(payload.get("capacity", 40)), 1, BAG_SIZE)
 	maximum = int(payload.get("maximum", 80))
 	expand_step = int(payload.get("expandStep", 8))

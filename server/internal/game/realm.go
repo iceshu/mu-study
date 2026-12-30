@@ -371,6 +371,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SOfflineClaim:  (*World).onOfflineClaim,
 		proto.CmdC2SExpandBag:     (*World).onExpandBag,
 		proto.CmdC2SDiscardItem:   (*World).onDiscard,
+		proto.CmdC2SGearScore:     (*World).onGearScore,
 		proto.CmdC2SEquip:         (*World).onEquip,
 		proto.CmdC2SUnequip:       (*World).onUnequip,
 		proto.CmdC2SNpcTalk:       (*World).onNpcTalk,

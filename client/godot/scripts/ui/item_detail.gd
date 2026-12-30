@@ -54,8 +54,15 @@ const BTN_GOLD := Color(0.62, 0.42, 0.14, 1.0)
 const BTN_RED := Color(0.72, 0.14, 0.14, 1.0)
 
 ## Catalog has no grade/tier field — leave empty rather than inventing copy.
-func _subtitle_text(_item: Dictionary) -> String:
-	return ""
+func _subtitle_text(item: Dictionary) -> String:
+	if not item.has("score"):
+		return ""
+	var score := int(item.score)
+	if not item.has("scoreDelta"):
+		return "已穿戴 · 评分 %d" % score
+	var delta := int(item.scoreDelta)
+	var change := "↑ +%d" % delta if delta > 0 else ("↓ %d" % delta if delta < 0 else "持平")
+	return "评分 %d  ·  当前 %d  %s" % [score, score - delta, change]
 
 func _detail_panel_style() -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
@@ -347,6 +354,8 @@ func show_item(index: int) -> void:
 	title.add_theme_color_override("font_color", info.color)
 	var sub := _subtitle_text(item)
 	if subtitle != null:
+		var diff := int(item.get("scoreDelta", 0))
+		subtitle.add_theme_color_override("font_color", Color("8ff5ab") if diff > 0 else (Color("ff9280") if diff < 0 else hud.MuTheme.GOLD_HI))
 		subtitle.text = sub
 		subtitle.visible = not sub.is_empty()
 	var lvl := int(item.get("lvl", 0))

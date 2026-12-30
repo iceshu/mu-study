@@ -1058,6 +1058,9 @@ signal salvage_result(payload: Dictionary)
 func send_salvage(payload: Dictionary) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_SALVAGE, payload)
 
+func send_gear_score(action: String) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_GEAR_SCORE, {"action": action})
+
 func send_recycle(include_blue: bool) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_RECYCLE, {"quality": "white_blue" if include_blue else "white"})
 
