@@ -188,6 +188,8 @@ const (
 	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}
 	CmdS2CStory              uint16 = 1183 // {chapter,completed,total,count,msg}
 	CmdC2SCodex              uint16 = 1159 // {} read-only
+	CmdC2SSecret             uint16 = 1188 // {action:info|enter|leave,tier}
+	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg}
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
 	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg}

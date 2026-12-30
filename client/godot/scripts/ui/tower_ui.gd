@@ -29,6 +29,12 @@ func _ready() -> void:
 		close.text = "✕"
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
+		var secret := _button(Vector2(313, 7), 125, true, false)
+		secret.name = "SecretEntry"
+		secret.text = "秘境钥匙"
+		secret.pressed.connect(func() -> void:
+			get_parent().add_child(preload("res://scripts/ui/secret_ui.gd").new())
+			queue_free())
 		GameApp.tower_action("info")
 	primary = _button(Vector2(200, 5) if banner else Vector2(262, 248), 80 if banner else 222, true, false)
 	secondary = _button(Vector2(286, 5) if banner else Vector2(26, 248), 58 if banner else 222, false, banner)

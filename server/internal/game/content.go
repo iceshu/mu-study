@@ -317,6 +317,7 @@ type Content struct {
 	Ladder       LadderConfig
 	Hall         HallConfig
 	Dungeon      DungeonConfig
+	Secret       SecretConfig
 	Tower        TowerConfig
 	Sweep        SweepConfig
 	Escort       EscortConfig
@@ -681,6 +682,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSweep(filepath.Join(dir, "sweep.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadSecret(filepath.Join(dir, "realm.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTower(filepath.Join(dir, "tower.yaml")); err != nil {

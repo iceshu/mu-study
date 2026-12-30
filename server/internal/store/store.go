@@ -92,6 +92,12 @@ type Mounts struct {
 	Equipped                                  int
 }
 
+type SecretProgress struct {
+	Keys int    `json:"keys"`
+	Week string `json:"week"`
+	Best int    `json:"best"`
+}
+
 type TowerProgress struct {
 	Best  int    `json:"best"`
 	Day   string `json:"day"`
@@ -184,6 +190,7 @@ type PlayerData struct {
 	SkillExp     map[int]int           `json:"skillExp,omitempty"`
 	Arena        TowerProgress         `json:"arena"`
 	Dungeon      TowerProgress         `json:"partyDungeon"`
+	Secret       SecretProgress        `json:"secret"`
 	Tower        TowerProgress         `json:"tower"`
 	Daily        DailyProgress         `json:"daily"`
 	Quests       map[int]QuestProgress `json:"quests,omitempty"`

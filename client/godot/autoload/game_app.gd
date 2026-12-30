@@ -246,6 +246,8 @@ signal escort_changed(state: Dictionary)
 signal treasure_changed(state: Dictionary)
 var treasure: Dictionary = {}
 signal farm_changed(state: Dictionary)
+signal secret_changed(state: Dictionary)
+var secret_state := {}
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
 signal event_state_changed(state: Dictionary)
@@ -896,6 +898,12 @@ func sweep_action(action: String, kind := "", fee := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_SWEEP, {"action": action, "kind": kind, "fee": fee})
 
+func secret_action(action: String, tier := 0) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_SECRET, {"action":action, "tier":tier})
+	elif action != "info":
+		toast.emit("请连接服务器")
+
 func tower_action(action: String) -> void:
 	if offline or not client.is_open():
 		if action != "info":
@@ -1264,6 +1272,8 @@ func _apply_vitals(p: Dictionary) -> void:
 	_combat_handler.apply_vitals(p)
 
 func end_session(keep_connection := false) -> void:
+	secret_state = {}
+	secret_changed.emit(secret_state)
 	wardrobe = {}
 	character_id = 0
 	my_account_id = 0
@@ -1349,6 +1359,8 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	secret_state = {}
+	secret_changed.emit(secret_state)
 	wardrobe = {}
 	wardrobe_changed.emit()
 	journey = {}

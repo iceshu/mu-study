@@ -780,6 +780,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Dungeon:      e.dungeonUsage,
 		Mounts:       e.mounts,
 		Sprites:      e.sprites,
+		Secret:       e.secret,
 		Tower:        e.tower,
 		Daily:        e.daily,
 		Pending:      e.pendingOffline,
@@ -934,6 +935,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.mounts = data.Mounts
 	e.sprites = data.Sprites
 	e.riding = 0
+	e.secret = data.Secret
 	e.tower = data.Tower
 	e.daily = data.Daily
 	e.lastSeen, e.pendingOffline = data.LastSeen, data.Pending

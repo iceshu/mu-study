@@ -649,6 +649,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	w.broadcastDie(e, killer)
 	if killer != nil && killer.Kind == "player" && w.content != nil {
+		w.dropSecretKey(killer)
 		killer.ach.Kills++
 		killer.recordKill(e.TplID, now)
 		if every := w.content.Farm.Drop; every > 0 && killer.ach.Kills%every == 0 {
@@ -727,6 +728,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	if c := w.contest; c != nil && c.mob == e {
 		c.finish(w, killer, now)
 	}
+	w.secretKill(killer, now)
 	if w.OnKill != nil {
 		w.OnKill(w, e, killer)
 	}

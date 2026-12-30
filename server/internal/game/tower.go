@@ -59,6 +59,9 @@ type towerRun struct {
 }
 
 func (w *World) towerStats(m MonsterTpl) MonsterTpl {
+	if w.secret != nil {
+		return w.secret.tier.scale(m)
+	}
 	if d := w.dungeon; d != nil {
 		return d.scale(m)
 	}

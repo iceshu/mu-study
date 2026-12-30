@@ -384,6 +384,11 @@ func _ready() -> void:
 	set_process(true)
 	_build_touch_ui_core()
 	add_child(preload("res://scripts/ui/achievement_banner.gd").new())
+	var secret := preload("res://scripts/ui/secret_ui.gd").new()
+	secret.name = "SecretBanner"
+	secret.banner = true
+	add_child(secret)
+	GameApp.secret_changed.connect(_on_tower_changed)
 	var tower := preload("res://scripts/ui/tower_ui.gd").new()
 	tower.name = "TowerBanner"
 	tower.banner = true
@@ -1989,6 +1994,9 @@ func _sync_panel_chrome_visibility() -> void:
 	var arena := get_node_or_null("ArenaBanner") as Control
 	if arena:
 		arena.visible = show_chrome and GameApp.arena_state.get("active", false)
+	var secret := get_node_or_null("SecretBanner") as Control
+	if secret:
+		secret.visible = show_chrome and int(GameApp.secret_state.get("tier", 0)) > 0
 	var banner := get_node_or_null("TowerBanner") as Control
 	if banner:
 		banner.visible = show_chrome and int(GameApp.tower_state.get("floor", 0)) > 0
