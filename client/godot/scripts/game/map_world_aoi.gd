@@ -286,7 +286,7 @@ func _on_aoi_spawn(entities: Array) -> void:
 			if kind == 0:
 				ev.set_appearance(d.get("appearance", {}))
 				ev.set_merc(int(d.get("mercTier", 0)))
-				ev.set_mount(int(d.get("mount", 0)), int(d.get("mountStar", 0)))
+				ev.set_mount(int(d.get("mount", 0)), int(d.get("mountStar", 0)), str(d.get("mountTint", "")))
 				ev.set_companion(int(d.get("sprite", 0)), int(d.get("sprite_stage", 0)))
 			if kind == 1 and int(d.get("level", 0)) > 0:
 				ev.set_meta("level", int(d.level))

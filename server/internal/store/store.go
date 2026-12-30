@@ -95,6 +95,8 @@ type Mercenary struct {
 }
 
 type Mounts struct {
+	Skins                                     uint64 `json:"skins,omitempty"`
+	Dye                                       int    `json:"dye,omitempty"`
 	Stable                                    [4]Capture
 	ActiveCapture, LastCapture, DailyCaptures int
 	CaptureDay                                string

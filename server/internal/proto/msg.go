@@ -335,6 +335,7 @@ type AOIEntity struct {
 	Mount       int         `json:"mount,omitempty"`
 	MercTier    int         `json:"mercTier,omitempty"`
 	MountStar   int         `json:"mountStar,omitempty"`
+	MountTint   string      `json:"mountTint,omitempty"`
 	Sprite      int         `json:"sprite,omitempty"`
 	SpriteStage int         `json:"sprite_stage,omitempty"`
 	Title       string      `json:"title,omitempty"`

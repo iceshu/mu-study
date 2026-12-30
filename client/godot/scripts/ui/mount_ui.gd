@@ -12,6 +12,8 @@ var state: Dictionary
 var race := preload("res://scripts/ui/race_ui.gd").new()
 var race_tab := Button.new()
 var advancing := false
+var dyeing := false
+var dye_tab := Button.new()
 var tab := Button.new()
 var stable_tab := Button.new()
 var stable := preload("res://scripts/ui/stable_ui.gd").new()
@@ -43,6 +45,12 @@ func _ready() -> void:
 	race.position = Vector2(17, 58)
 	race.size = Vector2(712, 294)
 	race.hide()
+	panel.add_child(dye_tab)
+	dye_tab.position = Vector2(215, 7)
+	dye_tab.size = Vector2(96, 44)
+	dye_tab.pressed.connect(func() -> void:
+		dyeing = not dyeing
+		_update(state))
 	panel.add_child(race_tab)
 	PanelSkin.chip(race_tab)
 	race_tab.position = Vector2(319, 7)
@@ -90,6 +98,13 @@ func _update(data: Dictionary) -> void:
 	panel.queue_redraw()
 	race_tab.visible = not data.get("race", {}).is_empty() and not stable.visible and not advancing
 	race_tab.text = "返回坐骑" if race.visible else "竞速"
+	dye_tab.visible = not data.get("skins", []).is_empty() and not stable.visible and not advancing and not race.visible
+	dyeing = dyeing and dye_tab.visible
+	dye_tab.text = "返回坐骑" if dyeing else "染色"
+	PanelSkin.chip(dye_tab, dyeing)
+	if dyeing:
+		_skin_buttons()
+		return
 	if race.visible and race_tab.visible:
 		if int(data.race.next) > 0 and race.pending:
 			queue_free()
@@ -139,9 +154,51 @@ func _update(data: Dictionary) -> void:
 func _text(x: int, y: int, s: String, color: Color, px := 16) -> void:
 	panel.draw_string(MuTheme.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
+func _skin_buttons() -> void:
+	for i in state.skins.size():
+		var s: Dictionary = state.skins[i]
+		var active := int(state.dye) == int(s.id)
+		var b := Button.new()
+		panel.add_child(b)
+		buttons.append(b)
+		PanelSkin.chip(b, active)
+		b.position = Vector2(594, 63 + i*66)
+		b.size = Vector2(120, 44)
+		b.add_theme_font_override("font", MuTheme.body_font())
+		b.add_theme_font_size_override("font_size", 17)
+		b.disabled = not s.owned and int(state.gold) < int(s.gold)
+		b.text = ("恢复原色" if active else "装扮") if s.owned else ("金币不足" if b.disabled else "购买")
+		b.pressed.connect(GameApp.mount_action.bind("skin_equip" if s.owned else "skin_unlock", 0 if active else int(s.id), int(s.gold)))
+
+func _paint_skins() -> void:
+	_text(24,38,"坐骑染色",GOLD,23)
+	_text(132,36,"防御 +%d" % int(state.skinDefense),INK,15)
+	for i in state.skins.size():
+		var s: Dictionary = state.skins[i]
+		var active := int(state.dye) == int(s.id)
+		var ink := Color(str(s.tint))
+		var y: int = 85 + i*66
+		var rect := Rect2(17,y-30,712,60)
+		panel.draw_rect(rect, Color("412f1c") if active else Color("1c1918"))
+		panel.draw_rect(rect, GOLD if active else Color("57422e"),false,1)
+		var p := Vector2(54,y)
+		for j in 3:
+			var radius: int = [22,18,12][j]
+			var gem := PackedVector2Array([p+Vector2.UP*radius,p+Vector2.RIGHT*radius,p+Vector2.DOWN*radius,p+Vector2.LEFT*radius])
+			panel.draw_colored_polygon(gem, [GOLD,Color("181411"),ink][j])
+		panel.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*12,p+Vector2.RIGHT*12,p]),ink.lightened(0.55))
+		_text(93,y+7,str(s.name),ink,20)
+		_text(258,y+6,"收藏防御 +%d" % int(s.defense),INK)
+		_text(439,y+6,("使用中" if active else "已收藏") if s.owned else "%d 金币" % int(s.gold),GOLD if active else DIM)
+	_text(24,345,"金币  %d     /     全坐骑通用 · 收藏即永久加成" % int(state.gold),DIM,15)
+	_text(480,345,str(state.get("msg", "")),GOLD,15)
+
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO,panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5,5), panel.size-Vector2(10,10)))
+	if dyeing:
+		_paint_skins()
+		return
 	if race.visible:
 		_text(24,38,"疾风竞速",GOLD,23)
 		_text(150,36,"勇者大陆 · 广场环线",DIM)
@@ -152,7 +209,7 @@ func _paint() -> void:
 		_text(147,36,"收容  %d / %d       今日捕捉  %d / %d" % [s.list.size(),int(s.capacity),int(s.used),int(s.daily)],INK)
 		return
 	_text(24,38,"坐骑进阶" if advancing else "战狼坐骑",GOLD,23)
-	_text(149,36,"每星移速 +1%  防御 +1  /  最高 10 星" if advancing else "召唤提升移速",DIM)
+	if not dye_tab.visible: _text(149,36,"每星移速 +1%  防御 +1  /  最高 10 星" if advancing else "召唤提升移速",DIM)
 	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
 	for r in state.get("rows", []):
 		var i := int(r.id)-1

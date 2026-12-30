@@ -1,0 +1,5 @@
+# Permanent IDs (save bits); never reuse a retired ID.
+- {id: 1, name: 霜海流光, tint: "52d9ff", gold: 3000, defense: 1}
+- {id: 2, name: 赤焰余烬, tint: "ff6047", gold: 6000, defense: 1}
+- {id: 3, name: 紫晶幻夜, tint: "bc78ff", gold: 12000, defense: 2}
+- {id: 4, name: 翡翠森歌, tint: "53edad", gold: 24000, defense: 2}

@@ -116,7 +116,7 @@ func (w *World) ride(e *Entity, id int) {
 }
 func (w *World) syncRide(e *Entity) {
 	e.Speed = e.walkSpeed()
-	change := map[string]any{"id": e.ID, "mount": e.riding, "star": e.riderStar()}
+	change := map[string]any{"id": e.ID, "mount": e.riding, "star": e.riderStar(), "mountTint": w.mountTint(e)}
 	for _, other := range w.othersNear(e.X, e.Y, e.ID) {
 		w.sendID(other, proto.CmdS2CRider, 0, change)
 	}
@@ -140,6 +140,9 @@ func (w *World) mountAction(e *Entity, action string, id, fee int) string {
 	}
 	if e.Dead || e.HP <= 0 || w.trades[e.ID] != nil {
 		return "当前状态不可操作"
+	}
+	if action == "skin_unlock" || action == "skin_equip" {
+		return w.skinAction(e, action, id, fee)
 	}
 	if action == "advance" || action == "wings" {
 		return w.advance(e, action == "wings", id, fee)
@@ -240,5 +243,7 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 		}
 		rows = append(rows, r)
 	}
-	w.send(e, proto.CmdS2CMountState, seq, map[string]any{"race": w.raceState(e, time.Now()), "rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
+	w.send(e, proto.CmdS2CMountState, seq, map[string]any{
+		"skins": w.skinRows(e), "dye": e.mounts.Dye, "skinDefense": w.skinDefense(e), "mountTint": w.mountTint(e),
+		"race": w.raceState(e, time.Now()), "rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
 }

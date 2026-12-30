@@ -263,7 +263,7 @@ func setup_logical(id: int, name_: String, x: int, y: int, entity_kind: int = 0,
 			set_merc(int(GameApp.latest_attrs.get("merc", {}).get("active", 0)))
 		GameApp.companion_changed.connect(_on_companion)
 		if id == GameApp.my_entity_id: set_companion(int(GameApp.sprites.get("active", 0)), int(GameApp.sprites.get("stage",0)))
-		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)), int(GameApp.mounts.get("star", 0)))
+		if id == GameApp.my_entity_id: set_mount(int(GameApp.mounts.get("mount", 0)), int(GameApp.mounts.get("star", 0)), str(GameApp.mounts.get("mountTint", "")))
 	_class_id = class_id
 	tile = Vector2i(x, y)
 	position = Vector3(float(x) * GameConfig.TILE, _sample_height(float(x), float(y)), float(y) * GameConfig.TILE)
@@ -1391,12 +1391,17 @@ var _mount: WarWolf
 var _seat_height := 0.0
 
 var mount_star := 0
+var mount_tint := ""
 
-func _on_rider(id: int, tier: int, star: int) -> void:
-	if entity_id == id: set_mount(tier, star)
+func _on_rider(id: int, tier: int, star: int, dye: String) -> void:
+	if entity_id == id: set_mount(tier, star, dye)
 
-func set_mount(tier: int, star := 0) -> void:
-	if kind != 0 or (tier == mount_tier and star == mount_star) or tier < 0 or tier > 4: return
+func set_mount(tier: int, star := 0, dye := "") -> void:
+	if kind != 0 or (tier == mount_tier and star == mount_star and dye == mount_tint) or tier < 0 or tier > 4: return
+	mount_tint = dye
+	if _mount and tier == mount_tier and star == mount_star:
+		_apply_mount_tint()
+		return
 	mount_star = clampi(star, 0, 10)
 	mount_tier = tier
 	if _mount:
@@ -1413,21 +1418,30 @@ func set_mount(tier: int, star := 0) -> void:
 		var factor := 3.15 + tier * 0.16 + band * 0.11
 		_mount.scale = Vector3.ONE * factor
 		_seat_height = factor * 0.46 - 1.05
-		var tint: Color = [Color("d39a76"), Color("92deff"), Color("cf94ff"), Color("ffbd4d")][tier - 1]
-		for mesh in _mount.find_children("*", "MeshInstance3D"):
-			for i in mesh.mesh.get_surface_count():
-				var mat := mesh.get_active_material(i) as StandardMaterial3D
-				if mat:
-					mat = mat.duplicate()
-					var aura: Color = [tint, Color("97ffdc"), Color("80ceff"), Color("ec9eff"), Color("ffbd45")][band]
-					mat.albedo_color = tint.lerp(aura, 0.4)
-					mat.emission_enabled = true
-					mat.emission = aura * (0.055 + band * 0.065)
-					mesh.set_surface_override_material(i, mat)
+		_apply_mount_tint()
 	if _model: _model.position.y = _seat_height
 	if _anim:
 		if _moving: _play_walk()
 		else: _play_idle()
+
+func _apply_mount_tint() -> void:
+	var band := ceili(mount_star / 3.0)
+	var tint: Color = [Color("d39a76"), Color("92deff"), Color("cf94ff"), Color("ffbd4d")][mount_tier - 1]
+	var aura: Color = [tint, Color("97ffdc"), Color("80ceff"), Color("ec9eff"), Color("ffbd45")][band]
+	if not mount_tint.is_empty():
+		tint = Color.from_string(mount_tint, tint)
+		aura = tint
+	for mesh in _mount.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var mat := mesh.get_surface_override_material(i) as StandardMaterial3D
+			if not mat:
+				var source := mesh.get_active_material(i) as StandardMaterial3D
+				if not source: continue
+				mat = source.duplicate()
+				mesh.set_surface_override_material(i, mat)
+			mat.albedo_color = tint.lerp(aura, 0.4)
+			mat.emission_enabled = true
+			mat.emission = aura * (0.055 + band * 0.065)
 
 func _spouse_changed(id: int, line: String) -> void:
 	if id == entity_id:

@@ -234,7 +234,7 @@ func sprite_action(action := "info", id := 0, fee := 0, lv := 0) -> void:
 
 signal merc_changed(payload: Dictionary)
 signal mounts_changed(state: Dictionary)
-signal rider_changed(id: int, tier: int, star: int)
+signal rider_changed(id: int, tier: int, star: int, tint: String)
 var mounts: Dictionary = {}
 
 func walk_speed() -> float:

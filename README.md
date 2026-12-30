@@ -108,6 +108,9 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G72 挂机收益报告：停止时弹窗，设置 → 挂机可翻阅角色历史
 - [x] G73 装备评分对比：单件评分、同部位升降箭头、背包评分排序与一键最优
 - [x] G74 Boss 刷新订阅：刷新表逐项订阅，提前 5 分钟在线私推、离线邮件
+- [x] G75 坐骑皮肤：金币收藏染色、全坐骑通用装扮、附近玩家同步与常驻防御
+
+G75 部署须同步 `server/configs/mountskin.yaml`，重启服务端并更新 Godot 客户端；角色 JSON `mounts` 新增 `skins` 位图和 `dye`，无需迁表。缺文件关闭，保留存档；配置 1–4 色，永久 ID 1–64 不复用，`tint` 为六位 RGB。坐骑 → 染色：1126 `{action:skin_unlock,id,fee}` 按服务端报价一次性扣金币，已收藏的配置项逐项累加防御（步行也有效）；`{action:skin_equip,id}` 免费切换，0 恢复原色。1127 增加 `skins:[{id,name,tint,gold,defense,owned}]`、`dye`、`skinDefense`；1127、1128 和 AOI 入场的 `mountTint` 空或缺省表示原色。同步部署，不新增模型。
 
 G74 部署须同步 `server/configs/bossalert.yaml`、重启服务端并更新 Godot 客户端；SQLite 自动迁移新增 `boss_alerts`。`warningSec` 默认配置 300 秒（1–3600），缺文件关闭。菜单 → Boss 刷新表；1212 `{}` 查询或 `{id,enabled}` 设置（id 取自 1113），1213 `{warningSec,ids,msg?}` 返回本角色订阅快照。每轮首次进入提醒窗口时按当时订阅名单发送，短冷却在倒计时开始后即提醒，错过窗口的订阅从下一轮生效。在线用 1051 `event` 私推，离线发无附件系统邮件。与原有刷新当刻的本地提醒开关独立。
 

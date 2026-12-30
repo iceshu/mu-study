@@ -184,7 +184,7 @@ func (w *World) recompute(e *Entity, fill bool) {
 	hp, mp, dmgMin, dmgMax, def, matk, mdef, e.Gear = w.gearTotals(e, hp, mp, dmgMin, dmgMax, def, matk, mdef)
 	e.ach.Wings = max(e.ach.Wings, e.Gear.WingTier)
 	e.ach.Excellent = max(e.ach.Excellent, e.Gear.ExcellentCount)
-	def += w.title(e.ach).Defense + w.equippedMount(e).Defense
+	def += w.title(e.ach).Defense + w.equippedMount(e).Defense + w.skinDefense(e)
 	atkPct, defPct := w.spriteBonus(e, 1), w.spriteBonus(e, 2)
 	dmgMin += dmgMin * atkPct / 100
 	dmgMax += dmgMax * atkPct / 100
