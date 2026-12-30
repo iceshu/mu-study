@@ -1,0 +1,78 @@
+extends SceneTree
+
+var app: Node
+var failures := 0
+var sent := {}
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, msg: String) -> void:
+	print("PASS: " if ok else "FAIL: ",msg)
+	if not ok: failures += 1
+
+func sync(key: String, gold: int) -> void:
+	var view := {"token":key+"-quote","gold":5000,"bonus":25,"weakness":{
+		"fire":["蜘蛛","蘑菇怪","食人花","雪虫","寒冰魔","冰后","冰之魔犬","冰之魔象","冰之巨魔","冰之魔蛛","冰霜巨蛛","雪人","雪人王","树妖","毒树妖","残忍的树妖","寒冰巨人","丛林树精灵"],
+		"ice":["幼龙兽","猎犬怪"],"lightning":["巫师","骷髅战士"],"poison":["牛怪","巨人"]}}
+	app.inventory.apply_sync({"gold":gold,"slots":[],"equip":[{"slot":"weapon","tplId":5,"lvl":8,"exc":["element:"+key],"attune":view}]})
+
+func run() -> void:
+	app = root.get_node("GameApp")
+	app.offline = true
+	app.inventory_command_requested.connect(func(cmd,p):
+		if cmd == 1196: sent=p)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = size
+		await process_frame
+		sync("ice",42000)
+		var ui = load("res://scripts/ui/enhance_ui.gd").new()
+		root.add_child(ui)
+		for i in 5: await process_frame
+		check(root.get_visible_rect().encloses(ui.element_tab.get_global_rect()),"tab reachable")
+		ui.element_tab.pressed.emit()
+		var tab = ui.element
+		check(tab.action.disabled,"same element blocked")
+		tab.choices.get_child(0).pressed.emit()
+		for i in 6: await process_frame
+		check(tab.targets.text.contains("蜘蛛") and not tab.action.disabled,"weakness preview")
+		check(root.get_visible_rect().encloses(ui.panel.get_global_rect()),"panel fits")
+		for b in tab.find_children("*","Button",true,false):
+			check(ui.panel.get_global_rect().encloses(b.get_global_rect()) and b.size.y >= 44,"button fits: "+b.name)
+		await RenderingServer.frame_post_draw
+		var path := OS.get_environment("ELEMENT_SHOTS")
+		if path.is_empty(): path = "user://"
+		check(root.get_texture().get_image().save_png(path.path_join("element_%dx%d.png" % [size.x,size.y]))==OK,"screenshot")
+		tab.action.pressed.emit()
+		check(sent=={"element":"fire","token":"ice-quote"},"quote only")
+		tab.busy = true
+		app._inventory_handler.gear_result(1197,{"ok":true})
+		check(tab.awaiting_sync and app.inventory.gold==42000,"await sync")
+		sync("fire",37000)
+		check(not tab.busy and tab.action.disabled and tab.weapon.text.contains("烈火"),"authoritative update")
+		tab.choose("poison")
+		sync("fire",100)
+		check(tab.action.disabled,"insufficient funds")
+		ui.switch_element()
+		check(ui.confirm.visible and not tab.visible,"return to enhancement")
+		ui.queue_free()
+		await process_frame
+	var hud = load("res://scripts/ui/mu_hud.gd").new()
+	root.add_child(hud)
+	for i in 5: await process_frame
+	sync("ice",42000)
+	hud.item_detail.show_item(80)
+	check(hud.item_detail.enhance.visible and hud.item_detail.enhance.text=="附魔", "worn weapon entry")
+	hud.item_detail.enhance.pressed.emit()
+	var opened := false
+	for child in hud.get_children():
+		if child.has_method("switch_element"): opened = child.element.visible
+	check(opened,"equipped weapon opens attunement directly")
+	var host := Node3D.new()
+	root.add_child(host)
+	var fx := DamagePopFx.new()
+	fx.spawn(host,125,0,"fire")
+	check(host.get_child(0).modulate == ItemAttrView.TINT.fire,"server hit tint")
+	print("element_verify: ","PASS" if failures==0 else "FAIL")
+	quit(1 if failures else 0)

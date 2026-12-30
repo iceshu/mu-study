@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"mirserver/internal/net"
@@ -767,7 +768,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 			if it.TplID <= 0 {
 				continue
 			}
-			worn = append(worn, proto.WornSlot{Pity: it.Pity, Reforge: w.reforgeView(it), GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
+			worn = append(worn, proto.WornSlot{Attune: w.elementView(it), Pity: it.Pity, Reforge: w.reforgeView(it), GemSlots: slotsOf(it), Slot: k, TplID: it.TplID, Lvl: it.Level, Exc: it.Exc, Luck: it.Luck})
 		}
 	}
 	if worn == nil {
@@ -870,7 +871,13 @@ func (w *World) storedItem(tplID, count, level int, exc []string, luck bool) Ite
 	}
 	it := Item{TplID: tplID, Count: 1, Level: min(max(level, 0), maxEnhance), Luck: luck}
 	gems := 0
+	attuned := false
 	for _, code := range exc {
+		if key, found := strings.CutPrefix(code, elementPrefix); found && tpl.Slot == "weapon" && !attuned && len(w.content.Element.Weakness[key]) > 0 {
+			it.Exc = append(it.Exc, code)
+			attuned = true
+			continue
+		}
 		if tpl.Type == "equip" && gems < 3 && w.gemID(code) > 0 {
 			it.Exc = append(it.Exc, code)
 			gems++

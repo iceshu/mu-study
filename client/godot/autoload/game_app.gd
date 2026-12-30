@@ -38,6 +38,7 @@ var skill_levels_version: int = 0
 signal attack_result(ok: bool, msg: String)   ## S2C_AttackResult 1025
 signal enhance_result(payload: Dictionary)
 signal inherit_result(payload: Dictionary)
+signal attune_result(payload: Dictionary)
 signal reforge_result(payload: Dictionary)
 signal unsocket_result(payload: Dictionary)
 signal chaos_result(payload: Dictionary)
@@ -1182,6 +1183,9 @@ func chaos_payload(npc_id: int, slots: Array) -> Dictionary:
 
 func send_inherit(payload: Dictionary) -> bool:
 	return _inventory_handler.send_gear_cmd(Proto.C2S_INHERIT, payload)
+
+func send_attune(payload: Dictionary) -> bool:
+	return _inventory_handler.send_gear_cmd(Proto.C2S_ATTUNE, payload)
 
 func send_reforge(payload: Dictionary) -> bool:
 	return _inventory_handler.send_gear_cmd(Proto.C2S_REFORGE, payload)

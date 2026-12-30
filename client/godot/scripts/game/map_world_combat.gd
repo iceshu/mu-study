@@ -625,7 +625,7 @@ func _apply_damage_now(p: Dictionary) -> void:
 		ev.apply_server_damage(0, false, target_hp, target_max_hp, false, true)
 		return
 	if amount > 0:
-		ev.apply_server_damage(amount, exc, target_hp, target_max_hp, crit, false, skill_id)
+		ev.apply_server_damage(amount, exc, target_hp, target_max_hp, crit, false, skill_id, str(p.get("element", "")))
 		if int(p.get("attackerId", 0)) == GameApp.my_entity_id:
 			# One discrete confirmed impact, not a held-input/frame callback.
 			# D1: same skillId within 100ms shares one hit-stop (AOE multi-packet).

@@ -10,6 +10,7 @@ func routes() -> Dictionary:
 	return {
 		Proto.S2C_ENHANCE_RESULT: handle_gear_result,
 		Proto.S2C_INHERIT_RESULT: handle_gear_result,
+		Proto.S2C_ATTUNE_RESULT: handle_gear_result,
 		Proto.S2C_REFORGE_RESULT: handle_gear_result,
 		Proto.S2C_CHAOS_RESULT: handle_gear_result,
 		Proto.S2C_UNSOCKET_RESULT: handle_gear_result,
@@ -280,6 +281,9 @@ func gear_result(cmd: int, payload: Dictionary) -> void:
 	# Results never own inventory/gold; the server follows spent results with 1026.
 	if cmd == Proto.S2C_INHERIT_RESULT:
 		app.inherit_result.emit(payload)
+	elif cmd == Proto.S2C_ATTUNE_RESULT:
+		app.attune_result.emit(payload)
+		app.toast.emit(str(payload.get("msg", "")))
 	elif cmd == Proto.S2C_REFORGE_RESULT:
 		app.reforge_result.emit(payload)
 	elif cmd == Proto.S2C_ENHANCE_RESULT:

@@ -395,6 +395,7 @@ func show_item(index: int) -> void:
 	action.add_theme_stylebox_override("focus", MuTheme.button_box("primary"))
 	# Enhance: visible for equip in bag or worn; C2S still bag-index only (toast if worn).
 	if enhance:
+		enhance.text = "附魔" if selected >= 80 and hud.EQUIP_KEYS[selected-80] == "weapon" else "强化"
 		enhance.visible = ServerRules.item_data(tpl).get("type","") == "equip"
 		enhance.disabled = false
 	# Dye: visible for equippable items only; worn gear can be dyed too (server-side decides).
@@ -600,7 +601,7 @@ func _on_enhance_pressed() -> void:
 	if selected < 0:
 		return
 	# C2S_ENHANCE only accepts bag indices — worn gear must unequip first.
-	if selected >= 80:
+	if selected >= 80 and hud.EQUIP_KEYS[selected-80] != "weapon":
 		GameApp.toast.emit("请先卸下装备，再从背包详情强化")
 		return
 	var item := item_at(selected)
@@ -610,7 +611,10 @@ func _on_enhance_pressed() -> void:
 	close()
 	var ui := preload("res://scripts/ui/enhance_ui.gd").new()
 	hud.add_child(ui)
-	ui.open_item(slot)
+	if slot >= 80:
+		ui.switch_element()
+	else:
+		ui.open_item(slot)
 
 func activate() -> void:
 	if selected < 0 or item_at(selected).is_empty():

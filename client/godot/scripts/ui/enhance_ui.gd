@@ -4,6 +4,8 @@ var pity_label: Label
 var charm_btn: Button
 var use_charm := false
 var summary_scroll: ScrollContainer
+var element: Control
+var element_tab: Button
 var inheritance: Control
 var inherit_tab: Button
 var reforge: Control
@@ -47,6 +49,11 @@ func _ready() -> void:
 	header.move_child(wing_tab, 2)
 	inherit_tab = button(header, "  装备传承  ", switch_inherit)
 	header.move_child(inherit_tab, 3)
+	element_tab = button(header, "  元素附魔  ", switch_element)
+	header.move_child(element_tab, 4)
+	element = preload("res://scripts/ui/element_tab.gd").new()
+	element.hide()
+	box.add_child(element)
 	inheritance = preload("res://scripts/ui/inherit_tab.gd").new()
 	inheritance.hide()
 	box.add_child(inheritance)
@@ -67,12 +74,15 @@ func fit() -> void:
 	if summary_scroll:
 		summary_scroll.custom_minimum_size.y = minf(summary.get_combined_minimum_size().y, maxf(54, size.y - 320))
 	super.fit()
-	if wings or (reforge and reforge.visible) or (inheritance and inheritance.visible):
+	if wings or (element and element.visible) or (reforge and reforge.visible) or (inheritance and inheritance.visible):
 		panel.size.y = minf(size.y-16,440)
 		panel.position = (size-panel.size)/2
 
 func switch_tab() -> void:
 	toggle_workshop(reforge, forge_tab, "卓越洗练")
+
+func switch_element() -> void:
+	toggle_workshop(element, element_tab, "元素附魔")
 
 func switch_inherit() -> void:
 	toggle_workshop(inheritance, inherit_tab, "装备传承")
@@ -81,7 +91,7 @@ func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
 	use_charm = false
 	if pending or waiting_sync or tab.busy: return
 	var opening := not tab.visible
-	for b in [wing_tab, forge_tab, inherit_tab]:
+	for b in [wing_tab, forge_tab, inherit_tab, element_tab]:
 		b.visible = not opening or b == toggle
 	if opening:
 		tab.slot = item_slot
@@ -89,7 +99,7 @@ func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
 		item_slot = tab.slot
 	for child in confirm.get_parent().get_children():
 		if child.get_index() > 0:
-			child.visible = not opening and child not in [result_icon, reforge, inheritance]
+			child.visible = not opening and child not in [result_icon, reforge, inheritance, element]
 	tab.visible = opening
 	toggle.text = "  返回强化  " if opening else "  %s  " % title
 	message.text = ""
@@ -105,6 +115,7 @@ func switch_wings() -> void:
 	wings = not wings
 	forge_tab.visible = not wings
 	inherit_tab.visible = not wings
+	element_tab.visible = not wings
 	wing_tab.text = "  返回强化  " if wings else "  翅膀合成  "
 	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
 	heading.text = "翅膀合成  /  装备工坊" if wings else "装备强化 / 追加 / 镶嵌 · +15"
@@ -239,6 +250,9 @@ func show_pity(it: Dictionary, rule: Dictionary) -> int:
 
 func rebuild() -> void:
 	pity_row.hide()
+	if element and element.visible:
+		element.refresh()
+		return
 	if inheritance and inheritance.visible:
 		inheritance.refresh()
 		return

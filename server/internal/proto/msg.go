@@ -374,15 +374,16 @@ type AttackResult struct {
 // excellent hit (卓越一击, x1.5) so clients can show it.
 // Crit is the luck-style critical (max roll); Miss is a failed hit check (amount 0).
 type Damage struct {
-	AttackerID  int64 `json:"attackerId"`
-	TargetID    int64 `json:"targetId"`
-	SkillID     int   `json:"skillId"`
-	Amount      int   `json:"amount"`
-	TargetHP    int   `json:"targetHp"`
-	TargetMaxHP int   `json:"targetMaxHp"`
-	Exc         bool  `json:"exc,omitempty"`
-	Crit        bool  `json:"crit,omitempty"`
-	Miss        bool  `json:"miss,omitempty"`
+	Element     string `json:"element,omitempty"`
+	AttackerID  int64  `json:"attackerId"`
+	TargetID    int64  `json:"targetId"`
+	SkillID     int    `json:"skillId"`
+	Amount      int    `json:"amount"`
+	TargetHP    int    `json:"targetHp"`
+	TargetMaxHP int    `json:"targetMaxHp"`
+	Exc         bool   `json:"exc,omitempty"`
+	Crit        bool   `json:"crit,omitempty"`
+	Miss        bool   `json:"miss,omitempty"`
 }
 
 // EntityDie is S2C_EntityDie (1017).
@@ -566,6 +567,7 @@ type InvSlot struct {
 
 // WornSlot is one equipped item inside an inventory sync.
 type WornSlot struct {
+	Attune   *ElementView `json:"attune,omitempty"`
 	Pity     int          `json:"pity,omitempty"`
 	Reforge  *ReforgeView `json:"reforge,omitempty"`
 	GemSlots *int         `json:"gemSlots,omitempty"`

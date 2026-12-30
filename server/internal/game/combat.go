@@ -533,6 +533,7 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 	if target == nil || target.Dead || target.HP <= 0 || amount <= 0 || target.Kind == "npc" || target.Kind == "guard" || target.Invulnerable {
 		return
 	}
+	amount, element := w.elementalDamage(attacker, target, amount)
 	isCrit := len(crit) > 0 && crit[0]
 	cut := min(target.Gear.Absorb+target.Gear.DmgRed, 90)
 	if shieldActive(target, now) {
@@ -570,7 +571,7 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 	if w.OnDamage != nil {
 		w.OnDamage(w, attacker, target, amount)
 	}
-	w.broadcastDamage(attacker, target, skillID, amount, exc, isCrit, false)
+	w.broadcastElementDamage(attacker, target, skillID, amount, exc, isCrit, false, element)
 	if target.Gear.Reflect > 0 && target.HP > 0 && attacker != nil && attacker.Kind == "monster" {
 		w.applyDamage(target, attacker, 0, max(amount*target.Gear.Reflect/100, 1), now, false)
 	}
@@ -594,6 +595,10 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 }
 
 func (w *World) broadcastDamage(attacker, target *Entity, skillID, amount int, exc, crit, miss bool) {
+	w.broadcastElementDamage(attacker, target, skillID, amount, exc, crit, miss, "")
+}
+
+func (w *World) broadcastElementDamage(attacker, target *Entity, skillID, amount int, exc, crit, miss bool, element string) {
 	if target == nil {
 		return
 	}
@@ -602,6 +607,7 @@ func (w *World) broadcastDamage(attacker, target *Entity, skillID, amount int, e
 		w.dismount(target)
 	}
 	msg := proto.Damage{
+		Element:     element,
 		AttackerID:  idOf(attacker),
 		TargetID:    target.ID,
 		SkillID:     skillID,

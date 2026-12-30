@@ -304,6 +304,7 @@ type SpawnTpl struct {
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
 	Inherit      InheritRules
+	Element      ElementRules
 	Reforge      ReforgeRules
 	Gems         GemRules
 	Mounts       []Mount
@@ -607,6 +608,9 @@ func LoadContent(dir string) (*Content, error) {
 		}
 	}
 	if err := c.loadInherit(filepath.Join(dir, "inherit.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadElement(filepath.Join(dir, "element.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadReforge(filepath.Join(dir, "reforge.yaml")); err != nil {

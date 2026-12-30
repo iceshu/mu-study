@@ -36,6 +36,15 @@ const EXC_SHORT := {
 	"luck": "幸运",
 }
 
+const ELEMENTS := {"fire":"烈火", "ice":"寒冰", "lightning":"雷电", "poison":"剧毒"}
+const TINT := {"fire":Color("ff8459"), "ice":Color("78ddff"), "lightning":Color("c4a0ff"), "poison":Color("92e777")}
+
+static func affinity(item: Dictionary) -> String:
+	for raw in item.get("exc", []):
+		if str(raw).begins_with("element:"):
+			return str(raw).trim_prefix("element:")
+	return ""
+
 const SET_STATS := {"atk":"攻击", "matk":"魔攻", "def":"防御", "hp":"生命", "critPct":"暴击", "expPct":"经验"}
 const SET_ACTIVE := Color("80e3b3")
 
@@ -58,6 +67,9 @@ static func build_rows(item: Dictionary) -> Array:
 			var bonus := gem_bonus(ids[i]) if i < cap else "未激活"
 			rows.append(_row("%s  ·  %s" % [ServerRules.item_name(ids[i]), bonus], MuTheme.ATTR_SOCKET, "socket"))
 	_append_enhance(rows, item)
+	var key := affinity(item)
+	if ELEMENTS.has(key):
+		rows.append(_row("元素附魔 · " + ELEMENTS[key], TINT[key], "element"))
 	var parsed := parse_exc(item)
 	var add_n := int(parsed.add)
 	var socket_n := int(parsed.socket)
@@ -106,7 +118,7 @@ static func title_info(item: Dictionary) -> Dictionary:
 static func has_excellent_option(item: Dictionary) -> bool:
 	for raw in item.get("exc", []):
 		var code := str(raw)
-		if code.begins_with("add:") or code.begins_with("socket:") or code.begins_with("gem:"):
+		if code.begins_with("add:") or code.begins_with("socket:") or code.begins_with("gem:") or code.begins_with("element:"):
 			continue
 		return true
 	return false
@@ -124,7 +136,7 @@ static func parse_exc(item: Dictionary) -> Dictionary:
 		elif code.begins_with("socket:"):
 			# socket:N — N is the filled-hole count (server may keep socket:1..N cumulatively).
 			socket_n = maxi(socket_n, int(code.substr(7)))
-		elif code.begins_with("gem:"):
+		elif code.begins_with("gem:") or code.begins_with("element:"):
 			continue
 		elif EXC_LABELS.has(code) or EXC_SHORT.has(code):
 			excellent.append(code)
@@ -145,6 +157,8 @@ static func gem_bonus(id: int) -> String:
 	return "%s +%d%s" % [{"atk":"攻击", "def":"防御", "hp":"生命", "crit":"暴击"}[g.stat], int(g.value), "%" if g.stat == "crit" else ""]
 
 static func exc_short(code: String) -> String:
+	if code.begins_with("element:"):
+		return ELEMENTS.get(code.trim_prefix("element:"), "元素")
 	if code.begins_with("gem:"):
 		return ServerRules.item_name(int(code.substr(4)))
 	if EXC_SHORT.has(code):
@@ -165,6 +179,8 @@ static func compact_text(item: Dictionary) -> String:
 		parts.append("%s +%d" % [name, lvl])
 	else:
 		parts.append(name)
+	var key := affinity(item)
+	if ELEMENTS.has(key): parts.append(ELEMENTS[key])
 	var parsed := parse_exc(item)
 	var add_n := int(parsed.add)
 	var socket_n := int(parsed.socket)

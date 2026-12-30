@@ -76,7 +76,7 @@ func _finish(pop: Pop) -> void:
 func count() -> int:
 	return _active.size()
 
-func spawn(host: Node3D, dmg: int, pop_type: int) -> void:
+func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
 	if _active.size() == LIMIT:
 		var oldest := _active[0]
 		oldest.motion.kill()
@@ -120,6 +120,8 @@ func spawn(host: Node3D, dmg: int, pop_type: int) -> void:
 			pop.text = "%d" % dmg
 			pop.font_size = 36
 			pop.modulate = Color("fff19a")
+	if ItemAttrView.TINT.has(element):
+		pop.modulate = ItemAttrView.TINT[element]
 	var cam := host.get_viewport().get_camera_3d()
 	pop.pixel_size = 0.01
 	if cam:

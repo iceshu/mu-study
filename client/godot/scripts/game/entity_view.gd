@@ -1598,7 +1598,7 @@ func take_damage_visual(dmg: int, is_excellent: bool = false) -> void:
 
 ## 服务端伤害结算：HP 直接采用服务端下发的 targetHp / targetMaxHp，
 ## 飘字用服务端给的真实伤害值（exc = 卓越一击）。
-func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target_max_hp: int, is_crit: bool = false, is_miss: bool = false, skill_id: int = 0) -> void:
+func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target_max_hp: int, is_crit: bool = false, is_miss: bool = false, skill_id: int = 0, element: String = "") -> void:
 	if target_max_hp > 0:
 		max_hp = target_max_hp
 	hp = clampi(target_hp, 0, maxi(max_hp, 1))
@@ -1607,7 +1607,7 @@ func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target
 		_spawn_damage_pop(0, DamagePopType.MISS)
 		return
 	_play_hit_reaction(skill_id)
-	_spawn_damage_pop(amount, _resolve_damage_pop_type(is_excellent, is_crit))
+	_spawn_damage_pop(amount, _resolve_damage_pop_type(is_excellent, is_crit), element)
 
 ## 治疗回血飘字（1016 amount=0 的治愈术 / AttrSync HP 上涨）。
 func apply_server_heal(amount: int, target_hp: int, target_max_hp: int) -> void:
@@ -1743,10 +1743,10 @@ func _play_hit_reaction(skill_id: int = 0) -> void:
 		_play_idle()
 	)
 
-func _spawn_damage_pop(dmg: int, pop_type: int = DamagePopType.DAMAGE) -> void:
+func _spawn_damage_pop(dmg: int, pop_type: int = DamagePopType.DAMAGE, element: String = "") -> void:
 	if not _pops:
 		_pops = DamagePopFx.new()
-	_pops.spawn(self, dmg, pop_type)
+	_pops.spawn(self, dmg, pop_type, element)
 
 ## 公开的死亡动作入口（S2C_EntityDie 1017 使用）。
 func play_death_anim() -> bool:
