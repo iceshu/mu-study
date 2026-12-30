@@ -150,6 +150,7 @@ const (
 	CmdC2SGuildShop          uint16 = 1177
 	CmdC2SGuildRaid          uint16 = 1195
 	CmdC2SGuildCapture       uint16 = 1261
+	CmdC2SGuildFeast         uint16 = 1268
 	CmdC2SHunter             uint16 = 1262 // info | claim | buy, week, id, bought
 	CmdS2CHunter             uint16 = 1263 // hunter rank, hunts and shop
 	CmdC2SPriceWatch         uint16 = 1266 // info | set | remove, id, price
@@ -1320,8 +1321,23 @@ type GuildDonateReq struct {
 	Gold int `json:"gold"`
 }
 
+// GuildFeastReq echoes the server day from GuildSync.
+type GuildFeastReq struct {
+	GuildID int64  `json:"guildId"`
+	Day     string `json:"day"`
+	Action  string `json:"action"`
+}
+
+type GuildFeast struct {
+	Day  string `json:"day"`
+	Open bool   `json:"open"`
+	Exp  int    `json:"exp"`
+	Gold int    `json:"gold"`
+}
+
 // GuildMemberRow is one row of S2C_GuildSync.
 type GuildMemberRow struct {
+	Feasted      bool        `json:"feasted,omitempty"`
 	RaidDamage   int         `json:"raidDamage,omitempty"`
 	Captures     int         `json:"captures,omitempty"`
 	RaidHits     int         `json:"raidHits,omitempty"`
@@ -1340,6 +1356,7 @@ type GuildMemberRow struct {
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Feast            *GuildFeast      `json:"feast,omitempty"`
 	Map              *GuildMap        `json:"guildMap,omitempty"`
 	Lots             []GuildLot       `json:"lots,omitempty"`
 	Pin              *GuildPin        `json:"pin,omitempty"`

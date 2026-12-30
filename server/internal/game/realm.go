@@ -494,6 +494,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SGuildPin:      (*World).onGuildPin,
 		proto.CmdC2SGuildBid:      (*World).onGuildBid,
 		proto.CmdC2SGuildCapture:  (*World).onGuildCapture,
+		proto.CmdC2SGuildFeast:    (*World).onGuildFeast,
 		proto.CmdC2SGuildRaid:     (*World).onGuildRaid,
 	}
 	for cmd, h := range handlers {

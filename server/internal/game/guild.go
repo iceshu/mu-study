@@ -38,6 +38,7 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
+	Feast               *FeastConfig       `yaml:"-"`
 	Map                 *GuildMapConfig    `yaml:"-"`
 	Pin                 *PinConfig         `yaml:"-"`
 	Raid                *RaidConfig        `yaml:"-"`
@@ -239,12 +240,15 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	var quotas map[int64]store.GuildQuota
 	bonus := guildBonus{exp: out.ExpBonusPct}
 	var damage map[int64]int
-	if cfg.Shop != nil || cfg.Raid != nil || cfg.Map != nil {
+	if cfg.Shop != nil || cfg.Raid != nil || cfg.Map != nil || cfg.Feast != nil {
 		s, q, err := b.db.GuildSupply(context.Background(), guildID, today)
 		if err != nil {
 			return proto.GuildSync{}, err
 		}
 		quotas = q
+		if f := cfg.Feast; f != nil {
+			out.Feast = &proto.GuildFeast{Day: today, Open: s.FeastDay == today, Exp: f.Exp, Gold: f.Gold}
+		}
 		if cfg.Shop != nil {
 			out.Supply = cfg.supplySnapshot(g.Exp, s, &bonus)
 		}
@@ -272,11 +276,16 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		if m.DonateDay == today {
 			left = max(0, left-m.DonateCount)
 		}
-		if b.online[m.AccountID] != nil {
-			b.bonus[m.AccountID] = bonus
-		}
 		q := quotas[m.AccountID]
+		if b.online[m.AccountID] != nil {
+			personal := bonus
+			if out.Feast != nil && out.Feast.Open && q.FeastGuild == guildID {
+				personal.feastExp, personal.feastDay = out.Feast.Exp, today
+			}
+			b.bonus[m.AccountID] = personal
+		}
 		out.Members = append(out.Members, proto.GuildMemberRow{
+			Feasted:  q.FeastGuild != 0,
 			Captures: q.Captures, RaidDamage: damage[m.AccountID], RaidHits: q.RaidHits,
 			Balance: m.Contribution - q.Spent, Bought: q.Bought, Taken: q.Taken,
 			Contribution: m.Contribution, DonateLeft: left,

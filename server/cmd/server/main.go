@@ -104,6 +104,9 @@ func run() int {
 		err = guildCfg.LoadMap("configs/guildmap.yaml")
 	}
 	if err == nil {
+		err = guildCfg.LoadFeast("configs/guildfeast.yaml")
+	}
+	if err == nil {
 		err = guildCfg.LoadPin("configs/guildpin.yaml")
 	}
 	if err != nil {

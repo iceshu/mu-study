@@ -14,12 +14,17 @@ import (
 )
 
 type guildBonus struct {
+	feastExp                   int
+	feastDay                   string
 	exp, gold, mapExp, mapGold int
 	until                      time.Time
 }
 
-// Expire weekly buffs even when nobody has refreshed the guild panel.
+// Expire daily and weekly buffs even when nobody has refreshed the guild panel.
 func (v guildBonus) current(now time.Time) guildBonus {
+	if v.feastExp > 0 && dailyDate(now) == v.feastDay {
+		v.exp += v.feastExp
+	}
 	if now.Before(v.until) {
 		v.exp += v.mapExp
 		v.gold += v.mapGold

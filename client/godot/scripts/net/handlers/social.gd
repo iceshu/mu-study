@@ -363,6 +363,11 @@ func send_guild_bid(guild_id: int, lot: int, price: int) -> bool:
 		return false
 	return app.client.send_cmd(Proto.C2S_GUILD_BID, {"guildId": guild_id, "lot": lot, "price": price}) >= 0
 
+func send_guild_feast(gid: int, day: String, action: String) -> bool:
+	if app.offline or not app.client.is_open():
+		return false
+	return app.client.send_cmd(Proto.C2S_GUILD_FEAST, {"guildId":gid, "day":day, "action":action}) >= 0
+
 func send_guild_capture(gid: int, day: String, node: int, attempt: int) -> bool:
 	if app.offline or not app.client.is_open():
 		return false

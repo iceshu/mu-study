@@ -18,6 +18,7 @@ type RaidProgress struct {
 
 // Lifetime experience and contribution stay intact for levels and rankings.
 type GuildSupply struct {
+	FeastDay  string
 	MapWeek   string
 	Captured  [5]bool
 	NewLot    *RaidLot `json:"-"` // Transient: inserted in the same transaction as the killing blow.
@@ -28,11 +29,12 @@ type GuildSupply struct {
 	Stock     map[int]int
 }
 type GuildQuota struct {
-	Captures int         `json:"captures,omitempty"`
-	RaidHits int         `json:"raidHits,omitempty"`
-	Bought   map[int]int `json:"bought"`
-	Taken    map[int]int `json:"taken"`
-	Spent    int         `json:"-"` // Membership lifetime, stored separately from daily counts.
+	FeastGuild int64       `json:"feastGuild,omitempty"`
+	Captures   int         `json:"captures,omitempty"`
+	RaidHits   int         `json:"raidHits,omitempty"`
+	Bought     map[int]int `json:"bought"`
+	Taken      map[int]int `json:"taken"`
+	Spent      int         `json:"-"` // Membership lifetime, stored separately from daily counts.
 }
 
 func supplyRow(row *sql.Row) (GuildSupply, error) {
