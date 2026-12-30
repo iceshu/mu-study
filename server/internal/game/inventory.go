@@ -214,7 +214,9 @@ func (w *World) recompute(e *Entity, fill bool) {
 	if dmgMax < 1 {
 		dmgMax = 1
 	}
-	def += w.codexDefense(e) + w.collectionDefense(e)
+	stars := w.starBonus(e)
+	hp += stars.HP
+	def += w.codexDefense(e) + w.collectionDefense(e) + stars.Def
 	if def < 0 {
 		def = 0
 	}

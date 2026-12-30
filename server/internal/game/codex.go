@@ -25,6 +25,7 @@ type codexReward struct {
 	Done  bool   `yaml:"-" json:"done"`
 }
 type CodexConfig struct {
+	gear    gearCodexConfig
 	Size    int           `yaml:"page_size"`
 	Defense int           `yaml:"defense_per_page"`
 	Cap     int           `yaml:"defense_cap"`
@@ -51,6 +52,9 @@ func (c *Content) loadCodex(dir string) error {
 	// The compact client displays eight entries and up to five milestones.
 	if cfg.Size != 8 || cfg.Defense < 0 || cfg.Defense > 5 || cfg.Cap < 0 || cfg.Cap > 50 || len(cfg.Rewards) == 0 || len(cfg.Rewards) > 5 {
 		return fmt.Errorf("codex.yaml: invalid pages or rewards")
+	}
+	if err := cfg.gear.load(dir); err != nil {
+		return err
 	}
 	var world struct {
 		Maps []conf.MapDef `yaml:"maps"`
@@ -265,7 +269,7 @@ func (w *World) codexState(e *Entity) map[string]any {
 	for i, r := range rewards {
 		rewards[i].Done = e.codex.Rewards&r.bit() != 0
 	}
-	return map[string]any{"tabs": rows, "total": total, "size": cfg.Size, "pages": e.codex.Pages, "defense": w.codexDefense(e), "cap": cfg.Cap, "per": cfg.Defense, "rewards": rewards, "pending": e.ach.PendingGems}
+	return map[string]any{"gear": w.gearCodexState(e), "tabs": rows, "total": total, "size": cfg.Size, "pages": e.codex.Pages, "defense": w.codexDefense(e), "cap": cfg.Cap, "per": cfg.Defense, "rewards": rewards, "pending": e.ach.PendingGems}
 }
 func (w *World) onCodex(s *net.Session, f proto.Frame) {
 	w.post(func(w *World) {

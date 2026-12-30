@@ -140,6 +140,7 @@ const S2C_SEVENDAY := 1149
 const C2S_PASS := 1150
 const S2C_PASS := 1151
 const C2S_CODEX := 1159
+const C2S_GEAR_CODEX := 1184
 const S2C_CODEX := 1160
 const C2S_WARDROBE := 1178
 const S2C_WARDROBE := 1179

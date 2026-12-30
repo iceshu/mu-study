@@ -137,6 +137,7 @@ func handle_story(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_codex(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("tabs") is Array and payload.tabs.size() == 4:
 		app.codex_changed.emit(payload)
+		if payload.get("msg", ""): app.toast.emit(payload.msg)
 
 func handle_achievements(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("rows") is Array: return
