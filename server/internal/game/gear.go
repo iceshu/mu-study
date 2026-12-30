@@ -123,6 +123,11 @@ func (w *World) gearTotals(e *Entity, hp, mp, dmgMin, dmgMax, def, matk, mdef in
 		if !ok {
 			continue
 		}
+		word := w.content.Runeword.match(it)
+		dmgMin += word.Attack
+		dmgMax += word.Attack
+		matk += word.Attack
+		def += word.Defense
 		g.EnhanceSum += it.Level
 		hp += tpl.HP
 		mp += tpl.MP

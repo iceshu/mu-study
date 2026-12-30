@@ -347,6 +347,7 @@ type Content struct {
 	Heist        heistConfig
 	Wanted       wantedConfig
 	Artifact     artifactConfig
+	Runeword     wordConfig
 	Caravan      caravanConfig
 	Quiz         QuizConfig
 	Pity         *proto.PityRules
@@ -762,6 +763,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadPity(filepath.Join(dir, "pity.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadRuneword(filepath.Join(dir, "runeword.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadArtifact(filepath.Join(dir, "artifact.yaml")); err != nil {

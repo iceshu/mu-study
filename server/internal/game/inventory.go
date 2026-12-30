@@ -913,6 +913,10 @@ func (w *World) storedItem(tplID, count, level int, exc []string, luck bool) Ite
 	gems := 0
 	attuned := false
 	for _, code := range exc {
+		if seq, found := strings.CutPrefix(code, wordPrefix); found && tpl.Type == "equip" && tpl.Slot != "wings" && validSequence(seq) && wordSequence(it) == "" {
+			it.Exc = append(it.Exc, code)
+			continue
+		}
 		if key, found := strings.CutPrefix(code, elementPrefix); found && tpl.Slot == "weapon" && !attuned && len(w.content.Element.Weakness[key]) > 0 {
 			it.Exc = append(it.Exc, code)
 			attuned = true

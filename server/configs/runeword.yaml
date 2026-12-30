@@ -1,0 +1,6 @@
+# Equipment essence per inscription. Order matters; removal does not refund.
+cost: 12
+recipes:
+  - {name: 烈阳, sequence: 炎风炎, attack: 15, defense: 0}
+  - {name: 磐城, sequence: 岩炎岩, attack: 0, defense: 12}
+  - {name: 星岚, sequence: 风岩炎, attack: 8, defense: 6}

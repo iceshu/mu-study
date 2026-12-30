@@ -46,6 +46,8 @@ func (w *World) gearScore(it Item) int {
 		atk = (t.AtkMin + t.AtkMax) * g.Attack / 2
 	}
 	score := atk + t.Matk*g.Attack + (t.Def+t.Mdef)*g.Defense + t.HP*g.HP + t.MP*g.MP + (t.DmgUp+t.Absorb)*g.Wing + it.Level*g.Enhance
+	word := w.content.Runeword.match(it)
+	score += 2*word.Attack*g.Attack + word.Defense*g.Defense
 	flat := w.addBonus(it) + w.socketBonus(it)
 	if t.Slot == "weapon" {
 		score += flat * g.Attack

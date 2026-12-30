@@ -115,6 +115,12 @@ func open_farm() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func open_runeword() -> void:
+	var ui := preload("res://scripts/ui/runeword_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_artifact() -> void:
 	var ui := preload("res://scripts/ui/artifact_ui.gd").new()
 	panel.hide()
@@ -253,6 +259,14 @@ func refresh() -> void:
 	close.size = Vector2(44, 44)
 	close.pressed.connect(queue_free)
 	panel.add_child(close)
+	var word := Button.new()
+	word.name = "Runeword"
+	word.text = "符语"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(word, true)
+	word.position = Vector2(536, 53)
+	word.size = Vector2(46, 44)
+	word.pressed.connect(open_runeword)
+	panel.add_child(word)
 	var artifact := Button.new()
 	artifact.name = "Artifact"
 	artifact.text = "神器"
@@ -299,7 +313,7 @@ func refresh() -> void:
 		_label("%d / %d" % [t.count, t.target], Rect2(232, y, 70, 44), MuTheme.TEXT_OK if complete else MUTED)
 		_label("+%d 活跃" % t.points, Rect2(299, y, 78, 44), SOFT, 14)
 		_button("task", t.id, "已领取" if t.claimed else ("领取" if complete else "进行中"), Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
-	_label("活跃宝箱\n%d/100" % s.points, Rect2(483, 51, 98, 48), GOLD, 15)
+	_label("活跃宝箱\n%d/100" % s.points, Rect2(469, 51, 65, 48), GOLD, 14)
 	for i in range(s.chests.size()):
 		var c: Dictionary = s.chests[i]
 		var y := 106 + i * 58
