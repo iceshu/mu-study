@@ -16,13 +16,14 @@ import (
 )
 
 type MentorConfig struct {
-	Min      int `yaml:"mentorLevel" json:"min"`
-	Below    int `yaml:"apprenticeBelow" json:"below"`
-	Gap      int `json:"gap"`
-	Capacity int `json:"capacity"`
-	Hours    int `yaml:"cooldownHours" json:"hours"`
-	Bonus    int `json:"bonus"`
-	Points   int `yaml:"levelPoints" json:"points"`
+	Shop     MentorShop `yaml:"-" json:"shop"`
+	Min      int        `yaml:"mentorLevel" json:"min"`
+	Below    int        `yaml:"apprenticeBelow" json:"below"`
+	Gap      int        `json:"gap"`
+	Capacity int        `json:"capacity"`
+	Hours    int        `yaml:"cooldownHours" json:"hours"`
+	Bonus    int        `json:"bonus"`
+	Points   int        `yaml:"levelPoints" json:"points"`
 	Rewards  []struct {
 		Level int `json:"level"`
 		Gold  int `json:"gold"`
@@ -159,7 +160,7 @@ func (b *mentorBook) notify(id int64) {
 	}
 }
 func (b *mentorBook) commit(t, p store.MentorRecord, mails []store.MailDraft) string {
-	if err := b.db.SaveMentors(t, p, mails); err != nil {
+	if err := b.db.SaveMentors([]store.MentorRecord{t, p}, mails); err != nil {
 		slog.Error("mentor save", "err", err)
 		return "师徒保存失败，请重试"
 	}
@@ -194,11 +195,14 @@ func (b *mentorBook) progress(t, p store.MentorRecord, joining bool) string {
 	if joining {
 		msg = "结为师徒"
 	}
-	for _, r := range b.cfg.Rewards {
+	for i, r := range b.cfg.Rewards {
 		if p.Level < r.Level || p.Paid >= r.Level {
 			continue
 		}
 		p.Paid = r.Level
+		if i < len(b.cfg.Shop.Bonuses) {
+			t.Points += b.cfg.Shop.Bonuses[i]
+		}
 		msg = fmt.Sprintf("师徒 · Lv.%d 奖励已寄送", r.Level)
 		if r.Level == 100 {
 			p.Teacher = 0
@@ -341,10 +345,14 @@ func (b *mentorBook) push(id int64, seq uint32, msg string) {
 	if i := b.invites[id]; time.Since(i.at) < partyInviteTTL {
 		invite = b.online[i.from].name
 	}
-	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg})
+	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "serial": m.ShopSerial + 1, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg})
 }
 func (w *World) onMentor(s *net.Session, f proto.Frame) {
-	var q struct{ Action, Name string }
+	var q struct {
+		Action, Name string
+		ID, Cost     int
+		Serial       int64
+	}
 	if json.Unmarshal(f.Payload, &q) != nil {
 		return
 	}
@@ -360,6 +368,11 @@ func (w *World) onMentor(s *net.Session, f proto.Frame) {
 		}
 		b.Lock()
 		defer b.Unlock()
+		if q.Action == "buy" {
+			msg := b.exchange(e.AccountID, q.ID, q.Cost, q.Serial)
+			b.push(e.AccountID, f.Seq, msg)
+			return
+		}
 		if q.Action == "invite" || q.Action == "accept" {
 			for id, v := range b.online {
 				if v.name == strings.TrimSpace(q.Name) && w.blocked(e.AccountID, id) {

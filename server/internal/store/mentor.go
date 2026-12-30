@@ -10,6 +10,7 @@ type MentorRecord struct {
 	ID, Teacher, Until                  int64
 	Name, Title, Day                    string
 	Level, High, Activity, Points, Paid int
+	ShopSerial                          int64
 }
 
 func (s *SQLiteStore) Mentors() (map[int64]MentorRecord, error) {
@@ -33,14 +34,14 @@ func (s *SQLiteStore) Mentors() (map[int64]MentorRecord, error) {
 	return out, rows.Err()
 }
 
-// Commit the reward receipts and both inboxes atomically, even for offline players.
-func (s *SQLiteStore) SaveMentors(a, b MentorRecord, mails []MailDraft) error {
+// Commit progress or exchange receipts and inboxes atomically, even for offline players.
+func (s *SQLiteStore) SaveMentors(records []MentorRecord, mails []MailDraft) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	for _, m := range []MentorRecord{a, b} {
+	for _, m := range records {
 		raw, err := json.Marshal(m)
 		if err != nil {
 			return err

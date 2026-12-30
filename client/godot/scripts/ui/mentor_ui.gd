@@ -13,6 +13,10 @@ var accept: Button
 var decline: Button
 var confirm := ""
 var status := ""
+var shop_tab: Button
+var shopping := false
+var buy: Array[Button] = []
+var selected := -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -47,6 +51,16 @@ func _ready() -> void:
 		var b := _button("解除", 368, 102 + i*58, 82)
 		b.pressed.connect(_dissolve.bind(i))
 		remove.append(b)
+	shop_tab = _button("师徒商店", 574, 7, 130, true)
+	shop_tab.pressed.connect(func():
+		shopping = not shopping
+		_update(state)
+		status = ""
+	)
+	for i in 3:
+		var b := _button("兑换", 350, 111 + i*70, 96, true)
+		b.pressed.connect(_exchange.bind(i))
+		buy.append(b)
 	GameApp.mentor_changed.connect(_update)
 	_update({})
 	GameApp.mentor_action("info")
@@ -78,19 +92,44 @@ func _dissolve(i: int) -> void:
 	status = "解除后双方 %d 小时内无法重结师徒" % int(state.rules.hours)
 	panel.queue_redraw()
 
+func _exchange(i: int) -> void:
+	var offer: Dictionary = state.rules.shop.offers[i]
+	if selected == i:
+		selected = -1
+		buy[i].text = "兑换"
+		status = ""
+		GameApp.mentor_buy(int(offer.id), int(offer.cost), int(state.serial))
+	else:
+		selected = i
+		for b in buy: b.text = "兑换"
+		buy[i].text = "确认"
+		status = "确认花费 %d 师徒值兑换 %s？" % [int(offer.cost), offer.name]
+	panel.queue_redraw()
+
 func _update(data: Dictionary) -> void:
 	state = data
 	status = str(data.get("msg", ""))
 	confirm = ""
+	selected = -1
+	var shop: Dictionary = data.get("rules", {}).get("shop", {})
+	shop_tab.visible = data.has("serial") and shop.get("offers", []).size() == 3
+	shopping = shopping and shop_tab.visible
+	shop_tab.text = "返回师徒堂" if shopping else "师徒商店"
+	for i in 3:
+		buy[i].visible = shopping
+		if shopping:
+			buy[i].disabled = int(data.points) < int(shop.offers[i].cost)
+			buy[i].text = "不足" if buy[i].disabled else "兑换"
 	var rows: Array = data.get("rows", [])
 	for i in 3:
-		remove[i].visible = i < rows.size()
+		remove[i].visible = not shopping and i < rows.size()
 		remove[i].text = "解除"
 	var pending := str(data.get("invite", "")) != ""
-	accept.visible = pending
-	decline.visible = pending
-	target.visible = not pending
-	invite.visible = not pending
+	accept.visible = pending and not shopping
+	decline.visible = pending and not shopping
+	target.visible = not pending and not shopping
+	invite.visible = not pending and not shopping
+	target.editable = target.visible
 	panel.queue_redraw()
 
 func _text(x: int, y: int, s: String, px := 16, color := Color("f5e6cc"), width := -1) -> void:
@@ -100,15 +139,18 @@ func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
-	_text(24, 39, "师徒堂", 26, MU.GOLD_HI)
+	_text(24, 39, "师徒商店" if shopping else "师徒堂", 26, MU.GOLD_HI)
 	_text(156, 37, "师徒值   %d" % int(state.get("points",0)), 18, MU.TEXT_GOLD)
 	_text(306, 37, str(state.get("title", "")), 17, JADE)
 	var cfg: Dictionary = state.get("rules", {})
 	if cfg.is_empty():
 		_text(26, 110, status if status else "等待服务器同步…")
 		return
-	_text(490, 36, "同图组队 · 徒弟经验 +%d%%" % int(cfg.bonus), 16, JADE)
 	panel.draw_rect(Rect2(469, 72, 1, 270), Color("664c2c"))
+	if shopping:
+		_paint_shop(cfg)
+		return
+	_text(409, 36, "组队经验 +%d%%" % int(cfg.bonus), 15, JADE)
 	var rows: Array = state.rows
 	var pupil: bool = not rows.is_empty() and rows[0].role == "师父"
 	_text(26, 86, "我的师父" if pupil else "门下弟子    %d / %d" % [rows.size(), int(cfg.capacity)], 18, MU.TEXT_GOLD)
@@ -143,4 +185,23 @@ func _paint() -> void:
 		_text(570,y+30,"%d万金币  ·  祝福宝石 ×%d" % [int(r.gold)/10000,int(r.gems)],15)
 	_text(490,289,"百级出师  ·  解锁专属称号",17,MU.TEXT_GOLD)
 	_text(490,317,"师  一代名师     /     徒  青出于蓝",16,DIM)
-	_text(490,346,"每级 +%d 师徒值  ·  活跃度等额计入" % int(cfg.points),14,DIM)
+	_text(490,346,"同图组队 · 徒弟经验 +%d%%" % int(cfg.bonus),14,DIM)
+
+func _paint_shop(cfg: Dictionary) -> void:
+	_text(26, 87, "宝石兑换", 19, MU.TEXT_GOLD)
+	_text(351, 86, "邮件发放", 15, DIM)
+	_text(490, 87, "徒弟里程碑", 19, MU.TEXT_GOLD)
+	_text(663, 86, "师父奖励", 15, DIM)
+	for i in 3:
+		var o: Dictionary = cfg.shop.offers[i]
+		var y: int = 103 + i*70
+		panel.draw_style_box(PanelSkin.face(false), Rect2(24,y,316,60))
+		var icon := load("res://assets/ui/icons/item_%d.png" % int(o.id)) as Texture2D
+		if icon: panel.draw_texture_rect(icon, Rect2(33,y+6,48,48),false)
+		_text(92,y+37,"%s ×1" % o.name,18)
+		_text(229,y+36,"%d 师徒值" % int(o.cost),16,MU.GOLD_HI)
+		panel.draw_style_box(PanelSkin.face(false), Rect2(488,y,276,60))
+		_text(506,y+36,"达到 Lv.%d" % int(cfg.rewards[i].level),17)
+		_text(630,y+36,"+%d 师徒值" % int(cfg.shop.bonuses[i]),17,JADE)
+	_text(26,338,status if status else "每名徒弟的各档里程碑仅结算一次。",16,MU.TEXT_GOLD,425)
+	_text(490,338,"每级 +%d 师徒值  ·  活跃度等额计入" % int(cfg.points),14,DIM)

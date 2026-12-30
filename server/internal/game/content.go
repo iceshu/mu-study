@@ -910,6 +910,11 @@ func LoadContent(dir string) (*Content, error) {
 	if err := c.loadMentor(filepath.Join(dir, "mentor.yaml")); err != nil {
 		return nil, err
 	}
+	if c.Mentor.Min > 0 {
+		if err := c.loadMentorShop(filepath.Join(dir, "mentorshop.yaml")); err != nil {
+			return nil, err
+		}
+	}
 	if err := c.loadDaily(filepath.Join(dir, "daily.yaml")); err != nil {
 		return nil, err
 	}

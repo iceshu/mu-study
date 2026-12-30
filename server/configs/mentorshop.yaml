@@ -1,0 +1,7 @@
+# One-time teacher bonus for each newly rewarded apprentice milestone.
+bonuses: [50, 100, 150] # Lv.50 / 80 / 100
+# One jewel per exchange, delivered by mail.
+offers:
+  - {id: 201, cost: 50}
+  - {id: 202, cost: 80}
+  - {id: 204, cost: 120}

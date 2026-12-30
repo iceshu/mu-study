@@ -855,6 +855,12 @@ func mentor_action(action: String, target := "") -> void:
 		return
 	client.send_cmd(Proto.C2S_MENTOR, {"action": action, "name": target.strip_edges()})
 
+func mentor_buy(id: int, cost: int, serial: int) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_MENTOR, {"action":"buy", "id":id, "cost":cost, "serial":serial})
+
 func request_afk(action: String) -> void:
 	if offline or not client.is_open() or client.send_cmd(Proto.C2S_AFK, {"action": action}) < 0:
 		if action == "history":

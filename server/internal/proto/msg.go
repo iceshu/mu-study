@@ -203,7 +203,7 @@ const (
 	CmdS2CMarriage           uint16 = 1147 // private spouse, proposal, costs and cooldowns
 	CmdC2SFriend             uint16 = 1140 // {action:info|request|accept|decline|remove|block|unblock|history|send,name?,text?}
 	CmdS2CFriend             uint16 = 1141 // {rows,limit,msg,peer?,history?}; history marks the thread read
-	CmdC2SMentor             uint16 = 1136 // {action: info|invite|accept|decline|dissolve, name?: string}
+	CmdC2SMentor             uint16 = 1136 // {action: info|invite|accept|decline|dissolve|buy, name?: string, buy requires id,cost,serial}
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2SEscort             uint16 = 1165 // {action: info|refresh|accept}
 	CmdS2CEscort             uint16 = 1166 // offer, active cart snapshot or settlement
