@@ -471,6 +471,7 @@ func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, acco
 		e.Name = username
 	}
 	loaded, err := w.loadPlayerInto(e)
+	previousReport := e.ach.Trust.Day
 	if loaded && err == nil {
 		err = w.bankOffline(e, time.Now())
 	}
@@ -505,6 +506,9 @@ func (w *World) enterCharacter(sess *net.Session, seq uint32, token string, acco
 		w.publishDefense(e)
 	}
 	_ = sess.Send(proto.CmdS2COfflineSummary, 0, proto.OfflineSummary(e.pendingOffline))
+	if e.ach.Trust.Day != previousReport {
+		w.sendTrust(e, 0, "离线托管已结算，前往日常 → 副本扫荡查看报告")
+	}
 	w.log.Info("enter", "session", sess.ID(), "entity", e.ID, "name", e.Name, "x", e.X, "y", e.Y, "map", w.mapID)
 }
 

@@ -339,6 +339,7 @@ type Content struct {
 	affixes      []proto.Affix
 	Quiz         QuizConfig
 	Pity         *proto.PityRules
+	Trust        TrustConfig
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
@@ -742,6 +743,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadTrust(filepath.Join(dir, "trust.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSweep(filepath.Join(dir, "sweep.yaml")); err != nil {

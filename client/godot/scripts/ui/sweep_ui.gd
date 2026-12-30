@@ -21,6 +21,9 @@ func _ready() -> void:
 	var close := _button("✕", Vector2(734, 6), 44)
 	MU.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	var trust := _button("离线托管", Vector2(600, 6), 120)
+	trust.name = "Trust"
+	trust.pressed.connect(_open_trust)
 	for i in 4:
 		var b := _button("", Vector2(610, 66 + i * 55), 155)
 		b.pressed.connect(_sweep.bind(i))
@@ -31,6 +34,12 @@ func _ready() -> void:
 	for source in [GameApp.daily_changed, GameApp.sevenday_changed, GameApp.pass_changed, GameApp.offline_rewards_changed]:
 		source.connect(_refresh)
 	_request("info")
+
+func _open_trust() -> void:
+	var ui := preload("res://scripts/ui/trust_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
 
 func _fit() -> void:
 	var factor := minf(1.5, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))
@@ -83,7 +92,6 @@ func _paint() -> void:
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(25, 40, "副本扫荡", 26, MU.GOLD_HI, true)
 	_text(158, 37, "个人通关后解锁   /   北京时间 00:00 刷新", 15, MU.TEXT_SUB)
-	_text(595, 37, "仅结算金币与经验", 15, MU.GOLD_DIM)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		var y := 88 + i * 55

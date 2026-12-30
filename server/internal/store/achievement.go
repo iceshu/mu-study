@@ -33,7 +33,15 @@ type Quiz struct {
 	Claimed                                  bool
 }
 
+type Trust struct {
+	Mask, Fee int
+	Day       string
+	Results   [3]string
+	Paid      int
+}
+
 type Achievements struct {
+	Trust                                                   Trust
 	Quiz                                                    Quiz
 	Race                                                    RaceRecord
 	Costumes                                                uint64

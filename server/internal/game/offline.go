@@ -32,7 +32,9 @@ func (w *World) bankOffline(e *Entity, now time.Time) error {
 	p.Exp += gain.Exp
 	p.Gold += gain.Gold
 	p.Capped = p.Capped || gain.Capped
-	data := w.snapshotPlayer(e)
+	next := *e
+	w.stageTrust(&next, now)
+	data := w.snapshotPlayer(&next)
 	data.Pending, data.LastSeen = p, now.Unix()
 	if w.comebackEligible(e, now) {
 		data.Achievements.ComebackStart = now.Unix()
@@ -41,6 +43,7 @@ func (w *World) bankOffline(e *Entity, now time.Time) error {
 	if err := w.players.SavePlayer(context.Background(), data); err != nil {
 		return err
 	}
+	*e = next
 	e.ach = data.Achievements
 	e.pendingOffline, e.lastSeen = p, data.LastSeen
 	return nil

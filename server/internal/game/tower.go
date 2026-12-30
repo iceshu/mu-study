@@ -165,28 +165,39 @@ func (c TowerConfig) sweepYield(n int) (gold, exp int) {
 	return sum * c.Gold * c.Sweep / 100, sum * c.Exp * c.Sweep / 100
 }
 
-func (w *World) sweepTower(e *Entity, c TowerConfig) string {
+func (w *World) stageTowerSweep(e *Entity, c TowerConfig) (string, bool) {
 	if e.tower.Swept || e.tower.Best < 1 {
-		return "今日已扫荡或尚未通关"
+		return "今日已扫荡或尚未通关", false
 	}
 	n := min(towerTop, e.tower.Best)
 	gold, exp := c.sweepYield(n)
 	next := *e
 	balance, ok := addGold(next.Gold, gold)
 	if !ok {
-		return "金币已达上限"
+		return "金币已达上限", false
 	}
 	next.Gold = balance
 	next.ach.Earned += gold
 	next.tower.Swept = true
-	leveled := w.applyExp(&next, exp)
+	w.applyExp(&next, exp)
+	*e = next
+	return fmt.Sprintf("扫荡 %d 层 · 金币 +%d · 经验 +%d", n, gold, exp), true
+}
+
+func (w *World) sweepTower(e *Entity, c TowerConfig) string {
+	next := *e
+	msg, ok := w.stageTowerSweep(&next, c)
+	if !ok {
+		return msg
+	}
+	leveled := next.Level > e.Level
 	if err := w.persistBag(&next); err != nil {
 		return "保存失败，请重试"
 	}
 	*e = next
 	w.sendExpGain(e, leveled)
 	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
-	return fmt.Sprintf("扫荡 %d 层 · 金币 +%d · 经验 +%d", n, gold, exp)
+	return msg
 }
 
 func (w *World) onTower(sess *net.Session, f proto.Frame) {
