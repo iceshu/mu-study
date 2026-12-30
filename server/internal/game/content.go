@@ -377,6 +377,7 @@ type Content struct {
 	Hunter       HunterConfig
 	BlackMarket  BlackMarketConfig
 	PriceWatch   PriceWatchConfig
+	Stall        StallConfig
 	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
@@ -923,6 +924,12 @@ func LoadContent(dir string) (*Content, error) {
 	}
 	if err := c.loadBounty(dir); err != nil {
 		return nil, err
+	}
+	if err := readYAML(filepath.Join(dir, "stall.yaml"), &c.Stall); err != nil {
+		return nil, err
+	}
+	if !c.Stall.valid() {
+		return nil, fmt.Errorf("invalid stall.yaml")
 	}
 	if err := readYAML(filepath.Join(dir, "pricewatch.yaml"), &c.PriceWatch); err != nil {
 		return nil, err

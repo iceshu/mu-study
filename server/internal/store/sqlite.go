@@ -165,6 +165,8 @@ var migrations = []string{
 	`CREATE TABLE seasonboss(month TEXT NOT NULL, id INTEGER NOT NULL, used INTEGER NOT NULL, damage INTEGER NOT NULL, PRIMARY KEY(month,id));
 	 CREATE TABLE seasonboss_clock(singleton INTEGER PRIMARY KEY, month TEXT NOT NULL);`,
 	priceMigration,
+	`ALTER TABLE market ADD COLUMN stall INTEGER NOT NULL DEFAULT 0;
+	 CREATE INDEX stall_sellers ON market(stall,seller,expires);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

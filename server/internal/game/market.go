@@ -47,7 +47,18 @@ func LoadMarketConfig(path string) (MarketConfig, error) {
 	return c, nil
 }
 
+type StallConfig struct {
+	Limit int   `yaml:"limit"`
+	Hours []int `yaml:"hours"`
+	Tax   int   `yaml:"tax"`
+}
+
+func (s StallConfig) valid() bool {
+	return s.Limit > 0 && s.Limit <= 20 && s.Tax >= 0 && s.Tax < 100 && len(s.Hours) > 0 && slices.Min(s.Hours) > 0 && slices.Max(s.Hours) <= 8760
+}
+
 type marketRequest struct {
+	StallID  int64                `json:"stallId"`
 	Scope    string               `json:"scope"`
 	Auction  bool                 `json:"auction"`
 	Buyout   int                  `json:"buyout"`
@@ -118,6 +129,17 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		return out
 	}
 	db, c := w.realm.marketDB, w.realm.market
+	stall := q.Scope == "stall"
+	venue := "交易行"
+	if stall {
+		s := w.content.Stall
+		if !s.valid() || q.Auction || q.Action == "bid" || q.Action == "watch" || q.StallID < 0 {
+			out.Msg = msgBadPayload
+			return out
+		}
+		venue = "玩家摆摊"
+		c = MarketConfig{Limit: s.Limit, Hours: s.Hours, Tax: s.Tax, MaxPrice: c.MaxPrice}
+	}
 	out.Config = c
 	ctx := context.Background()
 	if q.Action == "browse" {
@@ -126,6 +148,9 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			return out
 		}
 		var owner int64
+		if stall {
+			owner = q.StallID
+		}
 		if q.Mine {
 			owner = e.AccountID
 		}
@@ -196,7 +221,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		next.Gold -= fee
 		next.Inv[q.Slot] = Item{}
 		l := store.Listing{
-			Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600,
+			Stall: stall, Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600,
 			Item: store.MailAttachment{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc},
 		}
 		if q.Auction {
@@ -208,6 +233,9 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	case "buy", "cancel":
 		sent, err = db.Settle(ctx, q.ID, false, func(l store.Listing) (store.Settlement, error) {
 			var st store.Settlement
+			if l.Stall != stall {
+				return st, store.ErrGone
+			}
 			if l.Increment > 0 && (q.Action != "cancel" || l.Bidder != 0) {
 				return st, errAuction
 			}
@@ -228,7 +256,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				st.Sold = true
 				tax := int(int64(l.Price) * int64(c.Tax) / 100)
 				st.Mail = append(st.Mail, store.MailDraft{
-					AccountID: l.Owner, Title: "交易行 · 出售成功",
+					AccountID: l.Owner, Title: venue + " · 出售成功",
 					Body:        fmt.Sprintf("%s 售出，成交 %d，税费 %d。", l.Name, l.Price, tax),
 					Attachments: []store.MailAttachment{{Gold: l.Price - tax}},
 				})
@@ -267,7 +295,11 @@ var errMarketOwner = errors.New("不能购买自己的物品或下架他人物�
 var errMarketGold = errors.New("金币不足")
 
 func marketReturn(l store.Listing, owner int64, title string) store.MailDraft {
-	return store.MailDraft{AccountID: owner, Title: "交易行 · " + title, Body: l.Name, Attachments: []store.MailAttachment{l.Item}}
+	venue := "交易行"
+	if l.Stall {
+		venue = "玩家摆摊"
+	}
+	return store.MailDraft{AccountID: owner, Title: venue + " · " + title, Body: l.Name, Attachments: []store.MailAttachment{l.Item}}
 }
 
 func (w *World) expireMarket() {

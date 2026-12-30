@@ -18,6 +18,9 @@ var category := 0
 var sorting := 0
 var query := ""
 var tab := 0
+var stall := false
+var stall_id := 0
+var stall_name := ""
 var rules: Dictionary = {}
 var listings: Array = []
 var more := false
@@ -127,7 +130,7 @@ func _refresh() -> void:
 	listings = []
 	more = false
 	if tab != 2 or rules.is_empty():
-		request_seq = GameApp.send_market({"action":"browse", "mine":tab == 1, "scope":SCOPES[tab], "page":page, "category":"" if category == 0 else CATEGORIES[category], "search":query, "sort":SORTS[sorting]})
+		request_seq = GameApp.send_market({"action":"browse", "mine":tab == 1, "scope":"stall" if stall else SCOPES[tab], "stallId":stall_id, "page":page, "category":"" if category == 0 else CATEGORIES[category], "search":query, "sort":SORTS[sorting]})
 		message = "查询中…" if request_seq >= 0 else "未连接服务器"
 	_render()
 
@@ -154,10 +157,30 @@ func _reply(seq: int, data: Dictionary) -> void:
 	message = ""
 	_render()
 
+func _toggle_stall() -> void:
+	if committing:
+		return
+	stall = not stall
+	rules = {}
+	_change_tab(0)
+
+func _visit(l: Dictionary) -> void:
+	if committing:
+		return
+	stall_id = int(l.stallId)
+	stall_name = str(l.seller)
+	page = 0
+	category = 0
+	query = ""
+	_refresh()
+
 func _change_tab(index: int) -> void:
 	if committing:
 		return
-	auction_sale = index == 2 and tab >= 3
+	stall_id = 0
+	stall_name = ""
+	sorting = 0
+	auction_sale = not stall and index == 2 and tab >= 3
 	tab = index
 	page = 0
 	category = 0
@@ -197,12 +220,18 @@ func _render() -> void:
 		layout.remove_child(child)
 		child.queue_free()
 	var top := _line(layout, 4)
-	var title := _text(top, "  交易行  ", GOLD, 24)
+	var title := _text(top, " 玩家摆摊  " if stall else " 交易行 ", GOLD, 24)
 	title.add_theme_font_override("font", MuTheme.title_font())
-	for i in [0, 3, 4, 5, 1, 2]:
-		_button(top, ["浏览", "我的上架", "出售", "拍卖", "我的竞价", "关注"][i], _change_tab.bind(i), tab == i, 52)
-	_button(top, "黑市", _open_shop.bind(preload("res://scripts/ui/blackmarket_ui.gd")), false, 50).name = "BlackMarket"
-	_button(top, "价格监控", _open_shop.bind(preload("res://scripts/ui/pricewatch_ui.gd"))).name = "PriceWatch"
+	if stall:
+		for i in 3:
+			_button(top, ["全部摊位", "我的摊位", "摆摊上架"][i], _change_tab.bind(i), tab == i and stall_id == 0, 92)
+		_button(top, "返回交易行", _toggle_stall)
+	else:
+		for i in [0, 3, 4, 5, 1, 2]:
+			_button(top, ["浏览", "我的上架", "出售", "拍卖", "我的竞价", "关注"][i], _change_tab.bind(i), tab == i, 48)
+		_button(top, "摆摊", _toggle_stall, false, 50).name = "Stall"
+		_button(top, "黑市", _open_shop.bind(preload("res://scripts/ui/blackmarket_ui.gd")), false, 50).name = "BlackMarket"
+		_button(top, "价格监控", _open_shop.bind(preload("res://scripts/ui/pricewatch_ui.gd"))).name = "PriceWatch"
 	var wallet := _text(top, "持有金币   %s   " % _amount(GameApp.inventory.gold), GOLD, 16, true)
 	wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_button(top, "✕", queue_free, false, 42)
@@ -217,7 +246,7 @@ func _render() -> void:
 		search.text_submitted.connect(func(_s): _filter(category))
 		_button(filters, "搜索", _filter.bind(category))
 		var sort := OptionButton.new()
-		for s in ["最新上架", "价格从低到高", "价格从高到低", "强化从高到低"]:
+		for s in ["按摊主排列" if stall else "最新上架", "价格从低到高", "价格从高到低", "强化从高到低"]:
 			sort.add_item(s)
 		sort.select(sorting)
 		sort.item_selected.connect(func(i): sorting = i; _filter(category))
@@ -241,6 +270,9 @@ func _render() -> void:
 	status = _text(foot, message, MUTED, 14, true)
 	if message.is_empty() and not rules.is_empty():
 		status.text = "上架费 %d%%   ·   成交税 %d%%   ·   每人限售 %d 件" % [rules.fee, rules.tax, rules.limit]
+		if stall:
+			var heading := stall_name + " 的摊位" if stall_id else "离线营业"
+			status.text = "%s   ·   限 %d 组   ·   成交税 %d%%   ·   收款及退货请查邮件" % [heading, rules.limit, rules.tax]
 	if tab >= 3 and message.is_empty() and rules.has("increment"):
 		status.text = "加价 ≥ %d%%   ·   最后 %d 分钟出价延时 %d 分钟（限 %d 次）" % [rules.increment, rules.extensionMinutes, rules.extensionMinutes, rules.extensionCap]
 	if tab != 2:
@@ -307,7 +339,11 @@ func _listing(l: Dictionary) -> void:
 	var info := VBoxContainer.new()
 	info.custom_minimum_size.x = 144
 	row.add_child(info)
-	_text(info, "卖家  " + str(l.seller), IVORY, 14, true)
+	if stall and tab == 0 and stall_id == 0:
+		var visit := _button(info, str(l.seller) + " 的摊位", _visit.bind(l), false, 144)
+		visit.clip_text = true
+	else:
+		_text(info, "卖家  " + str(l.seller), IVORY, 14, true)
 	var remaining := _text(info, "", MUTED, 13)
 	remaining.set_meta("expires", int(l.expires))
 	clocks.append(remaining)
@@ -371,7 +407,7 @@ func _sell() -> void:
 	_button(line, "重新选择", _select.bind(-1))
 	if rules.is_empty():
 		return
-	if rules.has("auctionHours"):
+	if not stall and rules.has("auctionHours"):
 		_button(line, "一口价", _sale_mode.bind(false), not auction_sale)
 		_button(line, "拍卖", _sale_mode.bind(true), auction_sale)
 	var form := _line(rows)
@@ -389,7 +425,7 @@ func _sell() -> void:
 	preview = _text(rows, "", IVORY)
 	price.text_changed.connect(_quote)
 	_quote("")
-	_text(rows, "上架费不退。成交金币及到期物品通过系统邮件发放。", MUTED, 14)
+	_text(rows, ("离线后继续营业。" if stall else "上架费不退。") + "成交金币及到期物品通过系统邮件发放。", MUTED, 14)
 
 func _sale_mode(enabled: bool) -> void:
 	auction_sale = enabled
@@ -426,7 +462,7 @@ func _confirm_sale() -> void:
 	_confirm("确认拍卖" if auction_sale else "确认上架", "%s  ·  %d 小时  ·  %s 金\n%s" % [_item_name(item), hours.get_selected_id(), _amount(n), note], request)
 
 func _confirm_listing(l: Dictionary) -> void:
-	var note := "退回物品，上架费不退。" if l.mine else "支付 %s 金，卖家承担 %d%% 成交税。" % [_amount(int(l.price)), rules.tax]
+	var note := ("退回物品。" if stall else "退回物品，上架费不退。") if l.mine else "支付 %s 金，卖家承担 %d%% 成交税。" % [_amount(int(l.price)), rules.tax]
 	_confirm("确认下架" if l.mine else "确认购买", "%s  %s\n%s\n背包满时，物品将寄至邮箱。" % [_item_name(l.item), _options(l.item), note], {"action":"cancel" if l.mine else "buy", "id":int(l.id)})
 
 func _confirm(title: String, body: String, request: Dictionary) -> void:
@@ -490,6 +526,8 @@ func _place_bid(l: Dictionary, hint: Label) -> void:
 func _submit(request: Dictionary) -> void:
 	if committing:
 		return
+	if stall:
+		request.scope = "stall"
 	request_seq = GameApp.send_market(request)
 	committing = request_seq >= 0
 	status.text = "处理中…" if committing else "未连接服务器"

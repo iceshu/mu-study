@@ -1,0 +1,4 @@
+# Offline escrow per character; maxPrice inherited from market.yaml.
+limit: 6
+hours: [24, 48]
+tax: 5

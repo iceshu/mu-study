@@ -32,13 +32,17 @@ func priceAlerts(ctx context.Context, tx *sql.Tx, l Listing, owner int64, cooldo
 		return nil, err
 	}
 	defer rows.Close()
+	venue := "交易行"
+	if l.Stall {
+		venue = "交易行 → 摆摊"
+	}
 	var drafts []MailDraft
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		drafts = append(drafts, MailDraft{AccountID: id, Title: "价格监控 · " + l.Name, Body: fmt.Sprintf("%s × %d 已上架，单价 %d 金，整组 %d 金。请前往交易行查看，以实时库存为准。", l.Name, l.Item.Count, unitPrice(l), l.Price)})
+		drafts = append(drafts, MailDraft{AccountID: id, Title: "价格监控 · " + l.Name, Body: fmt.Sprintf("%s × %d 已上架，单价 %d 金，整组 %d 金。请前往%s查看，以实时库存为准。", l.Name, l.Item.Count, unitPrice(l), l.Price, venue)})
 	}
 	return drafts, rows.Err()
 }
