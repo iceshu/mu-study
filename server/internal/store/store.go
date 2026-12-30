@@ -127,9 +127,15 @@ type OfflineEarnings struct {
 	Capped  bool `json:"capped"`
 }
 
+type StoryProgress struct {
+	Completed int `json:"completed"`
+	Count     int `json:"count"`
+}
+
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
 	QuickPhrases [3]string             `json:"quickPhrases"`
+	Story        StoryProgress         `json:"story"`
 	Codex        Codex                 `json:"codex"`
 	Sprites      Sprites               `json:"sprites"`
 	Mounts       Mounts                `json:"mounts"`

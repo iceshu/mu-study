@@ -198,6 +198,8 @@ var journey: Dictionary = {}
 var journey_seen := 0
 signal sevenday_changed
 var sevenday: Dictionary = {}
+signal story_changed
+var story := {}
 signal codex_changed(state: Dictionary)
 signal wardrobe_changed
 signal appearance_changed(id: int, look: Dictionary)
@@ -448,6 +450,7 @@ func connect_server(url: String = "") -> void:
 	_was_open = false
 	_clear_ping()
 	trade_state.reset()
+	story = {}
 	quest_state.reset()
 	inventory.reset()
 	vault_slots.clear()
@@ -464,6 +467,7 @@ func enter_offline() -> void:
 	if not static_data_available():
 		return
 	trade_state.reset()
+	story = {}
 	quest_state.reset()
 	inventory.reset()
 	vault_slots.clear()
@@ -817,6 +821,10 @@ func sevenday_action(id := 0) -> void:
 		if id: toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_SEVENDAY, {"action": "claim" if id else "info", "id": id})
+
+func request_story(id := 0) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_STORY, {"action":"claim" if id else "info", "id":id})
 
 func request_codex() -> void:
 	if not offline and client.is_open():
@@ -1276,6 +1284,7 @@ func end_session(keep_connection := false) -> void:
 	session_state = SessionState.LOGGED_OUT
 	_clear_ping()
 	trade_state.reset()
+	story = {}
 	quest_state.reset()
 	inventory.reset()
 	vault_slots.clear()
@@ -1354,6 +1363,7 @@ func _on_disconnected() -> void:
 	trade_state.apply_result({"msg": "连接断开；交易已关闭，请重连核对服务器背包"})
 	inventory.reset()
 	vault_slots.clear()
+	story = {}
 	quest_state.reset()
 	latest_attrs.clear()
 	status.emit("连接已断开")

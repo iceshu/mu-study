@@ -1,0 +1,71 @@
+extends SceneTree
+
+var failures := 0
+
+func check(ok: bool, what: String) -> void:
+	print("PASS " if ok else "FAIL ", what)
+	if not ok: failures += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func snapshot(count: int) -> Dictionary:
+	return {"completed":10, "total":20, "count":count, "msg":"", "chapter":{
+		"id":11, "title":"冰下有火", "map":"devias", "region":"冰风谷", "speaker":"伊芙的回声",
+		"lines":["别回答它！靠近冰面的那些蓝火，是被夺去名字的人。", "击碎寒冰魔的外壳，火就能回到他们身边。"],
+		"objective":"击败寒冰魔", "goal":4, "gold":2100}}
+
+func shot(prefix: String) -> void:
+	for i in 4: await process_frame
+	await RenderingServer.frame_post_draw
+	var out := OS.get_environment("STORY_OUT")
+	if out:
+		var path := out.path_join("%s-%dx%d.png" % [prefix,root.size.x,root.size.y])
+		check(root.get_texture().get_image().save_png(path) == OK, path)
+
+func run() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app = root.get_node("GameApp")
+	app.offline = true
+	app.my_entity_id = 1
+	app.my_name = "Preview"
+	app.map_id = "devias"
+	app.my_pos = Vector2i(40,10)
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	var hud = world._hud
+	hud._ensure_hud_phase2()
+	await create_timer(0.6).timeout
+	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		app._on_frame(1183,0,snapshot(2))
+		await process_frame
+		check(hud._story_tab.visible, "story available")
+		hud._story_tab.pressed.emit()
+		var ui = hud.get_node("StoryUI")
+		await shot("dialogue")
+		check(Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()), "panel fits")
+		check(ui.speech.text == snapshot(2).chapter.lines[0], "first line")
+		ui.advance.pressed.emit()
+		check(ui.speech.text == snapshot(2).chapter.lines[1], "advance")
+		ui.skip.pressed.emit()
+		check(ui.claim.disabled and not ui.advance.visible, "skip cannot bypass progress")
+		ui.queue_free()
+		await process_frame
+		await shot("tracker")
+		check(hud.quest_tracker.visible and hud.quest_tracker.text.contains("2/4"), "tracker progress")
+		check(not hud._story_tab.get_global_rect().intersects(hud._tracker_party_btn.get_global_rect()), "separate tabs")
+		hud.quest_tracker.pressed.emit()
+		ui = hud.get_node("StoryUI")
+		ui.skip.pressed.emit()
+		app._on_frame(1183,0,snapshot(4))
+		check(not ui.claim.disabled and hud.quest_tracker.text.contains("可领奖"), "server ready")
+		await shot("reward")
+		app._on_frame(1183,0,{"chapter":null,"count":0,"total":20,"completed":20})
+		await process_frame
+		check(not ui.claim.visible and not ui.skip.visible, "ending")
+		ui.queue_free()
+		await process_frame
+	print("story_verify: ", "PASS" if failures == 0 else "FAIL")
+	quit(0 if failures == 0 else 1)

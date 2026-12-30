@@ -1,0 +1,21 @@
+# 暮钟之誓 · ID 与顺序固定。collect 为背包持有量，不扣除；reach 为到达地图。
+- {id: 1, title: 无人敲响的钟, speaker: 旅人, lines: [黄昏时，城里那口失了钟舌的铜钟竟响了三声。, 酒馆掌柜掀开地窖的门。他似乎一直在等我。], kind: talk, map: lorencia, target: 3, goal: 1, gold: 200}
+- {id: 2, title: 银丝传音, speaker: 酒吧老板, lines: [把耳朵贴在这根银丝上。听见了吗？钟声来自城外。, 南门的蜘蛛正把丝缠上吊桥。趁桥还没断，快去！], kind: kill, map: lorencia, target: 1, goal: 4, gold: 350}
+- {id: 3, title: 伤兵的口信, speaker: 守门人, lines: [桥保住了，可巡夜人都倒下了。他们最后说的是一个名字。, 去仓库管理员那里备好三瓶治疗药水，我再唤醒他们。], kind: collect, map: lorencia, target: 101, goal: 3, gold: 400}
+- {id: 4, title: 刻在角上的名, speaker: 巡夜人, lines: [是铸钟师伊芙。她失踪十年了，我却在牛角上看见她的印记。, 去西门外看看，那群牛怪拖着的东西一直在响。], kind: kill, map: lorencia, target: 3, goal: 3, gold: 550}
+- {id: 5, title: 缺失的半环, speaker: 旅人, lines: [断链末端系着半枚铜环。链节内侧还留着火钳的齿痕。, 铁匠铺的炉火整夜未熄。也许老板认得这手艺。], kind: talk, map: lorencia, target: 1, goal: 1, gold: 650}
+- {id: 6, title: 绿荫下的回声, speaker: 铁匠铺老板, lines: [这是我师父的钟环。她说钟若自鸣，就去听树根下的回声。, 十级后找传送使者去仙踪林，带上这半枚环。], kind: reach, map: noria, goal: 1, gold: 800}
+- {id: 7, title: 偷声者, speaker: 林间低语, lines: [有人把鸟鸣装进了铁罐。清晨的林子只剩脚步声。, 夺回哥布林腰间的罐子，让林子告诉你她去了哪里。], kind: kill, map: noria, target: 9, goal: 5, gold: 900}
+- {id: 8, title: 花腹中的信, speaker: 旅人, lines: [罐盖一开，百鸟齐声念出同一句话：信在花中。, 食人花的花瓣间果然露出了蜡封的一角。], kind: kill, map: noria, target: 12, goal: 3, gold: 1100}
+- {id: 9, title: 林王的冠冕, speaker: 伊芙的信, lines: [我把另一半环藏在树心，却被林王盗去做了王冠。, 两环相合时请捂住耳朵。钟里有东西会叫你的名字。], kind: kill, map: noria, target: 13, goal: 1, gold: 1600}
+- {id: 10, title: 雪线以北, speaker: 旅人, lines: [铜环合拢，霜花从指尖一路爬上了手腕。北方传来我的声音。, 二十级后前往冰风谷。我要先找到那声音的主人。], kind: reach, map: devias, goal: 1, gold: 1800}
+- {id: 11, title: 冰下有火, speaker: 伊芙的回声, lines: [别回答它！靠近冰面的那些蓝火，是被夺去名字的人。, 击碎寒冰魔的外壳，火就能回到他们身边。], kind: kill, map: devias, target: 15, goal: 4, gold: 2100}
+- {id: 12, title: 白色路标, speaker: 旅人, lines: [解冻的火焰排成箭头。尽头站着一列沉默的雪人。, 每当我走近，它们就把路标埋回雪里。], kind: kill, map: devias, target: 39, goal: 5, gold: 2300}
+- {id: 13, title: 冰后的镜子, speaker: 冰后, lines: [铸钟师把自己的名字封进了镜子。你看，镜中人还在敲打玻璃。, 要我交出镜子？那便用你的剑来换。], kind: kill, map: devias, target: 18, goal: 1, gold: 3000}
+- {id: 14, title: 倒悬的楼梯, speaker: 伊芙, lines: [终于有人听到了！镜子另一面通往地下的旧铸坊。, 三十级后进入地下城。找到我留下的最后一炉火。], kind: reach, map: dungeon, goal: 1, gold: 3200}
+- {id: 15, title: 千人的名字, speaker: 伊芙, lines: [当年我为城里每个人铸了一枚名牌，熔在钟里，想护他们平安。, 可幽灵学会了冒名应答。先让这些假声安静下来。], kind: kill, map: dungeon, target: 19, goal: 6, gold: 3600}
+- {id: 16, title: 锈锁, speaker: 旅人, lines: [炉膛里躺着失落的钟舌。它每跳动一下，城里便有人忘了自己的名字。, 地下城守卫把锁链缠在身上，不肯让我靠近。], kind: kill, map: dungeon, target: 22, goal: 4, gold: 4000}
+- {id: 17, title: 最后一炉, speaker: 伊芙, lines: [骷髅王用钟舌号令亡者。斩断它的手，我来重燃炉火。, 别把钟舌带回来。把它熔成一千枚小铃，让每个人自己敲响。], kind: kill, map: dungeon, target: 23, goal: 1, gold: 6000}
+- {id: 18, title: 点灯归途, speaker: 旅人, lines: [火光熄灭后，镜子空了。灰里多出一枚刻着伊芙名字的小铃。, 该回勇者大陆了。桥头第一盏灯已经亮起。], kind: reach, map: lorencia, goal: 1, gold: 4200}
+- {id: 19, title: 第一千零一枚, speaker: 旅人, lines: [铁匠认出了师父的笔迹。他说，最后这枚铃需要魔力才能响。, 从仓库管理员那里备齐五瓶魔法药水，浇在铃上。], kind: collect, map: lorencia, target: 102, goal: 5, gold: 4800}
+- {id: 20, title: 暮钟之誓, speaker: 伊芙, lines: [我听见大家在叫我了。谢谢你，还替我留了一个位置。, 请把这枚铃挂在酒馆门口。往后每个推门的人，都是归来的人。], kind: talk, map: lorencia, target: 3, goal: 1, gold: 10000}

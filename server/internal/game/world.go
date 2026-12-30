@@ -34,6 +34,7 @@ type World struct {
 	timedMobs map[string][]int64
 	escorts   map[int64]*escortRun
 	contest   *bossContest
+	storyPoll time.Time
 	mapID     string
 	terrain   *gamemap.Map
 	grid      *aoi.Grid
@@ -310,6 +311,14 @@ func (w *World) tick(dt float64) {
 		w.clock.tick(now)
 	}
 	w.tickMove(dt)
+	if w.content != nil && len(w.content.Story) > 0 && now.After(w.storyPoll) {
+		w.storyPoll = now.Add(time.Second)
+		for _, e := range w.entities {
+			if e != nil && e.Kind == "player" && w.refreshStory(e) {
+				w.sendStory(e, 0, "")
+			}
+		}
+	}
 	if w.mapID == "lorencia" {
 		for _, e := range w.entities {
 			if e != nil && e.race != nil {
@@ -531,6 +540,10 @@ func (w *World) place(e *Entity) {
 	}
 	_ = sess.Send(proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	_ = sess.Send(proto.CmdS2CQuestSync, 0, questSyncOf(e))
+	if w.content != nil && len(w.content.Story) > 0 {
+		w.refreshStory(e)
+		w.sendStory(e, 0, "")
+	}
 	w.sendDaily(e)
 	w.sendMounts(e, 0, "")
 	w.sendSprites(e, 0, "")

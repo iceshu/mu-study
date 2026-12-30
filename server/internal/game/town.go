@@ -104,6 +104,7 @@ func (w *World) talkResult(e *Entity, npcID int) proto.NpcDialog {
 	if e == nil || chebyshevXY(e.X, e.Y, npc.X, npc.Y) > talkRange {
 		return proto.NpcDialog{OK: false, Msg: msgTooFar, Text: []string{}, QuestIDs: []int{}}
 	}
+	w.storyEvent(e, "talk", tpl.ID)
 	text := append([]string{}, tpl.Dialog...)
 	if text == nil {
 		text = []string{}

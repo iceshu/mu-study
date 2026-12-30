@@ -324,6 +324,7 @@ type Content struct {
 	Craft        CraftConfig
 	Fishing      FishingConfig
 	Farm         FarmConfig
+	Story        []Chapter
 	Codex        CodexConfig
 	Achievements []Achievement
 	Wardrobe     []Costume
@@ -725,6 +726,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadPass(filepath.Join(dir, "pass.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadStory(dir); err != nil {
 		return nil, err
 	}
 	if err := c.loadCodex(dir); err != nil {

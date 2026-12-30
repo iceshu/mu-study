@@ -127,6 +127,11 @@ func _apply_tracker_card_style() -> void:
 		hud.quest_log_button.add_theme_stylebox_override("hover", _tracker_tab_style(true))
 		hud.quest_log_button.add_theme_stylebox_override("pressed", _tracker_tab_style(true))
 		hud.quest_log_button.add_theme_color_override("font_color", MuTheme.TEXT_GOLD if q_active else MuTheme.TEXT_MUTED)
+	if hud._story_tab:
+		var active: bool = hud._tracker_tab == "story"
+		hud._story_tab.add_theme_stylebox_override("normal", _tracker_tab_style(active))
+		hud._story_tab.add_theme_stylebox_override("hover", _tracker_tab_style(true))
+		hud._story_tab.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	if hud._tracker_party_btn:
 		var p_active: bool = (hud._tracker_tab == "party")
 		hud._tracker_party_btn.add_theme_stylebox_override("normal", _tracker_tab_style(p_active))
@@ -145,14 +150,22 @@ func _quest_changed() -> void:
 			_tracker_progress.queue_free()
 			_tracker_progress.hide()
 			_tracker_progress = null
-		if hud._tracker_tab == "party":
+		if hud._tracker_tab == "story" and not GameApp.story.is_empty():
+			var ch = GameApp.story.chapter
+			if ch == null:
+				hud.quest_tracker.text = "◆ 暮钟之誓 · 全篇完成"
+			else:
+				var task := str(ch.objective).split(" (")[0]
+				if GameApp.story.count >= ch.goal: task = "可领奖"
+				hud.quest_tracker.text = "◆ %02d · %s\n%s  %d/%d" % [ch.id, ch.title, task, GameApp.story.count, ch.goal]
+		elif hud._tracker_tab == "party":
 			var members: Array = GameApp.party_members if "party_members" in GameApp and GameApp.party_members is Array else []
 			if members.is_empty():
 				hud.quest_tracker.text = "◆ 当前暂无队伍\n点击附近玩家发起组队"
 			else:
 				hud.quest_tracker.text = "◆ 队伍成员 (%d 人)" % members.size()
 		else:
-			hud.quest_tracker.text = "◆ 暂无主线 · 点击接取任务"
+			hud.quest_tracker.text = "◆ 暂无任务 · 点击接取任务"
 			# Match QuestState.tracker_text(): first unfinished quest, not first ready.
 			var state: QuestState = GameApp.quest_state
 			for id in state.quests:
@@ -345,10 +358,12 @@ func _layout_quest_ui() -> void:
 		var tab_h: float = 44.0
 		if hud.get("quest_log_button") != null:
 			hud.quest_log_button.position = Vector2(card_x, base_y)
-			hud.quest_log_button.size = Vector2(70.0, tab_h)
+			hud.quest_log_button.size = Vector2(70 if GameApp.story.is_empty() else 46, tab_h)
+			hud._story_tab.position = Vector2(card_x + 48, base_y)
+			hud._story_tab.size = Vector2(46, tab_h)
 		if hud._tracker_party_btn != null:
-			hud._tracker_party_btn.position = Vector2(card_x + 72.0, base_y)
-			hud._tracker_party_btn.size = Vector2(70.0, tab_h)
+			hud._tracker_party_btn.position = Vector2(card_x + (72 if GameApp.story.is_empty() else 96), base_y)
+			hud._tracker_party_btn.size = hud.quest_log_button.size
 		if hud._tracker_toggle_btn != null:
 			hud._tracker_toggle_btn.position = Vector2(card_x + 144.0, base_y)
 			hud._tracker_toggle_btn.size = Vector2(44.0, tab_h)

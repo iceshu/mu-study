@@ -29,6 +29,7 @@ var _dialog_payload: Dictionary = {}
 var _dialog_npc_id: int = 0
 var quest_tracker: Button
 var quest_log_button: Button
+var _story_tab: Button
 var _tracker_party_btn: Button
 var _tracker_toggle_btn: Button
 var _tracker_tab := "quest"
@@ -460,6 +461,9 @@ func _build_hud_phase2() -> void:
 	quest_tracker.add_theme_font_size_override("font_size", MuTheme.FS_TINY)
 	quest_tracker.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
 	quest_tracker.pressed.connect(func() -> void:
+		if _tracker_tab == "story":
+			open_story()
+			return
 		if _tracker_tab == "party":
 			_open_quest_panel(0)
 			return
@@ -473,7 +477,7 @@ func _build_hud_phase2() -> void:
 	quest_log_button.name = "QuestLogButton"
 	quest_log_button.text = "任务"
 	quest_log_button.focus_mode = Control.FOCUS_NONE
-	quest_log_button.custom_minimum_size = Vector2(70, 44)
+	quest_log_button.custom_minimum_size = Vector2(46, 44)
 	quest_log_button.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	quest_log_button.pressed.connect(func() -> void:
 		if _tracker_tab == "quest":
@@ -489,7 +493,7 @@ func _build_hud_phase2() -> void:
 	_tracker_party_btn.name = "TrackerPartyTab"
 	_tracker_party_btn.text = "队伍"
 	_tracker_party_btn.focus_mode = Control.FOCUS_NONE
-	_tracker_party_btn.custom_minimum_size = Vector2(70, 44)
+	_tracker_party_btn.custom_minimum_size = Vector2(46, 44)
 	_tracker_party_btn.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	_tracker_party_btn.pressed.connect(func() -> void:
 		var roster := get_node_or_null("PartyRoster")
@@ -497,6 +501,22 @@ func _build_hud_phase2() -> void:
 	)
 	add_child(_tracker_party_btn)
 	_wire_press_scale(_tracker_party_btn)
+	_story_tab = Button.new()
+	_story_tab.text = "主线"
+	_story_tab.focus_mode = Control.FOCUS_NONE
+	_story_tab.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_story_tab.pressed.connect(func():
+		_tracker_tab = "story"
+		_tracker_collapsed = false
+		_quest_changed()
+		open_story()
+	)
+	add_child(_story_tab)
+	GameApp.story_changed.connect(func():
+		_quest_changed()
+		_layout_quest_ui()
+		_sync_panel_chrome_visibility()
+	)
 	_tracker_toggle_btn = Button.new()
 	_tracker_toggle_btn.name = "TrackerCollapseBtn"
 	_tracker_toggle_btn.text = "▼"
@@ -509,6 +529,7 @@ func _build_hud_phase2() -> void:
 	)
 	add_child(_tracker_toggle_btn)
 	_wire_press_scale(_tracker_toggle_btn)
+	if not GameApp.story.is_empty(): _tracker_tab = "story"
 	GameApp.quest_state.changed.connect(_quest_changed)
 	_quest_changed()
 	_map_title = Label.new()
@@ -957,6 +978,14 @@ func open_sevenday() -> Control:
 	add_child(ui)
 	_wire_overlay_chrome(ui)
 	return ui
+
+func open_story() -> void:
+	if has_node("StoryUI"): return
+	close_panel()
+	var ui := preload("res://scripts/ui/story_ui.gd").new()
+	ui.name = "StoryUI"
+	add_child(ui)
+	_wire_overlay_chrome(ui)
 
 func open_achievements() -> Control:
 	close_panel()
@@ -1973,6 +2002,7 @@ func _sync_panel_chrome_visibility() -> void:
 		quest_tracker.visible = show_chrome and not _tracker_collapsed
 	if quest_log_button:
 		quest_log_button.visible = show_chrome
+		_story_tab.visible = show_chrome and not GameApp.story.is_empty()
 	if _tracker_party_btn:
 		_tracker_party_btn.visible = show_chrome
 	if _tracker_toggle_btn:
@@ -2269,7 +2299,8 @@ func _position_tracker() -> void:
 	if quest_tracker and safe.size.y < 520:
 		var left := safe.position.x + 188.0
 		quest_log_button.position.x = left
-		_tracker_party_btn.position.x = left + 72
+		_story_tab.position.x = left + 48
+		_tracker_party_btn.position.x = left + (72 if GameApp.story.is_empty() else 96)
 		_tracker_toggle_btn.position.x = left + 144
 		quest_tracker.position.x = left
 	if quest_tracker:
