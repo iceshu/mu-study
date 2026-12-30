@@ -373,6 +373,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SExpandBag:     (*World).onExpandBag,
 		proto.CmdC2SDiscardItem:   (*World).onDiscard,
 		proto.CmdC2SBossAlert:     (*World).onBossAlert,
+		proto.CmdC2SChain:         (*World).onChain,
 		proto.CmdC2STravel:        (*World).onTravel,
 		proto.CmdC2SGearScore:     (*World).onGearScore,
 		proto.CmdC2SEquip:         (*World).onEquip,

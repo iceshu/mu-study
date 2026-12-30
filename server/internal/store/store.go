@@ -125,6 +125,13 @@ type TowerProgress struct {
 	Swept bool   `json:"swept"`
 }
 
+type ChainProgress struct {
+	Date    string `json:"date"`
+	Done    int    `json:"done"`
+	Count   int    `json:"count"`
+	Skipped uint16 `json:"skipped"`
+}
+
 // DailyProgress uses stable task slots, not YAML display order. Value-only
 // fields keep speculative reward transactions isolated from live state.
 type DailyProgress struct {
@@ -235,6 +242,7 @@ type PlayerData struct {
 	Advance      AdvanceProgress       `json:"advance"`
 	Secret       SecretProgress        `json:"secret"`
 	Tower        TowerProgress         `json:"tower"`
+	Chain        ChainProgress         `json:"chain"`
 	Daily        DailyProgress         `json:"daily"`
 	Quests       map[int]QuestProgress `json:"quests,omitempty"`
 	// PKCount is the murderer counter: each kill of an innocent player adds 1,

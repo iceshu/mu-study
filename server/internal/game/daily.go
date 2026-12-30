@@ -84,7 +84,7 @@ func (e *Entity) resetDaily(now time.Time) bool {
 
 // Push midnight changes to idle clients too.
 func (w *World) tickDaily(now time.Time) {
-	if !w.dailyEnabled() {
+	if !w.dailyEnabled() && !w.chainEnabled() {
 		return
 	}
 	date := dailyDate(now)
@@ -97,7 +97,11 @@ func (w *World) tickDaily(now time.Time) {
 			w.content.Bounty.rotate(&e.bounty, now)
 			w.send(e, proto.CmdS2CBounty, 0, w.content.Bounty.state(e.bounty, "今日悬赏已更新"))
 		}
-		if e.Kind == "player" && e.daily.Date != date {
+		if e.Kind == "player" && w.chainEnabled() && e.chain.Date != "" && e.chain.Date != date {
+			e.resetChain(date)
+			w.send(e, proto.CmdS2CChain, 0, w.chainState(e, "每日任务链已刷新"))
+		}
+		if e.Kind == "player" && w.dailyEnabled() && e.daily.Date != date {
 			w.send(e, proto.CmdS2CDailyState, 0, w.dailyState(e, now))
 		}
 	}
@@ -123,6 +127,9 @@ func (w *World) advanceDaily(e *Entity, kind string) bool {
 }
 
 func (w *World) dailyAction(e *Entity, kind string) {
+	if w.advanceChain(e, kind, time.Now()) {
+		w.send(e, proto.CmdS2CChain, 0, w.chainState(e, ""))
+	}
 	if w.advanceDaily(e, kind) {
 		w.sendDaily(e)
 	}

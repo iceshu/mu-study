@@ -812,6 +812,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Advance:      e.trial,
 		Secret:       e.secret,
 		Tower:        e.tower,
+		Chain:        e.chain,
 		Daily:        e.daily,
 		Pending:      e.pendingOffline,
 		AccountID:    e.AccountID,
@@ -982,6 +983,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.trial = data.Advance
 	e.secret = data.Secret
 	e.tower = data.Tower
+	e.chain = data.Chain
 	e.daily = data.Daily
 	e.lastSeen, e.pendingOffline = data.LastSeen, data.Pending
 	e.Kind = "player"

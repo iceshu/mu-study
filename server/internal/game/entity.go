@@ -144,6 +144,7 @@ type Entity struct {
 	trial          store.AdvanceProgress
 	secret         store.SecretProgress
 	tower          store.TowerProgress
+	chain          store.ChainProgress
 	daily          store.DailyProgress
 	pendingOffline store.OfflineEarnings
 	// dirty marks high-frequency bag changes (pickup/use/equip). tickAutosave

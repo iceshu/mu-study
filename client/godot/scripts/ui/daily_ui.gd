@@ -73,6 +73,12 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
 	panel.add_child(b)
 
+func open_chain() -> void:
+	var ui := preload("res://scripts/ui/chain_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_bounty() -> void:
 	var ui := preload("res://scripts/ui/bounty_ui.gd").new()
 	panel.hide()
@@ -166,33 +172,41 @@ func refresh() -> void:
 	fishing.text = "钓鱼"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(fishing, true)
 	fishing.position = Vector2(388, 4)
-	fishing.size = Vector2(78, 44)
+	fishing.size = Vector2(60, 44)
 	fishing.pressed.connect(open_fishing)
 	panel.add_child(fishing)
 	var mining := Button.new()
 	mining.name = "Mining"
 	mining.text = "挖矿"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(mining, true)
-	mining.position = Vector2(474, 4)
-	mining.size = Vector2(78, 44)
+	mining.position = Vector2(453, 4)
+	mining.size = Vector2(60, 44)
 	mining.pressed.connect(open_mining)
 	panel.add_child(mining)
 	var craft := Button.new()
 	craft.name = "Craft"
 	craft.text = "锻造"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(craft, true)
-	craft.position = Vector2(560, 4)
-	craft.size = Vector2(78, 44)
+	craft.position = Vector2(518, 4)
+	craft.size = Vector2(60, 44)
 	craft.pressed.connect(open_craft)
 	panel.add_child(craft)
 	var contest := Button.new()
 	contest.name = "Contest"
 	contest.text = "周赛中心"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(contest, true)
-	contest.position = Vector2(646, 4)
-	contest.size = Vector2(91, 44)
+	contest.position = Vector2(583, 4)
+	contest.size = Vector2(84, 44)
 	contest.pressed.connect(open_contest)
 	panel.add_child(contest)
+	var chain := Button.new()
+	chain.name = "Chain"
+	chain.text = "任务链"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(chain, true)
+	chain.position = Vector2(672, 4)
+	chain.size = Vector2(67, 44)
+	chain.pressed.connect(open_chain)
+	panel.add_child(chain)
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)

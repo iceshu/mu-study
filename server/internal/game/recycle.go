@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"time"
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
@@ -68,11 +69,15 @@ func (w *World) tryRecycle(e *Entity, quality string) proto.RecycleResult {
 	res.Gold = next.Gold - e.Gold
 	next.ach.Earned += res.Gold
 	leveled := w.applyExp(&next, res.Exp)
+	chainChanged := w.advanceChain(&next, "recycle", time.Now())
 	changed := w.advanceDaily(&next, "recycle")
 	if err := w.persistBag(&next); err != nil {
 		return proto.RecycleResult{Msg: "保存失败，请重试"}
 	}
 	*e = next
+	if chainChanged {
+		w.send(e, proto.CmdS2CChain, 0, w.chainState(e, ""))
+	}
 	if changed {
 		w.sendDaily(e)
 	}

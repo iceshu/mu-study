@@ -1,0 +1,14 @@
+# Ordered objectives; only events after advancing to this ring count.
+skip: 3000
+bonus: 8000
+rings:
+  - {kind: kill, target: 5, gold: 500, exp: 50}
+  - {kind: recycle, target: 1, gold: 650, exp: 65}
+  - {kind: kill, target: 10, gold: 800, exp: 80}
+  - {kind: enhance, target: 1, gold: 950, exp: 95}
+  - {kind: kill, target: 15, gold: 1100, exp: 110}
+  - {kind: event, target: 1, gold: 1250, exp: 125}
+  - {kind: recycle, target: 2, gold: 1400, exp: 140}
+  - {kind: kill, target: 20, gold: 1550, exp: 155}
+  - {kind: enhance, target: 2, gold: 1700, exp: 170}
+  - {kind: kill, target: 30, gold: 1850, exp: 185}
