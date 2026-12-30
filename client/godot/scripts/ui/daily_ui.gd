@@ -115,6 +115,12 @@ func open_farm() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func open_seasonboss() -> void:
+	var ui := preload("res://scripts/ui/seasonboss_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_worldraid() -> void:
 	var ui := preload("res://scripts/ui/worldraid_ui.gd").new()
 	panel.hide()
@@ -256,11 +262,17 @@ func refresh() -> void:
 	preload("res://scripts/ui/hud_panel_style.gd").chip(raid, true)
 	raid.pressed.connect(open_worldraid)
 	panel.add_child(raid)
+	var boss := Button.new()
+	boss.name = "SeasonBoss"
+	boss.text = "首领"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(boss, true)
+	boss.pressed.connect(open_seasonboss)
+	panel.add_child(boss)
 	var x := 62
-	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid]:
+	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss]:
 		b.position = Vector2(x, 4)
-		b.size = Vector2(52 + 16 * (b.text.length() - 2), 44)
-		x += int(b.size.x) + 5
+		b.size = Vector2(49 + 16 * (b.text.length() - 2), 44)
+		x += int(b.size.x) + 3
 	var close := Button.new()
 	close.text = "✕"
 	MuTheme.apply_close_button(close)

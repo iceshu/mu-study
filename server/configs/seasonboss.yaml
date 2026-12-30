@@ -1,0 +1,3 @@
+# Attempts per character per calendar month (Asia/Shanghai)
+limit: 30
+gold: [50000, 30000, 15000]

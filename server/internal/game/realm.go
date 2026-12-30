@@ -451,6 +451,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SFishing:       (*World).onFishing,
 		proto.CmdC2STreasure:      (*World).onTreasure,
 		proto.CmdC2SHeist:         (*World).onHeist,
+		proto.CmdC2SSeasonBoss:    (*World).onSeasonBoss,
 		proto.CmdC2SWorldRaid:     (*World).onWorldRaid,
 		proto.CmdC2SBlessing:      (*World).onBlessing,
 		proto.CmdC2STotem:         (*World).onTotem,

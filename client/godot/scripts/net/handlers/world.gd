@@ -44,6 +44,7 @@ func routes() -> Dictionary:
 		Proto.S2C_CARAVAN: handle_caravan,
 		Proto.S2C_BLESSING: handle_blessing,
 		Proto.S2C_WORLDRAID: handle_worldraid,
+		Proto.S2C_SEASONBOSS: handle_seasonboss,
 		Proto.S2C_TOTEM: handle_totem,
 		Proto.S2C_RUNEWORD: handle_runeword,
 		Proto.S2C_ARTIFACT: handle_artifact,
@@ -234,6 +235,10 @@ func handle_treasure(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.has("stage"):
 		app.treasure = payload
 		app.treasure_changed.emit(payload)
+
+func handle_seasonboss(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.seasonboss_changed.emit(payload)
 
 func handle_worldraid(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
