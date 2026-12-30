@@ -36,10 +36,14 @@ func (w *World) persistWeekly(e *Entity, now time.Time, d store.WeeklyScore) err
 	if len(w.content.Weekly.Gold) > 0 {
 		week = hallMonday(now).Format(time.DateOnly)
 	}
-	if !ok || e.AccountID == 0 || (week == "" && points == 0) || d == (store.WeeklyScore{}) {
+	var fishEnd int64
+	if d.Fish > 0 {
+		fishEnd, _ = w.content.FishContest.window(now)
+	}
+	if !ok || e.AccountID == 0 || (week == "" && points == 0 && fishEnd == 0) || d == (store.WeeklyScore{}) {
 		return w.persistBag(e)
 	}
-	if err := db.SaveWeekly(w.snapshotPlayer(e), week, d, raceMonth(now), points); err != nil {
+	if err := db.SaveWeekly(w.snapshotPlayer(e), week, d, raceMonth(now), points, fishEnd); err != nil {
 		return err
 	}
 	e.dirty = true

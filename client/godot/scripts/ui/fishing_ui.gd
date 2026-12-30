@@ -21,6 +21,15 @@ var ranks: Array[Label] = []
 var records: Array[Label] = []
 var sales: Array[Button] = []
 var meals: Array[Button] = []
+var switch_tab: Button
+var handbook: Array[Node] = []
+var contest_nodes: Array[Node] = []
+var countdown: Label
+var personal: Label
+var contest_rows: Array[Label] = []
+var prizes: Array[Label] = []
+var showing_contest := false
+var refresh_sent := false
 
 func _text(value: String, x: float, y: float, width: float, px := 15, ink := TEXT) -> Label:
 	var l := Label.new()
@@ -61,7 +70,9 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_text("湖畔垂钓", 22, 14, 120, 23, GOLD)
-	info = _text("连接中…", 148, 14, 575, 16)
+	info = _text("连接中…", 144, 14, 445, 16)
+	switch_tab = _button("钓鱼大赛",600,6,126,_toggle_contest,true)
+	switch_tab.hide()
 	_button("×", 738, 6, 44, queue_free)
 	_bar(Rect2(18,55,756,1),Color("886831"))
 	_bar(Rect2(381,68,1,270),Color("66502f"))
@@ -79,6 +90,7 @@ func _ready() -> void:
 	_text("每 5 分钟更新",254,208,110,13,SOFT)
 	for i in 5:
 		ranks.append(_text("",24,233+i*21,335,14, TEXT if i else GOLD))
+	var first := panel.get_child_count()
 	_text("渔获手册",402,65,118,17,GOLD)
 	_text("个人纪录  /  库存",553,65,207,14,SOFT)
 	for i in 4:
@@ -90,8 +102,30 @@ func _ready() -> void:
 		sales[i].disabled = true
 		meals[i].disabled = true
 	food = _text("",402,312,370,14,MINT)
+	handbook = panel.get_children().slice(first)
+	first = panel.get_child_count()
+	_text("钓鱼大赛",402,65,110,18,GOLD)
+	countdown = _text("",520,65,250,15,MINT)
+	_text("单尾最重   ·   前三名奖励通过邮件发放",402,96,365,14,SOFT)
+	for i in 3:
+		var y := 132+i*46
+		_bar(Rect2(400,y,370,40),Color("44341d" if i==0 else "292219"))
+		_text("%02d" % (i+1),410,y+7,32,16,GOLD)
+		contest_rows.append(_text("",445,y+7,211,14))
+		prizes.append(_text("",658,y+7,109,14,GOLD))
+	personal = _text("",402,283,262,15,MINT)
+	_button("刷新",678,282,92,GameApp.fishing_action.bind("info"))
+	contest_nodes = panel.get_children().slice(first)
+	for node in contest_nodes: node.hide()
 	GameApp.fishing_changed.connect(_reply)
 	GameApp.fishing_action("info")
+
+func _toggle_contest() -> void:
+	showing_contest = not showing_contest
+	for node in handbook: node.visible = not showing_contest
+	for node in contest_nodes: node.visible = showing_contest
+	switch_tab.text = "渔获手册" if showing_contest else "钓鱼大赛"
+	if showing_contest and not cursor.visible: GameApp.fishing_action("info")
 
 func _fit() -> void:
 	var k := minf(1.36,minf((size.x-16)/DESIGN.x,(size.y-16)/DESIGN.y))
@@ -127,11 +161,31 @@ func _reply(data: Dictionary) -> void:
 		records[i].text = "%s   %s   ×%d" % [s.Name,"%d g" % data.best[i] if data.best[i] else "—",data.stock[i]]
 		sales[i].text = "售 %d 金" % s.Price
 		sales[i].disabled = data.stock[i] <= 0 or cursor.visible
+	refresh_sent = false
+	switch_tab.visible = data.get("contest") is Dictionary
+	if switch_tab.visible:
+		var c: Dictionary = data.contest
+		for i in 3:
+			contest_rows[i].text = "虚位以待" if c.active else "等待开赛"
+			if i < c.top.size():
+				contest_rows[i].text = "%d g   %s" % [c.top[i].grams,c.top[i].name]
+			prizes[i].text = "%d 金币" % c.gold[i]
+		personal.text = "每小时整点开赛 · 持续 %d 分钟" % c.minutes
+		if c.active:
+			personal.text = "我的最佳   %d g   ·   第 %d 名" % [c.me.grams,c.me.rank] if c.me.rank else "成功收竿钓到鱼即可上榜"
+	elif showing_contest:
+		_toggle_contest()
 	_process(0)
 
 func _process(_dt: float) -> void:
 	if state.is_empty(): return
 	var ms := Time.get_ticks_msec()-received
+	if showing_contest:
+		var remain := maxi(0,int(state.contest.remaining)-floori(ms/1000.0))
+		countdown.text = "%s   %02d:%02d" % ["距结束" if state.contest.active else "距开赛",floori(remain/60.0),remain%60]
+		if remain == 0 and not refresh_sent and not cursor.visible:
+			refresh_sent = true
+			GameApp.fishing_action("info")
 	var left := maxi(0,int(state.food)-floori(ms/1000.0))
 	food.text = "料理生效中   ·   伤害 +%d%%   剩余 %d 秒" % [state.bonus,left] if left else "烹饪即食用   ·   伤害 +%d%%   持续 %d 秒" % [state.bonus,state.seconds]
 	for i in 4:

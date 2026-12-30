@@ -15,7 +15,7 @@ type WeeklyScore struct {
 
 // SaveWeekly commits the action and its score together. A world tick queued
 // across settlement belongs to the open week, never a paid week.
-func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int) error {
+func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64) error {
 	ctx := context.Background()
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -24,6 +24,14 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 	defer tx.Rollback()
 	if err = savePlayerTx(ctx, tx, p); err != nil {
 		return err
+	}
+	// Never reopen a settled hour if a world was queued across the cutoff.
+	if fishEnd > 0 && d.Fish > 0 {
+		_, err = tx.Exec(`INSERT INTO fish_contest SELECT ?,?,? WHERE ?>coalesce((SELECT through FROM fish_clock),0)
+		ON CONFLICT(ends,id) DO UPDATE SET grams=max(grams,excluded.grams)`, fishEnd, p.AccountID, d.Fish, fishEnd)
+		if err != nil {
+			return err
+		}
 	}
 	if points > 0 {
 		_, err = tx.Exec(`INSERT INTO race_seasons VALUES(max(?,coalesce((SELECT month FROM race_clock),'')),?,?)

@@ -159,6 +159,8 @@ var migrations = []string{
 	WHEN EXISTS(SELECT 1 FROM guild_lots WHERE guild_id=OLD.guild_id AND bidder=OLD.account_id)
 	BEGIN SELECT RAISE(ABORT,'拍卖领先中，结算前无法退盟或解散'); END;`,
 	`CREATE TABLE blessing_water(character_id INTEGER PRIMARY KEY, day TEXT NOT NULL, used INTEGER NOT NULL);`,
+	`CREATE TABLE fish_contest(ends INTEGER NOT NULL,id INTEGER NOT NULL,grams INTEGER NOT NULL,PRIMARY KEY(ends,id));
+	CREATE TABLE fish_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), through INTEGER NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

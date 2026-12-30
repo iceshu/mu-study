@@ -237,6 +237,7 @@ func (w *World) onFishing(s *net.Session, frame proto.Frame) {
 			"msg": msg, "near": spot >= 0, "spot": fmt.Sprintf("%s  (%d, %d)", p.Name, p.X, p.Y), "left": left, "level": r.level(f), "rod": f.Rod + 1, "cost": r.Upgrade * (1 + f.Rod), "progress": f.Catches % r.Levelup, "goal": r.Levelup,
 			"elapsed": elapsed, "open": c.open.Sub(c.start).Milliseconds(), "end": c.end.Sub(c.start).Milliseconds(),
 			"bonus": w.content.Farm.Bonus, "seconds": w.content.Farm.Seconds, "food": max(0, e.ach.Garden.FoodUntil-now.Unix()), "stock": f.Stock, "best": f.Best, "species": r.Species, "board": board,
+			"contest": w.fishContest(e.AccountID, now),
 		})
 	})
 }
