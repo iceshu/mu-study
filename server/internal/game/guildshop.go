@@ -13,12 +13,24 @@ import (
 	"mirserver/internal/store"
 )
 
-type guildBonus struct{ exp, gold int }
+type guildBonus struct {
+	exp, gold, mapExp, mapGold int
+	until                      time.Time
+}
+
+// Expire weekly buffs even when nobody has refreshed the guild panel.
+func (v guildBonus) current(now time.Time) guildBonus {
+	if now.Before(v.until) {
+		v.exp += v.mapExp
+		v.gold += v.mapGold
+	}
+	return v
+}
 
 func (b *guildBook) goldPct(id int64) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.bonus[id].gold
+	return b.bonus[id].current(time.Now()).gold
 }
 
 func (c *GuildConfig) LoadShop(path string, items map[int]ItemTpl) error {

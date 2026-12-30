@@ -101,6 +101,9 @@ func run() int {
 		err = guildCfg.Raid.LoadAuction("configs/guildauction.yaml", content.Items)
 	}
 	if err == nil {
+		err = guildCfg.LoadMap("configs/guildmap.yaml")
+	}
+	if err == nil {
 		err = guildCfg.LoadPin("configs/guildpin.yaml")
 	}
 	if err != nil {

@@ -18,6 +18,8 @@ type RaidProgress struct {
 
 // Lifetime experience and contribution stay intact for levels and rankings.
 type GuildSupply struct {
+	MapWeek   string
+	Captured  [5]bool
 	NewLot    *RaidLot `json:"-"` // Transient: inserted in the same transaction as the killing blow.
 	Raid      RaidProgress
 	RaidFunds int
@@ -26,6 +28,7 @@ type GuildSupply struct {
 	Stock     map[int]int
 }
 type GuildQuota struct {
+	Captures int         `json:"captures,omitempty"`
 	RaidHits int         `json:"raidHits,omitempty"`
 	Bought   map[int]int `json:"bought"`
 	Taken    map[int]int `json:"taken"`

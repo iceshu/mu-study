@@ -34,7 +34,7 @@ func expBonusPct(cfg GuildConfig, level int) int { return level * cfg.ExpBonusPc
 func (b *guildBook) bonusPct(account int64) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.bonus[account].exp
+	return b.bonus[account].current(time.Now()).exp
 }
 
 func (w *World) onGuildDonate(sess *net.Session, f proto.Frame) {

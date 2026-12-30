@@ -38,6 +38,7 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
+	Map                 *GuildMapConfig    `yaml:"-"`
 	Pin                 *PinConfig         `yaml:"-"`
 	Raid                *RaidConfig        `yaml:"-"`
 	Shop                *proto.GuildSupply `yaml:"-"`
@@ -238,7 +239,7 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	var quotas map[int64]store.GuildQuota
 	bonus := guildBonus{exp: out.ExpBonusPct}
 	var damage map[int64]int
-	if cfg.Shop != nil || cfg.Raid != nil {
+	if cfg.Shop != nil || cfg.Raid != nil || cfg.Map != nil {
 		s, q, err := b.db.GuildSupply(context.Background(), guildID, today)
 		if err != nil {
 			return proto.GuildSync{}, err
@@ -257,7 +258,12 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 				}
 			}
 		}
-		out.ExpBonusPct = bonus.exp
+		if cfg.Map != nil {
+			out.Map = cfg.Map.snapshot(&s, now)
+			bonus.mapExp, bonus.mapGold = out.Map.Exp, out.Map.Gold
+			bonus.until = hallMonday(now).AddDate(0, 0, 7)
+		}
+		out.ExpBonusPct = bonus.exp + bonus.mapExp
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -271,7 +277,7 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		}
 		q := quotas[m.AccountID]
 		out.Members = append(out.Members, proto.GuildMemberRow{
-			RaidDamage: damage[m.AccountID], RaidHits: q.RaidHits,
+			Captures: q.Captures, RaidDamage: damage[m.AccountID], RaidHits: q.RaidHits,
 			Balance: m.Contribution - q.Spent, Bought: q.Bought, Taken: q.Taken,
 			Contribution: m.Contribution, DonateLeft: left,
 			AccountID: m.AccountID, Name: m.Name, Class: m.Class, Level: m.Level,

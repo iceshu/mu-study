@@ -1,0 +1,8 @@
+# Stable IDs 1..5: landing, northern/southern passes, citadel, summit.
+daily: 2
+nodes:
+  - {name: 星沙渡, exp: 2}
+  - {name: 赤铜矿, gold: 5}
+  - {name: 霜林哨, exp: 3}
+  - {name: 烬火堡, gold: 5}
+  - {name: 天穹塔, exp: 5, gold: 5}

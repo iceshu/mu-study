@@ -149,6 +149,7 @@ const (
 	CmdC2SGuildDonate        uint16 = 1120
 	CmdC2SGuildShop          uint16 = 1177
 	CmdC2SGuildRaid          uint16 = 1195
+	CmdC2SGuildCapture       uint16 = 1261
 	CmdC2SArtifact           uint16 = 1249 // info | combine | upgrade | equip | unequip
 	CmdS2CArtifact           uint16 = 1250 // forge state
 	CmdC2STotem              uint16 = 1253 // info | collect | upgrade
@@ -1316,6 +1317,7 @@ type GuildDonateReq struct {
 // GuildMemberRow is one row of S2C_GuildSync.
 type GuildMemberRow struct {
 	RaidDamage   int         `json:"raidDamage,omitempty"`
+	Captures     int         `json:"captures,omitempty"`
 	RaidHits     int         `json:"raidHits,omitempty"`
 	Balance      int         `json:"balance"`
 	Bought       map[int]int `json:"bought,omitempty"`
@@ -1332,6 +1334,7 @@ type GuildMemberRow struct {
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Map              *GuildMap        `json:"guildMap,omitempty"`
 	Lots             []GuildLot       `json:"lots,omitempty"`
 	Pin              *GuildPin        `json:"pin,omitempty"`
 	Raid             *GuildRaid       `json:"raid,omitempty"`

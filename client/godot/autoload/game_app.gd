@@ -1141,6 +1141,9 @@ func send_guild_pin(gid: int, action: String, id := 0, text := "", target := 0) 
 func send_guild_bid(gid: int, lot: int, price: int) -> bool:
 	return _social_handler.send_guild_bid(gid, lot, price)
 
+func send_guild_capture(gid: int, day: String, node: int, attempt: int) -> bool:
+	return _social_handler.send_guild_capture(gid, day, node, attempt)
+
 func send_guild_raid(gid: int, day: String, hit: int) -> bool:
 	return _social_handler.send_guild_raid(gid, day, hit)
 
