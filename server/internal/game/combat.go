@@ -187,6 +187,7 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	if e == nil {
 		return false, msgNotInGame, false, false
 	}
+	w.stopFollow(e, "进入战斗，停止跟随")
 	if petrified(e, now) {
 		return false, "", false, false
 	}
@@ -568,6 +569,7 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 		}
 	}
 	if target.Kind == "player" {
+		w.stopFollow(target, "受到攻击，停止跟随")
 		target.LastCombatAt = now
 		w.dismount(target)
 	}
@@ -618,6 +620,7 @@ func (w *World) broadcastElementDamage(attacker, target *Entity, skillID, amount
 		return
 	}
 	if miss && target.Kind == "player" {
+		w.stopFollow(target, "受到攻击，停止跟随")
 		target.LastCombatAt = time.Now()
 		w.dismount(target)
 	}

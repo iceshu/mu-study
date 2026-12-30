@@ -11,6 +11,7 @@ func routes() -> Dictionary:
 		Proto.S2C_LFG: handle_lfg,
 		Proto.S2C_PARTY_INVITE: handle_party_invite,
 		Proto.S2C_PARTY_SYNC: handle_party_sync,
+		Proto.S2C_FOLLOW: handle_follow,
 		Proto.S2C_PARTY_RESULT: handle_party_result,
 		Proto.S2C_PK_STATE: handle_pk_state,
 		Proto.S2C_TRADE_REQUEST: handle_trade_request,
@@ -64,6 +65,17 @@ func handle_lfg(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_party_invite(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		apply_party_invite(payload)
+
+func handle_follow(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not payload is Dictionary or not payload.get("enabled") is bool:
+		return
+	if app.following != payload.enabled:
+		app.following = payload.enabled
+		app.party_changed.emit()
+	if payload.get("move") is Dictionary:
+		app.follow_move.emit(payload.move)
+	if payload.get("msg", "") != "":
+		app.toast.emit(str(payload.msg))
 
 func handle_party_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
@@ -619,6 +631,8 @@ func apply_party_invite(payload: Dictionary) -> void:
 func apply_party_sync(payload: Dictionary) -> void:
 	if not (payload is Dictionary):
 		return
+	if app.party_leader_id != int(payload.get("leaderId", 0)):
+		app.following = false
 	app.party_leader_id = int(payload.get("leaderId", 0))
 	app.party_members = []
 	for row in payload.get("members", []):
@@ -652,6 +666,7 @@ func clear_party_pk_state() -> void:
 	app.pk_mode = false
 	app.pk_count = 0
 	app.pk_level = 0
+	app.following = false
 	app.party_members.clear()
 	app.party_leader_id = 0
 	app.party_incoming = {}

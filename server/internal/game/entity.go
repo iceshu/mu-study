@@ -79,12 +79,14 @@ type Entity struct {
 	// ShieldPct is the percent shaved off incoming damage while now is not
 	// after ShieldUntil. 35 means the hit is multiplied by 0.65.
 	// ShieldSkill is the buff skill id that set it (203 魔法盾), for AttrSync.
-	ShieldUntil  time.Time
-	ShieldPct    int
-	ShieldSkill  int
-	LastCombatAt time.Time
-	LastKillAt   time.Time
-	KillStreak   int
+	ShieldUntil     time.Time
+	ShieldPct       int
+	ShieldSkill     int
+	followID        int64 // world-local leader entity, never persisted
+	nextFollowStart time.Time
+	LastCombatAt    time.Time
+	LastKillAt      time.Time
+	KillStreak      int
 	// PoisonDPS is applied once per elapsed second until PoisonUntil.
 	// PoisonFrom is the entity credited if the tick kills.
 	PoisonUntil time.Time

@@ -166,6 +166,7 @@ func _ready() -> void:
 	GameApp.aoi_spawn.connect(_on_aoi_spawn)
 	GameApp.aoi_despawn.connect(_on_aoi_despawn)
 	GameApp.entity_move.connect(_on_entity_move)
+	GameApp.follow_move.connect(_on_follow_move)
 	GameApp.dash_move.connect(func(id: int, path: Array, speed: float) -> void: _on_entity_move(id, path, speed, true))
 	GameApp.damage_event.connect(_on_damage)
 	GameApp.entity_die.connect(_on_entity_die)
@@ -1626,6 +1627,20 @@ var _move_pending: Array = []
 func send_predicted_move(path: Array) -> void: return _move.send_predicted_move(path)
 
 func reconcile_move(seq: int, state: Dictionary) -> void: return _move.reconcile_move(seq, state)
+
+func _on_follow_move(move: Dictionary) -> void:
+	# Do not overwrite a newer local prediction with the follow-stop packet.
+	if _me == null or not _move_pending.is_empty() or int(move.get("entityId", 0)) != GameApp.my_entity_id:
+		return
+	if GameApp.following:
+		cancel_target()
+		if _adventure and (_adventure.enabled or not _adventure.navigation_goal.is_empty()):
+			_adventure.set_enabled(false)
+	var route: Array = move.get("path", [])
+	_me.reconcile_walk(move.position, route, float(move.speed))
+	_me.walk_recovering = false # Steering must be able to interrupt this tween.
+	var end: Dictionary = move.tile if route.is_empty() else route.back()
+	GameApp.my_pos = Vector2i(int(end.x), int(end.y))
 
 func _on_entity_move(entity_id: int, path: Array, speed: float, dash: bool = false) -> void: return _aoi._on_entity_move(entity_id, path, speed, dash)
 

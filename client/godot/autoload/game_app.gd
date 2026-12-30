@@ -84,6 +84,8 @@ var dungeon_state: Dictionary = {}
 signal dungeon_changed(state: Dictionary)
 signal trade_command_requested(cmd: int, payload: Dictionary)
 signal inventory_command_requested(cmd: int, payload: Dictionary) # Diagnostic, before connection guard.
+signal follow_move(move: Dictionary)
+var following := false
 signal party_changed
 signal party_invite_changed
 signal pk_changed
@@ -1201,6 +1203,9 @@ func request_party_reply(accept: bool) -> bool:
 
 func request_lfg(payload: Dictionary) -> bool:
 	return _social_handler.send_party_cmd(Proto.C2S_LFG, payload)
+
+func request_follow(enabled: bool) -> bool:
+	return _social_handler.send_party_cmd(Proto.C2S_FOLLOW, {"enabled": enabled})
 
 func request_party_leave() -> bool:
 	return _social_handler.request_party_leave()

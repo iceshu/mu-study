@@ -1,0 +1,3 @@
+# Chebyshev tiles; stop beyond the leash rather than teleporting.
+distance: 2
+leash: 24

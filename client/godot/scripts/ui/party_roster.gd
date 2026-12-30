@@ -163,7 +163,17 @@ func _add_member(m: Dictionary) -> void:
 	var level := "Lv%d" % int(m.level) if m.has("level") else ""
 	Row.cell(detail, "%s %s" % [level, job], MuTheme.TEXT_SUB, 100)
 	Row.cell(detail, str(m.get("mapId", "")), MuTheme.TEXT_MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if GameApp.my_account_id > 0 and GameApp.my_account_id == GameApp.party_leader_id and id > 0 and not leader:
+	if leader and GameApp.my_account_id > 0 and GameApp.my_account_id != id:
+		var follow := Button.new()
+		follow.name = "FollowLeaderButton"
+		follow.text = "停止跟随" if GameApp.following else "跟随队长"
+		follow.tooltip_text = "同地图自动寻路，移动或战斗时停止"
+		PanelSkin.chip(follow, not GameApp.following, GameApp.following)
+		follow.custom_minimum_size = Vector2(84, 44)
+		follow.size_flags_vertical = SIZE_SHRINK_CENTER
+		follow.pressed.connect(func() -> void: GameApp.request_follow(not GameApp.following))
+		row.add_child(follow)
+	elif GameApp.my_account_id > 0 and GameApp.my_account_id == GameApp.party_leader_id and id > 0 and not leader:
 		var kick := Button.new()
 		kick.name = "KickPartyButton_%d" % id
 		kick.text = "踢"

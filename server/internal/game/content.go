@@ -342,6 +342,7 @@ type Content struct {
 	Trust        TrustConfig
 	Preset       PresetConfig
 	SkillPreset  SkillPresetConfig
+	Follow       FollowConfig
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
@@ -746,6 +747,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFollow(filepath.Join(dir, "follow.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadSkillPreset(filepath.Join(dir, "skillpreset.yaml")); err != nil {

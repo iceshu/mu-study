@@ -361,7 +361,11 @@ func (w *World) tick(dt float64) {
 }
 
 func (w *World) tickMove(dt float64) {
+	now := time.Now()
 	for _, e := range w.entities {
+		if e != nil && e.followID != 0 {
+			w.stepFollow(e, now, false)
+		}
 		if e == nil || e.Dead {
 			continue
 		}
@@ -610,6 +614,7 @@ func (w *World) handleMove(sess *net.Session, seq uint32, path []Point) {
 		_ = sess.Send(proto.CmdS2CMoveResult, seq, proto.MoveResult{OK: false, Msg: "not in game", Seq: seq})
 		return
 	}
+	w.stopFollow(e, "手动移动，停止跟随")
 	if petrified(e, time.Now()) {
 		return
 	}
@@ -796,6 +801,7 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	if r := w.escorts[id]; r != nil {
 		w.finishEscort(e, r, time.Now(), "离开地图，押镖失败")
 	}
+	w.stopFollow(e, "离开地图，停止跟随")
 	w.cancelTrade(id)
 	neighbors := w.grid.Neighbors9(e.X, e.Y)
 	w.grid.Remove(id)
