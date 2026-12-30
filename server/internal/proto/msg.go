@@ -149,6 +149,8 @@ const (
 	CmdC2SGuildDonate        uint16 = 1120
 	CmdC2SGuildShop          uint16 = 1177
 	CmdC2SGuildRaid          uint16 = 1195
+	CmdC2SHeist              uint16 = 1243 // info | start | bypass | disarm
+	CmdS2CHeist              uint16 = 1244 // solo vault state and optional loot
 	CmdC2SDice               uint16 = 1241 // info | roll(day,round,wager)
 	CmdS2CDice               uint16 = 1242 // daily rules, progress, balance and optional roll
 	CmdC2SGuildBid           uint16 = 1240

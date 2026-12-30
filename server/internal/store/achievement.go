@@ -26,6 +26,11 @@ type RaceRecord struct {
 	Splits       [12]int
 }
 
+type Heist struct {
+	Week, Day                 string
+	Played, Step, Score, Best int
+}
+
 type Dice struct {
 	Day            string
 	Played, Streak int
@@ -63,6 +68,7 @@ type Achievements struct {
 	SkillPresets                                            [3]SkillPreset
 	Presets                                                 [3]GearPreset
 	Trust                                                   Trust
+	Heist                                                   Heist
 	Dice                                                    Dice
 	Quiz                                                    Quiz
 	Race                                                    RaceRecord

@@ -1,0 +1,125 @@
+extends Control
+
+const MU = preload("res://scripts/ui/mu_theme.gd")
+const STYLE = preload("res://scripts/ui/hud_panel_style.gd")
+const SIZE := Vector2(748, 348)
+const RIM := Color("987342")
+const GOLD := Color("ffda88")
+const DARK := Color("101011")
+const TRAPS := ["暗箭回廊", "烈焰石门", "雷鸣密锁"]
+const TIERS := ["青铜", "秘银", "黄金"]
+var panel := Control.new()
+var state := {}
+var progress: Label
+var trap: Label
+var score: Label
+var result: Label
+var rewards: Array[Label] = []
+var start: Button
+var bypass: Button
+var disarm: Button
+
+func _ready() -> void:
+	name = "HeistUI"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	panel.size = SIZE
+	panel.draw.connect(_draw_vault)
+	add_child(panel)
+	resized.connect(_fit)
+	_fit()
+	_label("宝藏金库", Rect2(16,5,132,44), 24, GOLD)
+	progress = _label("", Rect2(152,5,534,44), 16, MU.TEXT_MAIN)
+	var close := Button.new()
+	MU.apply_close_button(close)
+	close.position = Vector2(692,6)
+	close.size = Vector2(44,44)
+	close.pressed.connect(queue_free)
+	panel.add_child(close)
+	score = _label("", Rect2(42,119,126,46), 21, GOLD)
+	trap = _label("", Rect2(194,75,268,40), 22, GOLD)
+	result = _label("", Rect2(178,121,300,81), 16, MU.TEXT_MAIN)
+	_label("战利品   /   金币", Rect2(496,67,224,32), 17, GOLD)
+	for i in 3:
+		rewards.append(_label("", Rect2(496,102+i*35,224,33), 16, MU.TEXT_MAIN))
+	start = _button("start", Rect2(183,232,382,52))
+	bypass = _button("bypass", Rect2(24,232,343,52))
+	disarm = _button("disarm", Rect2(381,232,343,52))
+	_label("单人潜入  ·  三关后自动结算，本周最高档另奖等额金币（升档补差）\n北京时间每日零点重置次数并结束未完成的潜入，周一零点重置周奖", Rect2(16,291,716,50), 14, MU.TEXT_SUB)
+	GameApp.heist_changed.connect(_refresh)
+	_refresh({"msg":"等待服务器…"})
+	GameApp.heist_action("info")
+
+func _fit() -> void:
+	var k := minf(1.42, minf((size.x-20)/SIZE.x, (size.y-20)/SIZE.y))
+	panel.scale = Vector2.ONE*k
+	panel.position = (size-SIZE*k)*0.5
+
+func _label(text: String, rect: Rect2, px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.position = rect.position
+	l.size = rect.size
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	panel.add_child(l)
+	return l
+
+func _button(action: String, rect: Rect2) -> Button:
+	var b := Button.new()
+	STYLE.chip(b, action != "bypass")
+	b.position = rect.position
+	b.size = rect.size
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(_choose.bind(action))
+	panel.add_child(b)
+	return b
+
+func _choose(action: String) -> void:
+	for b in [start,bypass,disarm]: b.disabled = true
+	GameApp.heist_action(action, state)
+
+func _draw_vault() -> void:
+	panel.draw_style_box(MU._flat_box(Color("181510"), RIM, 2, 12), Rect2(Vector2.ZERO,SIZE))
+	panel.draw_line(Vector2(18,55),Vector2(730,55),RIM)
+	for rect in [Rect2(22,66,458,151),Rect2(491,66,235,151)]:
+		panel.draw_style_box(MU._flat_box(DARK,Color("644a29"),1,8),rect)
+	var center := Vector2(105,142)
+	panel.draw_circle(center,64,Color("2b2319"))
+	for r in [42,54,64]: panel.draw_arc(center,r,0,TAU,80,RIM,1.5,true)
+	for i in 36:
+		var v := Vector2.UP.rotated(i*TAU/36)
+		panel.draw_line(center+v*55,center+v*62,GOLD if i%3==0 else RIM,2,true)
+	for i in 3:
+		var a := i*TAU/3-PI/2
+		panel.draw_arc(center,48,a+0.05,a+TAU/3-0.05,32,GOLD if i<int(state.get("step",0)) or state.has("tier") else Color("584021"),5,true)
+
+func _refresh(data: Dictionary) -> void:
+	state = data
+	panel.queue_redraw()
+	var valid := int(data.get("daily",0)) > 0
+	var step := int(data.get("step",0))
+	var active := valid and step > 0
+	progress.text = "今日已用  %d / %d      本周已奖  %d      金币  %d" % [data.played,data.daily,data.best,data.gold] if valid else ""
+	score.text = "%d 分" % data.get("score",0)
+	trap.text = "第 %d 关   ·   %s" % [step,TRAPS[step-1]] if active else "金库入口"
+	result.text = data.get("msg","")
+	if data.has("tier"):
+		trap.text = "%s宝箱   ·   +%d 金币" % [TIERS[int(data.tier)-1],data.gain]
+		result.text += "\n含周奖  +%d 金币" % data.bonus
+	elif active:
+		result.text += "\n绕行必得 1 分\n拆解成功得 2 分，失败得 0 分"
+	elif result.text.is_empty():
+		result.text = "潜入消耗一次机会\n中途退出可在当天继续"
+	for i in 3:
+		rewards[i].text = "%s    %s 分    +%d" % [TIERS[i],["0–3","4–5","6"][i],data.loot[i]] if valid else "—"
+		rewards[i].add_theme_color_override("font_color", GOLD if data.get("tier",0)==i+1 else MU.TEXT_MAIN)
+	start.visible = not active
+	start.disabled = not valid or active or data.played >= data.daily
+	start.text = "暂不可用" if not valid else ("今日次数已用完" if start.disabled else "潜入金库  ·  消耗 1 次")
+	for b in [bypass,disarm]:
+		b.visible = active
+		b.disabled = not active
+	bypass.text = "绕行  ·  稳取 1 分"
+	disarm.text = "拆解  ·  %d%% 获得 2 分" % data.chance[step-1] if active else ""

@@ -39,6 +39,7 @@ func routes() -> Dictionary:
 		Proto.S2C_RIDER: handle_rider,
 		Proto.S2C_MERC_AOI: handle_merc,
 		Proto.S2C_DICE: handle_dice,
+		Proto.S2C_HEIST: handle_heist,
 		Proto.S2C_QUIZ: handle_quiz,
 		Proto.S2C_TRUST: handle_trust,
 		Proto.S2C_PRESET: handle_preset,
@@ -226,6 +227,10 @@ func handle_treasure(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.has("stage"):
 		app.treasure = payload
 		app.treasure_changed.emit(payload)
+
+func handle_heist(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.heist_changed.emit(payload)
 
 func handle_dice(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
