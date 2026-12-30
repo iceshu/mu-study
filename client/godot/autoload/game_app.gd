@@ -199,6 +199,8 @@ var journey: Dictionary = {}
 var journey_seen := 0
 signal sevenday_changed
 var sevenday: Dictionary = {}
+signal invasion_changed
+var invasion := {}
 signal bounty_changed
 var bounty := {}
 signal story_changed
@@ -980,6 +982,8 @@ func send_discard(slot: int, count: int) -> void:
 
 func set_daily_state(state: Dictionary) -> void:
 	if state.is_empty():
+		invasion = {}
+		invasion_changed.emit()
 		bounty = {}
 		bounty_changed.emit()
 	daily_state = state

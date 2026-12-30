@@ -33,6 +33,7 @@ type World struct {
 	clock     *timedManager // only installed on default world after shared maps start
 	timedMobs map[string][]int64
 	escorts   map[int64]*escortRun
+	invasion  *invasionRun
 	contest   *bossContest
 	storyPoll time.Time
 	mapID     string
@@ -289,6 +290,7 @@ func (w *World) tick(dt float64) {
 		return
 	}
 	now := time.Now()
+	w.tickInvasion(now)
 	if r := w.realm; r != nil && r.marketDB != nil && w.mapID == r.defaultMap && !w.instance && now.After(r.nextExpiry) {
 		r.nextExpiry = now.Add(10 * time.Second)
 		if r.market.Limit > 0 {

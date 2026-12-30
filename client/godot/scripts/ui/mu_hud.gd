@@ -171,6 +171,7 @@ var _arena_button: Button
 var _tower_button: Button
 var _market_button: Button
 var _boss_button: Button
+var _invasion := preload("res://scripts/ui/invasion_banner.gd").new()
 var _contest := preload("res://scripts/ui/worldboss.gd").new()
 var _event_button: Button                ## G1 菜单面板内「活动」（不进 _fn_buttons，保持旧测试的三项）
 var _settings_button: Button             ## X1 菜单面板内「设置」（同样不进 _fn_buttons）
@@ -366,6 +367,11 @@ func _ready() -> void:
 	_top_bar = HudTopBar.new(self)
 	add_child(_timed)
 	add_child(_contest)
+	add_child(_invasion)
+	GameApp.invasion_changed.connect(_sync_contest_lane)
+	_contest.visibility_changed.connect(_sync_invasion_lane)
+	resized.connect(_sync_invasion_lane)
+	_sync_invasion_lane()
 	add_child(preload("res://scripts/ui/treasure_ui.gd").new())
 	add_child(preload("res://scripts/ui/escort_ui.gd").new())
 	# Bag/equip/npc panels + theme load move to phase 2 (O11).
@@ -1954,7 +1960,7 @@ func safe_quick_bar_fits() -> bool:
 
 ## Pause the ticker while another HUD prompt occupies its lane.
 func announcement_lane_free(rect: Rect2) -> bool:
-	for prompt in [_contest, _kill_banner, _offline_entry, _level_banner, get_node_or_null("TargetFrame")]:
+	for prompt in [_invasion, _contest, _kill_banner, _offline_entry, _level_banner, get_node_or_null("TargetFrame")]:
 		if is_instance_valid(prompt) and prompt.visible and rect.intersects(prompt.get_global_rect()):
 			return false
 	return true
@@ -1964,6 +1970,14 @@ func announcement_lane_free(rect: Rect2) -> bool:
 func _sync_contest_lane() -> void:
 	var target := get_node_or_null("TargetFrame") as Control
 	_contest.visible = _contest.chrome and not _contest.boss.is_empty() and GameApp.boss_contest.get("live", false) and not (target and target.visible)
+
+	_sync_invasion_lane()
+
+func _sync_invasion_lane() -> void:
+	var target := get_node_or_null("TargetFrame") as Control
+	_invasion.visible = _contest.chrome and not GameApp.invasion.is_empty()
+	if _invasion.visible:
+		_invasion.fit(_safe_rect(), _contest.visible or (target != null and target.visible))
 
 func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():

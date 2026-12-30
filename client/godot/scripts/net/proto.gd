@@ -172,6 +172,7 @@ const C2S_STORY := 1182
 const S2C_STORY := 1183
 const C2S_BOUNTY := 1185
 const S2C_BOUNTY := 1186
+const S2C_INVASION := 1187
 const C2S_WEEKLY := 1180
 const S2C_WEEKLY := 1181
 const C2S_MINING := 1173

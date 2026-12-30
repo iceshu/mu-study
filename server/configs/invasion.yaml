@@ -1,0 +1,17 @@
+# Shared Lorencia, seconds from server start. Surviving packs stay until settlement.
+offset: 300
+every: 3600
+interval: 60
+duration: 360
+x: 50
+y: 74
+waves:
+  - {tpl: 3, count: 6}
+  - {tpl: 5, count: 8}
+  - {tpl: 7, count: 10}
+  - {tpl: 13, count: 1}
+# Effective damage, highest qualifying tier only.
+tiers:
+  - {points: 50, item: 201, count: 1}
+  - {points: 500, item: 201, count: 2}
+  - {points: 1500, item: 201, count: 4}

@@ -27,6 +27,7 @@ func routes() -> Dictionary:
 		Proto.S2C_PASS: handle_pass,
 		Proto.S2C_CODEX: handle_codex,
 		Proto.S2C_STORY: handle_story,
+		Proto.S2C_INVASION: handle_invasion,
 		Proto.S2C_BOUNTY: handle_bounty,
 		Proto.S2C_ACHIEVEMENTS: handle_achievements,
 		Proto.S2C_TITLE: handle_title,
@@ -128,6 +129,11 @@ func handle_sevenday(_cmd: int, _seq: int, payload: Variant) -> void:
 	app.sevenday = payload
 	app.sevenday_changed.emit()
 	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
+
+func handle_invasion(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.invasion = payload if payload.get("active", false) else {}
+		app.invasion_changed.emit()
 
 func handle_bounty(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

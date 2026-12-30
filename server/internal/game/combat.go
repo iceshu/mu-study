@@ -561,6 +561,7 @@ func (w *World) applyDamage(attacker, target *Entity, skillID, amount int, now t
 		}
 		amount = min(amount, target.HP-1)
 	}
+	w.invasion.hit(attacker, target, amount, now)
 	target.HP -= amount
 	if target.HP < 0 {
 		target.HP = 0
@@ -637,6 +638,9 @@ func (w *World) broadcastDamage(attacker, target *Entity, skillID, amount int, e
 func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	if e == nil || e.Dead {
 		return
+	}
+	if w.invasion != nil {
+		delete(w.invasion.alive, e.ID)
 	}
 	e.Dead = true
 	e.HP = 0
