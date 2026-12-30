@@ -1059,16 +1059,38 @@ type ArenaRequest struct {
 	Target int64  `json:"target"`
 	Fee    int    `json:"fee"`
 }
+type LadderDivision struct {
+	Name string `json:"name"`
+	Min  int    `json:"min"`
+	Gold int    `json:"gold"`
+}
+type LadderState struct {
+	Season    string           `json:"season"`
+	Days      int              `json:"days"`
+	Score     int              `json:"score"`
+	Division  int              `json:"division"`
+	Peak      int              `json:"peak"`
+	Promoting bool             `json:"promoting"`
+	Wins      int              `json:"wins"`
+	Losses    int              `json:"losses"`
+	Series    int              `json:"series"`
+	Grace     int              `json:"grace"`
+	Decay     int              `json:"decay"`
+	Win       int              `json:"win"`
+	Loss      int              `json:"loss"`
+	Divisions []LadderDivision `json:"divisions"`
+}
 type ArenaState struct {
-	Rank    int         `json:"rank"`
-	Points  int         `json:"points"`
-	Free    int         `json:"free"`
-	Fee     int         `json:"fee"`
-	Choices []RankEntry `json:"choices"`
-	Active  bool        `json:"active"`
-	Result  string      `json:"result"`
-	Delta   int         `json:"delta"`
-	Msg     string      `json:"msg"`
+	Ladder  *LadderState `json:"ladder,omitempty"`
+	Rank    int          `json:"rank"`
+	Points  int          `json:"points"`
+	Free    int          `json:"free"`
+	Fee     int          `json:"fee"`
+	Choices []RankEntry  `json:"choices"`
+	Active  bool         `json:"active"`
+	Result  string       `json:"result"`
+	Delta   int          `json:"delta"`
+	Msg     string       `json:"msg"`
 }
 
 // RankEntry is one row of S2C_RankResult (1081). Equal rebirth+level+exp share a

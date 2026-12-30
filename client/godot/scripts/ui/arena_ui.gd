@@ -9,6 +9,9 @@ var buttons: Array[Button] = []
 var portraits: Array[Texture2D] = []
 var targets := [0, 0, 0]
 var leave: Button
+var ladder_tab: Button
+var refresh: Button
+var peak := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -30,7 +33,10 @@ func _ready() -> void:
 		var close := _button("✕", 662, 7, 44, false)
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
-		_button("换一批", 552, 7, 96, false).pressed.connect(func() -> void: GameApp.arena_action("refresh"))
+		refresh = _button("换一批", 552, 7, 96, false)
+		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
+		ladder_tab = _button("巅峰天梯", 424, 7, 118, true)
+		ladder_tab.pressed.connect(_toggle_peak)
 		for i in 3:
 			var b := _button("挑战", 41 + 230*i, 250, 178, true)
 			b.pressed.connect(_challenge.bind(i))
@@ -41,6 +47,10 @@ func _ready() -> void:
 	_update(GameApp.arena_state)
 	if not banner:
 		GameApp.arena_action("info")
+
+func _toggle_peak() -> void:
+	peak = not peak
+	_update(state)
 
 func _challenge(i: int) -> void:
 	GameApp.arena_action("challenge", targets[i])
@@ -70,13 +80,18 @@ func _update(data: Dictionary) -> void:
 	elif active:
 		queue_free()
 	else:
+		ladder_tab.visible = data.has("ladder")
+		peak = peak and ladder_tab.visible
+		refresh.visible = not peak
+		ladder_tab.position.x = 530 if peak else 424
+		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
 		var choices: Array = data.get("choices", [])
 		var fee := int(data.get("fee", 0))
 		portraits.clear()
 		for i in 3:
 			var card: Dictionary = choices[i] if i < choices.size() else {}
 			targets[i] = int(card.get("id", 0))
-			buttons[i].visible = targets[i] > 0
+			buttons[i].visible = not peak and targets[i] > 0
 			buttons[i].text = "免费挑战" if fee == 0 else "挑战 · %d 金币" % fee
 			var path := ClassVisuals.portrait(int(card.get("class", 1)))
 			portraits.append(load(path) if ResourceLoader.exists(path) else null)
@@ -84,6 +99,64 @@ func _update(data: Dictionary) -> void:
 
 func _text(x: int, y: int, s: String, px: int, ink: Color, width := 0) -> void:
 	panel.draw_string(MU.title_font() if px >= 20 else MU.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_CENTER if width else HORIZONTAL_ALIGNMENT_LEFT, width if width else -1, px, ink)
+
+func _crest(center: Vector2, tier: int, tint: Color) -> void:
+	panel.draw_set_transform(center)
+	for side in [-1, 1]:
+		panel.draw_set_transform(center, 0, Vector2(side, 1))
+		for i in 3:
+			var wing := PackedVector2Array([Vector2(30,-18), Vector2(98-i*12,-36), Vector2(82-i*11,-17), Vector2(30,-5)])
+			for j in wing.size():
+				wing[j].y += i*15
+			panel.draw_colored_polygon(wing, tint.darkened(i*0.2))
+	panel.draw_set_transform(center)
+	var shield := PackedVector2Array([Vector2(0,-43),Vector2(38,-27),Vector2(31,17),Vector2(0,46),Vector2(-31,17),Vector2(-38,-27)])
+	for scale_factor in [1.0, 0.89, 0.76]:
+		panel.draw_set_transform(center, 0, Vector2.ONE * scale_factor)
+		panel.draw_colored_polygon(shield, tint if scale_factor == 1.0 else Color("141216"))
+		panel.draw_polyline(shield + PackedVector2Array([shield[0]]), MU.GOLD_HI if scale_factor == 1.0 else tint, 1.5, true)
+	panel.draw_set_transform(center)
+	_text(-31, 10, ["I","II","III","IV","V","VI"][tier], 30, tint, 62)
+	panel.draw_set_transform(Vector2.ZERO)
+
+func _paint_peak(d: Dictionary) -> void:
+	var tiers: Array = d.divisions
+	var tier := int(d.division)
+	var best := int(d.peak)
+	var colors := [Color("de9868"),Color("c6d8e5"),Color("ffcd63"),Color("82e0ca"),Color("91caff"),Color("ff9977")]
+	var tint: Color = colors[tier]
+	_text(25, 39, "巅峰天梯", 26, MU.GOLD_HI)
+	_text(165, 36, "%s  赛季     /     剩余 %d 天" % [d.season, int(d.days)], 17, MU.TEXT_MAIN)
+	panel.draw_style_box(PanelSkin.face(false), Rect2(20,60,277,248))
+	_crest(Vector2(158,119), tier, tint)
+	_text(20, 194, "%s   ·   %d 分" % [tiers[tier].name,int(d.score)], 23, tint, 277)
+	var status := "已达最高段位"
+	var progress := 1.0
+	if d.promoting:
+		status = "%s晋级赛   %d 胜 %d 负  /  先赢 %d 场" % [tiers[tier+1].name,int(d.wins),int(d.losses),int(d.series)]
+		progress = float(d.wins)/float(d.series)
+	elif tier+1 < tiers.size():
+		var gap := int(tiers[tier+1].min)-int(d.score)
+		status = "距%s晋级赛还差 %d 分" % [tiers[tier+1].name,gap]
+		progress = 1.0 - float(gap)/(float(tiers[tier+1].min)-float(tiers[tier].min))
+	_text(20, 223, status, 16, MU.TEXT_MAIN, 277)
+	panel.draw_rect(Rect2(42,236,233,6), Color("473929"))
+	panel.draw_rect(Rect2(42,236,233*progress,6), tint)
+	_text(20, 281, "赛季最高   /   " + str(tiers[best].name), 17, MU.GOLD_HI, 277)
+	_text(324, 82, "段位", 16, MU.TEXT_SUB)
+	_text(424, 82, "晋级门槛", 16, MU.TEXT_SUB)
+	_text(560, 82, "赛季奖励 · 金币", 16, MU.TEXT_SUB)
+	for i in tiers.size():
+		var y := 91 + (5-i)*36
+		var row := Rect2(311,y,389,34)
+		panel.draw_rect(row, Color("49351d") if i == best else Color("111015"))
+		if i == best:
+			panel.draw_rect(row, MU.GOLD_DIM, false)
+		panel.draw_rect(Rect2(311,y+5,3,24), colors[i])
+		_text(325,y+23,tiers[i].name,17,colors[i])
+		_text(413,y+23,"%d 分" % int(tiers[i].min),16,MU.TEXT_MAIN,86)
+		_text(550,y+23,"%d" % int(tiers[i].gold),17,MU.GOLD_HI,128)
+	_text(0,335,"竞技场胜 +%d / 负 -%d   ·   超过 %d 天未战每天扣 %d 分   ·   月末按最高段位发邮件" % [int(d.win),int(d.loss),int(d.grace),int(d.decay)],16,MU.TEXT_MAIN,720)
 
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
@@ -98,8 +171,11 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
+	if peak:
+		_paint_peak(state.ladder)
+		return
 	_text(26, 39, "竞技场", 26, MU.GOLD_HI)
-	_text(142, 36, "我的排名   %d     /     积分   %d" % [int(state.get("rank", 0)), int(state.get("points", 0))], 18, MU.TEXT_MAIN)
+	_text(128, 36, "排名  %d    /    积分  %d" % [int(state.get("rank", 0)), int(state.get("points", 0))], 18, MU.TEXT_MAIN)
 	var choices: Array = state.get("choices", [])
 	for i in 3:
 		var x := 22 + 230*i

@@ -63,7 +63,7 @@ func (s *SQLiteStore) ArenaWindow(id int64, limit int) (int, []ArenaRow, error) 
 	return start, out, rows.Err()
 }
 
-func (s *SQLiteStore) ArenaScore(id, other int64, change func(int, int) int) (int, error) {
+func (s *SQLiteStore) ArenaScore(id, other int64, change func(int, int) int, season string, advance func(*LadderProgress)) (int, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
@@ -76,6 +76,20 @@ func (s *SQLiteStore) ArenaScore(id, other int64, change func(int, int) int) (in
 	d := max(-a, min(b, change(a, b)))
 	if _, err = tx.Exec(`UPDATE arena SET points=points+CASE id WHEN ? THEN ? ELSE -? END WHERE id IN (?,?)`, id, d, d, id, other); err != nil {
 		return 0, err
+	}
+	if advance != nil {
+		p, err := readLadder(tx, season, id)
+		if err != nil {
+			return 0, err
+		}
+		advance(&p)
+		data, err := json.Marshal(p)
+		if err != nil {
+			return 0, err
+		}
+		if _, err = tx.Exec(`INSERT OR REPLACE INTO ladder(season,id,data) VALUES(?,?,?)`, season, id, string(data)); err != nil {
+			return 0, err
+		}
 	}
 	return d, tx.Commit()
 }

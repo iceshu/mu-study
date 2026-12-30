@@ -1,0 +1,13 @@
+# Shanghai calendar months. Challenger only; best division pays once by mail.
+win: 25
+loss: 10
+series: 2 # first to two wins or two losses
+grace: 3
+decay: 8
+divisions:
+  - {name: 青铜, min: 0, gold: 10000}
+  - {name: 白银, min: 100, gold: 25000}
+  - {name: 黄金, min: 200, gold: 50000}
+  - {name: 铂金, min: 300, gold: 80000}
+  - {name: 钻石, min: 400, gold: 120000}
+  - {name: 王者, min: 500, gold: 200000}

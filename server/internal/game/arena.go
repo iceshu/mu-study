@@ -55,6 +55,11 @@ func (r *Realm) arenaBoard(now time.Time) []proto.RankEntry {
 	if !ok || c == nil || c.Arena.Band == 0 {
 		return nil
 	}
+	if len(c.Ladder.Divisions) > 0 {
+		if err := db.SettleLadder(ladderSeason(now), c.Ladder.reward); err != nil {
+			r.log.Error("ladder settlement", "err", err)
+		}
+	}
 	tiers := c.Arena.Tiers
 	if len(tiers) > 0 {
 		if err := db.ArenaRewards(dailyDate(now), tiers[len(tiers)-1].End, c.Arena.reward); err != nil {
@@ -163,6 +168,15 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 	if err != nil || me < 0 {
 		reply("榜单暂不可用")
 		return
+	}
+	if l := w.content.Ladder; len(l.Divisions) > 0 {
+		now := time.Now()
+		p, err := db.Ladder(ladderSeason(now), e.AccountID)
+		if err != nil {
+			reply("天梯暂不可用")
+			return
+		}
+		s.Ladder = l.state(p, now)
 	}
 	s.Rank, s.Points = start+me+1, rows[me].Points
 	offered := slices.Contains(e.arenaChoices[:], q.Target)
@@ -327,8 +341,16 @@ func (w *World) finishArena(win bool, now time.Time) {
 		e.PathIdx = 0
 	}
 	p.HP = max(1, p.HP)
-	delta, err := r.db.ArenaScore(p.AccountID, r.defense.AccountID, func(a, b int) int { return arenaDelta(a, b, win) })
-	s := proto.ArenaState{Active: true, Delta: delta, Result: "失败"}
+	s := proto.ArenaState{Active: true, Result: "失败"}
+	var advance func(*store.LadderProgress)
+	if l := w.content.Ladder; len(l.Divisions) > 0 {
+		advance = func(progress *store.LadderProgress) {
+			l.play(progress, now.In(shanghai).Day(), win)
+			s.Ladder = l.state(*progress, now)
+		}
+	}
+	delta, err := r.db.ArenaScore(p.AccountID, r.defense.AccountID, func(a, b int) int { return arenaDelta(a, b, win) }, ladderSeason(now), advance)
+	s.Delta = delta
 	if win {
 		s.Result = "胜利"
 		if err == nil {
@@ -341,6 +363,7 @@ func (w *World) finishArena(win bool, now time.Time) {
 	}
 	if err != nil {
 		w.log.Error("arena result", "err", err)
+		s.Ladder = nil
 		s.Msg = "积分结算失败"
 		s.Delta = 0
 	}

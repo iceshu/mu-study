@@ -188,11 +188,28 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 	if err != nil || len(rows) != 2 || rows[0].Points != 1008 || rows[1].Points != 992 {
 		t.Fatal(rows, err)
 	}
+	progress, err := db.Ladder(ladderSeason(time.Now()), a.ID)
+	if err != nil || progress.Score != 15 || progress.Peak != 25 {
+		t.Fatal("ladder must count each duel once", progress, err)
+	}
 	tomorrow := time.Now().AddDate(0, 0, 1)
 	r.arenaBoard(tomorrow)
 	r.arenaBoard(tomorrow)
 	mails, err := db.ListMails(ctx, a.ID, 10)
-	if err != nil || len(mails) != 1 || mails[0].Attachments[0].Gold != 50000 {
+	// The same refresh can also deliver monthly ladder mail.
+	if err != nil {
+		t.Fatal(err)
+	}
+	daily := 0
+	for _, m := range mails {
+		if m.Sender == "竞技场" {
+			daily++
+			if m.Attachments[0].Gold != 50000 {
+				t.Fatal(m)
+			}
+		}
+	}
+	if daily != 1 {
 		t.Fatal(mails, err)
 	}
 }

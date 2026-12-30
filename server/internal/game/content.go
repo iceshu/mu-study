@@ -314,6 +314,7 @@ type Content struct {
 	Race         RaceConfig
 	SpriteArena  SpriteArenaConfig
 	Arena        ArenaConfig
+	Ladder       LadderConfig
 	Hall         HallConfig
 	Dungeon      DungeonConfig
 	Tower        TowerConfig
@@ -648,6 +649,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadHall(filepath.Join(dir, "hall.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadLadder(filepath.Join(dir, "ladder.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadArena(filepath.Join(dir, "arena.yaml")); err != nil {

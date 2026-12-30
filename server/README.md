@@ -26,6 +26,8 @@ G46 部署：先备份 SQLite，随二进制同步 **`configs/guildshop.yaml`**�
 
 ### G9 竞技场部署
 
+**G54 巅峰天梯部署**：备份 SQLite，随服务端同步 `configs/ladder.yaml` 和 `configs/arena.yaml`，启动自动追加 v31 `ladder` 表。缺 ladder 配置时仅保留原竞技场。沿用 1118 请求，1119 可选 `ladder` 对象的 division / peak 是 divisions 零基下标。仅挑战者结算，按上海时间完赛月份计入；晋级赛前停在门槛前 1 分，先胜两场晋级，先负两场扣一场败分。跨日超过宽限期后逐日扣分并取消晋级赛，最高段位保留。下月首次排行刷新按最高段位给所有参赛角色寄信，包括离线角色。奖励按结算时配置计算，调整门槛或奖励前先确认旧赛季已结清。
+
 备份 SQLite 后随新二进制同步 `configs/arena.yaml`，保留 `devilsquare` 副本地图；启动自动追加 `arena`、`arena_payout` 表。缺配置不开竞技场。角色登录后进入候选池，按积分降序、角色 ID 升序排名。上海时间跨日后首次排行刷新（约每 5 分钟）按档位一次性发邮件，不补发停机期间错过的多天奖励。
 
 `1118` 请求 `info` / `refresh` / `challenge`（`target`、`fee` 需匹配服务端报价）/ `leave`；`1119` 返回候选、战斗状态或结算。`1081` 增加 `arena` 榜。AOI 中 `kind=monster, tplId=-9` 是可选中的职业镜像。超时、认输或战斗中掉线判负，不走普通死亡掉落或 PK 惩罚。
