@@ -799,6 +799,7 @@ func (w *World) killPlayer(e *Entity, killer *Entity, now time.Time) {
 		e.ReviveAt = time.Time{}
 	}
 	w.broadcastDie(e, killer)
+	w.closeDuel(e, "切磋邀请已失效")
 	w.cancelTrade(e.ID)
 	if killer != nil && killer.Kind == "player" {
 		if !exempt || !w.contest.inside(killer) {

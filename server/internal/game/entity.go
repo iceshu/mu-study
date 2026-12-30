@@ -146,6 +146,10 @@ type Entity struct {
 	trial          store.AdvanceProgress
 	secret         store.SecretProgress
 	trialBest      int
+	duelWins       int
+	duelLosses     int
+	challenge      *duelInvite
+	duelAfter      time.Time
 	tower          store.TowerProgress
 	chain          store.ChainProgress
 	daily          store.DailyProgress

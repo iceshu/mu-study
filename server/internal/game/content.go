@@ -337,6 +337,7 @@ type Content struct {
 	Advancement  []advanceStage
 	Secret       SecretConfig
 	Trial        TrialConfig
+	Duel         DuelConfig
 	TeamRaid     TeamRaidConfig
 	Tower        TowerConfig
 	lfg          lfgConfig
@@ -789,6 +790,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadTeamRaid(filepath.Join(dir, "teamraid.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadDuel(filepath.Join(dir, "duel.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTrial(filepath.Join(dir, "trial.yaml")); err != nil {

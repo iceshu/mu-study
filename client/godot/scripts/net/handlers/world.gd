@@ -51,6 +51,7 @@ func routes() -> Dictionary:
 		Proto.S2C_FARM: handle_farm,
 		Proto.S2C_SECRET: handle_secret,
 		Proto.S2C_TRIAL: handle_trial,
+		Proto.S2C_DUEL: handle_duel,
 		Proto.S2C_TOWER_STATE: handle_tower,
 		Proto.S2C_ARENA_STATE: handle_arena,
 		Proto.S2C_HONOR: handle_honor,
@@ -245,6 +246,12 @@ func handle_secret(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.secret_state = payload
 		app.secret_changed.emit(payload)
+		if not str(payload.get("msg", "")).is_empty():
+			app.toast.emit(str(payload.msg))
+
+func handle_duel(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.duel_changed.emit(payload)
 		if not str(payload.get("msg", "")).is_empty():
 			app.toast.emit(str(payload.msg))
 

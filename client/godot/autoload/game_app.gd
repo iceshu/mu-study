@@ -267,6 +267,7 @@ var treasure: Dictionary = {}
 signal farm_changed(state: Dictionary)
 signal secret_changed(state: Dictionary)
 var secret_state := {}
+signal duel_changed(state: Dictionary)
 signal trial_changed(state: Dictionary)
 var trial_state := {}
 signal tower_changed(state: Dictionary)
@@ -434,6 +435,7 @@ func _ready() -> void:
 	layer.add_child(lfg_ui)
 	party_ui = preload("res://scripts/ui/party_ui.gd").new()
 	layer.add_child(party_ui)
+	layer.add_child(preload("res://scripts/ui/duel_ui.gd").new())
 	dungeon_ui = preload("res://scripts/ui/party_dungeon.gd").new()
 	layer.add_child(dungeon_ui)
 	client.frame_received.connect(_on_frame)
@@ -1011,6 +1013,12 @@ func secret_action(action: String, tier := 0) -> void:
 	elif action != "info":
 		toast.emit("请连接服务器")
 
+func duel_action(action: String, target: int, token := 0, gold := 0) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_DUEL, {"action": action, "target": target, "token": token, "gold": gold})
+
 func trial_action(action: String) -> void:
 	if offline or not client.is_open():
 		if action != "info":
@@ -1518,6 +1526,7 @@ func _clear_party_pk_state() -> void:
 	_social_handler.clear_party_pk_state()
 
 func _on_disconnected() -> void:
+	duel_changed.emit({})
 	trial_state = {}
 	trial_changed.emit({})
 	secret_state = {}

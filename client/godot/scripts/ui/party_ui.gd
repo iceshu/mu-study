@@ -132,7 +132,14 @@ func _refresh() -> void:
 			_close_menu()
 			GameApp.request_party_invite(tid)
 		, "PartyInviteBtn")
-		_button(layout, "交易", func() -> void:
+		var row := HBoxContainer.new()
+		layout.add_child(row)
+		_button(row, "切磋", func() -> void:
+			var tid := target_id
+			_close_menu()
+			GameApp.duel_action("info", tid)
+		, "DuelEntry")
+		_button(row, "交易", func() -> void:
 			var tid: int = target_id
 			_close_menu()
 			GameApp.send_trade_request(tid)

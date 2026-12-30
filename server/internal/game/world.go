@@ -294,6 +294,7 @@ func (w *World) tick(dt float64) {
 		return
 	}
 	now := time.Now()
+	w.tickDuels(now)
 	w.tickInvasion(now)
 	if r := w.realm; r != nil && r.marketDB != nil && w.mapID == r.defaultMap && !w.instance && now.After(r.nextExpiry) {
 		r.nextExpiry = now.Add(10 * time.Second)
@@ -810,6 +811,7 @@ func (w *World) removePlayer(sessionID string) *Entity {
 		w.finishEscort(e, r, time.Now(), "离开地图，押镖失败")
 	}
 	w.stopFollow(e, "离开地图，停止跟随")
+	w.closeDuel(e, "对方已离开")
 	w.cancelTrade(id)
 	neighbors := w.grid.Neighbors9(e.X, e.Y)
 	w.grid.Remove(id)
