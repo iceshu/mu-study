@@ -54,7 +54,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 				now := time.Now()
 				w.content.Gems.Dungeon = 100 // include guaranteed gem in overflow mail
 				c := w.content.Dungeon
-				d := &dungeonRun{cfg: c, size: 2, average: 30, seats: map[int64]*Entity{a.ID: nil, b.ID: nil}, ends: now.Add(time.Minute)}
+				d := &dungeonRun{cfg: c, affix: w.content.weeklyAffix(now), size: 2, average: 30, seats: map[int64]*Entity{a.ID: nil, b.ID: nil}, ends: now.Add(time.Minute)}
 				w.dungeon = d
 				w.OnKill = dungeonKill
 				lead := eventPlayer(w, "leader", 20, 7)
@@ -94,7 +94,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 					}
 					for j := 0; j < v.Count; j++ {
 						m := firstMonster(w, v.Mob)
-						if m == nil || m.MaxHP != d.scale(w.content.Monsters[v.Mob]).HP {
+						if m == nil || m.MaxHP != d.scale(w.content.Monsters[v.Mob]).HP*(100+d.affix.HP)/100 {
 							return fmt.Errorf("bad spawn %d", v.Mob)
 						}
 						w.killMonster(m, lead, now)
@@ -105,7 +105,7 @@ func TestPartyDungeonWaves(t *testing.T) {
 					}
 				}
 				w.endDungeon("") // settlement must be idempotent
-				if !d.done || mate.Gold != initial+c.Gold || mate.Exp != c.Exp || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
+				if !d.done || mate.Gold != initial+c.Gold*(100+d.affix.Reward)/100 || mate.Exp != c.Exp*(100+d.affix.Reward)/100 || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
 					return fmt.Errorf("bad settlement done=%t gold=%d exp=%d bag=%d daily=%v %v", d.done, mate.Gold, mate.Exp, bagCount(lead, c.Item), lead.daily, mate.daily)
 				}
 				mails, err := db.ListMails(ctx, b.ID, 10)

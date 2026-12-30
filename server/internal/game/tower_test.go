@@ -133,9 +133,9 @@ func TestTowerMilestoneSweepSQLite(t *testing.T) {
 	c.Gem = 100
 	e := &Entity{Kind: "player", Name: "solo", AccountID: a.ID, Level: 30}
 	for i := 1; i <= 2; i++ {
-		w.tower = &towerRun{cfg: c, floor: 10, remaining: 1}
+		w.tower = &towerRun{cfg: c, floor: 10, remaining: 1, affix: proto.Affix{Reward: 25}}
 		towerKill(w, nil, e)
-		if e.Gold != c.Gold*10*i+c.Bonus || e.Inv[0].TplID != tplBless || e.Inv[0].Count != i {
+		if e.Gold != (c.Gold*10+c.Bonus)*125/100+(i-1)*(c.Gold*10*125/100) || e.Inv[0].TplID != tplBless || e.Inv[0].Count != i {
 			t.Fatalf("milestone %d: %d %+v", i, e.Gold, e.Inv[0])
 		}
 	}

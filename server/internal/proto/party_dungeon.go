@@ -19,6 +19,7 @@ type DungeonMember struct {
 }
 
 type DungeonState struct {
+	Affix     Affix           `json:"affix"`
 	Phase     string          `json:"phase"` // lobby, check, run, result, closed
 	Check     int64           `json:"check"`
 	Leader    bool            `json:"leader"`

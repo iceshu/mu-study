@@ -2,6 +2,7 @@ extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
+const Affix = preload("res://scripts/ui/weekly_affix.gd")
 var banner := false
 var panel: Control
 var primary: Button
@@ -22,7 +23,7 @@ func _ready() -> void:
 				queue_free())
 	panel = Control.new()
 	add_child(panel)
-	panel.size = Vector2(352, 54) if banner else Vector2(510, 316)
+	panel.size = Vector2(352, 54) if banner else Vector2(510, 350)
 	panel.draw.connect(_paint)
 	if not banner:
 		var close := _button(Vector2(452, 6), 44, false, false)
@@ -36,8 +37,8 @@ func _ready() -> void:
 			get_parent().add_child(preload("res://scripts/ui/secret_ui.gd").new())
 			queue_free())
 		GameApp.tower_action("info")
-	primary = _button(Vector2(200, 5) if banner else Vector2(262, 248), 80 if banner else 222, true, false)
-	secondary = _button(Vector2(286, 5) if banner else Vector2(26, 248), 58 if banner else 222, false, banner)
+	primary = _button(Vector2(200, 5) if banner else Vector2(262, 282), 80 if banner else 222, true, false)
+	secondary = _button(Vector2(286, 5) if banner else Vector2(26, 282), 58 if banner else 222, false, banner)
 	primary.pressed.connect(func() -> void: GameApp.tower_action("next" if _inside() else "enter"))
 	secondary.pressed.connect(func() -> void: GameApp.tower_action("leave" if _inside() else "sweep"))
 	resized.connect(_fit)
@@ -89,9 +90,10 @@ func _paint() -> void:
 	var best := int(state.get("best", 0))
 	if banner:
 		panel.draw_style_box(PanelSkin.frame(), rect)
-		_text(14, 23, "万魔塔  ·  第 %d 层" % current, 18, MU.GOLD_HI, true)
 		var left := int(state.get("remaining", 0))
-		_text(14, 44, ("首领" if current % 5 == 0 else "剩余魔物") + "  × %d" % left if left else "本层已通关", 15, MU.TEXT_MAIN)
+		var progress := ("首领" if current % 5 == 0 else "剩余 %d" % left) if left else "通关"
+		_text(14, 23, "万魔塔 %d 层 · %s" % [current, progress], 16, MU.GOLD_HI, true)
+		_text(14, 44, Affix.caption(state, true), 14, MU.TEXT_MAIN)
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
@@ -114,5 +116,6 @@ func _paint() -> void:
 	_text(308, 131, "免费次数    %d 次" % int(state.get("free", 0)), 17, MU.TEXT_MAIN)
 	for i in 10:
 		panel.draw_rect(Rect2(156 + 33*i, 153, 29, 6), MU.GOLD if best >= 10*(i+1) else Color("51402a"))
+	Affix.draw_strip(panel, state, 240)
 	_text(26, 199, "每 5 层迎战首领，每 10 层有首通奖励及宝石机会。", 16, MU.TEXT_MAIN)
 	_text(26, 226, "死亡或退出即结束。每日扫荡一次，获 %d%% 金币与经验。" % int(state.get("sweepPercent", 0)), 16, MU.TEXT_SUB)

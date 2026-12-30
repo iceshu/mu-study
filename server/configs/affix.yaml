@@ -1,0 +1,4 @@
+# Monday 00:00 Asia/Shanghai, in order from 2026-01-05. Additive percentages.
+- {name: 铁壁, hp: 30, attack: 0, reward: 20}
+- {name: 狂怒, hp: 0, attack: 20, reward: 15}
+- {name: 血月, hp: 20, attack: 15, reward: 25}

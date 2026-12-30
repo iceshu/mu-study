@@ -70,8 +70,8 @@ func (p *party) cancelCheck() {
 		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "closed"})
 	}
 }
-func (p *party) lobby(c DungeonConfig, m partyMember, now time.Time) proto.DungeonState {
-	s := proto.DungeonState{Phase: "lobby", Waves: len(c.Waves), Seconds: c.Seconds}
+func (p *party) lobby(c DungeonConfig, m partyMember, now time.Time, affix proto.Affix) proto.DungeonState {
+	s := proto.DungeonState{Phase: "lobby", Affix: affix, Waves: len(c.Waves), Seconds: c.Seconds}
 	s.Free, s.Fee = c.price(m.entryDay, m.entries, now)
 	if p == nil || len(p.members) < 2 {
 		s.Msg = "至少需要两名队员，单人请挑战万魔塔"
@@ -145,7 +145,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 	}
 	me := memberOf(e, w.mapID)
 	reply := func(msg string) ([]*Entity, string) {
-		s := p.lobby(c, me, now)
+		s := p.lobby(c, me, now, w.content.weeklyAffix(now))
 		if msg != "" {
 			s.Msg = msg
 		}
@@ -210,12 +210,13 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		}
 	}
 	for _, m := range p.members {
-		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, p.lobby(c, *m, now))
+		_ = m.sess.Send(proto.CmdS2CPartyDungeon, 0, p.lobby(c, *m, now, w.content.weeklyAffix(now)))
 	}
 	return nil, ""
 }
 
 type dungeonRun struct {
+	affix                          proto.Affix
 	cfg                            DungeonConfig
 	size, average, wave, remaining int
 	ends, nextPush                 time.Time
@@ -235,7 +236,7 @@ func (d *dungeonRun) scale(m MonsterTpl) MonsterTpl {
 }
 func (w *World) launchDungeon(team []*Entity, now time.Time) string {
 	r, c := w.realm, w.content.Dungeon
-	d := &dungeonRun{cfg: c, size: len(team), seats: map[int64]*Entity{}}
+	d := &dungeonRun{cfg: c, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
 	for _, e := range team {
 		d.average += e.Level
 		d.seats[e.AccountID] = nil
@@ -346,7 +347,7 @@ func dungeonKill(w *World, mob, _ *Entity) {
 }
 func (w *World) pushDungeon(e *Entity, now time.Time) {
 	d := w.dungeon
-	w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "run", Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead})
+	w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "run", Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead})
 }
 func tickDungeon(w *World, now time.Time) {
 	d := w.dungeon
@@ -407,6 +408,7 @@ func (w *World) endDungeon(reason string) {
 	}
 	d.done = true
 	c := d.cfg
+	c.Gold, c.Exp = affixRewards(c.Gold, c.Exp, d.affix)
 	msg := reason
 	if reason == "" {
 		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
@@ -418,7 +420,7 @@ func (w *World) endDungeon(reason string) {
 			w.rewardNamed(e, c.Exp, c.Gold, w.rollGem([]int{c.Item}, w.content.Gems.Dungeon), "组队副本")
 			w.savePlayer(e)
 		}
-		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Msg: msg})
+		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Affix: d.affix, Msg: msg})
 	}
 	for _, e := range w.playerEntities() {
 		settle(e)

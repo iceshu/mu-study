@@ -54,16 +54,17 @@ func (c *Content) loadTower(path string) error {
 
 // One private arena per visit. Never mutate shared monster templates.
 type towerRun struct {
+	affix            proto.Affix
 	cfg              TowerConfig
 	floor, remaining int
 }
 
 func (w *World) towerStats(m MonsterTpl) MonsterTpl {
 	if w.secret != nil {
-		return w.secret.tier.scale(m)
+		return affixStats(w.secret.tier.scale(m), w.secret.affix)
 	}
 	if d := w.dungeon; d != nil {
-		return d.scale(m)
+		return affixStats(d.scale(m), d.affix)
 	}
 	if r := w.tower; r != nil {
 		scale := 100 + (r.floor-1)*r.cfg.AttackStep
@@ -71,6 +72,7 @@ func (w *World) towerStats(m MonsterTpl) MonsterTpl {
 		m.Atk = m.Atk * scale / 100
 		m.DamageMin = m.DamageMin * scale / 100
 		m.DamageMax = m.DamageMax * scale / 100
+		return affixStats(m, r.affix)
 	}
 	return m
 }
@@ -115,10 +117,11 @@ func (e *Entity) towerPrice(c TowerConfig, now time.Time) (free, fee int) {
 
 func (w *World) sendTower(e *Entity, seq uint32, msg string) {
 	c := w.content.Tower
-	free, fee := e.towerPrice(c, time.Now())
-	s := proto.TowerState{Best: e.tower.Best, Free: free, Fee: fee, Swept: e.tower.Swept, SweepPercent: c.Sweep, Msg: msg}
+	now := time.Now()
+	free, fee := e.towerPrice(c, now)
+	s := proto.TowerState{Affix: w.content.weeklyAffix(now), Best: e.tower.Best, Free: free, Fee: fee, Swept: e.tower.Swept, SweepPercent: c.Sweep, Msg: msg}
 	if r := w.tower; r != nil {
-		s.Floor, s.Remaining = r.floor, r.remaining
+		s.Affix, s.Floor, s.Remaining = r.affix, r.floor, r.remaining
 	}
 	w.send(e, proto.CmdS2CTowerState, seq, s)
 }
@@ -151,6 +154,7 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 		msg += " · 精灵蛋"
 	}
 	killer.tower.Best = max(killer.tower.Best, f)
+	gold, exp = affixRewards(gold, exp, r.affix)
 	w.rewardNamed(killer, exp, gold, w.rollGem(items, w.content.Gems.Tower), "万魔塔")
 	w.savePlayer(killer)
 	w.sendTower(killer, 0, fmt.Sprintf("%s · 金币 +%d · 经验 +%d", msg, gold, exp))
@@ -240,7 +244,7 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 			return "副本繁忙，请重试", false
 		}
 		arena, err := w.realm.createInstanceLocked(kindDevilSquare, func(a *World) {
-			a.tower = &towerRun{cfg: c}
+			a.tower = &towerRun{cfg: c, affix: w.content.weeklyAffix(time.Now())}
 			a.OnKill = towerKill
 		})
 		w.realm.npcUpdateMu.Unlock()

@@ -47,7 +47,7 @@ func TestSecretAdmissionAndTimer(t *testing.T) {
 		}
 		m := firstMonster(w, run.cfg.Mob)
 		base := w.content.Monsters[run.cfg.Mob]
-		if m.MaxHP != base.HP*2 || m.Atk != base.Atk*150/100 || run.tier.scale(base).DamageMax != base.DamageMax*150/100 {
+		if run.affix.Name == "" || m.MaxHP != base.HP*2*(100+run.affix.HP)/100 || m.Atk != base.Atk*150/100*(100+run.affix.Attack)/100 || run.tier.scale(base).DamageMax != base.DamageMax*150/100 {
 			return fmt.Errorf("affix not applied")
 		}
 		secretTick(w, run.end.Add(-time.Millisecond))
@@ -79,7 +79,7 @@ func TestSecretClear(t *testing.T) {
 		e := eventPlayer(w, "runner", 20, 7)
 		c := w.content.Secret
 		now := time.Now()
-		w.secret = &secretRun{cfg: c, tier: c.Tiers[2], level: 3}
+		w.secret = &secretRun{cfg: c, affix: w.content.weeklyAffix(time.Now()), tier: c.Tiers[2], level: 3}
 		w.startSecret(e, now)
 		before := e.Gold
 		for _, m := range w.entities {
@@ -94,7 +94,7 @@ func TestSecretClear(t *testing.T) {
 				gems += it.Count
 			}
 		}
-		if e.secret.Best != 3 || w.secret.left != 0 || e.Gold-before != 4500 || gems != 3 {
+		if e.secret.Best != 3 || w.secret.left != 0 || e.Gold-before != 4500*(100+w.secret.affix.Reward)/100 || gems != 3 {
 			return fmt.Errorf("bad clear %+v, gold %d gems %d", e.secret, e.Gold-before, gems)
 		}
 		e.secret.Keys = 2

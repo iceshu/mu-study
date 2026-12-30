@@ -56,6 +56,7 @@ func (t secretTier) scale(m MonsterTpl) MonsterTpl {
 func (t secretTier) reward(base int) int { return base * (100 + t.Loot) / 100 }
 
 type secretRun struct {
+	affix             proto.Affix
 	cfg               SecretConfig
 	tier              secretTier
 	level, left, last int
@@ -80,13 +81,14 @@ func (w *World) dropSecretKey(e *Entity) {
 func (w *World) sendSecret(e *Entity, seq uint32, msg string, now time.Time) {
 	e.secretWeek(now)
 	c := w.content.Secret
+	affix := w.content.weeklyAffix(now)
 	level, left, seconds := 0, 0, c.Seconds
 	if r := w.secret; r != nil {
-		c, level, left = r.cfg, r.level, r.left
+		affix, c, level, left = r.affix, r.cfg, r.level, r.left
 		seconds = max(0, int((r.end.Sub(now)+time.Second-1)/time.Second))
 		r.last = seconds
 	}
-	w.send(e, proto.CmdS2CSecret, seq, map[string]any{"keys": e.secret.Keys, "best": e.secret.Best, "tiers": c.Tiers, "gold": c.Gold, "exp": c.Exp, "tier": level, "left": left, "seconds": seconds, "count": c.Count, "msg": msg})
+	w.send(e, proto.CmdS2CSecret, seq, map[string]any{"affix": affix, "keys": e.secret.Keys, "best": e.secret.Best, "tiers": c.Tiers, "gold": c.Gold, "exp": c.Exp, "tier": level, "left": left, "seconds": seconds, "count": c.Count, "msg": msg})
 }
 
 func (w *World) startSecret(e *Entity, now time.Time) {
@@ -132,7 +134,7 @@ func (w *World) secretKill(e *Entity, now time.Time) {
 	}
 	e.secretWeek(now)
 	e.secret.Best = max(e.secret.Best, r.level)
-	gold, exp := r.tier.reward(r.cfg.Gold), r.tier.reward(r.cfg.Exp)
+	gold, exp := affixRewards(r.tier.reward(r.cfg.Gold), r.tier.reward(r.cfg.Exp), r.affix)
 	gems := make([]int, r.tier.Gems)
 	for i := range gems {
 		gems[i] = tplBless
@@ -193,7 +195,7 @@ func (w *World) enterSecret(e *Entity, level int) string {
 		return "秘境繁忙，请重试"
 	}
 	a, err := w.realm.createInstanceLocked(kindDevilSquare, func(a *World) {
-		a.secret = &secretRun{cfg: c, level: level, tier: c.Tiers[level-1]}
+		a.secret = &secretRun{cfg: c, affix: w.content.weeklyAffix(time.Now()), level: level, tier: c.Tiers[level-1]}
 		a.OnTick = secretTick
 	})
 	w.realm.npcUpdateMu.Unlock()

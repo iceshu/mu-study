@@ -325,6 +325,7 @@ type Content struct {
 	Advancement  []advanceStage
 	Secret       SecretConfig
 	Tower        TowerConfig
+	affixes      []proto.Affix
 	Quiz         QuizConfig
 	Pity         *proto.PityRules
 	Sweep        SweepConfig
@@ -711,6 +712,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSecret(filepath.Join(dir, "realm.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadAffixes(filepath.Join(dir, "affix.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTower(filepath.Join(dir, "tower.yaml")); err != nil {

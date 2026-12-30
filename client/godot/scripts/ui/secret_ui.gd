@@ -2,6 +2,7 @@ extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
+const Affix = preload("res://scripts/ui/weekly_affix.gd")
 var banner := false
 var panel: Control
 var primary: Button
@@ -21,7 +22,7 @@ func _ready() -> void:
 		add_child(shade)
 	panel = Control.new()
 	add_child(panel)
-	panel.size = Vector2(324, 56) if banner else Vector2(612, 334)
+	panel.size = Vector2(324, 56) if banner else Vector2(612, 366)
 	panel.draw.connect(_paint)
 	if banner:
 		primary = _button(Rect2(246,6,70,44), "退出")
@@ -35,7 +36,7 @@ func _ready() -> void:
 			b.flat = true
 			b.pressed.connect(_select.bind(i+1))
 			cards.append(b)
-		primary = _button(Rect2(383,265,207,48), "开启秘境  ·  钥匙 × 1")
+		primary = _button(Rect2(383,297,207,48), "开启秘境  ·  钥匙 × 1")
 		primary.pressed.connect(func() -> void: GameApp.secret_action("enter", selected))
 		GameApp.secret_action("info")
 	resized.connect(_fit)
@@ -83,9 +84,9 @@ func _paint() -> void:
 	if banner:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		var left := int(state.get("left",0))
-		_text(14,24,"秘境  ·  第 %d 层" % int(state.get("tier",0)),18,MU.GOLD_HI,true)
-		_text(14,45,"剩余魔物  × %d" % left if left else "通关  ·  即将返回",15,MU.TEXT_MAIN)
-		_text(157,37,"%02d:%02d" % [seconds/60,seconds%60],24,MU.GOLD_HI)
+		_text(12,24,"秘境 %d 层 · %s" % [state.tier, "剩余 %d" % left if left else "通关"],16,MU.GOLD_HI,true)
+		_text(12,45,Affix.caption(state,true),14,MU.TEXT_MAIN)
+		_text(181,36,"%02d:%02d" % [seconds/60,seconds%60],21,MU.GOLD_HI)
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel,rect.grow(-4),20)
@@ -112,6 +113,8 @@ func _paint() -> void:
 		_text(x+18,196,"通关收益 +%d%%" % int(t.loot),16,MU.GOLD_HI)
 	var tier: Dictionary = state.tiers[selected-1]
 	var mult := 100 + int(tier.loot)
-	_text(23,245,"击败 %d 只魔物    /    金币 %d    ·    经验 %d    ·    祝福宝石 × %d" % [int(state.count),int(state.gold)*mult/100,int(state.exp)*mult/100,int(tier.gems)],17,MU.TEXT_MAIN)
-	_text(24,284,"持有钥匙  × %d     野外击杀可获得" % int(state.get("keys",0)),17,MU.GOLD_HI)
-	_text(24,309,"死亡、超时或退出不返还钥匙。",15,MU.TEXT_SUB)
+	Affix.draw_strip(panel, state, 254)
+	var bonus := 100 + int(state.get("affix", {}).get("reward", 0))
+	_text(23,242,"击败 %d 只魔物    /    金币 %d    ·    经验 %d    ·    祝福宝石 × %d" % [int(state.count),int(state.gold)*mult/100*bonus/100,int(state.exp)*mult/100*bonus/100,int(tier.gems)],17,MU.TEXT_MAIN)
+	_text(24,316,"持有钥匙  × %d     野外击杀可获得" % int(state.get("keys",0)),17,MU.GOLD_HI)
+	_text(24,341,"死亡、超时或退出不返还钥匙。",15,MU.TEXT_SUB)

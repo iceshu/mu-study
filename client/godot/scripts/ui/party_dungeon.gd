@@ -2,6 +2,7 @@ extends Control
 ## Autoload overlay: the result survives the immediate transfer back to town.
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
+const Affix = preload("res://scripts/ui/weekly_affix.gd")
 var panel := Control.new()
 var shade := ColorRect.new()
 var primary := Button.new()
@@ -111,16 +112,17 @@ func _paint() -> void:
 		else:
 			_text(15, 25, "第 %d / %d 波    ·    剩余 %d" % [state.wave, state.waves, state.remaining], 17, MU.GOLD_HI)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
-			_text(80, 47, "观战 · 清波后复活" if state.dead else ("首领降临" if state.wave == state.waves else "消灭全部魔物"), 15, MU.TEXT_SUB)
+			_text(80, 47, "观战 · 清波后复活" if state.dead else Affix.caption(state, true), 14, MU.TEXT_SUB)
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 19)
 	_text(24, 39, "组队副本", 26, MU.GOLD_HI, -1, true)
 	_text(168, 37, "恶魔广场   /   %d 波试炼   /   %s" % [state.waves, clock], 16, MU.TEXT_SUB)
+	Affix.draw_strip(panel, state, 57)
 	var members: Array = state.get("members", [])
 	for i in 5:
-		var y := 69 + 36*i
-		panel.draw_rect(Rect2(23, y, 514, 33), Color("372916") if i == 0 else Color("24201a"))
+		var y := 91 + 32*i
+		panel.draw_rect(Rect2(23, y, 514, 30), Color("372916") if i == 0 else Color("24201a"))
 		if i >= members.size():
 			_text(44, y+23, "—    空位", 15, MU.TEXT_MUTED)
 			continue

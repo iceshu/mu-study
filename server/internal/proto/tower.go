@@ -5,7 +5,16 @@ type TowerRequest struct {
 	Fee    int    `json:"fee"`    // enter requires acknowledgement of current price
 }
 
+// Affix percentages are bonuses, not final multipliers.
+type Affix struct {
+	Name   string `json:"name"`
+	HP     int    `json:"hp"`
+	Attack int    `json:"attack"`
+	Reward int    `json:"reward"`
+}
+
 type TowerState struct {
+	Affix        Affix  `json:"affix"`
 	Floor        int    `json:"floor"` // 0 outside
 	Best         int    `json:"best"`
 	Remaining    int    `json:"remaining"`
