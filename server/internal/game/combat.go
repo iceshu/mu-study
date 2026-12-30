@@ -683,6 +683,9 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		}
 		killer.ach.Kills++
 		killer.recordKill(e.TplID, now)
+		if w.tower == nil {
+			w.dropCard(killer, e.TplID)
+		}
 		if every := w.content.Farm.Drop; every > 0 && killer.ach.Kills%every == 0 {
 			killer.ach.Garden.Seeds[0]++
 		}

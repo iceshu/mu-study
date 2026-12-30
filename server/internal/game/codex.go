@@ -26,6 +26,7 @@ type codexReward struct {
 }
 type CodexConfig struct {
 	gear    gearCodexConfig
+	album   cardAlbumConfig
 	Size    int           `yaml:"page_size"`
 	Defense int           `yaml:"defense_per_page"`
 	Cap     int           `yaml:"defense_cap"`
@@ -54,6 +55,9 @@ func (c *Content) loadCodex(dir string) error {
 		return fmt.Errorf("codex.yaml: invalid pages or rewards")
 	}
 	if err := cfg.gear.load(dir); err != nil {
+		return err
+	}
+	if err := c.loadCardAlbum(dir); err != nil {
 		return err
 	}
 	var world struct {
@@ -269,7 +273,7 @@ func (w *World) codexState(e *Entity) map[string]any {
 	for i, r := range rewards {
 		rewards[i].Done = e.codex.Rewards&r.bit() != 0
 	}
-	return map[string]any{"gear": w.gearCodexState(e), "tabs": rows, "total": total, "size": cfg.Size, "pages": e.codex.Pages, "defense": w.codexDefense(e), "cap": cfg.Cap, "per": cfg.Defense, "rewards": rewards, "pending": e.ach.PendingGems}
+	return map[string]any{"album": w.albumState(e), "gear": w.gearCodexState(e), "tabs": rows, "total": total, "size": cfg.Size, "pages": e.codex.Pages, "defense": w.codexDefense(e), "cap": cfg.Cap, "per": cfg.Defense, "rewards": rewards, "pending": e.ach.PendingGems}
 }
 func (w *World) onCodex(s *net.Session, f proto.Frame) {
 	w.post(func(w *World) {

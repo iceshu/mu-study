@@ -4,7 +4,9 @@ const PanelSkin =  preload("res://scripts/ui/hud_panel_style.gd")
 const GOLD := Color("ffd384")
 const IVORY := Color("fff0d4")
 const DIM := Color("b9ab95")
-const LABELS := ["怪物", "物品", "地图", "称号", "装备升星"]
+const LABELS := ["怪物", "物品", "地图", "称号", "装备升星", "卡牌图鉴"]
+const ALBUM := 5
+var album := preload("res://scripts/ui/card_album.gd").new()
 const GEAR := 4
 var picks: Array[Button] = []
 var feed: Button
@@ -43,12 +45,12 @@ func _ready() -> void:
 	panel.add_child(search)
 	search.placeholder_text = "搜索名称"
 	search.clear_button_enabled = true
-	search.position = Vector2(486,65)
+	search.position = Vector2(580,65)
 	search.add_theme_font_override("font", MuTheme.body_font())
 	search.add_theme_font_size_override("font_size", 16)
 	search.add_theme_stylebox_override("normal", PanelSkin.face(false))
 	search.add_theme_stylebox_override("focus", PanelSkin.face(true))
-	search.size = Vector2(186,44)
+	search.size = Vector2(96,44)
 	search.text_changed.connect(func(_s): _update(true))
 	filter = _button(FILTERS[0],680,65,104)
 	filter.pressed.connect(_cycle)
@@ -66,6 +68,8 @@ func _ready() -> void:
 		picks.append(pick)
 	feed = _button("升星",565,301,207)
 	feed.pressed.connect(_feed)
+	panel.add_child(album)
+	album.position = Vector2(16,117)
 	GameApp.codex_changed.connect(_sync)
 	_update(true)
 	GameApp.request_codex()
@@ -93,6 +97,7 @@ func _button(caption: String, x: int, y: int, width: int) -> Button:
 
 func _sync(data: Dictionary) -> void:
 	state = data
+	if selected == ALBUM and not state.get("album") is Dictionary: _select(0)
 	if not state.get("gear") is Dictionary and selected == GEAR: _select(0)
 	for i in 4:
 		var count := 0
@@ -120,6 +125,15 @@ func _update(reset: bool) -> void:
 	if reset: chosen = 0
 	for i in tabs.size(): PanelSkin.chip(tabs[i], i == selected)
 	tabs[GEAR].disabled = not state.get("gear") is Dictionary
+	tabs[ALBUM].disabled = not state.get("album") is Dictionary
+	album.visible = selected == ALBUM
+	for node in [search, filter, prev, next]: node.visible = not album.visible
+	if album.visible:
+		feed.hide()
+		for pick in picks: pick.hide()
+		album.sync(state.album, reset)
+		panel.queue_redraw()
+		return
 	PanelSkin.chip(filter, mode != 0)
 	filter.text = ["全部","已升星","未升星"][mode] if selected == GEAR else FILTERS[mode]
 	matches.clear()
@@ -171,6 +185,15 @@ func _paint() -> void:
 	_text(21,37,"收集图鉴", GOLD,23)
 	if state.is_empty():
 		_text(330,220,"等待服务器同步",DIM,18)
+		return
+	if selected == ALBUM:
+		var a: Dictionary = state.album
+		var total := 0
+		for c in a.cards.values():
+			if c.stars > 0: total += 1
+		_text(164,36,"怪物卡   %d / %d" % [total,a.cards.size()],IVORY,17)
+		_text(369,36,"永久生命  +%d" % a.bonus.hp,GOLD,17)
+		_text(550,36,"套装防御  +%d" % a.bonus.def,GOLD,17)
 		return
 	_text(150,36,"已收录  %d" % state.total, IVORY,17)
 	_text(289,36,"完整页  %d   ·   每页防御 +%d" % [state.pages,state.per], DIM,16)

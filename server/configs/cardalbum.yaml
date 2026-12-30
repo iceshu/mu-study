@@ -1,0 +1,8 @@
+# Monster template IDs are persistent card IDs. Costs: bind, fuse II, fuse III.
+chance: 10
+costs: [1, 2, 4]
+hp_per_star: 3
+sets:
+  - {name: 勇者大陆, ids: [1, 2, 3], defense: 2}
+  - {name: 仙踪林, ids: [9, 10, 11], defense: 3}
+  - {name: 冰风谷, ids: [14, 15, 16], defense: 4}

@@ -900,6 +900,12 @@ func feed_gear_codex(id: int, target: int) -> void:
 		return
 	client.send_cmd(Proto.C2S_GEAR_CODEX, {"id":id, "target":target})
 
+func bind_card(id: int, target: int) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_CARD_ALBUM, {"id":id, "target":target})
+
 func request_codex() -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_CODEX, {})
