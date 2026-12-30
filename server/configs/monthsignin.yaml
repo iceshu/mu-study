@@ -1,0 +1,6 @@
+# 北京时间自然月，累计签到（无需连续）
+milestones:
+  - {days: 7, gold: 10000}
+  - {days: 14, gold: 20000}
+  - {days: 21, gold: 30000}
+  - {days: 28, gold: 50000}

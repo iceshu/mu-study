@@ -141,6 +141,7 @@ func (w *World) dailyState(e *Entity, now time.Time) proto.DailyState {
 	cfg := w.content.Daily
 	s := proto.DailyState{Date: d.Date, Points: d.Points, Day: d.Streak, Signed: d.LastSign == d.Date, Signin: cfg.Signin}
 	w.fillWeeklyAct(e, now, &s)
+	w.fillMonthSignin(e, &s)
 	if !s.Signed {
 		s.Day++
 		s.Claimable = true
@@ -245,8 +246,21 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 				break
 			}
 		}
+	case "monthsignin":
+		if m := s.MonthSignin; m != nil {
+			for i, tier := range m.Milestones {
+				if req.ID == tier.Days && m.Days >= tier.Days && !tier.Claimed {
+					next.ach.MonthSignin.Claimed[i] = true
+					gold = tier.Gold
+					break
+				}
+			}
+		}
 	case "signin":
 		if !s.Signed && req.ID == s.Day {
+			if s.MonthSignin != nil {
+				next.ach.MonthSignin.Days++
+			}
 			next.ach.Signs++
 			d.LastSign = s.Date
 			d.Streak = s.Day

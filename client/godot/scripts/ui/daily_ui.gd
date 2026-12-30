@@ -183,6 +183,12 @@ func open_wheel() -> Control:
 	add_child(ui)
 	return ui
 
+func open_monthsignin() -> void:
+	var ui := preload("res://scripts/ui/monthsignin_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_weeklyact() -> Control:
 	var ui := preload("res://scripts/ui/weeklyact_ui.gd").new()
 	panel.hide()
@@ -363,9 +369,20 @@ func refresh() -> void:
 		_button("chest", c.points, "已领取" if c.claimed else ("开宝箱" if unlocked else "未解锁"), Rect2(696, y, 82, 44), unlocked and not c.claimed, c.claimed)
 	_label("七日签到", Rect2(22, 283, 100, 25), GOLD, 16)
 	_label("断签或满七天后重新开始", Rect2(115, 283, 201, 25), MUTED, 13)
+	var step := 109
+	if s.has("monthsignin"):
+		step = 95
+		var month := Button.new()
+		month.name = "MonthSignin"
+		month.text = "月度签到"
+		preload("res://scripts/ui/hud_panel_style.gd").chip(month, true)
+		month.position = Vector2(687, 308)
+		month.size = Vector2(91, 44)
+		month.pressed.connect(open_monthsignin)
+		panel.add_child(month)
 	for i in range(7):
 		var day := i + 1
 		var done: bool = day < s.day or (day == s.day and s.signed)
 		var today: bool = day == s.day and not s.signed
 		var title := "已签到" if done else ("今日签到" if today else "第 %d 天" % day)
-		_button("signin", day, "%s\n+%d" % [title, s.signin[i]], Rect2(22 + i * 109, 308, 102, 44), today, done)
+		_button("signin", day, "%s\n+%d" % [title, s.signin[i]], Rect2(22 + i * step, 308, step - 7, 44), today, done)

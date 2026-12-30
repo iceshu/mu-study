@@ -1,5 +1,11 @@
 package store
 
+type MonthSigninProgress struct {
+	Month   string
+	Days    int
+	Claimed [4]bool
+}
+
 // Treasure keeps the active route across midnight; only Used resets.
 type Treasure struct {
 	Day, Map                  string
@@ -76,6 +82,7 @@ type CampfireProgress struct {
 type Achievements struct {
 	Campfire                                                CampfireProgress
 	WeeklyAct                                               WeeklyActProgress
+	MonthSignin                                             MonthSigninProgress
 	SkillBar                                                [4]int
 	SkillPresets                                            [3]SkillPreset
 	Presets                                                 [3]GearPreset
