@@ -17,6 +17,7 @@ var _stat_labels: Array[Label] = []
 var _plus_buttons: Array[Button] = []
 var _free_label: Label = null
 var _auto_stat_btn: Button = null
+var _preset_btn: Button
 var _built := false
 var _preview_host: SubViewportContainer = null
 var _preview_vp: SubViewport = null
@@ -125,6 +126,14 @@ func ensure_controls() -> void:
 	_auto_stat_btn.pressed.connect(_on_auto_stat_pressed)
 	_auto_stat_btn.visible = false
 	host.add_child(_auto_stat_btn)
+	_preset_btn = Button.new()
+	_preset_btn.name = "GearPresets"
+	_preset_btn.text = "装备预设"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(_preset_btn, true)
+	_preset_btn.add_theme_font_override("font", MuTheme.body_font())
+	_preset_btn.size = Vector2(108, 44)
+	_preset_btn.pressed.connect(_open_presets)
+	host.add_child(_preset_btn)
 	for i in range(STAT_KEYS.size()):
 		var lab := Label.new()
 		lab.name = "StatLabel_" + STAT_KEYS[i]
@@ -190,6 +199,13 @@ func _on_auto_stat_pressed() -> void:
 		var stat: String = cycle[(idx + int(GameApp.stat_str + GameApp.stat_agi + GameApp.stat_vit + GameApp.stat_ene)) % cycle.size()]
 		GameApp.request_add_stat(stat)
 
+func _open_presets() -> void:
+	hud.close_panel()
+	var ui := preload("res://scripts/ui/preset_ui.gd").new()
+	ui.z_index = 22
+	hud.add_child(ui)
+	hud._wire_overlay_chrome(ui)
+
 func refresh() -> void:
 	ensure_controls()
 	_layout_stats()
@@ -215,6 +231,8 @@ func _layout_stats() -> void:
 	var detail_open := hud.item_detail != null and int(hud.item_detail.selected) >= 0
 	var open: bool = hud._panel == "equip" and not detail_open
 	var rect: Rect2 = hud._panel_rect(hud._vp())
+	_preset_btn.visible = open
+	_preset_btn.position = rect.position + Vector2(104, 5)
 	var show_plus: bool = open and GameApp.free_points > 0
 	if _free_label:
 		_free_label.visible = open

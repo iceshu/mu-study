@@ -40,7 +40,15 @@ type Trust struct {
 	Paid      int
 }
 
+// GearPreset stores immutable match keys, never redeemable item copies.
+type GearPreset struct {
+	Name  string
+	Keys  [11]string
+	Score int
+}
+
 type Achievements struct {
+	Presets                                                 [3]GearPreset
 	Trust                                                   Trust
 	Quiz                                                    Quiz
 	Race                                                    RaceRecord

@@ -340,6 +340,7 @@ type Content struct {
 	Quiz         QuizConfig
 	Pity         *proto.PityRules
 	Trust        TrustConfig
+	Preset       PresetConfig
 	Sweep        SweepConfig
 	Escort       EscortConfig
 	Treasure     TreasureConfig
@@ -743,6 +744,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadPreset(filepath.Join(dir, "preset.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTrust(filepath.Join(dir, "trust.yaml")); err != nil {

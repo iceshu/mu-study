@@ -39,6 +39,7 @@ func routes() -> Dictionary:
 		Proto.S2C_MERC_AOI: handle_merc,
 		Proto.S2C_QUIZ: handle_quiz,
 		Proto.S2C_TRUST: handle_trust,
+		Proto.S2C_PRESET: handle_preset,
 		Proto.S2C_SWEEP: handle_sweep,
 		Proto.S2C_FISHING: handle_fishing,
 		Proto.S2C_WEEKLY: handle_weekly,
@@ -215,6 +216,10 @@ func handle_treasure(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_quiz(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.quiz_changed.emit(payload)
+
+func handle_preset(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.preset_changed.emit(payload)
 
 func handle_trust(_cmd: int, seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

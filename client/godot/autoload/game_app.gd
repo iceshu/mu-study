@@ -250,6 +250,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 
 signal quiz_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
+signal preset_changed(state: Dictionary)
 signal sweep_changed(state: Dictionary)
 signal weekly_changed(state: Dictionary)
 signal mining_changed(state: Dictionary)
@@ -948,6 +949,12 @@ func quiz_action(action: String, day: String, index: int, choice: int) -> void:
 		quiz_changed.emit({"msg": "连接服务器后参加答题"})
 		return
 	client.send_cmd(Proto.C2S_QUIZ, {"action":action, "day":day, "index":index, "choice":choice})
+
+func preset_action(action: String, slot := 0, new_name := "") -> void:
+	if offline or not client.is_open():
+		preset_changed.emit({"msg": "请连接服务器后使用装备预设"})
+		return
+	client.send_cmd(Proto.C2S_PRESET, {"action": action, "slot": slot, "name": new_name})
 
 func trust_action(action: String, mask := 0, fee := 0) -> void:
 	if offline or not client.is_open():

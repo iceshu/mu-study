@@ -75,13 +75,11 @@ func (w *World) UseStore(db playerDB) {
 	}
 }
 
+// Append only: indices are persisted in store.GearPreset.Keys.
+var gearSlots = [...]string{"weapon", "armor", "helmet", "pants", "gloves", "necklace", "bracelet", "ring", "boots", "shield", "wings"}
+
 func validEquipSlot(slot string) bool {
-	switch slot {
-	case "weapon", "armor", "helmet", "pants", "gloves", "necklace", "bracelet", "ring", "boots", "shield", "wings":
-		return true
-	default:
-		return false
-	}
+	return slices.Contains(gearSlots[:], slot)
 }
 
 // The naked attribute base comes from the class table (configs/classes.yaml).
