@@ -169,6 +169,14 @@ func (w *World) refreshWarGuild(e *Entity) {
 	}
 }
 func (w *World) displayTitle(e *Entity) string {
+	badge, title := w.advanceBadge(e), w.baseTitle(e)
+	if badge != "" && title != "" {
+		return badge + " · " + title
+	}
+	return badge + title
+}
+
+func (w *World) baseTitle(e *Entity) string {
 	if e.warGuild != 0 && w.realm != nil && w.realm.war != nil && w.realm.war.view.Load().Lord.ID == e.warGuild {
 		return "罗兰城主"
 	}

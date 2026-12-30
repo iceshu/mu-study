@@ -129,6 +129,7 @@ type Entity struct {
 	arenaUsage     store.TowerProgress
 	arenaChoices   [3]int64
 	dungeonUsage   store.TowerProgress
+	trial          store.AdvanceProgress
 	secret         store.SecretProgress
 	tower          store.TowerProgress
 	daily          store.DailyProgress

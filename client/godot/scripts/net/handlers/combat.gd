@@ -52,6 +52,8 @@ func handle_attr_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	apply_vitals(pa)
 	app.latest_attrs = pa.duplicate(true)
 	app.attr_sync.emit(pa)
+	if pa.has("advanceMsg"):
+		app.toast.emit(str(pa.advanceMsg))
 
 func handle_rebirth(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

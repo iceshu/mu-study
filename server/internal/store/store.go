@@ -92,6 +92,11 @@ type Mounts struct {
 	Equipped                                  int
 }
 
+type AdvanceProgress struct {
+	Tier  int `json:"tier"`
+	Kills int `json:"kills"`
+}
+
 type SecretProgress struct {
 	Keys int    `json:"keys"`
 	Week string `json:"week"`
@@ -190,6 +195,7 @@ type PlayerData struct {
 	SkillExp     map[int]int           `json:"skillExp,omitempty"`
 	Arena        TowerProgress         `json:"arena"`
 	Dungeon      TowerProgress         `json:"partyDungeon"`
+	Advance      AdvanceProgress       `json:"advance"`
 	Secret       SecretProgress        `json:"secret"`
 	Tower        TowerProgress         `json:"tower"`
 	Daily        DailyProgress         `json:"daily"`

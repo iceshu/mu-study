@@ -226,6 +226,11 @@ func (w *World) recompute(e *Entity, fill bool) {
 	if mdef < 0 {
 		mdef = 0
 	}
+	if pct := w.advancePercent(e); pct > 0 {
+		for _, value := range []*int{&hp, &mp, &dmgMin, &dmgMax, &matk, &def, &mdef} {
+			*value += *value * pct / 100
+		}
+	}
 	e.MaxHP, e.MaxMP, e.DmgMin, e.Atk, e.Def, e.Matk, e.Mdef = hp, mp, dmgMin, dmgMax, def, matk, mdef
 	if fill {
 		e.HP, e.MP = e.MaxHP, e.MaxMP
@@ -780,6 +785,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 		Dungeon:      e.dungeonUsage,
 		Mounts:       e.mounts,
 		Sprites:      e.sprites,
+		Advance:      e.trial,
 		Secret:       e.secret,
 		Tower:        e.tower,
 		Daily:        e.daily,
@@ -935,6 +941,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	e.mounts = data.Mounts
 	e.sprites = data.Sprites
 	e.riding = 0
+	e.trial = data.Advance
 	e.secret = data.Secret
 	e.tower = data.Tower
 	e.daily = data.Daily

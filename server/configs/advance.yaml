@@ -1,0 +1,13 @@
+# Sync with server before restart. Append only; percent is total, not incremental.
+- level: 30
+  kills: 20
+  percent: 5
+  titles: {1: 铁卫, 2: 星术师, 3: 林卫, 4: 剑锋, 5: 奥术师, 6: 风行者}
+- level: 100
+  kills: 80
+  percent: 12
+  titles: {1: 苍银骑士, 2: 星辰法师, 3: 月影游侠, 4: 破晓剑豪, 5: 虚空导师, 6: 逐风神射}
+- level: 200
+  kills: 200
+  percent: 20
+  titles: {1: 荣光统领, 2: 星界贤者, 3: 森林守望, 4: 天穹剑尊, 5: 永夜先知, 6: 天羽箭神}

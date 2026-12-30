@@ -1496,6 +1496,8 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 		if entity_id == GameApp.my_entity_id:
 			var lord_id := int(GameApp.war_state.get("lord", {}).get("id", 0))
 			plate_title = "罗兰城主" if lord_id > 0 and GameApp.guild_id == lord_id else str(GameApp.achievements.get("title", ""))
+			var badge := str(GameApp.latest_attrs.get("advance", {}).get("badge", ""))
+			if badge: plate_title = badge + (" · " + plate_title if plate_title else "")
 			plate_rebirth = int(GameApp.latest_attrs.get("rebirth", 0))
 			plate_spouse = str(GameApp.marriage_state.get("line", ""))
 		var lines := int(plate_rebirth > 0 or not plate_title.is_empty()) + int(not plate_spouse.is_empty())

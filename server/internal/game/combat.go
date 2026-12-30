@@ -649,6 +649,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	e.PathIdx = 0
 	w.broadcastDie(e, killer)
 	if killer != nil && killer.Kind == "player" && w.content != nil {
+		w.advanceKill(killer)
 		w.dropSecretKey(killer)
 		killer.ach.Kills++
 		killer.recordKill(e.TplID, now)
@@ -1142,6 +1143,7 @@ func (w *World) attrSyncAt(e *Entity, now time.Time) proto.AttrSync {
 		MaxMP:        e.MaxMP,
 		Level:        e.Level,
 		Rebirth:      e.Rebirth,
+		Advance:      w.advanceState(e),
 		RebirthOffer: w.rebirthOffer(e),
 		Exp:          e.Exp,
 		Atk:          e.Atk,

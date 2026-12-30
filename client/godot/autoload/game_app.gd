@@ -1037,6 +1037,12 @@ func send_shop_sell(bag_slot: int, count: int) -> bool:
 func add_stat_payload(stat: String) -> Dictionary:
 	return _inventory_handler.add_stat_payload(stat)
 
+func request_class_advance(tier: int) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_CLASS_ADVANCE, {"tier": tier})
+
 func request_rebirth(quote: Dictionary) -> void:
 	if offline or not client.is_open():
 		toast.emit("请连接服务器")

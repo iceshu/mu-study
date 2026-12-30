@@ -11,6 +11,8 @@ var hud: Control
 var plus: Array[Button] = []
 var ritual := false
 var quote := {}
+var trial := false
+var advance: Button
 var entry: Button
 var back: Button
 var action: Button
@@ -28,9 +30,11 @@ func _ready() -> void:
 		b.pressed.connect(_allocate.bind(KEYS[i]))
 		plus.append(b)
 	entry = _button("Rebirth", "转生", Vector2(20, 292))
+	advance = _button("Advance", "转职进阶", Vector2(132, 292))
+	advance.pressed.connect(_show_trial)
 	back = _button("Back", "返回属性", Vector2(22, 290))
 	action = _button("Proceed", "开始转生", Vector2(277, 290))
-	for b in [entry, back, action]:
+	for b in [entry, advance, back, action]:
 		b.custom_minimum_size.x = 210
 		b.add_theme_font_size_override("font_size", 17)
 	PanelSkin.chip(action, true)
@@ -61,6 +65,7 @@ func open() -> void:
 	if hud._panel != "" or hud._has_blocking_overlay(): return
 	move_to_front()
 	ritual = false
+	trial = false
 	quote.clear()
 	show()
 	_layout()
@@ -94,16 +99,32 @@ func _allocate(key: String) -> void:
 
 func _refresh(_payload = null) -> void:
 	if not visible: return
+	var a: Dictionary = GameApp.latest_attrs.get("advance", {})
+	if a.is_empty(): trial = false
 	for b in plus:
-		b.visible = not ritual
+		b.visible = not ritual and not trial
 		b.disabled = GameApp.free_points <= 0
-	entry.visible = not ritual
-	entry.text = "转生%s    ·    查看" % _combat_value("rebirth")
+	entry.visible = not ritual and not trial
+	entry.text = "转生%s" % _combat_value("rebirth")
+	advance.visible = entry.visible and not a.is_empty()
+	for b in [entry, advance]:
+		b.custom_minimum_size.x = 102 if advance.visible else 210
+		b.size.x = b.custom_minimum_size.x
 	var offer: Dictionary = GameApp.latest_attrs.get("rebirthOffer", {})
 	entry.disabled = offer.is_empty()
-	back.visible = ritual
-	action.visible = ritual
-	if ritual and not offer.is_empty():
+	back.visible = ritual or trial
+	action.visible = ritual or trial
+	if trial:
+		back.text = "返回属性"
+		var n := int(a.tier)
+		action.disabled = true
+		action.text = "已达巅峰"
+		if n < a.stages.size():
+			var s: Dictionary = a.stages[n]
+			action.disabled = GameApp.level < int(s.level) or int(a.kills) < int(s.goal)
+			action.text = "试炼进行中" if action.disabled else "进阶 · " + str(s.title)
+			if GameApp.level < int(s.level): action.text = "Lv.%d 开启" % s.level
+	elif ritual and not offer.is_empty():
 		var next := int(GameApp.latest_attrs.rebirth) + 1
 		var current := {"next": next, "gold": int(offer.gold), "gems": int(offer.gems)}
 		if quote != current: quote.clear()
@@ -120,7 +141,12 @@ func _show_ritual(on: bool) -> void:
 	quote.clear()
 	_refresh()
 
+func _show_trial() -> void:
+	trial = true
+	_refresh()
+
 func _back() -> void:
+	trial = false
 	_show_ritual(not quote.is_empty())
 
 func _result(p: Dictionary) -> void:
@@ -133,7 +159,11 @@ func _gems(tpl: int) -> int:
 	return total
 
 func _proceed() -> void:
-	if action.disabled or not ritual: return
+	if action.disabled: return
+	if trial:
+		GameApp.request_class_advance(int(GameApp.latest_attrs.advance.tier) + 1)
+		return
+	if not ritual: return
 	if quote.is_empty():
 		var offer: Dictionary = GameApp.latest_attrs.rebirthOffer
 		quote = {"next": int(GameApp.latest_attrs.rebirth) + 1, "gold": int(offer.gold), "gems": int(offer.gems)}
@@ -182,8 +212,32 @@ func _combat_value(key: String) -> String:
 	if not attrs.has(key): return "—"
 	return str(int(attrs[key])) + ("%" if key.ends_with("Pct") else "")
 
+func _draw_trial(a: Dictionary) -> void:
+	var n := int(a.tier)
+	_text(22, 38, 160, "转职进阶", GOLD, 22)
+	_text(172, 36, 262, "%s   Lv.%d   ·   %d 阶" % [ServerRules.class_name_of(GameApp.my_class), GameApp.level, n], IVORY, 17, true)
+	_text(23, 70, 465, "永久提升生命、魔力、物攻、魔攻与双防  ·  以最高阶为准", SUB, 15)
+	for i in range(a.stages.size()):
+		var s: Dictionary = a.stages[i]
+		var y := 84 + i * 53
+		var active := n == i
+		var ink := GOLD if active else (IVORY if i < n else SUB)
+		draw_style_box(PanelSkin.face(active), Rect2(22, y, 464, 46))
+		_text(35, y + 29, 128, "◆ %d   %s" % [i+1, s.title], ink, 17)
+		_text(172, y + 29, 70, "Lv.%d" % s.level, SUB, 15)
+		_text(238, y + 29, 70, "+%d%%" % s.percent, GOLD, 18)
+		var status: String = "已获得" if i < n else "击杀 %d 只" % s.goal
+		if active: status = "击杀   %d / %d" % [a.kills, s.goal]
+		_text(306, y + 29, 162, status, ink, 16, true)
+		if active:
+			draw_rect(Rect2(28, y + 42, 452 * float(a.kills) / s.goal, 3), GOLD)
+	_text(24, 268, 460, "达级后自动开始试炼，亲自击杀野外怪物。" if n < a.stages.size() else "已完成全部试炼，专属称号已显示在名牌上。", IVORY, 16)
+
 func _draw() -> void:
 	PanelSkin.draw_window(self, Rect2(Vector2.ZERO, size))
+	if trial:
+		_draw_trial(GameApp.latest_attrs.advance)
+		return
 	if ritual:
 		_draw_ritual()
 		return

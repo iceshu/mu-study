@@ -188,6 +188,7 @@ const (
 	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}
 	CmdS2CStory              uint16 = 1183 // {chapter,completed,total,count,msg}
 	CmdC2SCodex              uint16 = 1159 // {} read-only
+	CmdC2SClassAdvance       uint16 = 1190 // {tier}, reply via AttrSync
 	CmdC2SSecret             uint16 = 1188 // {action:info|enter|leave,tier}
 	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg}
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
@@ -464,6 +465,19 @@ type RebirthRequest struct {
 	Gems int `json:"gems"`
 }
 
+type Advancement struct {
+	Tier   int            `json:"tier"`
+	Kills  int            `json:"kills"`
+	Badge  string         `json:"badge"`
+	Stages []AdvanceStage `json:"stages"`
+}
+type AdvanceStage struct {
+	Level   int    `json:"level"`
+	Goal    int    `json:"goal"`
+	Percent int    `json:"percent"`
+	Title   string `json:"title"`
+}
+
 type RebirthOffer struct {
 	Max     int    `json:"max"`
 	Level   int    `json:"level"`
@@ -480,6 +494,8 @@ type RebirthOffer struct {
 // syncs buffs from an old one; it lists only the owner's active buffs.
 type AttrSync struct {
 	Rebirth      int           `json:"rebirth"`
+	Advance      *Advancement  `json:"advance,omitempty"`
+	AdvanceMsg   string        `json:"advanceMsg,omitempty"`
 	RebirthOffer *RebirthOffer `json:"rebirthOffer,omitempty"`
 	Power        int           `json:"power"`
 	EntityID     int64         `json:"entityId"`
