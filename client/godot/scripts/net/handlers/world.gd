@@ -55,6 +55,7 @@ func routes() -> Dictionary:
 		Proto.S2C_EVENT_SCHEDULE: handle_event_schedule,
 		Proto.S2C_TIMED: handle_timed,
 		Proto.S2C_BOSS_SCHEDULE: handle_boss_schedule,
+		Proto.S2C_BOSS_ALERT: handle_boss_alert,
 		Proto.S2C_BOSS_CONTEST: handle_boss_contest,
 		Proto.S2C_AOI_SPAWN: handle_aoi_spawn,
 		Proto.S2C_AOI_DESPAWN: handle_aoi_despawn,
@@ -248,6 +249,15 @@ func handle_boss_contest(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("players") is Array and payload.get("guilds") is Array and payload.get("me") is Dictionary:
 		app.boss_contest = payload
 		app.boss_contest_changed.emit()
+
+func handle_boss_alert(_cmd: int, _seq: int, payload: Variant) -> void:
+	if not (payload is Dictionary and payload.get("ids") is Array):
+		return
+	app.boss_alert_ids = payload.ids
+	app.boss_warning_sec = int(payload.get("warningSec", 0))
+	app.boss_alerts_changed.emit()
+	if not str(payload.get("msg", "")).is_empty():
+		app.toast.emit(str(payload.msg))
 
 func handle_boss_schedule(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("bosses") is Array:

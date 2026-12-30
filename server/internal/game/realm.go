@@ -82,6 +82,7 @@ type Realm struct {
 	bosses      *worldBossManager
 	timed       *timedManager
 	schedule    bossSchedule
+	warnings    bossWarnings // default world loop only
 	mentors     *mentorBook
 	friends     *friendBook
 	parties     *partyBook
@@ -371,6 +372,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SOfflineClaim:  (*World).onOfflineClaim,
 		proto.CmdC2SExpandBag:     (*World).onExpandBag,
 		proto.CmdC2SDiscardItem:   (*World).onDiscard,
+		proto.CmdC2SBossAlert:     (*World).onBossAlert,
 		proto.CmdC2SGearScore:     (*World).onGearScore,
 		proto.CmdC2SEquip:         (*World).onEquip,
 		proto.CmdC2SUnequip:       (*World).onUnequip,

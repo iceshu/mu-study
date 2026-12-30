@@ -7,6 +7,7 @@ const MU = preload("res://scripts/ui/mu_theme.gd")
 var panel := PanelContainer.new()
 var list := VBoxContainer.new()
 var summary := Label.new()
+var hint := Label.new()
 var clocks: Array[Label] = []
 
 func _ready() -> void:
@@ -43,6 +44,9 @@ func _ready() -> void:
 	PanelSkin.chip(close, false, true)
 	close.pressed.connect(queue_free)
 	header.add_child(close)
+	hint.add_theme_color_override("font_color", MU.TEXT_GOLD)
+	hint.add_theme_font_size_override("font_size", 15)
+	body.add_child(hint)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -58,10 +62,12 @@ func _ready() -> void:
 	add_child(timer)
 	timer.start()
 	GameApp.boss_schedule_changed.connect(_refresh)
+	GameApp.boss_alerts_changed.connect(_refresh)
+	GameApp.request_boss_alert()
 	_refresh()
 
 func _fit() -> void:
-	panel.size = Vector2(minf(620, size.x - 24), minf(560, size.y - 24))
+	panel.size = Vector2(minf(750, size.x - 24), minf(560, size.y - 24))
 	panel.position = ((size - panel.size) / 2).floor()
 
 func _label(text: String, color: Color, pixels: int) -> Label:
@@ -72,6 +78,10 @@ func _label(text: String, color: Color, pixels: int) -> Label:
 	return label
 
 func _refresh() -> void:
+	var sec := GameApp.boss_warning_sec
+	hint.visible = sec > 0
+	var lead := "%d 分钟" % (sec / 60) if sec % 60 == 0 else "%d 秒" % sec
+	hint.text = "刷新订阅   ·   提前 %s 提醒，离线发邮件   ·   已订阅 %d" % [lead, GameApp.boss_alert_ids.size()]
 	clocks.clear()
 	for child in list.get_children():
 		list.remove_child(child)
@@ -119,6 +129,16 @@ func _add_row(row: Dictionary) -> void:
 	if not row.alive:
 		status.set_meta("deadline", int(row.nextMs) - GameApp.boss_clock_offset_ms)
 		clocks.append(status)
+	if GameApp.boss_warning_sec > 0:
+		var subscribed := GameApp.boss_alert_ids.has(row.id)
+		var alert := Button.new()
+		alert.name = "Subscribe"
+		alert.text = "取消订阅" if subscribed else "订阅"
+		alert.custom_minimum_size.x = 96
+		alert.size_flags_vertical = SIZE_SHRINK_CENTER
+		PanelSkin.chip(alert, subscribed)
+		alert.pressed.connect(GameApp.request_boss_alert.bind(str(row.id), not subscribed))
+		line.add_child(alert)
 	if row.id == GameApp.boss_contest.get("id", ""):
 		var ranks := Button.new()
 		ranks.text = "战榜"

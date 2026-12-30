@@ -1,6 +1,19 @@
 package proto
 
 const CmdS2CBossSchedule uint16 = 1113
+const CmdC2SBossAlert uint16 = 1212
+const CmdS2CBossAlert uint16 = 1213
+
+type BossAlertReq struct {
+	ID      string `json:"id"`
+	Enabled *bool  `json:"enabled"`
+}
+
+type BossAlerts struct {
+	WarningSec int      `json:"warningSec"`
+	IDs        []string `json:"ids"`
+	Msg        string   `json:"msg,omitempty"`
+}
 
 // BossSchedule is a complete snapshot. Spawned identifies a reminder, never
 // set on login/transfer. Both timestamps are Unix milliseconds.

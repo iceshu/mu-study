@@ -307,6 +307,9 @@ func (w *World) tick(dt float64) {
 	}
 	if r := w.realm; r != nil && !w.instance && w.mapID == r.defaultMap {
 		r.announcements.tick(now, r.Announce)
+		if w.content != nil && w.content.BossAlertSec > 0 {
+			r.tickBossAlerts(now, w.content.BossAlertSec)
+		}
 		w.sweepPass(now)
 	}
 	if w.contest != nil {

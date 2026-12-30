@@ -180,6 +180,9 @@ var timed_rows: Array = []
 var timed_offset_ms := 0
 signal boss_contest_changed
 var boss_contest: Dictionary = {}
+signal boss_alerts_changed
+var boss_alert_ids: Array = []
+var boss_warning_sec := 0
 signal boss_schedule_changed
 var boss_schedule: Array = []
 var boss_clock_offset_ms := 0
@@ -321,6 +324,15 @@ func mark_tip_intro_seen() -> void:
 
 func mark_tip_dialog_seen() -> void:
 	_settings.mark_tip_dialog_seen()
+
+func request_boss_alert(id := "", enabled := false) -> void:
+	if offline or not client.is_open():
+		if not id.is_empty():
+			toast.emit("请连接服务器")
+		return
+	var data := {} if id.is_empty() else {"id": id, "enabled": enabled}
+	if client.send_cmd(Proto.C2S_BOSS_ALERT, data) < 0:
+		toast.emit("订阅请求发送失败")
 
 func set_boss_reminders(enabled: bool) -> void:
 	boss_reminders = enabled
@@ -1387,6 +1399,8 @@ func end_session(keep_connection := false) -> void:
 	vault_slots.clear()
 	vault_npc_id = 0
 	latest_attrs.clear()
+	boss_alert_ids.clear()
+	boss_warning_sec = 0
 	boss_schedule.clear()
 	boss_contest.clear()
 	boss_contest_changed.emit()

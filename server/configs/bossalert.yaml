@@ -1,0 +1,2 @@
+# Shorter cooldowns warn as soon as the countdown begins.
+warningSec: 300
