@@ -1,0 +1,6 @@
+# One extra lot per weekly guild raid kill; prices in guild contribution.
+tpl: 204
+count: 3
+start: 100
+step: 20
+seconds: 86400

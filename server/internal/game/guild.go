@@ -72,6 +72,9 @@ func defaultGuildConfig() GuildConfig {
 }
 
 type guildDB interface {
+	GuildLots(context.Context, int64) ([]proto.GuildLot, error)
+	BidGuildLot(context.Context, int64, proto.GuildBid) error
+	SettleGuildLot(context.Context, int64) (int64, store.Mail, error)
 	ActivePin(context.Context, int64, int64) (store.GuildPin, error)
 	PublishPin(context.Context, int64, int64, string, int64) error
 	ReadPin(context.Context, int64, int64, int64, int64) error
@@ -247,6 +250,12 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		if cfg.Raid != nil {
 			out.Raid = cfg.Raid.snapshot(&s.Raid, now)
 			damage = s.Raid.Members
+			if cfg.Raid.Auction != nil {
+				out.Lots, err = b.db.GuildLots(context.Background(), guildID)
+				if err != nil {
+					return proto.GuildSync{}, err
+				}
+			}
 		}
 		out.ExpBonusPct = bonus.exp
 	}

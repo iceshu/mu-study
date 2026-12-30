@@ -17,6 +17,7 @@ var members_box: VBoxContainer
 var chat_box: VBoxContainer
 var donate_box: HBoxContainer
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
+var auction := preload("res://scripts/ui/guild_auction.gd").new()
 var raid := preload("res://scripts/ui/guild_raid.gd").new()
 var pin := preload("res://scripts/ui/guild_pin.gd").new()
 var snapshot: Dictionary = {}
@@ -90,9 +91,10 @@ func _ready() -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
 	layout.add_child(tabs)
-	for pair in [["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"]]:
+	for pair in [["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"], ["拍卖", "auction"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
-		tb.custom_minimum_size.x = 54
+		tb.custom_minimum_size.x = 48
+		tb.add_theme_font_size_override("font_size", 15)
 		tb.name = pair[1]
 		tb.size_flags_horizontal = SIZE_EXPAND_FILL
 	body = Control.new()
@@ -112,6 +114,12 @@ func _ready() -> void:
 	pin.request.connect(_pin_request)
 	pin.unread_changed.connect(func(unread: bool):
 		tabs.get_node("pin").text = "公告·" if unread else "公告"
+	)
+	body.add_child(auction)
+	auction.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	auction.request.connect(func(lot: int, price: int):
+		if not GameApp.send_guild_bid(guild_id, lot, price):
+			status.text = "未连接服务器"
 	)
 	body.add_child(raid)
 	raid.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -307,6 +315,7 @@ func _show_tab(name_: String) -> void:
 	donate_box.visible = name_ == "donate"
 	supplies.render(_tab, snapshot)
 	raid.render(_tab, snapshot)
+	auction.render(_tab, snapshot)
 	_fit()
 
 func _pin_request(action: String, id: int, text: String, target: int) -> void:
@@ -370,6 +379,7 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	pin.render(payload)
 	supplies.render(_tab, snapshot)
 	raid.render(_tab, snapshot)
+	auction.update_snapshot(_tab, snapshot)
 	_render_donate(payload)
 	if guild_id <= 0:
 		status.text = "未加入战盟"
@@ -422,7 +432,7 @@ func _render_members() -> void:
 func _on_guild_result(payload: Dictionary) -> void:
 	pending = false
 	if bool(payload.get("ok", false)):
-		if _tab == "raid":
+		if _tab in ["raid", "auction"]:
 			status.text = str(payload.get("msg", ""))
 		elif _tab != "donate" and payload.get("msg", "") != "ok" and not supplies.visible:
 			_request()

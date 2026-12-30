@@ -149,6 +149,15 @@ var migrations = []string{
 	CREATE TABLE fashion_votes(week TEXT NOT NULL, voter INTEGER NOT NULL, entry INTEGER NOT NULL REFERENCES fashion_entries(serial) ON DELETE CASCADE, PRIMARY KEY(week,voter));
 	CREATE INDEX fashion_count ON fashion_votes(entry);
 	CREATE TABLE fashion_clock(singleton INTEGER PRIMARY KEY CHECK(singleton=1), week TEXT NOT NULL);`,
+	`CREATE TABLE guild_lots(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+		tpl INTEGER NOT NULL, name TEXT NOT NULL, quantity INTEGER NOT NULL, opening INTEGER NOT NULL,
+		step INTEGER NOT NULL, deadline INTEGER NOT NULL, bidder INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL DEFAULT 0);
+	CREATE INDEX guild_lots_due ON guild_lots(deadline);
+	CREATE INDEX guild_lots_owner ON guild_lots(guild_id);
+	CREATE TRIGGER guild_bid_hold BEFORE DELETE ON guild_members
+	WHEN EXISTS(SELECT 1 FROM guild_lots WHERE guild_id=OLD.guild_id AND bidder=OLD.account_id)
+	BEGIN SELECT RAISE(ABORT,'拍卖领先中，结算前无法退盟或解散'); END;`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

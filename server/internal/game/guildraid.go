@@ -13,6 +13,7 @@ import (
 )
 
 type RaidConfig struct {
+	Auction                     *GuildAuctionConfig `yaml:"-"`
 	Boss                        string
 	HP, Daily, Base, Cap, Funds int
 	Scale                       []int
@@ -77,6 +78,11 @@ func (r *RaidConfig) strike(e *Entity, req proto.GuildRaidReq, now time.Time, de
 		if p.Damage == r.HP {
 			p.Defeated = true
 			s.RaidFunds += r.Funds
+			if a := r.Auction; a != nil {
+				lot := a.RaidLot
+				lot.Deadline = now.Unix() + a.Seconds
+				s.NewLot = &lot
+			}
 		}
 		var loot []store.MailAttachment
 		for i, t := range r.Tiers {

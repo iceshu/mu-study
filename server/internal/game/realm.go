@@ -74,6 +74,7 @@ type Realm struct {
 	wall        store.WallRules
 	emotes      EmoteConfig
 	marketDB    *store.SQLiteStore
+	nextLotScan time.Time
 	nextExpiry  time.Time // default world goroutine only
 	content     *Content
 	contentMu   sync.RWMutex
@@ -472,6 +473,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SPreset:        (*World).onPreset,
 		proto.CmdC2STrust:         (*World).onTrust,
 		proto.CmdC2SGuildPin:      (*World).onGuildPin,
+		proto.CmdC2SGuildBid:      (*World).onGuildBid,
 		proto.CmdC2SGuildRaid:     (*World).onGuildRaid,
 	}
 	for cmd, h := range handlers {

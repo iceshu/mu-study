@@ -18,6 +18,7 @@ type RaidProgress struct {
 
 // Lifetime experience and contribution stay intact for levels and rankings.
 type GuildSupply struct {
+	NewLot    *RaidLot `json:"-"` // Transient: inserted in the same transaction as the killing blow.
 	Raid      RaidProgress
 	RaidFunds int
 	Used      int
@@ -110,6 +111,11 @@ func (db *SQLiteStore) ChangeSupply(ctx context.Context, gid, id int64, day stri
 	mail, err := change(exp, points, leader, &s, &q)
 	if err != nil {
 		return 0, err
+	}
+	if l := s.NewLot; l != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO guild_lots(guild_id,tpl,name,quantity,opening,step,deadline) VALUES(?,?,?,?,?,?,?)`, gid, l.Tpl, l.Name, l.Count, l.Start, l.Step, l.Deadline); err != nil {
+			return 0, err
+		}
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO guild_spent VALUES(?,?)`, id, q.Spent); err != nil {
 		return 0, err
