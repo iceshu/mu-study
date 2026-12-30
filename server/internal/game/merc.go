@@ -39,7 +39,7 @@ func (c *Content) loadMerc(path string) error {
 
 func (w *World) activeMerc(e *Entity, now time.Time) int {
 	m := e.merc
-	if m.Tier < 1 || w.content == nil || m.Tier > len(w.content.Merc) || m.Fallen || m.Paid != dailyDate(now) {
+	if m.Tier < 1 || w.content == nil || m.Tier > len(w.content.Merc) || m.Fallen || e.away(mercAgent) || m.Paid != dailyDate(now) {
 		return 0
 	}
 	return m.Tier
@@ -118,6 +118,9 @@ func (w *World) mercAction(e *Entity, action string, tier, fee int, now time.Tim
 		m.Fallen = false
 		cost = row.Revive
 	case "dismiss":
+		if e.away(mercAgent) {
+			return "请先领取佣兵远征奖励"
+		}
 		*m = store.Mercenary{}
 	default:
 		return "无效操作"

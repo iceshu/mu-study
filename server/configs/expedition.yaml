@@ -1,0 +1,4 @@
+# Permanent slot order. First route is free; subsequent fees are one-time gold costs.
+- {name: 林海巡查, fee: 0, seconds: 900, gold: 350, essence: 1}
+- {name: 雪原寻踪, fee: 6000, seconds: 3600, gold: 1200, essence: 3}
+- {name: 龙巢探宝, fee: 18000, seconds: 10800, gold: 3200, essence: 8}

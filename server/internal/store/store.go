@@ -69,19 +69,30 @@ type Pets struct {
 	Levels [4]int `json:"levels"`
 }
 
+type Expedition struct {
+	Unlocked bool  `json:"unlocked"`
+	Agent    int   `json:"agent"` // 1–4 pets, 5 mercenary, 0 idle
+	Ready    int64 `json:"ready"`
+	Seconds  int   `json:"seconds"`
+	Gold     int   `json:"gold"`
+	Essence  int   `json:"essence"`
+	Serial   int   `json:"serial"`
+}
+
 type Sprites struct {
-	Pets    Pets        `json:"pets"`
-	Arena   SpriteArena `json:"arena"`
-	Stages  [4]int      `json:"stages"`
-	Quality [4]int      `json:"quality"`
-	Eggs    int         `json:"eggs"`
-	Essence int         `json:"essence"`
-	ReadyAt int64       `json:"ready_at"`
-	Brood   int         `json:"brood"`
-	Baby    int         `json:"baby"`
-	Grade   int         `json:"grade"`
-	Levels  [4]int      `json:"levels"` // zero = locked
-	Active  int         `json:"active"`
+	Expeditions [3]Expedition `json:"expeditions"`
+	Pets        Pets          `json:"pets"`
+	Arena       SpriteArena   `json:"arena"`
+	Stages      [4]int        `json:"stages"`
+	Quality     [4]int        `json:"quality"`
+	Eggs        int           `json:"eggs"`
+	Essence     int           `json:"essence"`
+	ReadyAt     int64         `json:"ready_at"`
+	Brood       int           `json:"brood"`
+	Baby        int           `json:"baby"`
+	Grade       int           `json:"grade"`
+	Levels      [4]int        `json:"levels"` // zero = locked
+	Active      int           `json:"active"`
 }
 
 type Capture struct {

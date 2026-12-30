@@ -84,6 +84,9 @@ func (w *World) petAction(e *Entity, q spriteRequest) string {
 		e.Gold -= cost
 		*lv++
 	case "pet_follow":
+		if e.away(q.ID) {
+			return "请先领取宠物远征奖励"
+		}
 		if *lv < 1 {
 			return "请先孵化"
 		}

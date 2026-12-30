@@ -13,6 +13,9 @@ var tab := 0
 var replay := false
 var deadline := 0
 var remaining := 0
+var trip_clock := 0
+var trip_tick := 0
+var agent := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -33,12 +36,12 @@ func _ready() -> void:
 	close.text = "✕"
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
-	for label in ["陪伴", "进化", "孵化", "精华商店", "竞技", "宠物收藏"]:
+	for label in ["陪伴", "进化", "孵化", "精华商店", "竞技", "宠物收藏", "远征"]:
 		var b := Button.new()
 		panel.add_child(b)
-		b.position = Vector2(138 + 90*tabs.size(),7)
-		b.size = Vector2(86,44)
-		b.add_theme_font_size_override("font_size", 16)
+		b.position = Vector2(122 + 80*tabs.size(),7)
+		b.size = Vector2(77,44)
+		b.add_theme_font_size_override("font_size", 15)
 		b.text = label
 		b.add_theme_font_override("font",MuTheme.body_font())
 		b.pressed.connect(_select.bind(tabs.size()))
@@ -67,7 +70,12 @@ func _action(x:int,y:int,width:int,label:String,action:String,id:int,fee:int,lv:
 	b.add_theme_font_size_override("font_size", 16)
 	b.text = label
 	b.disabled = disabled
-	if action == "replay":
+	if action == "select_agent":
+		PanelSkin.chip(b,agent == id)
+		b.pressed.connect(func() -> void:
+			agent = id
+			_refresh())
+	elif action == "replay":
 		b.pressed.connect(func() -> void:
 			replay = not replay
 			_refresh())
@@ -80,6 +88,17 @@ func _select(index:int) -> void:
 	_refresh()
 
 func _process(_delta:float) -> void:
+	if trip_clock and Time.get_ticks_msec() >= trip_tick + 1000:
+		var elapsed := (Time.get_ticks_msec() - trip_tick) / 1000
+		trip_tick += elapsed * 1000
+		var previous := trip_clock
+		trip_clock += elapsed
+		if tab == 6:
+			panel.queue_redraw()
+			for trip in state.expedition.trips:
+				if previous < int(trip.ready) and int(trip.ready) <= trip_clock:
+					_refresh()
+					break
 	if remaining <= 0: return
 	var seconds := maxi(0,ceili((deadline-Time.get_ticks_msec())/1000.0))
 	if seconds != remaining:
@@ -90,6 +109,11 @@ func _update(data: Dictionary) -> void:
 	if tab == 4 and int(data.get("arena",{}).get("serial",0)) > int(state.get("arena",{}).get("serial",0)):
 		replay = true
 	state = data
+	trip_clock = int(data.get("expedition",{}).get("now",0))
+	trip_tick = Time.get_ticks_msec()
+	if trip_clock:
+		var ids: Array = data.expedition.available
+		if not ids.has(agent): agent = 0 if ids.is_empty() else int(ids[0])
 	remaining = int(data.get("left",0))
 	deadline = Time.get_ticks_msec()+remaining*1000
 	_select(tab)
@@ -100,6 +124,9 @@ func _refresh() -> void:
 	buttons.clear()
 	panel.queue_redraw()
 	if data.is_empty() or (tab>0 and not data.has("stages")): return
+	if tab == 6:
+		if trip_clock: _trip_actions(data.expedition)
+		return
 	if tab == 5:
 		if data.has("pets"): _pet_actions(data.pets)
 		return
@@ -150,6 +177,10 @@ func _paint() -> void:
 	_text(24,37,"精灵陪伴",GOLD,23)
 	if state.is_empty() or (tab>0 and not state.has("stages")):
 		_text(300,188,"等待服务器同步",DIM)
+		return
+	if tab == 6:
+		if trip_clock: _paint_trips(state.expedition)
+		else: _text(282,188,"远征暂未开放",DIM)
 		return
 	if tab == 5:
 		if state.has("pets"): _paint_pets(state.pets)
@@ -238,6 +269,62 @@ func _paint_pets(data: Dictionary) -> void:
 	_text(536,78,"收藏总防御   +%d" % int(data.bonus),GOLD,18)
 	_text(24,345,"塔外首领掉蛋   ·   每升 %d 级防御 +1   ·   无需跟随" % int(rules.step),DIM,15)
 	_text(470,345,str(state.get("msg","")),GOLD,15)
+
+func _agent_name(id: int) -> String:
+	return "佣兵" if id == 5 else str(state.pets.rules.names[id-1])
+
+func _trip_actions(data: Dictionary) -> void:
+	var x := 118
+	for id in data.available:
+		_action(x,64,94,_agent_name(int(id)),"select_agent",int(id),0,0)
+		x += 99
+	for i in 3:
+		var t: Dictionary = data.trips[i]
+		var r: Dictionary = data.routes[i]
+		x = 33 + i*238
+		if int(t.agent):
+			var busy := int(t.ready) > trip_clock
+			_action(x,262,204,"远征中" if busy else "领取战利品","claim_trip",i+1,0,int(t.serial),busy)
+		elif i and not t.unlocked:
+			_action(x,262,204,"解锁  %d 金币" % int(r.fee),"unlock_trip",i+1,int(r.fee),int(t.serial),int(data.gold)<int(r.fee))
+		else:
+			_action(x,262,204,"派遣  " + _agent_name(agent) if agent else "暂无伙伴","dispatch",i+1,agent,int(t.serial),not agent)
+		if int(t.agent) and int(t.ready)<=trip_clock: PanelSkin.chip(buttons.back(),true)
+
+func _paint_trips(data: Dictionary) -> void:
+	_text(24,92,"远征派遣",GOLD,19)
+	if not agent: _text(126,91,"请收回跟随宠物或雇用在役佣兵",DIM)
+	_text(618,91,"金币 %d" % int(data.gold),DIM,14)
+	for i in 3:
+		var t: Dictionary = data.trips[i]
+		var r: Dictionary = data.routes[i]
+		var id := int(t.agent)
+		var loot: Dictionary = t if id else r
+		var left := maxi(0,int(t.ready)-trip_clock)
+		var ink: Color = [Color("92d6b0"),Color("94cbfa"),Color("efa168")][i]
+		var x := 20+i*238
+		var rect := Rect2(x,116,230,201)
+		panel.draw_rect(rect,Color("181517"))
+		panel.draw_rect(rect,ink.darkened(0.55),false,1)
+		var c := Vector2(x+42,159)
+		for radius in [25,30]: panel.draw_arc(c,radius,0,TAU,48,Color(ink,0.45),1,true)
+		for j in 8:
+			var v := Vector2.UP.rotated(j*TAU/8)
+			var tip := c+v*(29 if j%2==0 else 15)
+			for side in [-1,1]:
+				panel.draw_colored_polygon(PackedVector2Array([c,tip,c+v.rotated(side*PI/4)*8]),ink if side==1 else ink.darkened(0.55))
+		panel.draw_circle(c,4,GOLD)
+		_text(x+84,152,str(r.name),ink,21)
+		_text(x+84,178,"%02d:%02d:%02d" % [int(loot.seconds)/3600,int(loot.seconds)/60%60,int(loot.seconds)%60],DIM)
+		_text(x+20,211,"金币 +%d    精华 +%d" % [int(loot.gold),int(loot.essence)],GOLD,17)
+		var status := "待派遣" if not i or t.unlocked else "永久解锁"
+		if id:
+			status = _agent_name(id) + ("   %02d:%02d:%02d" % [left/3600,left/60%60,left%60] if left else "   已归队")
+		_text(x+20,242,status,ink)
+		panel.draw_rect(Rect2(x+15,250,200,3),Color("453727"))
+		if id: panel.draw_rect(Rect2(x+15,250,200*(1.0-float(left)/int(t.seconds)),3),ink)
+	_text(24,345,"离线计时   ·   领取后伙伴归队   ·   佣兵远征期间不助战",DIM,15)
+	_text(482,345,str(state.get("msg","")),GOLD,14)
 
 func _arena(a: Dictionary) -> void:
 	for rect in [Rect2(18,58,326,264),Rect2(354,58,374,264)]:

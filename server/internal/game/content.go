@@ -324,6 +324,7 @@ type Content struct {
 	Tame         TameConfig
 	WingRecipe   AdvanceRule
 	Pets         PetConfig
+	Expedition   []ExpeditionRoute
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
 	Weekly       WeeklyConfig
