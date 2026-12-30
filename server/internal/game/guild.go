@@ -38,6 +38,7 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
+	Season              *GuildSeasonConfig `yaml:"-"`
 	Feast               *FeastConfig       `yaml:"-"`
 	Map                 *GuildMapConfig    `yaml:"-"`
 	Pin                 *PinConfig         `yaml:"-"`
@@ -74,6 +75,8 @@ func defaultGuildConfig() GuildConfig {
 }
 
 type guildDB interface {
+	GuildBoard(string, int64) ([]proto.GuildPlace, error)
+	SettleGuildSeason(string, func(string, proto.GuildPlace, int64, bool) store.MailDraft) ([]store.Mail, error)
 	GuildLots(context.Context, int64) ([]proto.GuildLot, error)
 	BidGuildLot(context.Context, int64, proto.GuildBid) error
 	SettleGuildLot(context.Context, int64) (int64, store.Mail, error)
@@ -229,6 +232,12 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		DonateOptions: cfg.DonateOptions, DonateDailyMax: cfg.DonateDailyMax, DonateExpPerGold: cfg.DonateExpPerGold,
 		GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderAccountID,
 		Members: make([]proto.GuildMemberRow, 0, len(members)),
+	}
+	if cfg.Season != nil {
+		out.Season, err = b.seasonBoard(g, now)
+		if err != nil {
+			return proto.GuildSync{}, err
+		}
 	}
 	if cfg.Pin != nil {
 		p, err := b.db.ActivePin(context.Background(), guildID, now.Unix())

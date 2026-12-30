@@ -261,6 +261,7 @@ func (r *Realm) refreshRankSnapshot() {
 	r.settleRaceSeason(now)
 	r.settleTowerSeason(now)
 	r.settleArenaSeason(now)
+	r.settleGuildSeason(now)
 	arena := r.arenaBoard(now)
 	scores := slices.Clone(cands)
 	for i := range scores {

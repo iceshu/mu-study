@@ -1394,8 +1394,24 @@ type GuildMemberRow struct {
 	Online       bool        `json:"online"`
 }
 
+type GuildPlace struct {
+	GuildID int64  `json:"guildId"`
+	Name    string `json:"name"`
+	Points  int64  `json:"points"`
+	Rank    int    `json:"rank"`
+}
+
+type GuildSeason struct {
+	Month  string       `json:"month"`
+	Leader []int        `json:"leader"`
+	Member []int        `json:"member"`
+	Top    []GuildPlace `json:"top"`
+	Me     GuildPlace   `json:"me"`
+}
+
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Season           *GuildSeason     `json:"season,omitempty"`
 	Feast            *GuildFeast      `json:"feast,omitempty"`
 	Map              *GuildMap        `json:"guildMap,omitempty"`
 	Lots             []GuildLot       `json:"lots,omitempty"`

@@ -104,6 +104,9 @@ func run() int {
 		err = guildCfg.LoadMap("configs/guildmap.yaml")
 	}
 	if err == nil {
+		err = guildCfg.LoadSeason("configs/guildseason.yaml")
+	}
+	if err == nil {
 		err = guildCfg.LoadFeast("configs/guildfeast.yaml")
 	}
 	if err == nil {

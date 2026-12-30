@@ -757,6 +757,16 @@ func (s *SQLiteStore) Donate(ctx context.Context, accountID, guildID int64, day 
 	if err != nil {
 		return 0, 0, 0, err
 	}
+	// Donation day is the server's Shanghai date. Never reopen a paid month.
+	if expGain > 0 {
+		_, err = tx.ExecContext(ctx, `INSERT INTO weekly_speed(event,week,id,ms)
+ SELECT 'guild',substr(?,1,7),?,? WHERE NOT EXISTS
+ (SELECT 1 FROM weekly_speed_clock WHERE event='guild' AND week>substr(?,1,7))
+ ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, day, guildID, -expGain, day)
+		if err != nil {
+			return 0, 0, 0, err
+		}
+	}
 	return exp, contribution, count, tx.Commit()
 }
 

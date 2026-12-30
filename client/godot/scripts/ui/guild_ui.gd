@@ -18,6 +18,7 @@ var chat_box: VBoxContainer
 var donate_box: HBoxContainer
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
 var auction := preload("res://scripts/ui/guild_auction.gd").new()
+var season := preload("res://scripts/ui/guild_season.gd").new()
 var feast := preload("res://scripts/ui/guild_feast.gd").new()
 var expedition := preload("res://scripts/ui/guild_map.gd").new()
 var raid := preload("res://scripts/ui/guild_raid.gd").new()
@@ -93,7 +94,7 @@ func _ready() -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 3)
 	layout.add_child(tabs)
-	for pair in [["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"], ["战图", "map"], ["拍卖", "auction"], ["宴会", "feast"]]:
+	for pair in [["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"], ["战图", "map"], ["拍卖", "auction"], ["宴会", "feast"], ["赛季", "season"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
 		tb.custom_minimum_size.x = 44
 		tb.add_theme_font_size_override("font_size", 15)
@@ -123,6 +124,8 @@ func _ready() -> void:
 		if not GameApp.send_guild_bid(guild_id, lot, price):
 			status.text = "未连接服务器"
 	)
+	body.add_child(season)
+	season.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	body.add_child(feast)
 	feast.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	feast.request.connect(func(day: String, action: String):
@@ -153,6 +156,7 @@ func _ready() -> void:
 	GameApp.chat_msg.connect(_on_chat_msg)
 	resized.connect(_fit)
 	_fit()
+	tabs.get_node("season").hide()
 	tabs.get_node("feast").hide()
 	_show_tab("members")
 	_request()
@@ -178,6 +182,7 @@ func _fit() -> void:
 	if size.y < 520 and size.x >= 800:
 		available -= 252
 	panel.size = Vector2(minf(available - 24, 720), minf(size.y - 24, 560))
+	tabs.add_theme_constant_override("separation", 0 if panel.size.x < 620 else 3)
 	panel.position = (Vector2(available, size.y) - panel.size) / 2
 	panel.queue_redraw()
 
@@ -332,6 +337,7 @@ func _show_tab(name_: String) -> void:
 	raid.render(_tab, snapshot)
 	expedition.render(_tab, snapshot)
 	feast.render(_tab, snapshot)
+	season.render(_tab, snapshot)
 	auction.render(_tab, snapshot)
 	_fit()
 
@@ -394,6 +400,7 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	snapshot = payload
 	tabs.get_node("create").visible = guild_id <= 0
 	tabs.get_node("feast").visible = guild_id > 0
+	tabs.get_node("season").visible = guild_id > 0 and payload.get("season") is Dictionary
 	if not tabs.get_node(_tab).visible:
 		_show_tab("members")
 	_render_members()
@@ -402,6 +409,7 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	raid.render(_tab, snapshot)
 	expedition.render(_tab, snapshot)
 	feast.render(_tab, snapshot)
+	season.render(_tab, snapshot)
 	auction.update_snapshot(_tab, snapshot)
 	_render_donate(payload)
 	if guild_id <= 0:

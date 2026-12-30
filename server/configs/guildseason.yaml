@@ -1,0 +1,3 @@
+# Gold per recipient in first, second and third place guilds.
+leader: [100000, 60000, 30000]
+member: [50000, 30000, 15000]
