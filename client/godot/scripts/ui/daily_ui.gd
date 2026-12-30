@@ -73,6 +73,12 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
 	panel.add_child(b)
 
+func open_bounty() -> void:
+	var ui := preload("res://scripts/ui/bounty_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_contest() -> void:
 	var ui := preload("res://scripts/ui/contest_ui.gd").new()
 	panel.hide()
@@ -116,20 +122,28 @@ func refresh() -> void:
 		child.queue_free()
 	panel.queue_redraw()
 	_label("日常任务", Rect2(26, 7, 160, 38), GOLD, 21)
+	var bounty := Button.new()
+	bounty.name = "Bounty"
+	bounty.text = "悬赏"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(bounty, true)
+	bounty.position = Vector2(320, 4)
+	bounty.size = Vector2(61, 44)
+	bounty.pressed.connect(open_bounty)
+	panel.add_child(bounty)
 	var sweep := Button.new()
 	sweep.name = "Sweep"
 	sweep.text = "副本扫荡"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(sweep, true)
 	sweep.position = Vector2(132, 4)
-	sweep.size = Vector2(121, 44)
+	sweep.size = Vector2(88, 44)
 	sweep.pressed.connect(open_sweep)
 	panel.add_child(sweep)
 	var farm := Button.new()
 	farm.name = "Farm"
 	farm.text = "家园种植"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(farm, true)
-	farm.position = Vector2(263, 4)
-	farm.size = Vector2(116, 44)
+	farm.position = Vector2(226, 4)
+	farm.size = Vector2(88, 44)
 	farm.pressed.connect(open_farm)
 	panel.add_child(farm)
 	var fishing := Button.new()

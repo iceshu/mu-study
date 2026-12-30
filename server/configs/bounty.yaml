@@ -1,0 +1,12 @@
+# Append-only IDs. Each category rotates independently at Shanghai midnight.
+limit: 2
+refreshes: 1
+ranks: [见习猎人, 白银猎人, 黄金猎人, 传奇猎人]
+step: 100
+offers:
+  - {id: 1, kind: elite, title: 雪岭追猎, objective: '击败精英 · 冰风谷雪人王', tier: 2, goal: 1, gold: 6000, points: 20}
+  - {id: 2, kind: elite, title: 寒境肃清, objective: '击败精英 · 冰风谷雪人王', tier: 3, goal: 2, gold: 11000, points: 35}
+  - {id: 3, kind: boss, title: 王座挑战, objective: 击败任意首领, tier: 3, goal: 1, gold: 10000, points: 30}
+  - {id: 4, kind: boss, title: 双王陨落, objective: 击败任意首领, tier: 3, goal: 2, gold: 18000, points: 50}
+  - {id: 5, kind: collect, title: 前线补给, objective: 拾取治疗药水, target: 101, tier: 1, goal: 5, gold: 2500, points: 10}
+  - {id: 6, kind: collect, title: 魔力储备, objective: 拾取魔法药水, target: 102, tier: 1, goal: 4, gold: 3000, points: 12}

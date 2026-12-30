@@ -127,6 +127,20 @@ type OfflineEarnings struct {
 	Capped  bool `json:"capped"`
 }
 
+type BountySlot struct {
+	ID       int  `json:"id"`
+	Count    int  `json:"count"`
+	Accepted bool `json:"accepted"`
+	Claimed  bool `json:"claimed"`
+}
+
+type BountyProgress struct {
+	Date    string        `json:"date"`
+	Refresh int           `json:"refresh"`
+	Points  int           `json:"points"`
+	Slots   [3]BountySlot `json:"slots"`
+}
+
 type StoryProgress struct {
 	Completed int `json:"completed"`
 	Count     int `json:"count"`
@@ -135,6 +149,7 @@ type StoryProgress struct {
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
 	QuickPhrases [3]string             `json:"quickPhrases"`
+	Bounty       BountyProgress        `json:"bounty"`
 	Story        StoryProgress         `json:"story"`
 	Codex        Codex                 `json:"codex"`
 	Sprites      Sprites               `json:"sprites"`

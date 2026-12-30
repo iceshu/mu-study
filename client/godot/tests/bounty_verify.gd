@@ -1,0 +1,60 @@
+extends SceneTree
+
+# Generate BOUNTY_FIXTURE with go test ./internal/game -run TestBountyFixture -count=1.
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	print("PASS " if ok else "FAIL ", message)
+	if not ok: failures += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var path := OS.get_environment("BOUNTY_FIXTURE")
+	if not FileAccess.file_exists(path):
+		printerr("Set BOUNTY_FIXTURE to TestBountyFixture output")
+		quit(1)
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var app = root.get_node("GameApp")
+	app.offline = true
+	app.my_entity_id = 1
+	app.my_name = "Preview"
+	app.map_id = "lorencia"
+	app.my_pos = Vector2i(50,55)
+	var world = load("res://scenes/map.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	var hud = world._hud
+	hud._ensure_hud_phase2()
+	var daily = hud.open_daily()
+	daily.panel.get_node("Bounty").pressed.emit()
+	var ui = daily.get_node("BountyUI")
+	app._on_frame(1186,0,data)
+	var accept: String = "accept_%d" % data.rows[0].id
+	var claim: String = "claim_%d" % data.rows[2].id
+	check(not daily.panel.visible and not ui.panel.get_node(accept).disabled, "daily opens board with available offer")
+	check(not ui.panel.get_node(claim).disabled, "completed pickup enables claim")
+	var out := OS.get_environment("BOUNTY_OUT")
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		for frame in 5: await process_frame
+		await RenderingServer.frame_post_draw
+		check(Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()),"panel fits %s" % dims)
+		for child in ui.panel.get_children():
+			if not ui.panel.get_global_rect().encloses(child.get_global_rect()): check(false,"overflow " + child.name)
+		if out:
+			var filename := "bounty-%dx%d.png" % [dims.x,dims.y]
+			check(root.get_texture().get_image().save_png(out.path_join(filename)) == OK,filename)
+	data.rows[2].claimed = true
+	data.rows[1].accepted = true
+	data.accepted = 2
+	app._on_frame(1186,0,data)
+	check(ui.panel.get_node(claim).disabled and ui.panel.get_node(accept).disabled and ui.panel.get_node("refresh_0").disabled,"claimed and capped")
+	ui.panel.get_node("close_0").pressed.emit()
+	await process_frame
+	check(daily.panel.visible,"returns to daily")
+	print("bounty_verify: ", "PASS" if failures == 0 else "FAIL")
+	quit(0 if failures == 0 else 1)

@@ -468,6 +468,7 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	tplID := d.TplID
 	x, y = d.X, d.Y
 	delete(w.drops, dropID)
+	w.bountyEvent(e, "collect", tplID, d.Count, time.Now())
 	return true, msgOK, tplID, bagCount(e, tplID), x, y
 }
 
@@ -770,6 +771,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data := store.PlayerData{
 		LastSeen:     time.Now().Unix(),
+		Bounty:       e.bounty,
 		Story:        e.story,
 		Codex:        e.codex.Snapshot(),
 		Achievements: e.ach,
@@ -922,6 +924,7 @@ func questSnapshot(e *Entity) map[int]store.QuestProgress {
 }
 
 func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
+	e.bounty = data.Bounty
 	e.story = data.Story
 	e.codex = data.Codex.Snapshot()
 	e.ach = data.Achievements

@@ -199,6 +199,8 @@ var journey: Dictionary = {}
 var journey_seen := 0
 signal sevenday_changed
 var sevenday: Dictionary = {}
+signal bounty_changed
+var bounty := {}
 signal story_changed
 var story := {}
 signal codex_changed(state: Dictionary)
@@ -823,6 +825,10 @@ func sevenday_action(id := 0) -> void:
 		return
 	client.send_cmd(Proto.C2S_SEVENDAY, {"action": "claim" if id else "info", "id": id})
 
+func request_bounty(action := "info", id := 0) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_BOUNTY, {"action":action, "id":id, "date":bounty.get("date", ""), "refresh":bounty.get("refresh", 0)})
+
 func request_story(id := 0) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_STORY, {"action":"claim" if id else "info", "id":id})
@@ -973,6 +979,9 @@ func send_discard(slot: int, count: int) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_DISCARD_ITEM, {"slot": slot, "count": count})
 
 func set_daily_state(state: Dictionary) -> void:
+	if state.is_empty():
+		bounty = {}
+		bounty_changed.emit()
 	daily_state = state
 	daily_changed.emit()
 

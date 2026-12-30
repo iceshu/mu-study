@@ -660,6 +660,11 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		w.dailyAction(killer, "kill")
 		w.advanceKillQuests(killer, e.TplID)
 		w.storyEvent(killer, "kill", e.TplID)
+		if tpl := w.content.Monsters[e.TplID]; tpl.Boss {
+			w.bountyEvent(killer, "boss", 0, 1, now)
+		} else if tpl.Rank == "elite" {
+			w.bountyEvent(killer, "elite", 0, 1, now)
+		}
 		if !killer.Dead {
 			if !killer.LastKillAt.IsZero() && now.Sub(killer.LastKillAt) <= 10*time.Second {
 				killer.KillStreak++

@@ -118,6 +118,7 @@ type Entity struct {
 	sprites        store.Sprites
 	riding         int
 	race           *raceRun
+	bounty         store.BountyProgress
 	story          store.StoryProgress
 	codex          store.Codex
 	cast           fishingCast
