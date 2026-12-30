@@ -82,6 +82,8 @@ func _wire_sources() -> void:
 	if _wired:
 		return
 	_wired = true
+	if not GameApp.offline and GameApp.client.is_open():
+		GameApp.send_mail_list()
 	GameApp.offline_rewards_changed.connect(refresh)
 	GameApp.daily_changed.connect(refresh)
 	GameApp.sevenday_changed.connect(refresh)
@@ -114,6 +116,10 @@ func _on_mail_notify(_payload: Dictionary = {}) -> void:
 
 func _on_mail_list(payload: Dictionary) -> void:
 	if not bool(payload.get("ok", false)):
+		return
+	if payload.has("unread"):
+		_acked["mail"] = false
+		_set_source("mail", int(payload.unread) > 0)
 		return
 	var has_unread := false
 	for raw in payload.get("mails", []):

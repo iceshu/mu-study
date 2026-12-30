@@ -1227,21 +1227,26 @@ type MailEntry struct {
 
 // MailList is S2C_MailList (1083).
 type MailList struct {
-	OK    bool        `json:"ok"`
-	Msg   string      `json:"msg,omitempty"`
-	Mails []MailEntry `json:"mails"`
+	OK     bool        `json:"ok"`
+	Msg    string      `json:"msg,omitempty"`
+	Mails  []MailEntry `json:"mails"`
+	Unread int         `json:"unread"`
 }
 
 // MailClaimReq is C2S_MailClaim (1084).
 type MailClaimReq struct {
-	MailID int64 `json:"mailId"`
+	Action string `json:"action,omitempty"`
+	MailID int64  `json:"mailId"`
 }
 
 // MailClaimResult is S2C_MailClaim (1085).
 type MailClaimResult struct {
-	OK     bool   `json:"ok"`
-	Msg    string `json:"msg,omitempty"`
-	MailID int64  `json:"mailId"`
+	Claimed int    `json:"claimed,omitempty"`
+	Skipped int    `json:"skipped,omitempty"`
+	Deleted int64  `json:"deleted,omitempty"`
+	OK      bool   `json:"ok"`
+	Msg     string `json:"msg,omitempty"`
+	MailID  int64  `json:"mailId"`
 }
 
 // MailNotify is S2C_MailNotify (1086): pushed when a new system mail arrives.

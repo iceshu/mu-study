@@ -25,8 +25,10 @@ type mailDB interface {
 	InsertMail(ctx context.Context, draft store.MailDraft) (store.Mail, error)
 	ListMails(ctx context.Context, accountID int64, limit int) ([]store.Mail, error)
 	GetMail(ctx context.Context, mailID, accountID int64) (store.Mail, error)
-	ClaimWithPlayer(ctx context.Context, mailID, accountID int64, data store.PlayerData) error
-	CountUnclaimed(ctx context.Context, accountID int64) (int, error)
+	ClaimMailsWithPlayer(context.Context, []int64, int64, store.PlayerData) error
+	PendingMails(context.Context, int64) ([]store.Mail, error)
+	CleanupMail(context.Context, int64, int, bool) (int64, error)
+	UnreadMail(context.Context, int64) (int, error)
 }
 
 func (r *Realm) mailStore() mailDB {
@@ -105,7 +107,13 @@ func (w *World) onMailList(sess *net.Session, f proto.Frame) {
 			_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{OK: true, Msg: msgOK, Mails: []proto.MailEntry{}})
 			return
 		}
-		rows, err := mdb.ListMails(context.Background(), e.AccountID, mailListLimit)
+		ctx := context.Background()
+		unread, err := w.mailUnread(ctx, e.AccountID)
+		if err != nil {
+			_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{Msg: err.Error(), Mails: []proto.MailEntry{}})
+			return
+		}
+		rows, err := mdb.ListMails(ctx, e.AccountID, mailListLimit)
 		if err != nil {
 			_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{Msg: err.Error(), Mails: []proto.MailEntry{}})
 			return
@@ -114,7 +122,7 @@ func (w *World) onMailList(sess *net.Session, f proto.Frame) {
 		for _, m := range rows {
 			out = append(out, protoMail(m))
 		}
-		_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{OK: true, Msg: msgOK, Mails: out})
+		_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{OK: true, Msg: msgOK, Mails: out, Unread: unread})
 	})
 }
 
@@ -125,12 +133,11 @@ func (w *World) onMailClaim(sess *net.Session, f proto.Frame) {
 		return
 	}
 	seq := f.Seq
-	mailID := req.MailID
 	w.post(func(w *World) {
 		e := w.playerOf(sess)
-		ok, msg := w.tryClaimMail(e, mailID)
-		_ = sess.Send(proto.CmdS2CMailClaim, seq, proto.MailClaimResult{OK: ok, Msg: msg, MailID: mailID})
-		if ok {
+		res := w.mailAction(e, req)
+		_ = sess.Send(proto.CmdS2CMailClaim, seq, res)
+		if res.OK && req.Action != "deleteRead" {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		}
 	})
@@ -162,46 +169,38 @@ func (w *World) tryClaimMail(e *Entity, mailID int64) (bool, string) {
 	if mail.IsClaimed {
 		return false, msgMailClaimed
 	}
-	if len(mail.Attachments) == 0 {
-		// Text-only: still mark claimed so the client can clear the button.
-		if err := mdb.ClaimWithPlayer(context.Background(), mailID, e.AccountID, w.snapshotPlayer(e)); err != nil {
-			return false, claimErrMsg(err)
-		}
-		return true, msgOK
+	next := *e
+	if msg := w.applyMail(&next, mail); msg != msgOK {
+		return false, msg
 	}
-	for _, a := range mail.Attachments {
-		if a.TplID <= 0 || a.Count <= 0 {
-			continue
-		}
-		if !w.canFit(e, a.TplID, a.Count) {
-			return false, msgBagFull
-		}
-	}
-	live := e
-	next := *live
-	e = &next
+	return w.commitMail(e, &next, []int64{mail.ID})
+}
+
+// Only mutate a staging copy: a later attachment can fail after an earlier one fits.
+func (w *World) applyMail(e *Entity, mail store.Mail) string {
 	gold := e.Gold
 	for _, a := range mail.Attachments {
 		if a.Gold < 0 || gold+a.Gold < gold {
-			return false, "金币超出上限"
+			return "金币超出上限"
 		}
 		gold += a.Gold
 		if a.TplID <= 0 || a.Count <= 0 {
 			continue
 		}
 		if !w.addItem(e, Item{TplID: a.TplID, Count: a.Count, Level: a.Level, Exc: append([]string(nil), a.Exc...), Luck: a.Luck, Pity: a.Pity, Reforge: a.Reforge}) {
-			return false, msgBagFull
+			return msgBagFull
 		}
 	}
-	data := w.snapshotPlayer(e)
-	data.Gold = gold
-	data.Achievements.Earned += gold - e.Gold
-	if err := mdb.ClaimWithPlayer(context.Background(), mailID, e.AccountID, data); err != nil {
+	e.ach.Earned += gold - e.Gold
+	e.Gold = gold
+	return msgOK
+}
+
+func (w *World) commitMail(live, next *Entity, ids []int64) (bool, string) {
+	if err := w.mailStore().ClaimMailsWithPlayer(context.Background(), ids, live.AccountID, w.snapshotPlayer(next)); err != nil {
 		return false, claimErrMsg(err)
 	}
-	e.Gold = gold
-	e.ach = data.Achievements
-	*live = next
+	*live = *next
 	return true, msgOK
 }
 

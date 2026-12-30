@@ -969,8 +969,8 @@ func send_market(request: Dictionary) -> int:
 func send_mail_list() -> bool:
 	return _social_handler.send_mail_list()
 
-func send_mail_claim(mail_id: int) -> bool:
-	return _social_handler.send_mail_claim(mail_id)
+func send_mail_claim(mail_id: int, action: String = "") -> bool:
+	return _social_handler.send_mail_claim(mail_id, action)
 
 func send_guild_raid(gid: int, day: String, hit: int) -> bool:
 	return _social_handler.send_guild_raid(gid, day, hit)

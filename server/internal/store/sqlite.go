@@ -397,9 +397,17 @@ func (s *SQLiteStore) ListMails(ctx context.Context, accountID int64, limit int)
 	if limit <= 0 {
 		limit = 50
 	}
+	return s.mailRows(ctx, accountID, `ORDER BY (is_claimed=0 AND attachments!='[]') DESC, is_read, id DESC LIMIT ?`, limit)
+}
+
+func (s *SQLiteStore) PendingMails(ctx context.Context, accountID int64) ([]Mail, error) {
+	return s.mailRows(ctx, accountID, `AND is_claimed=0 AND attachments!='[]' ORDER BY id DESC LIMIT ?`, -1)
+}
+
+func (s *SQLiteStore) mailRows(ctx context.Context, accountID int64, clause string, limit int) ([]Mail, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT id, account_id, sender, title, body, attachments, is_read, is_claimed, created_at
-FROM mails WHERE account_id = ? ORDER BY (is_claimed=0 AND attachments!='[]') DESC, id DESC LIMIT ?`, accountID, limit)
+FROM mails WHERE account_id = ? `+clause, accountID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -458,7 +466,11 @@ FROM mails WHERE id = ? AND account_id = ?`, mailID, accountID)
 // ClaimWithPlayer marks the mail claimed and saves the player document in
 // one transaction. The conditional UPDATE is what blocks a double claim.
 func (s *SQLiteStore) ClaimWithPlayer(ctx context.Context, mailID, accountID int64, data PlayerData) error {
-	if mailID == 0 || accountID == 0 {
+	return s.ClaimMailsWithPlayer(ctx, []int64{mailID}, accountID, data)
+}
+
+func (s *SQLiteStore) ClaimMailsWithPlayer(ctx context.Context, ids []int64, accountID int64, data PlayerData) error {
+	if len(ids) == 0 || accountID == 0 {
 		return ErrMailNotFound
 	}
 	if data.AccountID != accountID {
@@ -474,27 +486,28 @@ func (s *SQLiteStore) ClaimWithPlayer(ctx context.Context, mailID, accountID int
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var exists int
-	err = tx.QueryRowContext(ctx,
-		`SELECT 1 FROM mails WHERE id = ? AND account_id = ?`, mailID, accountID).Scan(&exists)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrMailNotFound
-	}
-	if err != nil {
-		return err
-	}
-	res, err := tx.ExecContext(ctx, `
+	for _, mailID := range ids {
+		res, err := tx.ExecContext(ctx, `
 UPDATE mails SET is_claimed = 1, is_read = 1
 WHERE id = ? AND account_id = ? AND is_claimed = 0`, mailID, accountID)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return ErrAlreadyClaimed
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			var exists int
+			err = tx.QueryRowContext(ctx, `SELECT 1 FROM mails WHERE id = ? AND account_id = ?`, mailID, accountID).Scan(&exists)
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrMailNotFound
+			}
+			if err != nil {
+				return err
+			}
+			return ErrAlreadyClaimed
+		}
 	}
 	_, err = tx.ExecContext(ctx, saveCharacter, accountID, string(blob), data.LastSeen)
 	if err != nil {

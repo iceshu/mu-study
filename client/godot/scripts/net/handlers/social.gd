@@ -148,7 +148,8 @@ func handle_mail_claim(_cmd: int, _seq: int, payload: Variant) -> void:
 		claim_payload["mailId"] = int(claim_payload.get("mailId", 0))
 		app.mail_claim.emit(claim_payload)
 		if bool(claim_payload.get("ok", false)):
-			app.toast.emit("邮件附件已领取")
+			var msg := str(claim_payload.get("msg", ""))
+			app.toast.emit(msg if int(claim_payload.mailId) == 0 else "邮件操作成功")
 		else:
 			var claim_msg := str(claim_payload.get("msg", "领取失败")).strip_edges()
 			if not claim_msg.is_empty():
@@ -328,11 +329,12 @@ func send_mail_list() -> bool:
 		return false
 	return app.client.send_cmd(Proto.C2S_MAIL_LIST, {}) >= 0
 
-func send_mail_claim(mail_id: int) -> bool:
+func send_mail_claim(mail_id: int, action: String = "") -> bool:
 	if app.offline or not app.client.is_open():
 		app.toast.emit("未连接服务器")
 		return false
-	return app.client.send_cmd(Proto.C2S_MAIL_CLAIM, {"mailId": mail_id}) >= 0
+	var request := {"mailId": mail_id} if action.is_empty() else {"action": action}
+	return app.client.send_cmd(Proto.C2S_MAIL_CLAIM, request) >= 0
 
 func send_guild_raid(guild_id: int, day: String, hit: int) -> bool:
 	if app.offline or not app.client.is_open():

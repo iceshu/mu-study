@@ -109,6 +109,9 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G73 装备评分对比：单件评分、同部位升降箭头、背包评分排序与一键最优
 - [x] G74 Boss 刷新订阅：刷新表逐项订阅，提前 5 分钟在线私推、离线邮件
 - [x] G75 坐骑皮肤：金币收藏染色、全坐骑通用装扮、附近玩家同步与常驻防御
+- [x] G76 邮件：一键领取、背包不足部分领取、删除已读、过期清理、未读徽标
+
+G76 部署须同步 `server/configs/mail.yaml`，重启服务端并更新 Godot 客户端，无需迁表。`expiryDays` 默认配置 30 天（0–3650，0 或缺文件关闭过期清理），查询收件箱时按发件时间清理过期正文和已领邮件；未领取的附件（含交易行结算）永不自动删除。1082 → 1083 新增全箱 `unread`，列表显示最多 50 封。1084 保留 `{mailId}` 单领或纯文字已阅，新增 `{action:"claimAll"}`、`{action:"deleteRead"}`；1085 返回 `ok,msg` 和非零的 `claimed,skipped,deleted`。一键领取遍历全箱，从新到旧按整封试放，放不下的留待下次，继续领取其他邮件；成功后同步背包。删除已读只删已读且无待领附件的邮件。
 
 G75 部署须同步 `server/configs/mountskin.yaml`，重启服务端并更新 Godot 客户端；角色 JSON `mounts` 新增 `skins` 位图和 `dye`，无需迁表。缺文件关闭，保留存档；配置 1–4 色，永久 ID 1–64 不复用，`tint` 为六位 RGB。坐骑 → 染色：1126 `{action:skin_unlock,id,fee}` 按服务端报价一次性扣金币，已收藏的配置项逐项累加防御（步行也有效）；`{action:skin_equip,id}` 免费切换，0 恢复原色。1127 增加 `skins:[{id,name,tint,gold,defense,owned}]`、`dye`、`skinDefense`；1127、1128 和 AOI 入场的 `mountTint` 空或缺省表示原色。同步部署，不新增模型。
 

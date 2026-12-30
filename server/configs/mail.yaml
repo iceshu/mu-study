@@ -1,0 +1,2 @@
+# Lazy inbox cleanup; unclaimed rewards and escrow never expire. 0 disables.
+expiryDays: 30
