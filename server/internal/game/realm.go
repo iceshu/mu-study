@@ -44,6 +44,7 @@ type RealmOptions struct {
 	GuildWar    GuildWarConfig
 	Market      MarketConfig
 	Packets     store.PacketRules
+	Wall        store.WallRules
 	Emotes      EmoteConfig
 	Content     *Content
 	Events      []EventDef
@@ -70,6 +71,7 @@ type Realm struct {
 	mails       mailDB
 	market      MarketConfig
 	packets     store.PacketRules
+	wall        store.WallRules
 	emotes      EmoteConfig
 	marketDB    *store.SQLiteStore
 	nextExpiry  time.Time // default world goroutine only
@@ -176,8 +178,9 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		r.mentors = book
 	}
 	r.packets = opt.Packets
+	r.wall = opt.Wall
 	r.emotes = opt.Emotes
-	if opt.Market.Limit > 0 || opt.Packets.MinLevel > 0 {
+	if opt.Market.Limit > 0 || opt.Packets.MinLevel > 0 || opt.Wall.PostGold > 0 {
 		db, ok := opt.Mails.(*store.SQLiteStore)
 		if !ok || db == nil || opt.Players != db {
 			return nil, fmt.Errorf("market requires shared player/mail database")
@@ -445,6 +448,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2STower:         (*World).onTower,
 		proto.CmdC2SPartyDungeon:  (*World).onDungeon,
 		proto.CmdC2SRankQuery:     (*World).onRankQuery,
+		proto.CmdC2SWall:          (*World).onWall,
 		proto.CmdC2SRedPacket:     (*World).onRedPacket,
 		proto.CmdC2SMarket:        (*World).onMarket,
 		proto.CmdC2SMailList:      (*World).onMailList,

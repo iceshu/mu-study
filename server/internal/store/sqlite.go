@@ -141,6 +141,7 @@ var migrations = []string{
 	`CREATE TABLE guild_pin(id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL UNIQUE REFERENCES guilds(id) ON DELETE CASCADE,
 	 author TEXT NOT NULL, body TEXT NOT NULL, expires INTEGER NOT NULL);
 	 ALTER TABLE guild_members ADD COLUMN pin_read INTEGER NOT NULL DEFAULT 0;`,
+	wallMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

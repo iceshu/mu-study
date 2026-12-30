@@ -254,6 +254,7 @@ signal quiz_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
 signal preset_changed(state: Dictionary)
 signal skill_preset_changed(state: Dictionary)
+signal wall_changed(state: Dictionary)
 signal sweep_changed(state: Dictionary)
 signal weekly_changed(state: Dictionary)
 signal mining_changed(state: Dictionary)
@@ -976,6 +977,12 @@ func trust_action(action: String, mask := 0, fee := 0) -> void:
 		trust_changed.emit({"msg": "请连接服务器后设置托管"})
 		return
 	client.send_cmd(Proto.C2S_TRUST, {"action": action, "mask": mask, "fee": fee})
+
+func wall_action(action: String, text := "", id := 0) -> void:
+	if offline or not client.is_open():
+		wall_changed.emit({"msg":"请连接服务器"})
+		return
+	client.send_cmd(Proto.C2S_WALL, {"action":action, "text":text, "id":id})
 
 func sweep_action(action: String, kind := "", fee := 0, id := 0) -> void:
 	if offline or not client.is_open():

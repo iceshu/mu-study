@@ -70,6 +70,11 @@ func run() int {
 		logger.Error("emotes", "err", err)
 		return 1
 	}
+	wall, err := game.LoadWallRules("configs/wall.yaml")
+	if err != nil {
+		logger.Error("wall", "err", err)
+		return 1
+	}
 	packets, err := game.LoadPacketRules("configs/redpacket.yaml")
 	if err != nil {
 		logger.Error("redpacket", "err", err)
@@ -117,7 +122,7 @@ func run() int {
 	realm, err := game.NewRealm(game.RealmOptions{
 		DeleteGrace: grace,
 		Maps:        maps, DefaultMap: cfg.DefaultMap, Accounts: srv.Accounts(),
-		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, GuildWar: warCfg, Market: market, Packets: packets, Emotes: emotes,
+		Players: db, Mails: db, Guilds: db, GuildCfg: guildCfg, GuildWar: warCfg, Market: market, Packets: packets, Wall: wall, Emotes: emotes,
 		Announcements: announcements,
 		Content:       content, Events: events, Timed: timed, Contest: contest, Log: logger,
 	})

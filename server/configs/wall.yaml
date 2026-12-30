@@ -1,0 +1,6 @@
+postGold: 1000
+likeGold: 100
+dailyPosts: 3
+dailyLikes: 10
+maxChars: 20
+blocked: [代充, 私服, 外挂, 加微信, 加群, 出售金币, http, www, 傻逼]

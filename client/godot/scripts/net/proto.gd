@@ -135,6 +135,8 @@ const C2S_SKILL_PRESET := 1223
 const S2C_SKILL_PRESET := 1224
 const C2S_FOLLOW := 1225
 const S2C_FOLLOW := 1226
+const C2S_WALL := 1227
+const S2C_WALL := 1228
 const S2C_GUILD_SYNC := 1095
 const S2C_GUILD_RESULT := 1096
 ## Unsocket (N6/N7): clear one filled socket:N from bag gear.

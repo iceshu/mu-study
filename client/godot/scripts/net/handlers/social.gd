@@ -12,6 +12,7 @@ func routes() -> Dictionary:
 		Proto.S2C_PARTY_INVITE: handle_party_invite,
 		Proto.S2C_PARTY_SYNC: handle_party_sync,
 		Proto.S2C_FOLLOW: handle_follow,
+		Proto.S2C_WALL: handle_wall,
 		Proto.S2C_PARTY_RESULT: handle_party_result,
 		Proto.S2C_PK_STATE: handle_pk_state,
 		Proto.S2C_TRADE_REQUEST: handle_trade_request,
@@ -65,6 +66,10 @@ func handle_lfg(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_party_invite(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		apply_party_invite(payload)
+
+func handle_wall(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.wall_changed.emit(payload)
 
 func handle_follow(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("enabled") is bool:

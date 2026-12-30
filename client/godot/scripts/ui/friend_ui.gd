@@ -14,6 +14,7 @@ var add: Button
 var block: Button
 var back: Button
 var marriage: Button
+var wall: Button
 var send: Button
 var tab := "friend"
 var peer := ""
@@ -37,8 +38,9 @@ func _ready() -> void:
 	var close := _button(panel,"✕",726,7,44,queue_free)
 	MU.apply_close_button(close)
 	for i in 3:
-		tabs.append(_button(panel,"",162+i*138,10,130,_switch.bind(["friend","request","block"][i])))
-	marriage = _button(panel,"姻缘",580,10,124,_marriage,true)
+		tabs.append(_button(panel,"",147+i*119,10,115,_switch.bind(["friend","request","block"][i])))
+	marriage = _button(panel,"姻缘",504,10,83,_marriage,true)
+	wall = _button(panel,"世界留言墙",591,10,129,_wall,true)
 	back = _button(panel,"‹  好友",22,10,112,_switch.bind("friend"))
 	panel.add_child(scroll)
 	scroll.position = Vector2(22,66)
@@ -58,6 +60,12 @@ func _ready() -> void:
 	GameApp.friends_changed.connect(_update)
 	_update(GameApp.friend_state)
 	GameApp.friend_action("info")
+
+func _wall() -> void:
+	var ui := preload("res://scripts/ui/wall_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
 
 func _marriage() -> void:
 	if not has_node("MarriageUI"):
@@ -153,7 +161,7 @@ func _update(data: Dictionary) -> void:
 	if current.is_empty(): peer = ""
 	var chat := not peer.is_empty()
 	for b in [back,message,send]: b.visible = chat
-	for b in [target,add,block,marriage]: b.visible = not chat
+	for b in [target,add,block,marriage,wall]: b.visible = not chat
 	for i in 3:
 		tabs[i].visible = not chat
 		tabs[i].text = ["好友  %d/50" % counts.friend,"申请  %d" % counts.request,"黑名单  %d" % counts.block][i]
