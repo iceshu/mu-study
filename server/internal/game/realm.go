@@ -61,6 +61,7 @@ type RealmOptions struct {
 // session routing table and the instance list, so a world never touches
 // another world's state: moving a player is "remove here, post admit there".
 type Realm struct {
+	blessing    blessingTree
 	deleteGrace time.Duration
 	defs        map[string]conf.MapDef
 	order       []string
@@ -160,6 +161,11 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 		r.defs[m.Def.ID] = m.Def
 		r.order = append(r.order, m.Def.ID)
 		r.terrains[m.Def.ID] = m.Terrain
+	}
+	if db, ok := opt.Players.(*store.SQLiteStore); ok && db != nil {
+		if err := r.blessing.load(db, dailyDate(time.Now())); err != nil {
+			return nil, fmt.Errorf("load blessing tree: %w", err)
+		}
 	}
 	if db, ok := opt.Players.(*store.SQLiteStore); ok && db != nil && opt.Content != nil && opt.Content.Friends.Seconds > 0 {
 		book, err := newFriendBook(db, opt.Content.Friends)
@@ -445,6 +451,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SFishing:       (*World).onFishing,
 		proto.CmdC2STreasure:      (*World).onTreasure,
 		proto.CmdC2SHeist:         (*World).onHeist,
+		proto.CmdC2SBlessing:      (*World).onBlessing,
 		proto.CmdC2STotem:         (*World).onTotem,
 		proto.CmdC2SRuneword:      (*World).onRuneword,
 		proto.CmdC2SArtifact:      (*World).onArtifact,

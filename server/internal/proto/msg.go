@@ -153,6 +153,8 @@ const (
 	CmdS2CArtifact           uint16 = 1250 // forge state
 	CmdC2STotem              uint16 = 1253 // info | collect | upgrade
 	CmdS2CTotem              uint16 = 1254 // pole levels and aura
+	CmdC2SBlessing           uint16 = 1255 // info | water
+	CmdS2CBlessing           uint16 = 1256 // shared tree and personal quota
 	CmdC2SRuneword           uint16 = 1251 // info | socket | remove
 	CmdS2CRuneword           uint16 = 1252 // worn gear and recipes
 	CmdC2SCaravan            uint16 = 1247 // info | buy | sell

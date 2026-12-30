@@ -253,6 +253,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 
 signal wanted_changed(state: Dictionary)
 signal caravan_changed(state: Dictionary)
+signal blessing_changed(state: Dictionary)
 signal totem_changed(state: Dictionary)
 signal runeword_changed(state: Dictionary)
 signal artifact_changed(state: Dictionary)
@@ -985,6 +986,12 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func blessing_action(day := "", used := 0) -> void:
+	if offline or not client.is_open():
+		blessing_changed.emit({"msg":"连接服务器后可浇灌祝福之树"})
+		return
+	client.send_cmd(Proto.C2S_BLESSING, {"action":"info" if day.is_empty() else "water", "day":day, "used":used})
 
 func totem_action(id := 0, level := 0, cost := 0) -> void:
 	if offline or not client.is_open():

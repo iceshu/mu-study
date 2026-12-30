@@ -115,6 +115,12 @@ func open_farm() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func open_blessing() -> void:
+	var ui := preload("res://scripts/ui/blessing_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_totem() -> void:
 	var ui := preload("res://scripts/ui/totem_ui.gd").new()
 	panel.hide()
@@ -265,54 +271,52 @@ func refresh() -> void:
 	close.size = Vector2(44, 44)
 	close.pressed.connect(queue_free)
 	panel.add_child(close)
+	var blessing := Button.new()
+	blessing.name = "Blessing"
+	blessing.text = "祝福"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(blessing, true)
+	blessing.pressed.connect(open_blessing)
+	panel.add_child(blessing)
 	var totem := Button.new()
 	totem.name = "Totem"
 	totem.text = "图腾"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(totem, true)
-	totem.position = Vector2(487, 53)
-	totem.size = Vector2(46, 44)
 	totem.pressed.connect(open_totem)
 	panel.add_child(totem)
 	var word := Button.new()
 	word.name = "Runeword"
 	word.text = "符语"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(word, true)
-	word.position = Vector2(536, 53)
-	word.size = Vector2(46, 44)
 	word.pressed.connect(open_runeword)
 	panel.add_child(word)
 	var artifact := Button.new()
 	artifact.name = "Artifact"
 	artifact.text = "神器"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(artifact, true)
-	artifact.position = Vector2(585, 53)
-	artifact.size = Vector2(46, 44)
 	artifact.pressed.connect(open_artifact)
 	panel.add_child(artifact)
 	var heist := Button.new()
 	heist.name = "Heist"
 	heist.text = "金库"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(heist, true)
-	heist.position = Vector2(634, 53)
-	heist.size = Vector2(46, 44)
 	heist.pressed.connect(open_heist)
 	panel.add_child(heist)
 	var dice := Button.new()
 	dice.name = "Dice"
 	dice.text = "骰子"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(dice, true)
-	dice.position = Vector2(683, 53)
-	dice.size = Vector2(46, 44)
 	dice.pressed.connect(open_dice)
 	panel.add_child(dice)
 	var caravan := Button.new()
 	caravan.name = "Caravan"
 	caravan.text = "商队"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(caravan, true)
-	caravan.position = Vector2(732, 53)
-	caravan.size = Vector2(46, 44)
 	caravan.pressed.connect(open_caravan)
 	panel.add_child(caravan)
+	var shortcuts := [blessing, totem, word, artifact, heist, dice, caravan]
+	for i in shortcuts.size():
+		shortcuts[i].position = Vector2(474 + 45 * i, 53)
+		shortcuts[i].size = Vector2(44, 44)
 	var s: Dictionary = GameApp.daily_state
 	if s.is_empty():
 		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)

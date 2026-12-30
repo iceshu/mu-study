@@ -346,6 +346,7 @@ type Content struct {
 	Dice         diceConfig
 	Heist        heistConfig
 	Wanted       wantedConfig
+	Blessing     blessingConfig
 	Totem        totemConfig
 	Artifact     artifactConfig
 	Runeword     wordConfig
@@ -767,6 +768,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadRuneword(filepath.Join(dir, "runeword.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadBlessing(filepath.Join(dir, "blessing.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTotem(filepath.Join(dir, "totem.yaml")); err != nil {

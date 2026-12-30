@@ -448,6 +448,7 @@ func (w *World) tickParty(dt float64) {
 // map near the kill, split by level, with a bonus per extra member (and more
 // when all three classes are there). Without a party it is grantExp.
 func (w *World) shareExp(killer, mob *Entity, exp int) {
+	exp = w.blessedExp(exp)
 	var accounts []int64
 	if w.realm != nil && killer.AccountID != 0 {
 		accounts = w.realm.parties.members(killer.AccountID)

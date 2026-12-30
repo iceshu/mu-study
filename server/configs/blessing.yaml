@@ -1,0 +1,7 @@
+# Beijing midnight resets both watering and realm-wide monster XP bonuses.
+limit: 3
+stages:
+  - {water: 1, exp: 5}
+  - {water: 6, exp: 10}
+  - {water: 15, exp: 15}
+  - {water: 30, exp: 20}

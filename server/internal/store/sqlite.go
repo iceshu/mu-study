@@ -158,6 +158,7 @@ var migrations = []string{
 	CREATE TRIGGER guild_bid_hold BEFORE DELETE ON guild_members
 	WHEN EXISTS(SELECT 1 FROM guild_lots WHERE guild_id=OLD.guild_id AND bidder=OLD.account_id)
 	BEGIN SELECT RAISE(ABORT,'拍卖领先中，结算前无法退盟或解散'); END;`,
+	`CREATE TABLE blessing_water(character_id INTEGER PRIMARY KEY, day TEXT NOT NULL, used INTEGER NOT NULL);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character
