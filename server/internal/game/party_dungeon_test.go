@@ -80,6 +80,9 @@ func TestPartyDungeonWaves(t *testing.T) {
 						now = d.ends
 					}
 					tickDungeon(w, now)
+					if rows, err := db.RushBoard(store.DungeonSpeed, dailyDate(hallMonday(now)), b.ID); err != nil || len(rows) != 0 {
+						return fmt.Errorf("failed run ranked: %v %v", rows, err)
+					}
 					if !d.done || mate.streak.Current != 0 || mate.Gold != initial || lead.daily.Counts[1] != 0 {
 						return fmt.Errorf("failure paid or not retired")
 					}
@@ -106,6 +109,10 @@ func TestPartyDungeonWaves(t *testing.T) {
 					}
 				}
 				w.endDungeon("") // settlement must be idempotent
+				rows, err := db.RushBoard(store.DungeonSpeed, dailyDate(hallMonday(now)), b.ID)
+				if err != nil || len(rows) != 2 || rows[0].MS != int64(c.Seconds-60)*1000 || rows[1].MS != rows[0].MS {
+					return fmt.Errorf("bad clear times: %v %v", rows, err)
+				}
 				if !d.done || mate.streak.Current != 2 || mate.Gold != initial+w.content.Streak.First+c.Gold*(100+d.affix.Reward)/100 || mate.Exp != c.Exp*(100+d.affix.Reward)/100 || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
 					return fmt.Errorf("bad settlement done=%t gold=%d exp=%d bag=%d daily=%v %v", d.done, mate.Gold, mate.Exp, bagCount(lead, c.Item), lead.daily, mate.daily)
 				}

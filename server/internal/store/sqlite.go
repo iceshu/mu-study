@@ -170,6 +170,12 @@ var migrations = []string{
 	`CREATE TABLE couple_clear(id INTEGER PRIMARY KEY, week TEXT NOT NULL);`,
 	`CREATE TABLE bossrush(week TEXT NOT NULL, id INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY(week,id));
 	 CREATE TABLE bossrush_clock(singleton INTEGER PRIMARY KEY, week TEXT NOT NULL);`,
+	`CREATE TABLE weekly_speed(event TEXT NOT NULL, week TEXT NOT NULL, id INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY(event,week,id));
+	 CREATE TABLE weekly_speed_clock(event TEXT PRIMARY KEY, week TEXT NOT NULL);
+	 INSERT INTO weekly_speed SELECT 'boss',week,id,ms FROM bossrush;
+	 INSERT INTO weekly_speed_clock SELECT 'boss',week FROM bossrush_clock;
+	 DROP TABLE bossrush;
+	 DROP TABLE bossrush_clock;`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

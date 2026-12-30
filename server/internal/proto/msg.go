@@ -153,6 +153,8 @@ const (
 	CmdC2SGuildFeast         uint16 = 1268
 	CmdC2SBossRush           uint16 = 1269 // read only
 	CmdS2CBossRush           uint16 = 1270 // weekly fastest kills
+	CmdC2SDungeonSpeed       uint16 = 1271 // read only
+	CmdS2CDungeonSpeed       uint16 = 1272 // weekly fastest party clears
 	CmdC2SHunter             uint16 = 1262 // info | claim | buy, week, id, bought
 	CmdS2CHunter             uint16 = 1263 // hunter rank, hunts and shop
 	CmdC2SPriceWatch         uint16 = 1266 // info | set | remove, id, price

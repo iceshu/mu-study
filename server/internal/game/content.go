@@ -349,6 +349,7 @@ type Content struct {
 	Heist        heistConfig
 	Wanted       wantedConfig
 	BossRush     bossRushConfig
+	DungeonSpeed []int
 	SeasonBoss   seasonBossConfig
 	WorldRaid    worldRaidConfig
 	Blessing     blessingConfig
@@ -787,6 +788,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadRuneword(filepath.Join(dir, "runeword.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadDungeonSpeed(filepath.Join(dir, "dungeonspeed.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadBossRush(filepath.Join(dir, "bossrush.yaml")); err != nil {

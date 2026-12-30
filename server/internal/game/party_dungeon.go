@@ -511,6 +511,7 @@ func tickDungeon(w *World, now time.Time) {
 			}
 		}
 		if d.wave == len(d.cfg.Waves) {
+			w.recordDungeonSpeed(now)
 			w.endDungeon("")
 			return
 		}

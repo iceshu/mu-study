@@ -24,7 +24,7 @@ func (c *Content) loadBossRush(path string) error {
 		return err
 	}
 	g := a.Gold
-	if len(g) != 3 || g[0] > 1000000 || g[0] < g[1] || g[1] < g[2] || g[2] < 1 {
+	if !validSpeedGold(g) {
 		return fmt.Errorf("bossrush.yaml: expected three descending gold awards 1..1000000")
 	}
 	for _, s := range c.Spawns {
@@ -55,7 +55,7 @@ func (w *World) rushHit(src, mob *Entity, amount int, now time.Time) {
 	}
 	if db, ok := w.players.(*store.SQLiteStore); ok {
 		ms := max(int64(1), now.Sub(mob.rushStart).Milliseconds())
-		if err := db.RecordRush(dailyDate(hallMonday(now)), id, ms); err != nil {
+		if err := db.RecordRush(store.BossRush, dailyDate(hallMonday(now)), ms, id); err != nil {
 			w.log.Error("record boss rush", "err", err)
 		}
 	}
@@ -67,8 +67,14 @@ func (w *World) rushBoard(id int64, now time.Time) map[string]any {
 		return map[string]any{"msg": "首领竞速暂未开放"}
 	}
 	a := w.content.BossRush
+	b := speedBoard(db, store.BossRush, a.Gold, id, now)
+	b["tplId"], b["boss"] = a.Target, w.content.Monsters[a.Target].Name
+	return b
+}
+
+func speedBoard(db *store.SQLiteStore, event store.SpeedEvent, gold []int, id int64, now time.Time) map[string]any {
 	week := dailyDate(hallMonday(now))
-	rows, err := db.RushBoard(week, id)
+	rows, err := db.RushBoard(event, week, id)
 	if err != nil {
 		return map[string]any{"msg": "榜单暂不可用，请刷新"}
 	}
@@ -82,7 +88,7 @@ func (w *World) rushBoard(id int64, now time.Time) map[string]any {
 			me = p
 		}
 	}
-	return map[string]any{"week": week, "tplId": a.Target, "boss": w.content.Monsters[a.Target].Name, "gold": a.Gold, "top": top, "me": me}
+	return map[string]any{"week": week, "gold": gold, "top": top, "me": me}
 }
 
 func (w *World) onBossRush(s *net.Session, f proto.Frame) {
@@ -99,11 +105,15 @@ func (r *Realm) settleRush(now time.Time) {
 	if !ok || c == nil || c.BossRush.Target == 0 {
 		return
 	}
-	sent, err := db.SettleRush(dailyDate(hallMonday(now)), func(week string, p store.RushPlace) store.MailDraft {
-		return store.MailDraft{AccountID: p.ID, Title: fmt.Sprintf("首领竞速 · 第%d名", p.Rank), Body: fmt.Sprintf("%s 当周最佳用时 %d 毫秒，请查收排名奖励。", week, p.MS), Attachments: []store.MailAttachment{{Gold: c.BossRush.Gold[p.Rank-1]}}}
+	r.settleSpeed(db, store.BossRush, "首领竞速", c.BossRush.Gold, now)
+}
+
+func (r *Realm) settleSpeed(db *store.SQLiteStore, event store.SpeedEvent, title string, gold []int, now time.Time) {
+	sent, err := db.SettleRush(event, dailyDate(hallMonday(now)), func(week string, p store.RushPlace) store.MailDraft {
+		return store.MailDraft{AccountID: p.ID, Title: fmt.Sprintf("%s · 第%d名", title, p.Rank), Body: fmt.Sprintf("%s 当周最佳用时 %d 毫秒，请查收排名奖励。", week, p.MS), Attachments: []store.MailAttachment{{Gold: gold[p.Rank-1]}}}
 	})
 	if err != nil {
-		r.log.Error("boss rush settlement", "err", err)
+		r.log.Error("speed settlement", "event", event, "err", err)
 		return
 	}
 	r.notifyMails(sent)

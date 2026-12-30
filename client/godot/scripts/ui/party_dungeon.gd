@@ -7,6 +7,9 @@ var panel := Control.new()
 var shade := ColorRect.new()
 var primary := Button.new()
 var mode := Button.new()
+var speed := Button.new()
+var speed_open := false
+var board: Dictionary = {}
 var close := Button.new()
 var state: Dictionary = {}
 var action := ""
@@ -22,11 +25,15 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.draw.connect(_paint)
-	for b in [primary, mode, close]:
+	for b in [primary, mode, speed, close]:
 		panel.add_child(b)
 		PanelSkin.chip(b, b == primary)
 		b.add_theme_font_override("font", MU.body_font())
 		b.add_theme_font_size_override("font_size", 17)
+	speed.position = Vector2(383, 8)
+	speed.size = Vector2(112, 44)
+	speed.pressed.connect(_open_speed)
+	GameApp.dungeonspeed_changed.connect(_show_speed)
 	mode.pressed.connect(func() -> void: GameApp.dungeon_action("info", not state.get("raid", false)))
 	primary.pressed.connect(func() -> void: GameApp.dungeon_action(action))
 	close.text = "✕"
@@ -39,7 +46,23 @@ func _ready() -> void:
 	GameApp.dungeon_changed.connect(_update)
 	hide()
 
+func _open_speed() -> void:
+	speed_open = true
+	mode.hide()
+	primary.hide()
+	speed.text = "刷新榜单"
+	_show_speed({"msg":"正在读取榜单…"})
+	GameApp.request_dungeonspeed()
+
+func _show_speed(data: Dictionary) -> void:
+	if speed_open:
+		board = data
+		panel.queue_redraw()
+
 func _dismiss() -> void:
+	if speed_open:
+		_update(state)
+		return
 	if state.get("phase") == "check":
 		dismissed = int(state.check)
 		if state.get("ready", false) or state.get("leader", false):
@@ -58,6 +81,7 @@ func _fit() -> void:
 		panel.position.y = 8
 
 func _update(data: Dictionary) -> void:
+	speed_open = false
 	state = data
 	var phase := str(data.get("phase", ""))
 	result_timer.stop()
@@ -69,6 +93,8 @@ func _update(data: Dictionary) -> void:
 	primary.disabled = false
 	var raid := bool(data.get("raid", false))
 	mode.visible = phase == "lobby" and not data.get("couple", false)
+	speed.visible = mode.visible and not raid
+	speed.text = "副本竞速"
 	mode.text = "普通副本" if raid else "团队副本 · 4–8 人"
 	mode.position = Vector2(24, 288)
 	mode.size = Vector2(182, 44)
@@ -135,6 +161,9 @@ func _paint() -> void:
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 19)
+	if speed_open:
+		_draw_speed()
+		return
 	if state.get("couple", false):
 		_couple_lobby(clock)
 		return
@@ -142,7 +171,7 @@ func _paint() -> void:
 		_raid_lobby(clock)
 		return
 	_text(24, 39, "组队副本", 26, MU.GOLD_HI, -1, true)
-	_text(168, 37, "恶魔广场   /   %d 波试炼   /   %s" % [state.waves, clock], 16, MU.TEXT_SUB)
+	_text(168, 37, "恶魔广场  /  %d 波  /  %s" % [state.waves, clock], 16, MU.TEXT_SUB)
 	Affix.draw_strip(panel, state, 57)
 	var members: Array = state.get("members", [])
 	var compact := members.size() > 5
@@ -168,6 +197,37 @@ func _paint() -> void:
 	var hint := str(state.get("msg", ""))
 	_text(25, 271, hint if hint else "至少 2 人出发，清波复活。击败首领后每人领取奖励。", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 510)
 	_text(212 if mode.visible else 25, 316, "免费 %d 次" % state.free, 15, MU.GOLD_HI)
+
+func _speed_time(ms: int) -> String:
+	return "%02d:%02d.%03d" % [ms / 60000, ms / 1000 % 60, ms % 1000]
+
+func _draw_speed() -> void:
+	_text(24, 39, "副本竞速", 26, MU.GOLD_HI, -1, true)
+	_text(162, 37, "周榜   /   " + str(board.get("week", "—")), 16, MU.TEXT_SUB)
+	panel.draw_rect(Rect2(24, 57, 512, 1), Color("806336"))
+	if board.has("msg"):
+		_text(35, 172, str(board.msg), 18, MU.TEXT_MAIN, 489)
+		return
+	for col in [[36,"名次"], [111,"角色"], [286,"通关用时"], [418,"金币奖励"]]:
+		_text(col[0], 84, col[1], 15, MU.TEXT_SUB)
+	var top: Array = board.top
+	for i in 3:
+		var y := 94 + i * 43
+		var tint: Color = [MU.GOLD_HI, Color("d0dfef"), Color("e3ac83")][i]
+		panel.draw_rect(Rect2(24, y, 512, 39), Color("392a16") if i == 0 else Color("24201a"))
+		panel.draw_rect(Rect2(24, y+5, 3, 29), tint)
+		_text(42, y+27, "%02d" % (i+1), 20, tint, -1, true)
+		_text(111, y+26, str(top[i].name) if i < top.size() else "虚位以待", 17, tint, 165)
+		_text(286, y+26, _speed_time(int(top[i].ms)) if i < top.size() else "—", 17, MU.TEXT_MAIN)
+		_text(418, y+26, str(int(board.gold[i])), 17, MU.GOLD_HI)
+	var rank := int(board.me.rank)
+	panel.draw_rect(Rect2(24, 231, 512, 42), Color("69522f"), false, 1)
+	_text(38, 259, "我的最佳", 18, MU.GOLD_HI, -1, true)
+	_text(154, 259, "第 %d 名" % rank if rank else "本周尚未通关", 17, MU.TEXT_MAIN)
+	if rank:
+		_text(286, 259, _speed_time(int(board.me.ms)), 18, MU.GOLD_HI)
+	_text(25, 300, "普通组队副本从第一波开始计时，每人只取本周最快成绩。", 16, MU.TEXT_MAIN)
+	_text(25, 326, "北京时间周一零点结算，前三名通过邮件领取金币。", 15, MU.TEXT_SUB)
 
 func _slot(members: Array, i: int, x: int, y: int, w: int) -> void:
 	var m: Dictionary = members[i] if i < members.size() else {}

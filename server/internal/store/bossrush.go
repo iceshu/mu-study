@@ -13,22 +13,40 @@ type RushPlace struct {
 	MS   int64  `json:"ms"`
 }
 
-func (s *SQLiteStore) RecordRush(week string, id, ms int64) error {
-	_, err := s.db.Exec(`INSERT INTO bossrush(week,id,ms)
- SELECT ?,?,? WHERE ?>0 AND NOT EXISTS(SELECT 1 FROM bossrush_clock WHERE week>?)
- ON CONFLICT(week,id) DO UPDATE SET ms=excluded.ms WHERE excluded.ms<ms`, week, id, ms, ms, week)
-	return err
+type SpeedEvent string
+
+const (
+	BossRush     SpeedEvent = "boss"
+	DungeonSpeed SpeedEvent = "dungeon"
+)
+
+// Record the whole party together so settlement cannot split a clear.
+func (s *SQLiteStore) RecordRush(event SpeedEvent, week string, ms int64, ids ...int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, id := range ids {
+		_, err = tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
+ SELECT ?,?,?,? WHERE ?>0 AND NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
+ ON CONFLICT(event,week,id) DO UPDATE SET ms=excluded.ms WHERE excluded.ms<ms`, event, week, id, ms, ms, event, week)
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Preview and settlement use the same deterministic tie breaker.
 func rushPlaces(q interface {
 	Query(string, ...any) (*sql.Rows, error)
-}, week string, me int64) ([]RushPlace, error) {
+}, event SpeedEvent, week string, me int64) ([]RushPlace, error) {
 	rows, err := q.Query(`WITH board AS (
  SELECT c.id,c.username,b.ms,row_number() OVER (ORDER BY b.ms,c.id) AS place
- FROM bossrush b JOIN characters c ON c.id=b.id
- WHERE b.week=? AND c.slot IS NOT NULL AND c.delete_at=0)
- SELECT id,username,ms,place FROM board WHERE place<=3 OR id=? ORDER BY place`, week, me)
+ FROM weekly_speed b JOIN characters c ON c.id=b.id
+ WHERE b.event=? AND b.week=? AND c.slot IS NOT NULL AND c.delete_at=0)
+ SELECT id,username,ms,place FROM board WHERE place<=3 OR id=? ORDER BY place`, event, week, me)
 	if err != nil {
 		return nil, err
 	}
@@ -44,38 +62,38 @@ func rushPlaces(q interface {
 	return out, rows.Err()
 }
 
-func (s *SQLiteStore) RushBoard(week string, me int64) ([]RushPlace, error) {
-	return rushPlaces(s.db, week, me)
+func (s *SQLiteStore) RushBoard(event SpeedEvent, week string, me int64) ([]RushPlace, error) {
+	return rushPlaces(s.db, event, week, me)
 }
 
-func (s *SQLiteStore) SettleRush(current string, award func(string, RushPlace) MailDraft) ([]Mail, error) {
+func (s *SQLiteStore) SettleRush(event SpeedEvent, current string, award func(string, RushPlace) MailDraft) ([]Mail, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	// Fence delayed hits from other maps in the same transaction as the mail.
-	if _, err = tx.Exec(`INSERT INTO bossrush_clock VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET week=excluded.week WHERE week<excluded.week`, current); err != nil {
+	if _, err = tx.Exec(`INSERT INTO weekly_speed_clock VALUES(?,?) ON CONFLICT(event) DO UPDATE SET week=excluded.week WHERE week<excluded.week`, event, current); err != nil {
 		return nil, err
 	}
 	var st Settlement
 	for {
 		var week string
-		err = tx.QueryRow(`SELECT week FROM bossrush WHERE week<? ORDER BY week LIMIT 1`, current).Scan(&week)
+		err = tx.QueryRow(`SELECT week FROM weekly_speed WHERE event=? AND week<? ORDER BY week LIMIT 1`, event, current).Scan(&week)
 		if errors.Is(err, sql.ErrNoRows) {
 			break
 		}
 		if err != nil {
 			return nil, err
 		}
-		winners, err := rushPlaces(tx, week, 0)
+		winners, err := rushPlaces(tx, event, week, 0)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range winners {
 			st.Mail = append(st.Mail, award(week, p))
 		}
-		if _, err = tx.Exec(`DELETE FROM bossrush WHERE week=?`, week); err != nil {
+		if _, err = tx.Exec(`DELETE FROM weekly_speed WHERE event=? AND week=?`, event, week); err != nil {
 			return nil, err
 		}
 	}
