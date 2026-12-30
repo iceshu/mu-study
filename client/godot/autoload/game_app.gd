@@ -254,6 +254,7 @@ signal quiz_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
 signal preset_changed(state: Dictionary)
 signal skill_preset_changed(state: Dictionary)
+signal wheel_changed(state: Dictionary)
 signal wall_changed(state: Dictionary)
 signal sweep_changed(state: Dictionary)
 signal weekly_changed(state: Dictionary)
@@ -983,6 +984,12 @@ func wall_action(action: String, text := "", id := 0) -> void:
 		wall_changed.emit({"msg":"请连接服务器"})
 		return
 	client.send_cmd(Proto.C2S_WALL, {"action":action, "text":text, "id":id})
+
+func wheel_action(action: String, used := 0, fee := 0) -> void:
+	if offline or not client.is_open():
+		wheel_changed.emit({"msg":"请连接服务器"})
+		return
+	client.send_cmd(Proto.C2S_WHEEL, {"action":action, "used":used, "fee":fee})
 
 func sweep_action(action: String, kind := "", fee := 0, id := 0) -> void:
 	if offline or not client.is_open():

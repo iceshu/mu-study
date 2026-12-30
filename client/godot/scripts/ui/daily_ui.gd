@@ -122,6 +122,13 @@ func open_quiz() -> Control:
 	add_child(ui)
 	return ui
 
+func open_wheel() -> Control:
+	var ui := preload("res://scripts/ui/wheel_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+	return ui
+
 func open_sweep() -> Control:
 	var ui := preload("res://scripts/ui/sweep_ui.gd").new()
 	panel.hide()
@@ -153,20 +160,28 @@ func refresh() -> void:
 	panel.add_child(bounty)
 	var sweep := Button.new()
 	sweep.name = "Sweep"
-	sweep.text = "副本扫荡"
+	sweep.text = "扫荡"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(sweep, true)
 	sweep.position = Vector2(132, 4)
-	sweep.size = Vector2(88, 44)
+	sweep.size = Vector2(56, 44)
 	sweep.pressed.connect(open_sweep)
 	panel.add_child(sweep)
 	var farm := Button.new()
 	farm.name = "Farm"
-	farm.text = "家园种植"
+	farm.text = "种植"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(farm, true)
-	farm.position = Vector2(226, 4)
-	farm.size = Vector2(88, 44)
+	farm.position = Vector2(194, 4)
+	farm.size = Vector2(56, 44)
 	farm.pressed.connect(open_farm)
 	panel.add_child(farm)
+	var wheel := Button.new()
+	wheel.name = "Wheel"
+	wheel.text = "转盘"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(wheel, true)
+	wheel.position = Vector2(256, 4)
+	wheel.size = Vector2(58, 44)
+	wheel.pressed.connect(open_wheel)
+	panel.add_child(wheel)
 	var fishing := Button.new()
 	fishing.name = "Fishing"
 	fishing.text = "钓鱼"

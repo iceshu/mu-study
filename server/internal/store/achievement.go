@@ -73,6 +73,8 @@ type Achievements struct {
 	Garden                                                  Garden
 	CastleWon                                               bool
 	SquareBest                                              int
+	WheelDay                                                string
+	WheelSpins, WheelMisses                                 int
 	FirstClaimed                                            uint64 // G86: stable reward IDs, independent of config order
 	SecretWon                                               bool
 	SweepDay                                                string

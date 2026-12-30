@@ -1,0 +1,14 @@
+# One free spin, then up to five gold spins per Shanghai calendar day.
+fee: 5000
+limit: 6
+pity: 20
+# Clockwise from twelve o'clock; exactly eight sectors, one jackpot.
+prizes:
+  - {gold: 30000, weight: 1, jackpot: true}
+  - {exp: 3000, weight: 22}
+  - {gold: 2000, weight: 20}
+  - {exp: 8000, weight: 10}
+  - {gold: 8000, weight: 6}
+  - {exp: 5000, weight: 18}
+  - {gold: 1000, weight: 20}
+  - {exp: 20000, weight: 3}

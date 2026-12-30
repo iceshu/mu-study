@@ -41,6 +41,7 @@ func routes() -> Dictionary:
 		Proto.S2C_TRUST: handle_trust,
 		Proto.S2C_PRESET: handle_preset,
 		Proto.S2C_SWEEP: handle_sweep,
+		Proto.S2C_WHEEL: handle_wheel,
 		Proto.S2C_FISHING: handle_fishing,
 		Proto.S2C_WEEKLY: handle_weekly,
 		Proto.S2C_MINING: handle_mining,
@@ -226,6 +227,10 @@ func handle_trust(_cmd: int, seq: int, payload: Variant) -> void:
 		app.trust_changed.emit(payload)
 		if seq == 0 and not str(payload.get("msg", "")).is_empty():
 			app.toast.emit(str(payload.msg))
+
+func handle_wheel(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.wheel_changed.emit(payload)
 
 func handle_sweep(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("rows") is Array:

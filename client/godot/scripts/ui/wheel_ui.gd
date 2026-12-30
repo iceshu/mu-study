@@ -1,0 +1,152 @@
+extends Control
+
+const MU = preload("res://scripts/ui/mu_theme.gd")
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const DESIGN := Vector2(792, 368)
+const CENTER := Vector2(184, 184)
+const STEP := TAU / 8.0
+var panel := Control.new()
+var spin := Button.new()
+var state := {}
+var prizes := []
+var busy := true
+var angle := 0.0
+var message := "正在同步…"
+var winner := -1
+var motion: Tween
+
+func _ready() -> void:
+	name = "WheelUI"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(panel)
+	panel.size = DESIGN
+	panel.draw.connect(_paint)
+	resized.connect(_fit)
+	_fit()
+	var close := Button.new()
+	panel.add_child(close)
+	MU.apply_close_button(close)
+	close.text = "✕"
+	close.position = Vector2(733, 8)
+	close.size = Vector2(44, 44)
+	close.pressed.connect(queue_free)
+	panel.add_child(spin)
+	PanelSkin.chip(spin, true)
+	spin.position = Vector2(389, 275)
+	spin.size = Vector2(360, 52)
+	spin.add_theme_font_override("font", MU.title_font())
+	spin.add_theme_font_size_override("font_size", 21)
+	spin.pressed.connect(_spin)
+	GameApp.wheel_changed.connect(_reply)
+	_refresh()
+	GameApp.wheel_action("info")
+
+func _fit() -> void:
+	var factor := minf(1.5, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))
+	panel.scale = Vector2.ONE * factor
+	panel.position = (size - DESIGN * factor) * 0.5
+
+func _refresh() -> void:
+	spin.disabled = true
+	spin.text = "正在转动…" if busy else "暂不可用"
+	if not busy and not prizes.is_empty():
+		if state.used >= state.rules.limit:
+			spin.text = "今日次数已用完"
+		elif state.used > 0 and state.gold < state.rules.fee:
+			spin.text = "金币不足 · 需要 %d" % state.rules.fee
+		else:
+			spin.disabled = false
+			spin.text = "免费转一次" if state.used == 0 else "转一次   ·   %d 金币" % state.rules.fee
+	panel.queue_redraw()
+
+func _spin() -> void:
+	if busy or spin.disabled: return
+	busy = true
+	winner = -1
+	message = "正在同步…"
+	_refresh()
+	GameApp.wheel_action("spin", int(state.used), 0 if state.used == 0 else int(state.rules.fee))
+
+func _reply(data: Dictionary) -> void:
+	if motion: motion.kill()
+	state = data
+	prizes = data.get("rules", {}).get("prizes", [])
+	winner = -1
+	busy = false
+	message = str(data.get("msg", ""))
+	var index := int(data.get("winner", -1))
+	if prizes.size() != 8:
+		prizes = []
+	elif index >= 0 and index < prizes.size():
+		busy = true
+		message = "好运降临…"
+		var target := index * STEP
+		motion = create_tween()
+		motion.tween_method(_turn, angle, angle + TAU * 2 + fposmod(target - angle, TAU), 1.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		motion.tween_callback(_land.bind(index))
+	_refresh()
+
+func _turn(value: float) -> void:
+	angle = value
+	panel.queue_redraw()
+
+func _land(index: int) -> void:
+	angle = index * STEP
+	winner = index
+	busy = false
+	var p: Dictionary = prizes[index]
+	message = ("大奖！" if p.jackpot else "获得  ") + ("金币 +%d" % p.gold if p.gold else "经验 +%d" % p.exp)
+	_refresh()
+
+func _text(x: float, y: float, s: String, px: int, color: Color, width := -1.0) -> void:
+	var font := MU.title_font() if px >= 20 else MU.body_font()
+	panel.draw_string(font, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT, width, px, color)
+
+func _paint() -> void:
+	var rect := Rect2(Vector2.ZERO, DESIGN)
+	PanelSkin.draw_window(panel, rect)
+	MU.draw_gold_corners(panel, rect.grow(-4), 20)
+	_text(389, 55, "幸运转盘", 30, MU.GOLD_HI)
+	_text(542, 52, "每日首转免费", 17, MU.TEXT_SUB)
+	panel.draw_line(Vector2(388, 73), Vector2(749, 73), MU.GOLD_DIM)
+	_text(389, 251, message if message else "每次转动必得一份奖励", 20, MU.GOLD_HI, 360)
+	_text(389, 350, "每日 0 点重置次数  ·  保底进度跨天保留", 15, MU.TEXT_SUB, 360)
+	if prizes.is_empty(): return
+	var rules: Dictionary = state.rules
+	_text(389, 108, "今日剩余  %d / %d" % [rules.limit - state.used, rules.limit], 18, MU.TEXT_MAIN)
+	_text(570, 108, "金币  %d" % state.gold, 17, MU.GOLD_HI)
+	panel.draw_rect(Rect2(389, 129, 360, 82), Color("302317"))
+	panel.draw_rect(Rect2(389, 129, 360, 82), MU.GOLD_DIM, false)
+	_text(404, 161, "大奖保底", 19, MU.GOLD_HI)
+	var left := maxi(1, int(rules.pity - state.misses))
+	_text(526, 161, "下次必中大奖" if left == 1 else "最多再转 %d 次必得" % left, 17, MU.TEXT_MAIN)
+	panel.draw_rect(Rect2(404, 179, 330, 10), Color("110e0a"))
+	panel.draw_rect(Rect2(404, 179, 330 * minf(1, float(state.misses) / rules.pity), 10), MU.GOLD)
+	_dial()
+
+func _dial() -> void:
+	var total := 0
+	for p in prizes: total += int(p.weight)
+	panel.draw_circle(CENTER, 166, Color("100d0a"))
+	for i in 8:
+		var p: Dictionary = prizes[i]
+		var a := i * STEP - PI / 2
+		var points := PackedVector2Array([CENTER])
+		for j in 21:
+			points.append(CENTER + Vector2.from_angle(a + STEP * (j / 20.0 - 0.5)) * 151)
+		var fill := Color("832c1b") if p.jackpot else (Color("39291b") if i % 2 else Color("211e1a"))
+		panel.draw_colored_polygon(points, Color("916222") if winner == i else fill)
+		panel.draw_line(CENTER, points[1], MU.GOLD_DIM, 1.5, true)
+		var pos := CENTER + Vector2.from_angle(a) * 106
+		_text(pos.x - 40, pos.y - 12, ("大奖" if p.jackpot else "") + ("金币" if p.gold else "经验"), 14, MU.GOLD_HI if p.gold else Color("9adadc"), 80)
+		_text(pos.x - 40, pos.y + 9, str(int(p.gold if p.gold else p.exp)), 18, MU.TEXT_MAIN, 80)
+		_text(pos.x - 40, pos.y + 26, ("%.2f" % (100.0 * p.weight / total)).trim_suffix(".00") + "%", 13, MU.GOLD_HI, 80)
+	for radius in [152, 165]: panel.draw_arc(CENTER, radius, 0, TAU, 160, MU.GOLD, 2, true)
+	for i in 48: panel.draw_circle(CENTER + Vector2.from_angle(i * TAU / 48) * 158, 3 if i % 6 == 0 else 1.4, MU.GOLD_HI)
+	var direction := Vector2.UP.rotated(angle)
+	var side := direction.orthogonal() * 21
+	panel.draw_colored_polygon(PackedVector2Array([CENTER + side, CENTER + direction * 68, CENTER - side]), MU.GOLD_HI)
+	panel.draw_circle(CENTER, 35, MU.GOLD)
+	panel.draw_circle(CENTER, 32, Color("22170e"))
+	panel.draw_arc(CENTER, 27, 0, TAU, 64, MU.GOLD_DIM, 1.5, true)
+	_text(CENTER.x - 28, CENTER.y + 8, "幸", 25, MU.GOLD_HI, 56)
