@@ -92,6 +92,9 @@ func run() int {
 	if err == nil {
 		err = guildCfg.LoadRaid("configs/guildraid.yaml", content.Items)
 	}
+	if err == nil {
+		err = guildCfg.LoadPin("configs/guildpin.yaml")
+	}
 	if err != nil {
 		logger.Error("guilds", "err", err)
 		return 1

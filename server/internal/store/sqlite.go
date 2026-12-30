@@ -138,6 +138,9 @@ var migrations = []string{
 	`CREATE TABLE ladder(season TEXT NOT NULL, id INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(season,id));`,
 	`CREATE TABLE boss_alerts(character INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE, boss TEXT NOT NULL, PRIMARY KEY(character,boss));
 	CREATE INDEX boss_alert_target ON boss_alerts(boss);`,
+	`CREATE TABLE guild_pin(id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL UNIQUE REFERENCES guilds(id) ON DELETE CASCADE,
+	 author TEXT NOT NULL, body TEXT NOT NULL, expires INTEGER NOT NULL);
+	 ALTER TABLE guild_members ADD COLUMN pin_read INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

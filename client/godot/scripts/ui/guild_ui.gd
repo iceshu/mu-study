@@ -18,6 +18,7 @@ var chat_box: VBoxContainer
 var donate_box: HBoxContainer
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
 var raid := preload("res://scripts/ui/guild_raid.gd").new()
+var pin := preload("res://scripts/ui/guild_pin.gd").new()
 var snapshot: Dictionary = {}
 var offers: VBoxContainer
 var ranking: VBoxContainer
@@ -87,9 +88,9 @@ func _ready() -> void:
 	var close_btn := _button(header, "✕", queue_free)
 	MuTheme.apply_close_button(close_btn)
 	tabs = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.add_theme_constant_override("separation", 4)
 	layout.add_child(tabs)
-	for pair in [["成员", "members"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"]]:
+	for pair in [["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
 		tb.custom_minimum_size.x = 54
 		tb.name = pair[1]
@@ -106,6 +107,12 @@ func _ready() -> void:
 	body.add_child(donate_box)
 	offers = _scroll_column(1.65)
 	ranking = _scroll_column(1.0)
+	body.add_child(pin)
+	pin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	pin.request.connect(_pin_request)
+	pin.unread_changed.connect(func(unread: bool):
+		tabs.get_node("pin").text = "公告·" if unread else "公告"
+	)
 	body.add_child(raid)
 	raid.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	raid.request.connect(func(day: String, hit: int):
@@ -291,6 +298,7 @@ func _render_donate(data: Dictionary) -> void:
 
 func _show_tab(name_: String) -> void:
 	_tab = name_
+	pin.visible = name_ == "pin"
 	for tab in tabs.get_children():
 		PanelSkin.chip(tab, tab.name == name_)
 	create_box.visible = name_ == "create"
@@ -300,6 +308,10 @@ func _show_tab(name_: String) -> void:
 	supplies.render(_tab, snapshot)
 	raid.render(_tab, snapshot)
 	_fit()
+
+func _pin_request(action: String, id: int, text: String, target: int) -> void:
+	if not GameApp.send_guild_pin(guild_id, action, id, text, target):
+		status.text = "未连接服务器"
 
 func _request() -> void:
 	if pending:
@@ -353,8 +365,9 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	guild_name = str(payload.get("name", ""))
 	leader_id = int(payload.get("leaderId", 0))
 	members = payload.get("members", [])
-	_render_members()
 	snapshot = payload
+	_render_members()
+	pin.render(payload)
 	supplies.render(_tab, snapshot)
 	raid.render(_tab, snapshot)
 	_render_donate(payload)
@@ -390,7 +403,7 @@ func _render_members() -> void:
 		rank.add_spacer(false).size_flags_horizontal = SIZE_SHRINK_BEGIN
 		if leader:
 			Row.crown(rank)
-		Row.cell(rank, "盟主" if leader else "成员", MuTheme.TEXT_GOLD if leader else MuTheme.TEXT_SUB)
+		Row.cell(rank, "盟主" if leader else ("副盟主" if role == "officer" else "成员"), MuTheme.TEXT_GOLD if leader else MuTheme.TEXT_SUB)
 		var ink := MuTheme.TEXT_MAIN if online else MuTheme.TEXT_MUTED
 		Row.cell(line, name, ink)
 		Row.cell(line, "Lv%d" % level, ink, 64)
@@ -400,8 +413,10 @@ func _render_members() -> void:
 			var spacer := Control.new()
 			spacer.custom_minimum_size.x = 72
 			line.add_child(spacer)
-		# Transfer is server-enforced (leader only); hide on the leader row.
-		if role != "leader":
+		if not leader and leader_id == GameApp.my_account_id:
+			if snapshot.has("pin"):
+				var officer := role == "officer"
+				_button(line, "卸任" if officer else "任命", _pin_request.bind("demote" if officer else "promote", 0, "", account_id))
 			_button(line, "转让", _transfer.bind(account_id)).custom_minimum_size.x = 72
 
 func _on_guild_result(payload: Dictionary) -> void:

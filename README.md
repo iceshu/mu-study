@@ -111,8 +111,11 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G75 坐骑皮肤：金币收藏染色、全坐骑通用装扮、附近玩家同步与常驻防御
 - [x] G76 邮件：一键领取、背包不足部分领取、删除已读、过期清理、未读徽标
 - [x] G77 快速旅行：地图 → 快速旅行，到访解锁、金币传送、跨图与重登保留冷却
+- [x] G80 战盟公告置顶：盟主在「成员」任命或卸任副盟主；盟主、副盟主在「公告」发布全盟置顶，成员手动确认已读。新公告替换旧公告并重置回执，到期自动隐藏。
 - [x] G79 每日任务链：日常 → 任务链，北京时间零点重置。按序完成十环，逐环领取递增的金币和经验；每次回收操作计一次。可付 3000 金币跳过未达标的一环，不发该环奖励；全程未跳环时末环额外奖励 8000 金币。
 - [x] G78 称号墙：成就殿堂 → 称号墙，查看来源、收集进度和常驻防御，直接佩戴或卸下。
+
+G80 部署须同步 `server/configs/guildpin.yaml`（默认 `limit: 100` 字、`hours: 48` 小时；缺失或无效时启动失败），重启服务端自动迁移 SQLite `guild_pin`、`guild_members.pin_read`，并更新 Godot 客户端。1218 `{guildId,action}`：`publish` 带 `text`，`read` 带公告 `id`，`promote` / `demote` 带成员 `target`；1096 返回结果，1095 战盟同步新增 `pin`（`limit,hours,id,author,text,remaining` 秒、`readers` 已读成员 ID；无有效公告时 `id=0`）。过期以服务器时间为准，旧记录在替换或解散时清除。
 
 G79 部署须同步 `server/configs/chain.yaml`，重启服务端并更新 Godot 客户端。缺文件关闭功能。角色 JSON 新增 `chain`，无需迁表。1216 `{action:"info"}` 查询，`{action:"claim"|"skip",date,ring}` 指定日期和当前环号（1–10）；1217 返回或推送 `{date,done,count,skipped,skip,bonus,gold,rings,msg}`，`skipped` 最低位对应第一环。只累计当前环服务器事件，不追溯。
 

@@ -336,6 +336,11 @@ func send_mail_claim(mail_id: int, action: String = "") -> bool:
 	var request := {"mailId": mail_id} if action.is_empty() else {"action": action}
 	return app.client.send_cmd(Proto.C2S_MAIL_CLAIM, request) >= 0
 
+func send_guild_pin(gid: int, action: String, id: int, text: String, target: int) -> bool:
+	if app.offline or not app.client.is_open():
+		return false
+	return app.client.send_cmd(Proto.C2S_GUILD_PIN, {"guildId":gid, "action":action, "id":id, "text":text, "target":target}) >= 0
+
 func send_guild_raid(guild_id: int, day: String, hit: int) -> bool:
 	if app.offline or not app.client.is_open():
 		return false

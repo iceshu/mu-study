@@ -38,6 +38,7 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
+	Pin                 *PinConfig         `yaml:"-"`
 	Raid                *RaidConfig        `yaml:"-"`
 	Shop                *proto.GuildSupply `yaml:"-"`
 	DonateOptions       []int              `yaml:"donateOptions"`
@@ -71,6 +72,10 @@ func defaultGuildConfig() GuildConfig {
 }
 
 type guildDB interface {
+	ActivePin(context.Context, int64, int64) (store.GuildPin, error)
+	PublishPin(context.Context, int64, int64, string, int64) error
+	ReadPin(context.Context, int64, int64, int64, int64) error
+	SetOfficer(context.Context, int64, int64, int64, bool) error
 	GuildSupply(context.Context, int64, string) (store.GuildSupply, map[int64]store.GuildQuota, error)
 	ChangeSupply(context.Context, int64, int64, string, store.SupplyChange) (int64, error)
 	Donate(context.Context, int64, int64, string, int, int) (int, int, int, error)
@@ -219,6 +224,13 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		DonateOptions: cfg.DonateOptions, DonateDailyMax: cfg.DonateDailyMax, DonateExpPerGold: cfg.DonateExpPerGold,
 		GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderAccountID,
 		Members: make([]proto.GuildMemberRow, 0, len(members)),
+	}
+	if cfg.Pin != nil {
+		p, err := b.db.ActivePin(context.Background(), guildID, now.Unix())
+		if err != nil {
+			return proto.GuildSync{}, err
+		}
+		out.Pin = &proto.GuildPin{Limit: cfg.Pin.Limit, Hours: cfg.Pin.Hours, ID: p.ID, Author: p.Author, Text: p.Body, Remaining: max(0, p.Expires-now.Unix()), Readers: p.Readers}
 	}
 	var quotas map[int64]store.GuildQuota
 	bonus := guildBonus{exp: out.ExpBonusPct}

@@ -1309,6 +1309,7 @@ type GuildMemberRow struct {
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Pin              *GuildPin        `json:"pin,omitempty"`
 	Raid             *GuildRaid       `json:"raid,omitempty"`
 	Supply           *GuildSupply     `json:"supply,omitempty"`
 	Level            int              `json:"level"`
