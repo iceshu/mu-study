@@ -1,0 +1,4 @@
+# Beijing midnight reset. From the second consecutive win, add bonus % of wager.
+daily: 10
+wagers: [100, 500, 1000]
+bonus: 20

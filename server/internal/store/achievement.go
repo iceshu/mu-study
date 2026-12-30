@@ -26,6 +26,11 @@ type RaceRecord struct {
 	Splits       [12]int
 }
 
+type Dice struct {
+	Day            string
+	Played, Streak int
+}
+
 type Quiz struct {
 	Day, Week                                string
 	Answered, Correct, Streak, Score, Weekly int
@@ -58,6 +63,7 @@ type Achievements struct {
 	SkillPresets                                            [3]SkillPreset
 	Presets                                                 [3]GearPreset
 	Trust                                                   Trust
+	Dice                                                    Dice
 	Quiz                                                    Quiz
 	Race                                                    RaceRecord
 	Costumes                                                uint64

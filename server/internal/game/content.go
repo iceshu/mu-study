@@ -343,6 +343,7 @@ type Content struct {
 	Tower        TowerConfig
 	lfg          lfgConfig
 	affixes      []proto.Affix
+	Dice         diceConfig
 	Quiz         QuizConfig
 	Pity         *proto.PityRules
 	Trust        TrustConfig
@@ -757,6 +758,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadPity(filepath.Join(dir, "pity.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadDice(filepath.Join(dir, "dice.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {

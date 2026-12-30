@@ -251,6 +251,7 @@ func mount_action(action := "info", id := 0, fee := 0, nickname := "") -> void:
 		return
 	client.send_cmd(Proto.C2S_MOUNT, {"action": action, "id": id, "fee": fee, "name": nickname})
 
+signal dice_changed(state: Dictionary)
 signal quiz_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
 signal preset_changed(state: Dictionary)
@@ -978,6 +979,12 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func dice_action(action: String, day := "", round_no := 0, wager := 0) -> void:
+	if offline or not client.is_open():
+		dice_changed.emit({"msg":"连接服务器后参加骰子对局"})
+		return
+	client.send_cmd(Proto.C2S_DICE, {"action":action, "day":day, "round":round_no, "wager":wager})
 
 func quiz_action(action: String, day: String, index: int, choice: int) -> void:
 	if offline or not client.is_open():

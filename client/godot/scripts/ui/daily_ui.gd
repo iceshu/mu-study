@@ -39,7 +39,7 @@ func _draw_panel() -> void:
 		panel.draw_rect(Rect2(18, 50 + i * 46, 442, 44), Color(0.05, 0.09, 0.16, 0.65 if i % 2 == 0 else 0.32))
 	panel.draw_line(Vector2(469, 55), Vector2(469, 275), Color(SOFT, 0.4))
 	panel.draw_line(Vector2(20, 282), Vector2(780, 282), Color(SOFT, 0.4))
-	MuTheme.draw_bar(panel, Rect2(482, 80, 296, 13), minf(1.0, float(GameApp.daily_state.points) / 100.0), "xp")
+	MuTheme.draw_bar(panel, Rect2(482, 80, 202, 13), minf(1.0, float(GameApp.daily_state.points) / 100.0), "xp")
 
 func _label(text: String, rect: Rect2, color: Color, px: int = 15) -> void:
 	var label := Label.new()
@@ -111,6 +111,12 @@ func open_fishing() -> void:
 
 func open_farm() -> void:
 	var ui := preload("res://scripts/ui/farm_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
+func open_dice() -> void:
+	var ui := preload("res://scripts/ui/dice_ui.gd").new()
 	panel.hide()
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
@@ -229,6 +235,14 @@ func refresh() -> void:
 	close.size = Vector2(44, 44)
 	close.pressed.connect(queue_free)
 	panel.add_child(close)
+	var dice := Button.new()
+	dice.name = "Dice"
+	dice.text = "骰子"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(dice, true)
+	dice.position = Vector2(696, 53)
+	dice.size = Vector2(82, 44)
+	dice.pressed.connect(open_dice)
+	panel.add_child(dice)
 	var s: Dictionary = GameApp.daily_state
 	if s.is_empty():
 		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)
@@ -243,7 +257,7 @@ func refresh() -> void:
 		_label("%d / %d" % [t.count, t.target], Rect2(232, y, 70, 44), MuTheme.TEXT_OK if complete else MUTED)
 		_label("+%d 活跃" % t.points, Rect2(299, y, 78, 44), SOFT, 14)
 		_button("task", t.id, "已领取" if t.claimed else ("领取" if complete else "进行中"), Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
-	_label("活跃宝箱     %d / 100" % s.points, Rect2(483, 49, 290, 30), GOLD, 18)
+	_label("活跃宝箱     %d / 100" % s.points, Rect2(483, 49, 206, 30), GOLD, 18)
 	for i in range(s.chests.size()):
 		var c: Dictionary = s.chests[i]
 		var y := 106 + i * 58
