@@ -119,12 +119,19 @@ func (e *Entity) towerPrice(c TowerConfig, now time.Time) (free, fee int) {
 }
 
 func (w *World) sendTower(e *Entity, seq uint32, msg string) {
+	w.sendTowerState(e, seq, msg, false)
+}
+
+func (w *World) sendTowerState(e *Entity, seq uint32, msg string, season bool) {
 	c := w.content.Tower
 	now := time.Now()
 	free, fee := e.towerPrice(c, now)
 	s := proto.TowerState{Affix: w.content.weeklyAffix(now), Best: e.tower.Best, Free: free, Fee: fee, Swept: e.tower.Swept, SweepPercent: c.Sweep, Msg: msg}
 	if r := w.tower; r != nil {
 		s.Affix, s.Floor, s.Remaining = r.affix, r.floor, r.remaining
+	}
+	if season {
+		s.Season = w.towerSeasonBoard(e.AccountID, now)
 	}
 	w.send(e, proto.CmdS2CTowerState, seq, s)
 }
@@ -140,6 +147,7 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 		return
 	}
 	f, c := r.floor, r.cfg
+	w.recordTowerSeason(killer.AccountID, f, time.Now())
 	gold, exp := c.Gold*f, c.Exp*f
 	msg := fmt.Sprintf("第 %d 层通关", f)
 	var items []int
@@ -215,7 +223,7 @@ func (w *World) onTower(sess *net.Session, f proto.Frame) {
 		}
 		msg, transferred := w.towerAction(e, req)
 		if !transferred {
-			w.sendTower(e, f.Seq, msg)
+			w.sendTowerState(e, f.Seq, msg, req.Action == "season")
 		}
 	})
 }
@@ -229,7 +237,7 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 	if len(c.Bands) == 0 {
 		return "万魔塔暂未开放", false
 	}
-	if req.Action == "info" {
+	if req.Action == "info" || req.Action == "season" {
 		return "", false
 	}
 	if e.Dead || w.trades[e.ID] != nil {

@@ -8,6 +8,9 @@ var panel: Control
 var primary: Button
 var secondary: Button
 var state: Dictionary = {}
+var season: Button
+var season_open := false
+var board: Dictionary = {}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -30,7 +33,10 @@ func _ready() -> void:
 		close.text = "✕"
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
-		var trial := _button(Vector2(167, 7), 132, true, false)
+		season = _button(Vector2(126, 7), 92, true, false)
+		season.text = "赛季榜"
+		season.pressed.connect(_toggle_season)
+		var trial := _button(Vector2(225, 7), 106, true, false)
 		trial.name = "TrialEntry"
 		trial.text = "无尽试炼"
 		trial.pressed.connect(func() -> void:
@@ -38,7 +44,7 @@ func _ready() -> void:
 			ui.name = "TrialUI"
 			get_parent().add_child(ui)
 			queue_free())
-		var secret := _button(Vector2(313, 7), 125, true, false)
+		var secret := _button(Vector2(338, 7), 106, true, false)
 		secret.name = "SecretEntry"
 		secret.text = "秘境钥匙"
 		secret.pressed.connect(func() -> void:
@@ -72,8 +78,23 @@ func _button(pos: Vector2, width: float, active: bool, danger: bool) -> Button:
 func _inside() -> bool:
 	return int(state.get("floor", 0)) > 0
 
+func _toggle_season() -> void:
+	season_open = not season_open
+	season.text = "返回" if season_open else "赛季榜"
+	for control in [primary, secondary, panel.get_node("TrialEntry"), panel.get_node("SecretEntry")]:
+		control.visible = not season_open
+	if season_open:
+		board = {"msg": "正在查询…"}
+		if GameApp.offline or not GameApp.client.is_open():
+			board.msg = "请连接服务器"
+		else:
+			GameApp.tower_action("season")
+	panel.queue_redraw()
+
 func _update(data: Dictionary) -> void:
 	state = data
+	if season_open and data.get("season") is Dictionary:
+		board = data.season
 	visible = not banner or _inside()
 	if _inside():
 		var done := int(state.remaining) == 0
@@ -92,6 +113,31 @@ func _update(data: Dictionary) -> void:
 func _text(x: int, y: int, s: String, px: int, ink: Color, title := false) -> void:
 	panel.draw_string(MU.title_font() if title else MU.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
 
+func _draw_season() -> void:
+	_text(246, 37, "赛季榜  /  " + str(board.get("month", "")), 21, MU.GOLD_HI, true)
+	if board.has("msg"):
+		_text(156, 175, board.msg, 18, MU.TEXT_SUB)
+		return
+	_text(34, 82, "名次", 15, MU.TEXT_SUB)
+	_text(105, 82, "勇士", 15, MU.TEXT_SUB)
+	_text(269, 82, "最高通关", 15, MU.TEXT_SUB)
+	_text(375, 82, "奖励金币", 15, MU.TEXT_SUB)
+	for i in 3:
+		var place: Dictionary = board.top[i] if i < board.top.size() else {}
+		var y := 116 + 42 * i
+		var ink := MU.GOLD_HI if i == 0 else MU.TEXT_MAIN
+		panel.draw_rect(Rect2(24, y - 25, 462, 37), Color("50341d") if i == 0 else Color("241d19"))
+		_text(42, y, "0%d" % (i + 1), 18, MU.GOLD_HI, true)
+		panel.draw_string(MU.body_font(), Vector2(105,y), place.get("name", "虚位以待"), HORIZONTAL_ALIGNMENT_LEFT, 150, 17, ink)
+		_text(279, y, "—" if place.is_empty() else "%d 层" % int(place.floor), 17, ink)
+		_text(375, y, "%d" % int(board.gold[i]), 17, MU.GOLD_HI)
+	var me: Dictionary = board.me
+	var record := "尚未通关" if not me.rank else "第 %d 名   ·   %d 层" % [me.rank, me.floor]
+	_text(34, 246, "我的战绩    " + record, 18, MU.GOLD_HI)
+	panel.draw_line(Vector2(26,262), Vector2(484,262), MU.GOLD_DIM)
+	_text(34, 289, "每月按实战最高层排名，扫荡不计，同层按角色 ID 升序。", 15, MU.TEXT_MAIN)
+	_text(34, 316, "北京时间每月 1 日零点换季，前三名奖励通过邮件发放。", 15, MU.TEXT_SUB)
+
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
 	var current := int(state.get("floor", 0))
@@ -106,6 +152,9 @@ func _paint() -> void:
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(26, 39, "万魔塔", 26, MU.GOLD_HI, true)
+	if season_open:
+		_draw_season()
+		return
 	# Tiered crest and ten notches, one per milestone.
 	var mid := Vector2(79, 121)
 	panel.draw_circle(mid, 50, Color("321c17"))

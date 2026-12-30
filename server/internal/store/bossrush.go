@@ -18,6 +18,8 @@ type SpeedEvent string
 const (
 	BossRush     SpeedEvent = "boss"
 	DungeonSpeed SpeedEvent = "dungeon"
+	// Tower uses the same minimum-score ledger, keyed by month rather than week.
+	TowerSeason SpeedEvent = "tower"
 )
 
 // Record the whole party together so settlement cannot split a clear.
