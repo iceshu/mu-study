@@ -325,7 +325,10 @@ func handle_trust(_cmd: int, seq: int, payload: Variant) -> void:
 
 func handle_wheel(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.wheel_changed.emit(payload)
+		if payload.has("season"):
+			app.wheel_season_changed.emit(payload)
+		else:
+			app.wheel_changed.emit(payload)
 
 func handle_sweep(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and payload.get("rows") is Array:

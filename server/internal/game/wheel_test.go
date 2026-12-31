@@ -31,10 +31,9 @@ func TestWheelDailyLimitAndPersistence(t *testing.T) {
 	r := w.content.Wheel
 	e := &Entity{Kind: "player", AccountID: 1, Level: 80}
 	now := time.Date(2026, 1, 1, 15, 59, 59, 0, time.UTC)
-	day := dailyDate(now)
 	e.ach.WheelMisses = r.Pity - 1
 	spin := func(used, fee int) int {
-		i, _ := w.spinWheel(e, day, proto.WheelRequest{Used: used, Fee: fee})
+		i, _ := w.spinWheel(e, now, proto.WheelRequest{Used: used, Fee: fee})
 		return i
 	}
 	if spin(0, 0) != -1 || e.ach.WheelMisses != r.Pity-1 || e.ach.WheelSpins != 0 || e.Gold != 0 {
@@ -69,7 +68,7 @@ func TestWheelDailyLimitAndPersistence(t *testing.T) {
 	if err != nil || saved.Achievements.WheelSpins != r.Limit || saved.Achievements.WheelMisses != e.ach.WheelMisses || saved.Gold != e.Gold {
 		t.Fatal("save mismatch", err)
 	}
-	day = dailyDate(now.Add(time.Second))
+	now = now.Add(time.Second)
 	e.ach.WheelMisses = r.Pity - 1
 	if i := spin(0, 0); i < 0 || !r.Prizes[i].Jackpot || e.ach.WheelSpins != 1 {
 		t.Fatal("midnight carry", i)

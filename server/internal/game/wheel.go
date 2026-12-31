@@ -7,6 +7,7 @@ import (
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 type WheelPrize struct {
@@ -72,7 +73,8 @@ func wheelUsed(e *Entity, day string) int {
 	return e.ach.WheelSpins
 }
 
-func (w *World) spinWheel(e *Entity, day string, q proto.WheelRequest) (int, string) {
+func (w *World) spinWheel(e *Entity, now time.Time, q proto.WheelRequest) (int, string) {
+	day := dailyDate(now)
 	if e.Dead || w.instance || w.trades[e.ID] != nil {
 		return -1, "请先复活、退出副本或结束交易"
 	}
@@ -107,7 +109,7 @@ func (w *World) spinWheel(e *Entity, day string, q proto.WheelRequest) (int, str
 		next.ach.WheelMisses = 0
 	}
 	leveled := p.Exp > 0 && w.applyExp(&next, p.Exp)
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistCountSeason(&next, now, store.WheelSeason, w.content.WheelSeason); err != nil {
 		return -1, "保存失败，请重试"
 	}
 	*e = next
@@ -128,15 +130,19 @@ func (w *World) onWheel(s *net.Session, f proto.Frame) {
 		if e == nil || w.content == nil {
 			return
 		}
-		day := dailyDate(time.Now())
+		now := time.Now()
 		winner, msg := -1, ""
 		switch q.Action {
 		case "info":
+		case "season":
+			board := w.countSeasonBoard(store.WheelSeason, w.content.WheelSeason, e.AccountID, now)
+			w.send(e, proto.CmdS2CWheel, f.Seq, map[string]any{"season": board})
+			return
 		case "spin":
-			winner, msg = w.spinWheel(e, day, q)
+			winner, msg = w.spinWheel(e, now, q)
 		default:
 			msg = msgBadPayload
 		}
-		w.send(e, proto.CmdS2CWheel, f.Seq, map[string]any{"rules": w.content.Wheel, "used": wheelUsed(e, day), "gold": e.Gold, "misses": e.ach.WheelMisses, "winner": winner, "msg": msg})
+		w.send(e, proto.CmdS2CWheel, f.Seq, map[string]any{"rules": w.content.Wheel, "used": wheelUsed(e, dailyDate(now)), "gold": e.Gold, "misses": e.ach.WheelMisses, "winner": winner, "msg": msg})
 	})
 }

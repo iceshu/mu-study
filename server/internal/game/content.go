@@ -378,6 +378,7 @@ type Content struct {
 	Sweep        SweepConfig
 	FirstClear   []FirstReward
 	Wheel        WheelRules
+	WheelSeason  []int
 	Escort       EscortConfig
 	Treasure     TreasureConfig
 
@@ -880,6 +881,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadWheel(filepath.Join(dir, "wheel.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadWheelSeason(filepath.Join(dir, "wheelseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadFirstClear(filepath.Join(dir, "firstclear.yaml")); err != nil {

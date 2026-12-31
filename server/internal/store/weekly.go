@@ -57,7 +57,7 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 	switch season {
 	case MineSeason:
 		total = d.Ore
-	case CraftSeason, EscortSeason, TreasureSeason, BountySeason, VaultSeason:
+	case CraftSeason, EscortSeason, TreasureSeason, BountySeason, VaultSeason, WheelSeason:
 		total = 1
 	}
 	if total > 0 {

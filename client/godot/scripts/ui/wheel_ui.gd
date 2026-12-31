@@ -2,6 +2,7 @@ extends Control
 
 const MU = preload("res://scripts/ui/mu_theme.gd")
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const Board = preload("res://scripts/ui/countseason_ui.gd")
 const DESIGN := Vector2(792, 368)
 const CENTER := Vector2(184, 184)
 const STEP := TAU / 8.0
@@ -30,6 +31,14 @@ func _ready() -> void:
 	close.position = Vector2(733, 8)
 	close.size = Vector2(44, 44)
 	close.pressed.connect(queue_free)
+	var season := Button.new()
+	season.name = "WheelSeason"
+	panel.add_child(season)
+	PanelSkin.chip(season, false)
+	season.text = "赛季榜"
+	season.position = Vector2(584, 17)
+	season.size = Vector2(130, 44)
+	season.pressed.connect(_open_season)
 	panel.add_child(spin)
 	PanelSkin.chip(spin, true)
 	spin.position = Vector2(389, 275)
@@ -40,6 +49,14 @@ func _ready() -> void:
 	GameApp.wheel_changed.connect(_reply)
 	_refresh()
 	GameApp.wheel_action("info")
+
+func _open_season() -> void:
+	if not panel.visible: return
+	var board := Board.new()
+	board.kind = Board.Kind.WHEEL
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	var factor := minf(1.5, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))
@@ -107,10 +124,9 @@ func _paint() -> void:
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(389, 55, "幸运转盘", 30, MU.GOLD_HI)
-	_text(542, 52, "每日首转免费", 17, MU.TEXT_SUB)
 	panel.draw_line(Vector2(388, 73), Vector2(749, 73), MU.GOLD_DIM)
 	_text(389, 251, message if message else "每次转动必得一份奖励", 20, MU.GOLD_HI, 360)
-	_text(389, 350, "每日 0 点重置次数  ·  保底进度跨天保留", 15, MU.TEXT_SUB, 360)
+	_text(389, 350, "每日首转免费  ·  0 点重置次数，保底保留", 15, MU.TEXT_SUB, 360)
 	if prizes.is_empty(): return
 	var rules: Dictionary = state.rules
 	_text(389, 108, "今日剩余  %d / %d" % [rules.limit - state.used, rules.limit], 18, MU.TEXT_MAIN)
