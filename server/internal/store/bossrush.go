@@ -23,6 +23,7 @@ const (
 	FishSeason  SpeedEvent = "fish"
 	MineSeason  SpeedEvent = "mine"
 	CraftSeason SpeedEvent = "craft"
+	FarmSeason  SpeedEvent = "farm"
 	ArenaSeason SpeedEvent = "arena" // negative net points; positive totals qualify
 )
 

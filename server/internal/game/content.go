@@ -380,6 +380,7 @@ type Content struct {
 	Craft        CraftConfig
 	Fishing      FishingConfig
 	Farm         FarmConfig
+	FarmSeason   []int
 	FarmHelp     FarmHelpConfig
 	Housing      HousingConfig
 	Fashion      WeeklyConfig
@@ -770,6 +771,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadFarm(filepath.Join(dir, "farm.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFarmSeason(filepath.Join(dir, "farmseason.yaml")); err != nil {
 		return nil, err
 	}
 	if len(c.Farm.Crops) > 0 {

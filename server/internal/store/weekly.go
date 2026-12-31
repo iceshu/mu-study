@@ -16,6 +16,14 @@ type WeeklyScore struct {
 // Invert grams for the minimum-score ledger; fishing.yaml caps weight at 1,000,000 g.
 const FishScoreBase = 1000001
 
+// Negative totals sort highest first. Never reopen a paid month.
+func addSeasonTotalTx(tx *sql.Tx, season SpeedEvent, month string, id int64, total int) error {
+	_, err := tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
+		SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
+		ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, season, month, id, -total, season, month)
+	return err
+}
+
 // SaveWeekly commits the action and its score together. A world tick queued
 // across settlement belongs to the open week, never a paid week.
 func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64, season SpeedEvent) error {
@@ -37,11 +45,7 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 		total = 1
 	}
 	if total > 0 {
-		// Negative totals sort highest first. Never reopen a paid month.
-		_, err = tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
-		SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
-		ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, season, month, p.AccountID, -total, season, month)
-		if err != nil {
+		if err = addSeasonTotalTx(tx, season, month, p.AccountID, total); err != nil {
 			return err
 		}
 	}

@@ -43,12 +43,16 @@ type craftPlace struct {
 }
 
 func (w *World) craftSeasonBoard(id int64, now time.Time) map[string]any {
+	return w.countSeasonBoard(store.CraftSeason, w.content.CraftSeason, id, now)
+}
+
+func (w *World) countSeasonBoard(event store.SpeedEvent, gold []int, id int64, now time.Time) map[string]any {
 	db, ok := w.players.(*store.SQLiteStore)
-	if !ok || len(w.content.CraftSeason) == 0 {
+	if !ok || len(gold) == 0 {
 		return nil
 	}
 	month := raceMonth(now)
-	rows, err := db.RushBoard(store.CraftSeason, month, id)
+	rows, err := db.RushBoard(event, month, id)
 	if err != nil {
 		return map[string]any{"msg": "赛季榜查询失败，请刷新"}
 	}
@@ -63,7 +67,7 @@ func (w *World) craftSeasonBoard(id int64, now time.Time) map[string]any {
 			me = place
 		}
 	}
-	return map[string]any{"month": month, "gold": w.content.CraftSeason, "top": top, "me": me}
+	return map[string]any{"month": month, "gold": gold, "top": top, "me": me}
 }
 
 func (r *Realm) settleCraftSeason(now time.Time) {

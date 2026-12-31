@@ -56,6 +56,11 @@ func (s *SQLiteStore) LoadFarm(owner int64) (Farm, error) {
 
 // Callers serialize read/modify/write under the realm's friend book lock.
 func (s *SQLiteStore) SaveFarm(owner int64, f Farm, actor PlayerData) error {
+	return s.SaveFarmWithHarvest(owner, f, actor, "")
+}
+
+// A nonempty month credits one owner harvest in the same transaction.
+func (s *SQLiteStore) SaveFarmWithHarvest(owner int64, f Farm, actor PlayerData, month string) error {
 	raw, err := json.Marshal(f)
 	if err != nil {
 		return err
@@ -70,6 +75,11 @@ func (s *SQLiteStore) SaveFarm(owner int64, f Farm, actor PlayerData) error {
 	}
 	if err = savePlayerTx(context.Background(), tx, actor); err != nil {
 		return err
+	}
+	if month != "" && owner == actor.AccountID {
+		if err = addSeasonTotalTx(tx, FarmSeason, month, owner, 1); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

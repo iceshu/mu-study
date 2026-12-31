@@ -251,7 +251,11 @@ func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time
 	next := *e
 	msg, changed := w.farmAction(&next, &f, q, now)
 	if changed {
-		if err = b.db.SaveFarm(owner, f, w.snapshotPlayer(&next)); err != nil {
+		month := ""
+		if q.Action == "harvest" && len(w.content.FarmSeason) > 0 {
+			month = raceMonth(now)
+		}
+		if err = b.db.SaveFarmWithHarvest(owner, f, w.snapshotPlayer(&next), month); err != nil {
 			return fail, false
 		}
 		*e = next
@@ -291,7 +295,11 @@ func (w *World) onFarm(s *net.Session, f proto.Frame) {
 			w.send(e, proto.CmdS2CFarm, f.Seq, map[string]string{"msg": "家园暂未开放"})
 			return
 		}
-		reply, changed := w.farmReply(w.realm.friends, e, q, time.Now())
+		now := time.Now()
+		reply, changed := w.farmReply(w.realm.friends, e, q, now)
+		if _, ok := reply["plots"]; ok {
+			reply["season"] = w.farmSeasonBoard(e.AccountID, now)
+		}
 		w.send(e, proto.CmdS2CFarm, f.Seq, reply)
 		if changed && (q.Action == "buy" || q.Action == "expand" || q.Action == "potion") {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))

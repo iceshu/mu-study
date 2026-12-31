@@ -14,6 +14,9 @@ var food: Button
 var visit: Button
 var home: Button
 var exchange: Button
+var season_tab: Button
+var refresh_board: Button
+var season_open := false
 var state := {}
 var selected := 0
 var stamp := 0
@@ -31,6 +34,8 @@ func _ready() -> void:
 	_fit()
 	var close := _button("✕", 739, 7, 44, queue_free)
 	MU.apply_close_button(close)
+	season_tab = _button("赛季榜", 391, 7, 85, _toggle_season)
+	refresh_board = _button("刷新", 450, 255, 88, _reload)
 	_button("住宅", 483, 7, 70, _housing).name = "Housing"
 	home = _button("我的", 560, 7, 70, _request.bind("info", 0, ""))
 	visit = _button("好友 ›", 637, 7, 91, _visit)
@@ -47,6 +52,13 @@ func _ready() -> void:
 	exchange = _button("", 566, 313, 214, _exchange)
 	GameApp.farm_changed.connect(_reply)
 	_request("info")
+
+func _toggle_season() -> void:
+	season_open = not season_open
+	_refresh()
+
+func _reload() -> void:
+	_request("info", 0, state.peer)
 
 func _housing() -> void:
 	var ui := preload("res://scripts/ui/housing_ui.gd").new()
@@ -125,6 +137,12 @@ func _action(i: int) -> String:
 
 func _refresh() -> void:
 	panel.queue_redraw()
+	season_tab.visible = state.get("season") is Dictionary
+	if not season_tab.visible: season_open = false
+	season_tab.text = "返回田地" if season_open else "赛季榜"
+	season_tab.disabled = busy
+	refresh_board.visible = season_open
+	refresh_board.disabled = busy
 	home.disabled = busy
 	visit.disabled = busy or state.is_empty() or state.friends.is_empty()
 	exchange.visible = state.has("exchangeCost")
@@ -135,7 +153,7 @@ func _refresh() -> void:
 	for b in [seed, buy, food, potion]:
 		b.visible = not state.is_empty() and state.peer == ""
 	for i in tiles.size():
-		tiles[i].visible = not state.is_empty()
+		tiles[i].visible = not state.is_empty() and not season_open
 		if state.is_empty(): continue
 		actions[i] = _action(i)
 		tiles[i].disabled = busy or actions[i] == ""
@@ -191,6 +209,25 @@ func _plot(i: int) -> void:
 	b.draw_rect(Rect2(11, 35, 106 * ratio, 5), ink)
 	b.draw_string(MU.body_font(), Vector2(5, 63), hint, HORIZONTAL_ALIGNMENT_CENTER, 118, 15, ink)
 
+func _paint_season(s: Dictionary) -> void:
+	_text(panel, 25, 88, "种植赛季   ·   " + s.get("month", ""), 21, MU.GOLD_HI)
+	_text(panel, 314, 87, "北京时间每月结算 · 同分按角色 ID", 14, MU.TEXT_SUB)
+	_text(panel, 35, 119, "名次     角色", 15, MU.GOLD_DIM)
+	_text(panel, 279, 119, "收获次数", 15, MU.GOLD_DIM)
+	_text(panel, 401, 119, "邮件奖励", 15, MU.GOLD_DIM)
+	for i in 3:
+		var y := 127 + i * 40
+		var p: Dictionary = s.top[i] if i < s.get("top", []).size() else {}
+		panel.draw_rect(Rect2(22, y, 516, 37), Color("42311c" if i == 0 else "27231e"))
+		_text(panel, 35, y + 25, "%02d" % (i + 1), 18, MU.GOLD_HI)
+		_text(panel, 82, y + 25, p.get("name", "虚位以待"), 17, MU.TEXT_MAIN, 185)
+		_text(panel, 279, y + 25, "%d 次" % p.count if p.has("count") else "—", 17, LEAF)
+		_text(panel, 401, y + 25, "%d 金币" % s.gold[i] if s.has("gold") else "—", 17, MU.GOLD_HI)
+	var me: Dictionary = s.get("me", {})
+	var rank := "我的排名   第 %d 名   ·   收获 %d 次" % [me.rank, me.count] if me.get("rank", 0) > 0 else "我的排名   暂未上榜"
+	_text(panel, 25, 270, s.get("msg", rank), 17, LEAF, 415)
+	_text(panel, 25, 296, "自家每收获一块成熟作物计 1 次，采摘好友作物不计。", 14, MU.TEXT_SUB)
+
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, DESIGN)
 	PanelSkin.draw_window(panel, rect)
@@ -199,7 +236,9 @@ func _paint() -> void:
 	if state.is_empty():
 		_text(panel, 300, 190, message, 18, MU.TEXT_SUB)
 		return
-	_text(panel, 143, 36, "Lv.%d  (%d/%d)    金币 %d    药草 %d" % [state.level, state.xp, state.goal, state.gold, state.herbs], 16, MU.TEXT_MAIN, 333)
+	_text(panel, 143, 26, "Lv.%d   (%d/%d)     药草 %d" % [state.level, state.xp, state.goal, state.herbs], 15, MU.TEXT_MAIN, 240)
+	_text(panel, 143, 47, "金币  %d" % state.gold, 15, MU.GOLD_HI, 240)
+	if season_open: _paint_season(state.season)
 	panel.draw_line(Vector2(556, 68), Vector2(556, 307), MU.GOLD_DIM)
 	if state.peer == "":
 		var c: Dictionary = state.crops[selected]
