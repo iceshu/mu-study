@@ -20,7 +20,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "PartyRosterPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.add_theme_stylebox_override("panel", PanelSkin.frame(4))
+	panel.add_theme_stylebox_override("panel", PanelSkin.strip(4))
 	add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)

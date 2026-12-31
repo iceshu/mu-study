@@ -58,6 +58,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
+	MuTheme.style_title(title)
 	var close_btn := _button(header, "✕", queue_free)
 	PanelSkin.chip(close_btn, false, true)
 	var content := HBoxContainer.new()
@@ -218,8 +219,15 @@ func _update_detail() -> void:
 		if row is Button:
 			var id := int(row.get_meta("quest_id"))
 			if selected == 0: selected = id
+			# Prefetched rows already have their chrome. Rebuild only when its
+			# selection or turn-in state changes, not on every panel open.
+			var complete := state.complete_reason(id).is_empty()
+			var appearance := int(id == selected) + 2 * int(complete)
+			if row.get_meta("appearance", -1) == appearance:
+				continue
+			row.set_meta("appearance", appearance)
 			PanelSkin.chip(row, id == selected)
-			if state.complete_reason(id).is_empty():
+			if complete:
 				var face := PanelSkin.face(id == selected)
 				face.border_color = MuTheme.GOLD
 				face.border_width_left = 4

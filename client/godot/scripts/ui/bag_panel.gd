@@ -17,7 +17,7 @@ func _init(p_hud: Control) -> void:
 	hud = p_hud
 
 func _bag_cell(rect: Rect2) -> float:
-	var cell_w = (rect.size.x - 40.0) / 8.0
+	var cell_w = (rect.size.x - 56.0) / 8.0
 	var cell_h = (rect.size.y - 60.0 - hud.BAG_FOOTER_H) / 5.0
 	var raw = minf(cell_w, cell_h)
 	# Prefer a 48px grid; never grow past the panel, and keep the button (≥ cell-3) ≥44 when it fits.
@@ -28,7 +28,7 @@ func _bag_cell(rect: Rect2) -> float:
 func _bag_rect(rect: Rect2, index: int) -> Rect2:
 	index = index % 40
 	var cell = _bag_cell(rect)
-	return Rect2(rect.position + Vector2(20 + (index % 8) * cell, 60 + (index / 8) * cell), Vector2.ONE * (cell - 3))
+	return Rect2(rect.position + Vector2(28 + (index % 8) * cell, 60 + (index / 8) * cell), Vector2.ONE * (cell - 3))
 
 func _item_text(item: Dictionary) -> String:
 	# B4: shared compact formatter — 中文短名 + 追加/镶嵌与 +N 并存.

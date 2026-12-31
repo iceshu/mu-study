@@ -89,6 +89,8 @@ func _ready() -> void:
 	title.add_theme_constant_override("outline_size", 4)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	MuTheme.style_title(title)
+	panel.draw.connect(func() -> void: MuTheme.draw_panel_crest(panel, Rect2(Vector2.ZERO, panel.size)))
 	var close_btn := Button.new()
 	close_btn.text = "✕"
 	MuTheme.apply_close_button(close_btn)
@@ -268,19 +270,12 @@ func _ready() -> void:
 	hide()
 
 func _detail_frame_style() -> StyleBox:
-	# Shop-only baked frame (tools/bake_shop_detail_frame.py): corner gems removed
-	# at asset time. Shared detail_frame.png stays untouched for item_detail.
-	var tex := MuTheme.chrome_tex("detail_frame_shop.png")
-	if tex == null:
-		tex = MuTheme.chrome_tex("detail_frame.png")
-	if tex == null:
-		return MuTheme.panel_style()
-	var box := StyleBoxTexture.new()
-	box.texture = tex
-	box.texture_margin_left = 24
-	box.texture_margin_top = 24
-	box.texture_margin_right = 24
-	box.texture_margin_bottom = 24
+	var box := MuTheme.panel_style()
+	# Thin stone/gold rim leaves the existing detail column's content room.
+	box.texture_margin_left = 12
+	box.texture_margin_top = 12
+	box.texture_margin_right = 12
+	box.texture_margin_bottom = 12
 	# Extra bottom content pad so the gold balance clears the ornate rim
 	# (16px left the "金" glyph half-covered by scrollwork).
 	box.content_margin_left = 16

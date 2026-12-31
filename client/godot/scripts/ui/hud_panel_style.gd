@@ -1,8 +1,13 @@
 extends RefCounted
-## Shared only by the HUD's compact panels; keep other window skins intact.
+## Shared HUD windows. Compact HUD strips retain their flat background.
 const MU = preload("res://scripts/ui/mu_theme.gd")
 
-static func frame(pad := 8) -> StyleBoxFlat:
+static func frame(pad := 8) -> StyleBoxTexture:
+	var box := MU.panel_style()
+	box.set_content_margin_all(pad)
+	return box
+
+static func strip(pad := 8) -> StyleBoxFlat:
 	var box := MU._flat_box(Color("181511f8"), Color("b38a45"), 1, 7, pad, pad)
 	box.shadow_color = Color(0, 0, 0, 0.46)
 	box.shadow_size = 4
@@ -10,8 +15,7 @@ static func frame(pad := 8) -> StyleBoxFlat:
 	return box
 
 static func draw_window(canvas: Control, rect: Rect2) -> void:
-	canvas.draw_style_box(frame(), rect)
-	canvas.draw_style_box(MU._flat_box(Color.TRANSPARENT, Color("604926"), 1, 5, 0, 0), rect.grow(-4))
+	MU.draw_panel(canvas, rect)
 	canvas.draw_rect(Rect2(rect.position + Vector2(16, 56), Vector2(rect.size.x - 32, 1)), Color("806334"))
 
 static func face(active: bool, danger := false) -> StyleBoxFlat:
@@ -25,6 +29,9 @@ static func face(active: bool, danger := false) -> StyleBoxFlat:
 static func chip(b: Button, active := false, danger := false) -> void:
 	b.custom_minimum_size.x = maxf(44, b.custom_minimum_size.x)
 	b.custom_minimum_size.y = maxf(44, b.custom_minimum_size.y)
+	if b.text in ["×", "✕"]:
+		MU.apply_close_button(b)
+		return
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", face(active, danger))
 	b.add_theme_stylebox_override("hover", face(true, danger))

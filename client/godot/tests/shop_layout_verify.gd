@@ -130,8 +130,8 @@ func run() -> void:
 	check(detail_panel != null, "DetailPanel present")
 	var frame_sb := detail_panel.get_theme_stylebox("panel") as StyleBoxTexture
 	check(frame_sb != null and frame_sb.texture != null, "detail uses StyleBoxTexture")
-	var frame_path := str(frame_sb.texture.resource_path) if frame_sb.texture != null else ""
-	check(frame_path.ends_with("detail_frame_shop.png"), "shop uses baked gem-free frame asset")
+	var stone := MuTheme.panel_style()
+	check(frame_sb.texture == stone.texture, "shop uses shared dark stone frame asset")
 	check(frame_sb.content_margin_bottom >= 24.0, "detail bottom content margin clears ornate rim")
 	check(not shop.has_method("_detail_frame_without_gems"), "runtime gem paint removed")
 	_check_shop_frame_corners_clean()

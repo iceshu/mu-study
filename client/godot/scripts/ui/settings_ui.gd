@@ -60,7 +60,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "设置"
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
-	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	MuTheme.style_title(title)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
 	var save_note := Label.new()

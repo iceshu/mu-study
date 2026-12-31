@@ -114,7 +114,7 @@ func _refresh() -> void:
 	var title := _label(header, title_text)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
-	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	MuTheme.style_title(title)
 	var close_btn := _button(header, "✕", _close_or_decline, "PartyCloseBtn")
 	MuTheme.apply_close_button(close_btn)
 	if has_invite:

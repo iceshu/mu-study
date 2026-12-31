@@ -68,7 +68,7 @@ func show_npc_dialog(npc_id: int, title: String) -> void:
 	GameApp.quest_state.set_npc_quests([])
 	_rebuild_dialog_actions()
 	var sub := str(NPC_SUBTITLES.get(npc_id, ""))
-	hud._npc_title = "%s  ·  %s" % [title, sub] if not sub.is_empty() else title
+	hud._npc_title = "%s  ·  %s" % [title, sub] if not sub.is_empty() and not title.ends_with(sub) else title
 	hud._npc_body = str(ServerRules.NPC_GREETINGS.get(npc_id, hud.NPC_GREETING_FALLBACK))
 	hud._npc_portrait = null
 	var path := "res://assets/ui/portraits/npc_%d.png" % npc_id
@@ -405,14 +405,16 @@ func _layout_quest_ui() -> void:
 			var tl: Label = hud._npc_text_label as Label
 			ts.visible = is_npc and not has_preview
 			var text_x: float = 20.0 + side + 16.0 if side > 0.0 else 20.0
-			var text_h: float = maxf(48.0, actions_top - 56.0 - 8.0)
+			var text_h: float = maxf(48.0, minf(actions_top - 64.0, rect.size.y - 84.0))
 			ts.position = rect.position + Vector2(text_x, 56.0)
-			ts.size = Vector2(maxf(80.0, rect.size.x - text_x - 20.0), text_h)
+			# Do not feed the scroll container's previous minimum back into its child
+			# when switching from the wider atlas to an NPC with a portrait.
+			var text_w := maxf(80.0, rect.size.x - text_x - 28.0)
+			ts.size = Vector2(text_w, text_h)
 			if tl != null:
 				if tl.text != str(hud._npc_body):
 					tl.text = str(hud._npc_body)
 					ts.scroll_vertical = 0
-				tl.custom_minimum_size = Vector2(ts.size.x - 10.0, 0.0)
 
 # Re-measure each character against the current row width, so overflow continues
 # below the square portrait at full width, preserving explicit paragraph breaks.

@@ -30,8 +30,10 @@ func _ready() -> void:
 	name = ["TreasureBoard", "BountyBoard", "DuelBoard", "VaultBoard", "TrialBoard", "RealmBoard", "WheelBoard", "QuizBoard", "DiceBoard", "SpriteBoard", "BeastBoard", "FashionBoard", "WallBoard", "PacketBoard", "RaidBoard", "WarBoard" if daily_war else "SiegeBoard", "ExpeditionBoard", "ChainSeasonBoard", "TrustSeasonBoard"][kind]
 	size = Vector2(536, 348)
 	set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
-	add_theme_stylebox_override("panel", PanelSkin.frame())
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	draw.connect(func(): MuTheme.draw_panel(self, Rect2(Vector2.ZERO, size)))
 	month = _label(8, 12, 520, "", 22, GOLD)
+	MuTheme.style_title(month)
 	_label(8, 44, 520, "北京时间每月结算   ·   %s   ·   前三名邮件发奖" % ["每次挖宝计 1 次", "每单领奖计 1 次", "免费和押金切磋均计胜场", "三关全过计 1 次", "按最高通关波数排名", "按最高通关层数排名", "免费和金币转盘均计次", "按答题累计积分排名", "每胜一局计 1 场", "仅计精灵镜像挑战胜场", "仅计神兽挑战胜场", "按时装秀累计获票排名", "按留言累计获赞排名", "按发出金币排名，退款不扣减", "每周首次团本通关计 1 次", "仅计盟战击杀敌盟勇者" if daily_war else "仅计攻城战击杀敌盟勇者", "每次领取战利品计 1 次", "每日十环全部领取计 1 次", "离线托管仅计成功项目"][kind], 14, Color("d2b991"))
 	var columns := [20, 96, 278, 380]
 	var widths := [76, 182, 102, 136]

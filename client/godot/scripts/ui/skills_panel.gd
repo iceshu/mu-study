@@ -46,7 +46,8 @@ func _ready() -> void:
 	layout.add_child(header)
 	var title := _label("技能")
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
-	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	title.name = "SkillTitle"
+	MuTheme.style_title(title)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
 	var presets := _button(header, "技能栏预设", func() -> void:

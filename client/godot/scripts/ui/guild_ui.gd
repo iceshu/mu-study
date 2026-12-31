@@ -73,8 +73,7 @@ func _ready() -> void:
 	layout.add_child(header)
 	var title := _label("战盟")
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
-	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	MuTheme.style_title(title)
 	header.add_child(title)
 	status = _label("加载中…")
 	status.autowrap_mode = TextServer.AUTOWRAP_OFF

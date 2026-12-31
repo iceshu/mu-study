@@ -45,8 +45,8 @@ func _equip_layout(rect: Rect2) -> Dictionary:
 	var slot := minf(64.0, maxf(44.0, row_pitch - 3.0))
 	if slot > row_pitch - 1.0:
 		slot = minf(64.0, maxf(40.0, row_pitch - 3.0))
-	var left_x := 16.0
-	var right_x := rect.size.x - 16.0 - slot
+	var left_x := 28.0
+	var right_x := rect.size.x - 28.0 - slot
 	return {
 		"top": top,
 		"row_pitch": row_pitch,

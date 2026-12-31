@@ -20,7 +20,7 @@ func _ready() -> void:
 	theme.default_font = MU.body_font()
 	theme.default_font_size = 15
 	PanelSkin.chip(self, true)
-	var box := PanelSkin.frame(4)
+	var box := PanelSkin.strip(4)
 	box.content_margin_bottom = 14
 	for state in ["normal", "hover", "pressed"]:
 		add_theme_stylebox_override(state, box)

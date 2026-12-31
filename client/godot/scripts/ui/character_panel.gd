@@ -28,6 +28,7 @@ func _ready() -> void:
 	size = SHEET
 	hide()
 	var close := _button("Close", "×", Vector2(454, 8))
+	MuTheme.apply_close_button(close)
 	close.pressed.connect(_close)
 	for i in KEYS.size():
 		var b := _button(KEYS[i], "+", Vector2(197, 104 + 46 * i))
@@ -342,7 +343,7 @@ func _draw() -> void:
 	if ritual:
 		_draw_ritual()
 		return
-	_text(20, 37, 110, "角色属性", GOLD, 22)
+	MuTheme.draw_title(self, Vector2(20, 37), "角色属性", 110, 22)
 	_text(140, 36, 208, "%s   Lv.%d" % [ServerRules.class_name_of(GameApp.my_class), GameApp.level], IVORY, 17)
 	_text(308, 36, 130, "战力  " + _combat_value("power"), GOLD, 17, true)
 	draw_rect(Rect2(252, 70, 1, 264), LINE)

@@ -43,7 +43,7 @@ var req_col: VBoxContainer
 var misc_col: VBoxContainer
 var _body_height_set := false
 var _body_w := 0.0
-const DETAIL_BG := Color(0.055, 0.088, 0.185, 0.98)
+const DETAIL_BG := Color(0.055, 0.052, 0.048, 0.98)
 ## Nine-patch border + safe content inset (512² sculpted rim ~22px).
 const DETAIL_FRAME_MARGIN := 24
 const DETAIL_CONTENT_MARGIN := 30
@@ -65,15 +65,7 @@ func _subtitle_text(item: Dictionary) -> String:
 	return "评分 %d  ·  当前 %d  %s" % [score, score - delta, change]
 
 func _detail_panel_style() -> StyleBoxTexture:
-	var box := StyleBoxTexture.new()
-	var tex := _chrome_tex("detail_frame.png")
-	if tex == null:
-		return hud.MuTheme.panel_style()
-	box.texture = tex
-	box.texture_margin_left = DETAIL_FRAME_MARGIN
-	box.texture_margin_top = DETAIL_FRAME_MARGIN
-	box.texture_margin_right = DETAIL_FRAME_MARGIN
-	box.texture_margin_bottom = DETAIL_FRAME_MARGIN
+	var box := MuTheme.panel_style()
 	# Content must sit inside ornate frame — 14px left text under gold filigree.
 	box.set_content_margin_all(DETAIL_CONTENT_MARGIN)
 	return box
@@ -114,7 +106,7 @@ func _setup_flow_overlay() -> void:
 		_flow_mat.set_shader_parameter("glow_uv", 0.012)
 		_flow_mat.set_shader_parameter("speed", 0.95)
 		_flow_mat.set_shader_parameter("band_width", 0.08)
-		_flow_mat.set_shader_parameter("intensity", 0.58)
+		_flow_mat.set_shader_parameter("intensity", 0.20)
 		_flow_mat.set_shader_parameter("purple_mix", 0.05)
 		_flow_mat.set_shader_parameter("gold_color", Color(1.0, 0.88, 0.36, 1.0))
 		flow_overlay.material = _flow_mat
@@ -172,7 +164,8 @@ func _ready() -> void:
 	header_art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	header_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	header_art.stretch_mode = TextureRect.STRETCH_SCALE
-	header_art.texture = _chrome_tex("detail_header.png")
+	header_art.texture = MuTheme.chrome_tex("dark/header_bar.png")
+	header_art.modulate = Color(0.65, 0.16, 0.12)
 	header_art.visible = header_art.texture != null
 	header_wrap.add_child(header_art)
 	var row := HBoxContainer.new()

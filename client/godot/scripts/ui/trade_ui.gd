@@ -122,6 +122,7 @@ func _refresh() -> void:
 	var header := HBoxContainer.new()
 	layout.add_child(header)
 	var title := _label(header, "玩家交易 / TRADE")
+	MuTheme.style_title(title)
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	var close_btn := _button(header, "✕", _close)
 	MuTheme.apply_close_button(close_btn)

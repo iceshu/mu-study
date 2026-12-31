@@ -1419,6 +1419,10 @@ func _build_touch_ui_secondary() -> void:
 	for i in range(80 + EQUIP_KEYS.size()):
 		var item_button := Button.new()
 		item_button.flat = true
+		# PanelLayer paints the textured slots beneath these hit targets.
+		var transparent := StyleBoxEmpty.new()
+		for state in ["normal", "disabled", "hover", "pressed", "focus"]:
+			item_button.add_theme_stylebox_override(state, transparent)
 		item_button.focus_mode = Control.FOCUS_NONE
 		item_button.clip_text = true
 		item_button.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
@@ -2231,15 +2235,7 @@ func _layout_side_tabs() -> void:
 		var active: bool = (_panel == keys[i])
 		tb.position = Vector2(rect.position.x - 38.0, rect.position.y + 52.0 + float(i) * 66.0)
 		tb.size = Vector2(40.0, 62.0)
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.11, 0.21, 0.46, 0.96) if active else Color(0.045, 0.075, 0.175, 0.90)
-		st.border_color = MuTheme.GOLD_HI if active else MuTheme.GOLD_DIM
-		st.border_width_left = 2 if active else 1
-		st.border_width_top = 2 if active else 1
-		st.border_width_bottom = 2 if active else 1
-		st.border_width_right = 0
-		st.corner_radius_top_left = 8
-		st.corner_radius_bottom_left = 8
+		var st := MuTheme.tab_style(active)
 		tb.add_theme_stylebox_override("normal", st)
 		tb.add_theme_stylebox_override("hover", st)
 		tb.add_theme_stylebox_override("pressed", st)
@@ -2727,9 +2723,6 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 	var font := MuTheme.body_font()
 	if font == null:
 		font = ThemeDB.fallback_font
-	var title_f := MuTheme.title_font()
-	if title_f == null:
-		title_f = font
 	if _panel == "map":
 		if _travel.expanded:
 			return
@@ -2739,7 +2732,7 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 		return
 	if _panel == "menu":
 		PanelSkin.draw_window(canvas, rect)
-		canvas.draw_string(title_f, rect.position + Vector2(20, 37), "菜单", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 76, MuTheme.FS_H2, MuTheme.TEXT_GOLD)
+		MuTheme.draw_title(canvas, rect.position + Vector2(20, 37), "菜单", rect.size.x - 76)
 		return
 	MuTheme.draw_panel(canvas, rect)
 	canvas.draw_rect(Rect2(rect.position + Vector2(10, 44), Vector2(rect.size.x - 20, 1)), MuTheme.GOLD, true)
@@ -2748,7 +2741,7 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 		title = "装备"
 	elif _panel == "npc":
 		title = _npc_title
-	canvas.draw_string(title_f, rect.position + Vector2(32, 34), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 56, MuTheme.FS_H2, MuTheme.TEXT_GOLD)
+	MuTheme.draw_title(canvas, rect.position + Vector2(32, 34), title, rect.size.x - CLOSE_BTN_SIZE - 56)
 	var sel_idx: int = item_detail.selected if item_detail else -1
 	if _panel == "bag":
 		for y in range(5):
@@ -2760,7 +2753,7 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 				MuTheme.draw_slot(canvas, _bag_rect(rect, idx), MuTheme.item_quality_kind(bag_item), idx == sel_idx)
 			# P2-2 empty hint drawn once after loop via bag_empty_hint flag
 		var footer := Rect2(rect.position + Vector2(12, rect.size.y - BAG_FOOTER_H + 2.0), Vector2(rect.size.x - 24, BAG_FOOTER_H - 10.0))
-		canvas.draw_rect(footer, Color(0.045, 0.075, 0.175, 0.96))
+		canvas.draw_rect(footer, MuTheme.PANEL_BG)
 		canvas.draw_rect(footer, MuTheme.GOLD_DIM, false, 1.2)
 		var footer_y := footer.position.y + 13.0
 		var footer_right: String = "背包 %d/%d" % [GameApp.inventory.bag.size(), GameApp.inventory.capacity]

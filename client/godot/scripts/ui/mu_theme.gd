@@ -12,14 +12,14 @@ const CHROME_DIR := "res://assets/ui/chrome/"
 const EQUIP_DIR := "res://assets/ui/equip/"
 const FONT_SANS_PATH := "res://assets/ui/fonts/NotoSansSC-Regular.otf"
 const FONT_SERIF_PATH := "res://assets/ui/fonts/NotoSerifSC-Regular.otf"
-## Vintage ornate bronze panel_frame.png cut lines (preserve full corner filigree).
-const PANEL_ASSET_L := 156.0
-const PANEL_ASSET_T := 156.0
-const PANEL_ASSET_R := 156.0
-const PANEL_ASSET_B := 156.0
+## Dark frame source cuts: 48px contains the stone/gold corner bevel.
+const PANEL_ASSET_L := 48.0
+const PANEL_ASSET_T := 48.0
+const PANEL_ASSET_R := 48.0
+const PANEL_ASSET_B := 48.0
 ## Godot StyleBoxTexture margins are absolute screen px; preserve crisp filigree
 ## corners while keeping generous interior room for panel content.
-const PANEL_MARGIN := 44
+const PANEL_MARGIN := 24
 const PANEL_CONTENT_MARGIN := 28
 const BTN_MARGIN_L := 136.0
 const BTN_MARGIN_T := 76.0
@@ -61,9 +61,9 @@ const GOLD_HI := Color(1.0, 0.95, 0.62)
 const GOLD_DIM := Color(0.82, 0.58, 0.16)
 const BORDER := Color(0.82, 0.58, 0.16)
 const BORDER_HI := Color(1.0, 0.84, 0.28)
-const SLOT_BG := Color(0.065, 0.11, 0.24, 0.95)
-const PANEL_BG := Color(0.055, 0.088, 0.185, 0.96)
-const PANEL_TOP := Color(0.095, 0.168, 0.355, 0.98)
+const SLOT_BG := Color(0.055, 0.055, 0.052, 0.95)
+const PANEL_BG := Color(0.075, 0.073, 0.068, 0.90)
+const PANEL_TOP := Color(0.12, 0.105, 0.095, 0.90)
 ## Fullscreen dim behind open panels (U4 option A); keeps panel chrome readable.
 const PANEL_SHADE := Color(0.0, 0.0, 0.0, 0.55)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.45)
@@ -87,7 +87,7 @@ const LOGIN_PANEL := Color(0.06, 0.095, 0.195, 0.95)
 const TEXT_MUTED := Color(0.72, 0.68, 0.62)
 const TEXT_WARN := Color(1.0, 0.55, 0.45)
 const TEXT_OK := Color(0.6, 0.9, 0.7)
-const BUTTON_PRIMARY := Color(0.11, 0.19, 0.38, 0.96)
+const BUTTON_PRIMARY := Color(0.25, 0.035, 0.045, 0.96)
 const GLOSS := Color(1.0, 0.92, 0.55, 0.10)
 const FONT_OUTLINE := Color(0.02, 0.02, 0.03, 0.95)
 const BAR_MARK := Color(1.0, 1.0, 1.0, 0.22)
@@ -114,8 +114,18 @@ static func title_font() -> Font:
 		_title_font_cache = load(FONT_SERIF_PATH) as Font
 	return _title_font_cache
 
+## Legacy callers keep their names; only the chrome route changes.
+static func _chrome_file(file_name: String) -> String:
+	var replacements := {
+		"panel_frame.png": "panel_frame.png", "panel_title_bar.png": "header_bar.png",
+		"btn_normal.png": "btn_red.png", "btn_pressed.png": "btn_red_pressed.png",
+		"btn_disabled.png": "btn_red.png", "btn_close.png": "btn_close.png",
+		"slot_empty.png": "slot_dark.png", "slot_selected.png": "slot_gold.png",
+	}
+	return "dark/" + str(replacements[file_name]) if replacements.has(file_name) else file_name
+
 static func chrome_tex(file_name: String) -> Texture2D:
-	var path := CHROME_DIR + file_name
+	var path := CHROME_DIR + _chrome_file(file_name)
 	if _tex_cache.has(path):
 		return _tex_cache[path] as Texture2D
 	var tex: Texture2D = null
@@ -174,7 +184,7 @@ static func _flat_box(bg: Color, border: Color, border_w: int = 1, radius: int =
 
 static func card_style(highlight: bool = false) -> StyleBoxFlat:
 	return _flat_box(
-		Color(0.075, 0.125, 0.255, 0.94) if highlight else Color(0.055, 0.09, 0.19, 0.93),
+		Color(0.13, 0.12, 0.10, 0.90) if highlight else PANEL_BG,
 		GOLD if highlight else Color(0.66, 0.52, 0.22, 0.80),
 		1, 6, 10, 8
 	)
@@ -193,10 +203,10 @@ static func apply_widget_theme(t: Theme) -> void:
 	t.set_color("font_color", "CheckButton", TEXT_MAIN)
 	t.set_color("font_color", "CheckBox", TEXT_MAIN)
 
-	# LineEdit: deep royal-navy recessed input field with antique-gold rim
-	var le_norm := _flat_box(Color(0.048, 0.078, 0.165, 0.96), Color(0.62, 0.48, 0.20, 0.85), 1, 5, 10, 7)
-	var le_focus := _flat_box(Color(0.075, 0.12, 0.25, 0.98), GOLD_HI, 1, 5, 10, 7)
-	var le_ro := _flat_box(Color(0.04, 0.06, 0.12, 0.78), Color(0.42, 0.34, 0.18, 0.60), 1, 5, 10, 7)
+	# Recessed charcoal input field with thin antique-gold rim.
+	var le_norm := _flat_box(SLOT_BG, Color(0.62, 0.48, 0.20, 0.85), 1, 5, 10, 7)
+	var le_focus := _flat_box(PANEL_TOP, GOLD_HI, 1, 5, 10, 7)
+	var le_ro := _flat_box(Color(0.045, 0.045, 0.042, 0.78), Color(0.42, 0.34, 0.18, 0.60), 1, 5, 10, 7)
 	t.set_stylebox("normal", "LineEdit", le_norm)
 	t.set_stylebox("focus", "LineEdit", le_focus)
 	t.set_stylebox("read_only", "LineEdit", le_ro)
@@ -212,8 +222,8 @@ static func apply_widget_theme(t: Theme) -> void:
 	t.set_stylebox("focus", "OptionButton", le_norm)
 	t.set_color("font_color", "OptionButton", TEXT_GOLD)
 	t.set_color("font_hover_color", "OptionButton", GOLD_HI)
-	t.set_stylebox("panel", "PopupMenu", _flat_box(Color(0.055, 0.09, 0.19, 0.98), GOLD_DIM, 1, 6, 6, 6))
-	t.set_stylebox("hover", "PopupMenu", _flat_box(Color(0.14, 0.21, 0.40, 0.95), GOLD, 1, 4, 6, 4))
+	t.set_stylebox("panel", "PopupMenu", _flat_box(PANEL_BG, GOLD_DIM, 1, 6, 6, 6))
+	t.set_stylebox("hover", "PopupMenu", _flat_box(PANEL_TOP, GOLD, 1, 4, 6, 4))
 	t.set_color("font_color", "PopupMenu", TEXT_MAIN)
 	t.set_color("font_hover_color", "PopupMenu", GOLD_HI)
 
@@ -260,7 +270,7 @@ static func apply_tiny_outlined(ctrl: Control, outline_size: int = 3) -> void:
 ## Load source PNG from disk for nine-slice rescale. Avoids S3TC/ETC2 get_image
 ## mip-size errors after chrome asset swaps (Batch2 bars/divider).
 static func _chrome_image(file_name: String) -> Image:
-	var abs_path := ProjectSettings.globalize_path(CHROME_DIR + file_name)
+	var abs_path := ProjectSettings.globalize_path(CHROME_DIR + _chrome_file(file_name))
 	if FileAccess.file_exists(abs_path):
 		var disk := Image.load_from_file(abs_path)
 		if disk != null and not disk.is_empty():
@@ -317,6 +327,7 @@ static func panel_style() -> StyleBoxTexture:
 	)
 	_apply_slice_margins(box, slice)
 	box.set_content_margin_all(PANEL_CONTENT_MARGIN)
+	box.modulate_color = Color(1, 1, 1, 0.90)
 	return box
 
 ## P2-1: apply chrome StyleBox + ≥44px height + primary gold CTA font + visible disabled state.
@@ -330,14 +341,17 @@ static func apply_chrome_button(button: Button, kind: String) -> void:
 	button.add_theme_stylebox_override("hover", button_box("hover"))
 	button.add_theme_stylebox_override("pressed", button_box("pressed"))
 	button.add_theme_stylebox_override("disabled", button_box("disabled"))
-	var font_c := TEXT_GOLD if kind == "primary" else (Color(1.0, 0.72, 0.62) if kind == "destructive" else TEXT_MAIN)
+	if kind in ["tab", "tab_active"]:
+		apply_tab(button, kind == "tab_active")
+		return
+	var font_c := Color(0.19, 0.10, 0.035) if kind in ["primary", "gold"] else TEXT_GOLD
 	button.add_theme_color_override("font_color", font_c)
 	button.add_theme_color_override("font_hover_color", GOLD_HI)
 	button.add_theme_color_override("font_pressed_color", TEXT_MAIN)
 	button.add_theme_color_override("font_focus_color", font_c)
 	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.58, 0.66, 0.90))
 	button.add_theme_constant_override("outline_size", 2)
-	button.add_theme_color_override("font_outline_color", FONT_OUTLINE)
+	button.add_theme_color_override("font_outline_color", Color(0.9, 0.68, 0.28, 0.5) if kind in ["primary", "gold"] else FONT_OUTLINE)
 
 ## P2-3: excellent border pulse — 2s period, alpha 0.55↔1.0.
 static func excellent_breath_alpha() -> float:
@@ -413,10 +427,12 @@ static func _draw_empty_glyph(canvas: Control, kind: String) -> void:
 ## kind: primary/secondary/normal → btn_normal; hover → brighten; pressed → btn_pressed; disabled → btn_disabled.
 static func button_box(kind: String) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	var file := "btn_pressed.png" if kind == "pressed" else ("btn_disabled.png" if kind == "disabled" and chrome_tex("btn_disabled.png") != null else "btn_normal.png")
-	# Scale from asset T90 → BTN_SCREEN_T so short/near-square buttons keep a blue face.
+	var file := "dark/btn_gold.png" if kind in ["primary", "gold"] else ("btn_pressed.png" if kind == "pressed" else "btn_normal.png")
+	# Fixed pill caps, scaled to short mobile buttons before nine-slicing.
 	var screen_l := BTN_MARGIN_L * (BTN_SCREEN_T / BTN_MARGIN_T)
 	var slice := _scaled_slice(file, BTN_MARGIN_L, BTN_MARGIN_T, BTN_MARGIN_R, BTN_MARGIN_B, screen_l)
+	if kind == "tab":
+		slice = _scaled_slice("dark/tab_side.png", 40.0, 80.0, 40.0, 80.0, 8.0)
 	_apply_slice_margins(box, slice)
 	box.set_content_margin_all(8)
 	match kind:
@@ -434,6 +450,18 @@ static func button_box(kind: String) -> StyleBoxTexture:
 			# Secondary / inactive: warm weathered charcoal-bronze so primary/selected state pops cleanly
 			box.modulate_color = Color(0.76, 0.72, 0.66, 0.96)
 	return box
+
+static func tab_style(active: bool = false) -> StyleBoxTexture:
+	var box := button_box("tab")
+	box.modulate_color = Color(1.25, 1.18, 1.08) if active else Color(0.78, 0.75, 0.69)
+	return box
+
+static func apply_tab(button: Button, active: bool) -> void:
+	for state in ["normal", "focus", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, tab_style(active or state in ["hover", "pressed"]))
+	button.add_theme_color_override("font_color", GOLD_HI if active else GOLD_DIM)
+	button.add_theme_color_override("font_hover_color", GOLD_HI)
+	button.add_theme_color_override("font_pressed_color", TEXT_GOLD)
 
 static func close_button_style(state: String = "normal") -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
@@ -468,15 +496,12 @@ static func apply_close_button(button: Button) -> void:
 
 static func title_bar_style(_band_width: float) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	box.texture = chrome_tex("panel_title_bar.png")
-	box.texture_margin_left = TITLE_BAR_ASSET_L
-	box.texture_margin_top = 0
-	box.texture_margin_right = TITLE_BAR_ASSET_R
-	box.texture_margin_bottom = 0
+	var slice := _scaled_slice("panel_title_bar.png", 180.0, 0.0, 180.0, 0.0, 24.0)
+	_apply_slice_margins(box, slice)
 	box.set_content_margin_all(0)
 	return box
 
-static func slot_style(selected: bool) -> StyleBoxTexture:
+static func slot_style(selected: bool, filled: bool = false) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
 	if selected:
 		var slice := _scaled_slice(
@@ -487,7 +512,7 @@ static func slot_style(selected: bool) -> StyleBoxTexture:
 		_apply_slice_margins(box, slice)
 	else:
 		var slice := _scaled_slice(
-			"slot_empty.png",
+			"dark/slot_green.png" if filled else "slot_empty.png",
 			SLOT_EMPTY_L, SLOT_EMPTY_T, SLOT_EMPTY_R, SLOT_EMPTY_B,
 			SLOT_SCREEN_MARGIN
 		)
@@ -538,20 +563,38 @@ static func attr_divider_style() -> StyleBoxTexture:
 	box.set_content_margin_all(0)
 	return box
 
+## Draw before titles, including custom-painted windows without Label children.
 static func draw_panel_crest(canvas: Control, rect: Rect2) -> void:
-	var crest := chrome_tex("panel_crest_top.png")
-	if crest == null or rect.size.x < 120.0:
+	if rect.size.x < 240.0 or rect.size.y < 180.0:
 		return
-	var cw := clampf(rect.size.x * 0.34, 96.0, 148.0)
-	var ch := cw * (224.0 / 512.0)
-	var cx := rect.position.x + rect.size.x * 0.5
-	var crest_rect := Rect2(Vector2(cx - cw * 0.5, rect.position.y - ch * 0.58), Vector2(cw, ch))
-	canvas.draw_texture_rect(crest, crest_rect, false)
+	var dragon := chrome_tex("dark/panel_dragon_corner.png")
+	if dragon:
+		var h := 52.0
+		var corner := Rect2(rect.position + Vector2(-10, -12), Vector2(h * 687.0 / 401.0, h))
+		canvas.draw_texture_rect(dragon, corner, false)
+
+static func draw_title(canvas: Control, origin: Vector2, text: String, width: float, px := FS_H2) -> void:
+	var font := title_font()
+	while px > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		px -= 1
+	var measured := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	# Even a long localized name plus NPC subtitle must clear the close button.
+	canvas.draw_set_transform(origin, 0, Vector2(minf(1, width / maxf(measured, 1)), 1))
+	canvas.draw_string_outline(font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color("300a05"))
+	canvas.draw_string(font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, TEXT_GOLD)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+static func style_title(label: Label) -> void:
+	label.add_theme_font_override("font", title_font())
+	label.add_theme_color_override("font_color", TEXT_GOLD)
+	label.add_theme_color_override("font_outline_color", Color("3a0a05"))
+	label.add_theme_constant_override("outline_size", 5)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 static func draw_panel(canvas: Control, rect: Rect2) -> void:
-	var inner := rect.grow(-8.0)
-	if inner.size.x > 4.0 and inner.size.y > 4.0:
-		canvas.draw_rect(inner, Color(0.055, 0.088, 0.185, 0.95), true)
 	var frame := panel_style()
 	frame.draw(canvas.get_canvas_item(), rect)
 	var title_tex := chrome_tex("panel_title_bar.png")
@@ -562,6 +605,7 @@ static func draw_panel(canvas: Control, rect: Rect2) -> void:
 		var band_h := clampf(band_w * (TITLE_BAR_ASSET_H / TITLE_BAR_ASSET_W), 34.0, 40.0)
 		var band := Rect2(rect.position + Vector2(inset_x, inset_y), Vector2(band_w, band_h))
 		var title_box := title_bar_style(band_w)
+		title_box.modulate_color = Color(0.65, 0.16, 0.12)
 		title_box.draw(canvas.get_canvas_item(), band)
 	draw_panel_crest(canvas, rect)
 
@@ -609,8 +653,7 @@ static func slot_border_color(kind: String) -> Color:
 
 ## X5: `selected` swaps in slot_selected.png (gold frame) and keeps the quality
 ## colour as an inner line so the item's rarity stays readable.
-## Batch3: when `equip_key` is set and the slot is empty, draw the per-part
-## chrome silhouette scaled uniformly (no nine-slice). Bag slots omit equip_key.
+## Equipment and bag slots share the dark empty base; filled slots glow green.
 static func _slot_border_modulated(kind: String) -> Color:
 	var border := slot_border_color(kind)
 	# P2-3: excellent items breathe; layout geometry unchanged for bag_equip_verify.
@@ -622,9 +665,9 @@ static func draw_slot(canvas: Control, rect: Rect2, kind: String, selected: bool
 	var box: StyleBoxTexture = null
 	var border := _slot_border_modulated(kind)
 	if not equip_key.is_empty() and kind == "empty":
-		var tex := chrome_tex(equip_slot_chrome(equip_key))
+		var tex := chrome_tex("slot_empty.png")
 		if tex != null:
-			canvas.draw_texture_rect(tex, rect, false)
+			slot_style(selected).draw(canvas.get_canvas_item(), rect)
 		else:
 			box = slot_style(selected)
 			if box.texture != null:
@@ -634,10 +677,8 @@ static func draw_slot(canvas: Control, rect: Rect2, kind: String, selected: bool
 		if selected:
 			canvas.draw_rect(rect.grow(-3.0), border, false, 1.5)
 			canvas.draw_rect(rect, GOLD, false, 3.0)
-		else:
-			canvas.draw_rect(rect, border, false, 2.0)
 		return
-	box = slot_style(selected)
+	box = slot_style(selected, kind != "empty")
 	if box.texture != null:
 		box.draw(canvas.get_canvas_item(), rect)
 	else:
@@ -646,8 +687,9 @@ static func draw_slot(canvas: Control, rect: Rect2, kind: String, selected: bool
 		canvas.draw_rect(rect.grow(-3.0), border, false, 1.5)
 		# The selected chrome's inset frame does not reach the slot edge.
 		canvas.draw_rect(rect, GOLD, false, 3.0)
-	else:
-		canvas.draw_rect(rect, border, false, 2.0)
+	elif kind != "empty":
+		# Preserve quality/enhance colour without hiding the ornate stone frame.
+		canvas.draw_rect(rect.grow(-2.0), border, false, 1.0)
 
 ## Horizontal 3-slice: fixed L/R caps (asset tip/capsule), stretched center.
 ## Screen cap width tracks bar height so round ends stay circular at any ratio.

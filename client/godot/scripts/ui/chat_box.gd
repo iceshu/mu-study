@@ -67,7 +67,7 @@ func _build() -> void:
 	MuTheme.apply_widget_theme(ui_theme)
 	self.theme = ui_theme
 
-	var box := PanelSkin.frame(6)
+	var box := PanelSkin.strip(6)
 	box.bg_color = Color("111419f7")
 
 	_panel = PanelContainer.new()
