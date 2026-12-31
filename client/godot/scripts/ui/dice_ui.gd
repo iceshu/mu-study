@@ -24,8 +24,16 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_label("酒馆骰局", Rect2(18, 6, 120, 44), 23, MU.TEXT_GOLD)
-	progress = _label("", Rect2(150, 6, 300, 44), 16, MU.TEXT_SUB)
-	balance = _label("", Rect2(450, 6, 216, 44), 16, MU.TEXT_MAIN)
+	progress = _label("", Rect2(136, 6, 200, 44), 16, MU.TEXT_SUB)
+	balance = _label("", Rect2(338, 6, 216, 44), 16, MU.TEXT_MAIN)
+	var season := Button.new()
+	season.name = "DiceSeason"
+	season.text = "赛季榜"
+	STYLE.chip(season, true)
+	season.position = Vector2(562, 7)
+	season.size = Vector2(102, 44)
+	season.pressed.connect(_open_season)
+	panel.add_child(season)
 	var close := Button.new()
 	MU.apply_close_button(close)
 	close.position = Vector2(676, 7)
@@ -54,6 +62,15 @@ func _ready() -> void:
 	GameApp.dice_changed.connect(_refresh)
 	_refresh({"msg":"等待服务器…"})
 	GameApp.dice_action("info")
+
+func _open_season() -> void:
+	if not panel.visible: return
+	const Board = preload("res://scripts/ui/countseason_ui.gd")
+	var board := Board.new()
+	board.kind = Board.Kind.DICE
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	var k := minf(1.42, minf((size.x - 20) / SIZE.x, (size.y - 20) / SIZE.y))

@@ -29,6 +29,11 @@ func (s *SQLiteStore) SaveCaravan(p PlayerData, month string, profit int) error 
 	return s.saveSeasonDelta(p, CaravanSeason, month, profit)
 }
 
+// SaveDiceWin commits the round, purse and single victory together.
+func (s *SQLiteStore) SaveDiceWin(p PlayerData, month string) error {
+	return s.saveSeasonDelta(p, DiceSeason, month, 1)
+}
+
 // SaveQuiz commits the answer cursor and its score delta atomically.
 func (s *SQLiteStore) SaveQuiz(p PlayerData, month string, points int) error {
 	return s.saveSeasonDelta(p, QuizSeason, month, points)

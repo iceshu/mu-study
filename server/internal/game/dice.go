@@ -96,7 +96,7 @@ func (w *World) playDice(e *Entity, q diceRequest, day string) map[string]any {
 		next.ach.Dice.Streak = 0
 	}
 	next.Gold += delta
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistDice(&next, day, mine > npc); err != nil {
 		return reply("保存失败，请重试")
 	}
 	*e = next
@@ -115,7 +115,13 @@ func (w *World) onDice(s *net.Session, f proto.Frame) {
 		if e == nil || w.content == nil {
 			return
 		}
-		out := w.playDice(e, q, dailyDate(time.Now()))
+		now := time.Now()
+		if q.Action == "season" {
+			board := w.countSeasonBoard(store.DiceSeason, w.content.DiceSeason, e.AccountID, now)
+			w.send(e, proto.CmdS2CDice, f.Seq, map[string]any{"season": board})
+			return
+		}
+		out := w.playDice(e, q, dailyDate(now))
 		w.send(e, proto.CmdS2CDice, f.Seq, out)
 		if _, rolled := out["delta"]; rolled {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))

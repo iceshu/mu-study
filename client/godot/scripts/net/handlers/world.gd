@@ -307,7 +307,10 @@ func handle_heist(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_dice(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.dice_changed.emit(payload)
+		if payload.has("season"):
+			app.dice_season_changed.emit(payload)
+		else:
+			app.dice_changed.emit(payload)
 
 func handle_quiz(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -271,6 +271,7 @@ signal artifact_changed(state: Dictionary)
 signal heist_changed(state: Dictionary)
 signal vault_season_changed(state: Dictionary)
 signal dice_changed(state: Dictionary)
+signal dice_season_changed(state: Dictionary)
 signal quiz_changed(state: Dictionary)
 signal quiz_season_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
@@ -1098,7 +1099,10 @@ func heist_action(action: String, state := {}) -> void:
 
 func dice_action(action: String, day := "", round_no := 0, wager := 0) -> void:
 	if offline or not client.is_open():
-		dice_changed.emit({"msg":"连接服务器后参加骰子对局"})
+		if action == "season":
+			dice_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		else:
+			dice_changed.emit({"msg":"连接服务器后参加骰子对局"})
 		return
 	client.send_cmd(Proto.C2S_DICE, {"action":action, "day":day, "round":round_no, "wager":wager})
 

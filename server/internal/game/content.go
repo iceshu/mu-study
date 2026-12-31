@@ -354,6 +354,7 @@ type Content struct {
 	lfg          lfgConfig
 	affixes      []proto.Affix
 	Dice         diceConfig
+	DiceSeason   []int
 	Heist        heistConfig
 	VaultSeason  []int
 	Wanted       wantedConfig
@@ -864,6 +865,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadDice(filepath.Join(dir, "dice.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadDiceSeason(filepath.Join(dir, "diceseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {

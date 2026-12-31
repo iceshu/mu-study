@@ -179,8 +179,8 @@ const (
 	CmdS2CWanted             uint16 = 1246 // local PK board and gold pools
 	CmdC2SHeist              uint16 = 1243 // info | start | bypass | disarm | season
 	CmdS2CHeist              uint16 = 1244 // solo vault state and optional loot, or {season}
-	CmdC2SDice               uint16 = 1241 // info | roll(day,round,wager)
-	CmdS2CDice               uint16 = 1242 // daily rules, progress, balance and optional roll
+	CmdC2SDice               uint16 = 1241 // info | roll(day,round,wager) | season
+	CmdS2CDice               uint16 = 1242 // daily rules, progress, balance and optional roll, or {season}
 	CmdC2SGuildBid           uint16 = 1240
 	CmdC2SPass               uint16 = 1150 // {action:info|unlock|claim|all, season, tier?, track?:free|elite}
 	CmdS2CPass               uint16 = 1151 // {season,end,xp,step,tier,cost,elite,rows,claimable,msg}
