@@ -22,6 +22,9 @@ func _ready() -> void:
 	var close := _button("✕", Vector2(743, 6), 44)
 	MU.apply_close_button(close)
 	close.pressed.connect(queue_free)
+	var season := _button("赛季榜", Vector2(440, 6), 105)
+	season.name = "QuizSeason"
+	season.pressed.connect(_open_season)
 	for i in 4:
 		var b := _button("", Vector2(28 + i % 2 * 254, 159 + floori(i / 2.0) * 60), 242)
 		b.pressed.connect(_ask.bind("answer", i + 1))
@@ -31,6 +34,15 @@ func _ready() -> void:
 	GameApp.quiz_changed.connect(_reply)
 	_reply({})
 	_ask("info")
+
+func _open_season() -> void:
+	if not panel.visible: return
+	const Board = preload("res://scripts/ui/countseason_ui.gd")
+	var board := Board.new()
+	board.kind = Board.Kind.QUIZ
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	var f := minf(1.5, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))

@@ -272,6 +272,7 @@ signal heist_changed(state: Dictionary)
 signal vault_season_changed(state: Dictionary)
 signal dice_changed(state: Dictionary)
 signal quiz_changed(state: Dictionary)
+signal quiz_season_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
 signal preset_changed(state: Dictionary)
 signal skill_preset_changed(state: Dictionary)
@@ -1103,7 +1104,10 @@ func dice_action(action: String, day := "", round_no := 0, wager := 0) -> void:
 
 func quiz_action(action: String, day: String, index: int, choice: int) -> void:
 	if offline or not client.is_open():
-		quiz_changed.emit({"msg": "连接服务器后参加答题"})
+		if action == "season":
+			quiz_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		else:
+			quiz_changed.emit({"msg": "连接服务器后参加答题"})
 		return
 	client.send_cmd(Proto.C2S_QUIZ, {"action":action, "day":day, "index":index, "choice":choice})
 

@@ -370,6 +370,7 @@ type Content struct {
 	Runeword     wordConfig
 	Caravan      caravanConfig
 	Quiz         QuizConfig
+	QuizSeason   []int
 	Pity         *proto.PityRules
 	Trust        TrustConfig
 	Preset       PresetConfig
@@ -866,6 +867,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadQuiz(filepath.Join(dir, "quiz.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadQuizSeason(filepath.Join(dir, "quizseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadFollow(filepath.Join(dir, "follow.yaml")); err != nil {

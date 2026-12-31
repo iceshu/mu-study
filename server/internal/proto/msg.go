@@ -225,8 +225,8 @@ const (
 	CmdS2CStory              uint16 = 1183 // {chapter,completed,total,count,msg}
 	CmdC2SCardAlbum          uint16 = 1231 // {id,target} -> S2CCodex
 	CmdC2SCodex              uint16 = 1159 // {} read-only
-	CmdC2SQuiz               uint16 = 1193 // info | start | answer(day,index,choice) | claim(day)
-	CmdS2CQuiz               uint16 = 1194 // current question, progress, reward and weekly top five
+	CmdC2SQuiz               uint16 = 1193 // info | start | answer(day,index,choice) | claim(day) | season
+	CmdS2CQuiz               uint16 = 1194 // current question, progress, reward and weekly top five, or {season}
 	CmdC2SMerc               uint16 = 1191
 	CmdS2CMercAOI            uint16 = 1192
 	CmdC2SClassAdvance       uint16 = 1190 // {tier}, reply via AttrSync

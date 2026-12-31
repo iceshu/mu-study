@@ -107,6 +107,7 @@ func (w *World) runQuiz(e *Entity, q quizRequest, now time.Time) string {
 	}
 	msg := ""
 	leveled := false
+	points := 0
 	switch q.Action {
 	case "start":
 		if p.StartedMS != 0 || p.Answered != 0 {
@@ -121,7 +122,7 @@ func (w *World) runQuiz(e *Entity, q quizRequest, now time.Time) string {
 		if q.Choice == r.Answer {
 			p.Correct++
 			p.Streak++
-			points := 100 + c.remaining(p, now) + 10*(p.Streak-1)
+			points = 100 + c.remaining(p, now) + 10*(p.Streak-1)
 			p.Score += points
 			p.Weekly += points
 			msg = fmt.Sprintf("答对了！ +%d 分", points)
@@ -149,7 +150,7 @@ func (w *World) runQuiz(e *Entity, q quizRequest, now time.Time) string {
 		return msgBadPayload
 	}
 	next.ach.Quiz = p
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistQuiz(&next, now, points); err != nil {
 		return "保存失败，请重试"
 	}
 	*e = next
@@ -171,6 +172,11 @@ func (w *World) onQuiz(s *net.Session, f proto.Frame) {
 			return
 		}
 		now := time.Now()
+		if q.Action == "season" {
+			board := w.countSeasonBoard(store.QuizSeason, w.content.QuizSeason, e.AccountID, now)
+			w.send(e, proto.CmdS2CQuiz, f.Seq, map[string]any{"season": board})
+			return
+		}
 		msg := w.runQuiz(e, q, now)
 		p := quizProgress(e.ach.Quiz, now)
 		c := w.content.Quiz

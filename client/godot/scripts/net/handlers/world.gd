@@ -311,7 +311,10 @@ func handle_dice(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_quiz(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.quiz_changed.emit(payload)
+		if payload.has("season"):
+			app.quiz_season_changed.emit(payload)
+		else:
+			app.quiz_changed.emit(payload)
 
 func handle_preset(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -29,6 +29,7 @@ const (
 	DuelSeason     SpeedEvent = "duel"
 	VaultSeason    SpeedEvent = "vault"
 	WheelSeason    SpeedEvent = "wheel"
+	QuizSeason     SpeedEvent = "quiz"
 	TrialSeason    SpeedEvent = "trial"
 	RealmSeason    SpeedEvent = "realm"
 	BountySeason   SpeedEvent = "bounty"

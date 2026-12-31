@@ -26,6 +26,15 @@ func addSeasonTotalTx(tx *sql.Tx, season SpeedEvent, month string, id int64, tot
 
 // SaveCaravan commits both gains and losses with the sale and FIFO cost removal.
 func (s *SQLiteStore) SaveCaravan(p PlayerData, month string, profit int) error {
+	return s.saveSeasonDelta(p, CaravanSeason, month, profit)
+}
+
+// SaveQuiz commits the answer cursor and its score delta atomically.
+func (s *SQLiteStore) SaveQuiz(p PlayerData, month string, points int) error {
+	return s.saveSeasonDelta(p, QuizSeason, month, points)
+}
+
+func (s *SQLiteStore) saveSeasonDelta(p PlayerData, event SpeedEvent, month string, delta int) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -34,7 +43,7 @@ func (s *SQLiteStore) SaveCaravan(p PlayerData, month string, profit int) error 
 	if err = savePlayerTx(context.Background(), tx, p); err != nil {
 		return err
 	}
-	if err = addSeasonTotalTx(tx, CaravanSeason, month, p.AccountID, profit); err != nil {
+	if err = addSeasonTotalTx(tx, event, month, p.AccountID, delta); err != nil {
 		return err
 	}
 	return tx.Commit()
