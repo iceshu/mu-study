@@ -135,6 +135,7 @@ func (w *World) secretKill(e *Entity, now time.Time) {
 		return
 	}
 	e.secretWeek(now)
+	w.recordRealmSeason(e.AccountID, r.level, now)
 	e.ach.SecretWon = true
 	e.secret.Best = max(e.secret.Best, r.level)
 	gold, exp := affixRewards(r.tier.reward(r.cfg.Gold), r.tier.reward(r.cfg.Exp), r.affix)
@@ -163,6 +164,9 @@ func (w *World) onSecret(sess *net.Session, f proto.Frame) {
 		}
 		msg := ""
 		switch req.Action {
+		case "season":
+			w.send(e, proto.CmdS2CSecret, f.Seq, map[string]any{"season": w.realmSeasonBoard(e.AccountID, time.Now())})
+			return
 		case "enter":
 			msg = w.enterSecret(e, req.Tier)
 			if msg == "" {

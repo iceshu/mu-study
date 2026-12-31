@@ -344,6 +344,7 @@ type Content struct {
 	Dungeon      DungeonConfig
 	Advancement  []advanceStage
 	Secret       SecretConfig
+	RealmSeason  []int
 	Trial        TrialConfig
 	TrialSeason  []int
 	Duel         DuelConfig
@@ -891,6 +892,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSecret(filepath.Join(dir, "realm.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadRealmSeason(filepath.Join(dir, "realmseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadLFG(filepath.Join(dir, "lfg.yaml")); err != nil {

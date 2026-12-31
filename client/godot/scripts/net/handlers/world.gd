@@ -337,6 +337,9 @@ func handle_sweep(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_secret(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.has("season"):
+			app.realm_season_changed.emit(payload)
+			return
 		app.secret_state = payload
 		app.secret_changed.emit(payload)
 		if not str(payload.get("msg", "")).is_empty():

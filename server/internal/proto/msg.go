@@ -230,8 +230,8 @@ const (
 	CmdC2SMerc               uint16 = 1191
 	CmdS2CMercAOI            uint16 = 1192
 	CmdC2SClassAdvance       uint16 = 1190 // {tier}, reply via AttrSync
-	CmdC2SSecret             uint16 = 1188 // {action:info|enter|leave,tier}
-	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg}
+	CmdC2SSecret             uint16 = 1188 // {action:info|enter|leave|season,tier}
+	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg} or {season}
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
 	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg,season?} (progress pushes omit season)

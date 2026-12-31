@@ -288,6 +288,7 @@ var treasure: Dictionary = {}
 signal housing_changed(state: Dictionary)
 signal farm_changed(state: Dictionary)
 signal secret_changed(state: Dictionary)
+signal realm_season_changed(state: Dictionary)
 var secret_state := {}
 signal duel_changed(state: Dictionary)
 signal duel_season_changed(state: Dictionary)
@@ -1144,6 +1145,8 @@ func sweep_action(action: String, kind := "", fee := 0, id := 0) -> void:
 func secret_action(action: String, tier := 0) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_SECRET, {"action":action, "tier":tier})
+	elif action == "season":
+		realm_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
 	elif action != "info":
 		toast.emit("请连接服务器")
 

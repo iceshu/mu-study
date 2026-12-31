@@ -2,6 +2,7 @@ extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
+const SeasonBoard = preload("res://scripts/ui/countseason_ui.gd")
 const Affix = preload("res://scripts/ui/weekly_affix.gd")
 var banner := false
 var panel: Control
@@ -36,6 +37,9 @@ func _ready() -> void:
 			b.flat = true
 			b.pressed.connect(_select.bind(i+1))
 			cards.append(b)
+		var season := _button(Rect2(267,297,104,48), "赛季榜")
+		season.name = "RealmSeason"
+		season.pressed.connect(_open_season)
 		primary = _button(Rect2(383,297,207,48), "开启秘境  ·  钥匙 × 1")
 		primary.pressed.connect(func() -> void: GameApp.secret_action("enter", selected))
 		GameApp.secret_action("info")
@@ -43,6 +47,13 @@ func _ready() -> void:
 	_fit()
 	GameApp.secret_changed.connect(_update)
 	_update(GameApp.secret_state)
+
+func _open_season() -> void:
+	var board := SeasonBoard.new()
+	board.kind = SeasonBoard.Kind.REALM
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	panel.position = ((size-panel.size)*0.5).round()
@@ -116,5 +127,5 @@ func _paint() -> void:
 	Affix.draw_strip(panel, state, 254)
 	var bonus := 100 + int(state.get("affix", {}).get("reward", 0))
 	_text(23,242,"击败 %d 只魔物    /    金币 %d    ·    经验 %d    ·    祝福宝石 × %d" % [int(state.count),int(state.gold)*mult/100*bonus/100,int(state.exp)*mult/100*bonus/100,int(tier.gems)],17,MU.TEXT_MAIN)
-	_text(24,316,"持有钥匙  × %d     野外击杀可获得" % int(state.get("keys",0)),17,MU.GOLD_HI)
-	_text(24,341,"死亡、超时或退出不返还钥匙。",15,MU.TEXT_SUB)
+	_text(24,316,"钥匙 × %d   ·   野外击杀掉落" % int(state.get("keys",0)),17,MU.GOLD_HI)
+	_text(24,341,"死亡、超时或退出不返还钥匙",15,MU.TEXT_SUB)
