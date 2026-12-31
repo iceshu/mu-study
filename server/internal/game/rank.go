@@ -267,6 +267,7 @@ func (r *Realm) refreshRankSnapshot() {
 	r.settleEscortSeason(now)
 	r.settleTreasureSeason(now)
 	r.settleBountySeason(now)
+	r.settleCaravanSeason(now)
 	r.settleArenaSeason(now)
 	r.settleGuildSeason(now)
 	arena := r.arenaBoard(now)

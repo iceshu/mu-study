@@ -173,6 +173,7 @@ type Entity struct {
 	wantedGold  int
 	wantedRev   int64
 	cargo       map[string]int
+	cargoCosts  map[string][]int // immutable FIFO slices, oldest first
 	PKMode      bool
 	pkClock     float64
 	defendUntil map[int64]time.Time

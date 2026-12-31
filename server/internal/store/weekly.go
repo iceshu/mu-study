@@ -24,6 +24,22 @@ func addSeasonTotalTx(tx *sql.Tx, season SpeedEvent, month string, id int64, tot
 	return err
 }
 
+// SaveCaravan commits both gains and losses with the sale and FIFO cost removal.
+func (s *SQLiteStore) SaveCaravan(p PlayerData, month string, profit int) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = savePlayerTx(context.Background(), tx, p); err != nil {
+		return err
+	}
+	if err = addSeasonTotalTx(tx, CaravanSeason, month, p.AccountID, profit); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // SaveWeekly commits the action and its score together. A world tick queued
 // across settlement belongs to the open week, never a paid week.
 func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64, season SpeedEvent) error {

@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"hash/fnv"
 	"os"
+	"slices"
 	"time"
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 type caravanGood struct {
@@ -122,12 +124,32 @@ func (w *World) tradeCargo(e *Entity, q caravanRequest, day string) string {
 		} else {
 			next.Cargo[g.ID] = held
 		}
-		if w.players != nil {
-			if err := w.players.SavePlayer(context.Background(), next); err != nil {
-				return "保存失败，请重试"
+		// Legacy cargo has no cost basis and sells before any tracked units.
+		costs := next.CargoCosts[g.ID]
+		profit := 0
+		if q.Action == "buy" {
+			if next.CargoCosts == nil {
+				next.CargoCosts = make(map[string][]int)
+			}
+			next.CargoCosts[g.ID] = append(slices.Clone(costs), buy)
+		} else if len(costs) == held+1 {
+			profit = sell - costs[0]
+			if held == 0 {
+				delete(next.CargoCosts, g.ID)
+			} else {
+				next.CargoCosts[g.ID] = costs[1:]
 			}
 		}
-		e.Gold, e.cargo = gold, next.Cargo
+		var err error
+		if db, ok := w.players.(*store.SQLiteStore); ok && profit != 0 && len(w.content.CaravanSeason) > 0 {
+			err = db.SaveCaravan(next, day[:7], profit)
+		} else if w.players != nil {
+			err = w.players.SavePlayer(context.Background(), next)
+		}
+		if err != nil {
+			return "保存失败，请重试"
+		}
+		e.Gold, e.cargo, e.cargoCosts = gold, next.Cargo, next.CargoCosts
 		e.dirty = true
 		w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		return msg
@@ -160,7 +182,7 @@ func (w *World) caravan(e *Entity, q caravanRequest, day string) map[string]any 
 			rows = append(rows, map[string]any{"id": g.ID, "name": g.Name, "held": e.cargo[g.ID], "buy": buy, "sell": sell, "dest": c.Markets[dest], "best": best})
 		}
 	}
-	return map[string]any{"day": day, "map": w.mapID, "market": c.Markets[w.mapID], "gold": e.Gold, "capacity": c.Capacity, "used": cargoUsed(e), "rows": rows, "msg": msg}
+	return map[string]any{"season": w.caravanSeasonBoard(e.AccountID, day[:7]), "day": day, "map": w.mapID, "market": c.Markets[w.mapID], "gold": e.Gold, "capacity": c.Capacity, "used": cargoUsed(e), "rows": rows, "msg": msg}
 }
 
 func (w *World) onCaravan(s *net.Session, f proto.Frame) {

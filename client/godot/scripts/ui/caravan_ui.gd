@@ -8,6 +8,7 @@ const SOFT := Color("cbb89a")
 const JADE := Color("88dfb3")
 var panel := Control.new()
 var state := {}
+var showing_season := false
 
 func _ready() -> void:
 	name = "CaravanUI"
@@ -28,6 +29,11 @@ func _fit() -> void:
 
 func _draw_market() -> void:
 	BoardSkin.draw_window(panel, Rect2(Vector2.ZERO, DESIGN))
+	if showing_season:
+		for i in 3:
+			var fill: Color = [Color("49331b"), Color("302a23"), Color("292119")][i]
+			panel.draw_style_box(MU._flat_box(fill, Color("79572d"), 1, 4), Rect2(22, 99 + i * 53, 756, 47))
+		return
 	for i in range(state.get("rows", []).size()):
 		var y := 68 + i * 78
 		var ink: Color = [Color("ee996d"), Color("afa1ed"), Color("80d8ed")][i]
@@ -62,18 +68,48 @@ func _button(key: String, title: String, x: int, y: int, width: int, action: Cal
 	b.pressed.connect(action)
 	panel.add_child(b)
 
+func _toggle_season() -> void:
+	showing_season = not showing_season
+	refresh(state)
+	if showing_season:
+		GameApp.caravan_action()
+
+func _season(s: Dictionary) -> void:
+	var board: Dictionary = s.season if s.get("season") is Dictionary else {"msg": "商队赛季暂未开放" if s.has("day") else s.get("msg", "正在查询…")}
+	_label("商队赛季", 26, 11, 25, GOLD, 125)
+	_label(board.get("month", ""), 165, 15, 20, MU.TEXT_MAIN, 110)
+	_label("北京月结  ·  前三名邮件发奖", 284, 18, 16, SOFT, 238)
+	_button("Back", "返回商队", 522, 9, 100, _toggle_season)
+	var columns := [52, 173, 417, 619]
+	var widths := [96, 225, 188, 151]
+	for j in 4:
+		_label(["名次", "勇者", "净利润", "奖励金币"][j], columns[j], 64, 16, SOFT, widths[j])
+	for i in 3:
+		var row: Dictionary = board.top[i] if i < board.get("top", []).size() else {}
+		var values := ["第 %d 名" % (i+1), row.get("name", "—" if board.has("msg") else "虚位以待"), "%d" % row.profit if row else "—", "%d" % board.gold[i] if board.has("gold") else "—"]
+		for j in 4:
+			_label(values[j], columns[j], 108 + 53*i, 19, GOLD if i == 0 or j == 3 else MU.TEXT_MAIN, widths[j])
+	var me: Dictionary = board.get("me", {})
+	var place: String = "第 %d 名" % me.rank if me.get("rank", 0) else "未上榜"
+	_label(board.get("msg", "我的净利润   %d 金币      ·      %s" % [me.get("profit", 0), place]), 52, 265, 20, JADE, 700)
+	_label("售出时按先进先出扣除买价，盈亏相抵  ·  不扣传送费  ·  净利润为正才上榜", 52, 313, 16, SOFT, 710)
+
 func refresh(s: Dictionary) -> void:
 	state = s
 	for child in panel.get_children():
 		panel.remove_child(child)
 		child.queue_free()
 	panel.queue_redraw()
-	_label("商队贸易", 26, 11, 25, GOLD, 118)
-	_label(s.get("market", ""), 159, 17, 18, MU.TEXT_MAIN, 108)
-	_label("货舱   %d / %d" % [s.get("used", 0), s.get("capacity", 0)], 273, 18, 17, SOFT, 124)
-	_label("金币   %d" % s.get("gold", 0), 416, 18, 17, GOLD, 209)
 	_button("Refresh", "刷新", 632, 9, 86, GameApp.caravan_action)
 	_button("Close", "×", 736, 9, 44, queue_free)
+	if showing_season:
+		_season(s)
+		return
+	_button("Season", "赛季榜", 537, 9, 85, _toggle_season)
+	_label("商队贸易", 26, 11, 25, GOLD, 118)
+	_label(s.get("market", ""), 145, 17, 17, MU.TEXT_MAIN, 90)
+	_label("货舱   %d / %d" % [s.get("used", 0), s.get("capacity", 0)], 236, 18, 16, SOFT, 110)
+	_label("金币   %d" % s.get("gold", 0), 350, 18, 16, GOLD, 180)
 	if s.get("rows", []).is_empty():
 		_label(s.msg, 280, 160, 20, SOFT, 450)
 		return
