@@ -3,7 +3,7 @@ extends Panel
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const GOLD := Color("ffda87")
 const IVORY := Color("fff1d5")
-enum Kind { TREASURE, BOUNTY, DUEL, VAULT, TRIAL, REALM, WHEEL, QUIZ, DICE, SPRITE, BEAST }
+enum Kind { TREASURE, BOUNTY, DUEL, VAULT, TRIAL, REALM, WHEEL, QUIZ, DICE, SPRITE, BEAST, FASHION }
 var kind := Kind.TREASURE
 var month: Label
 var personal: Label
@@ -24,16 +24,16 @@ func _label(x: int, y: int, width: int, text: String, px: int, tint: Color) -> L
 	return l
 
 func _ready() -> void:
-	name = ["TreasureBoard", "BountyBoard", "DuelBoard", "VaultBoard", "TrialBoard", "RealmBoard", "WheelBoard", "QuizBoard", "DiceBoard", "SpriteBoard", "BeastBoard"][kind]
+	name = ["TreasureBoard", "BountyBoard", "DuelBoard", "VaultBoard", "TrialBoard", "RealmBoard", "WheelBoard", "QuizBoard", "DiceBoard", "SpriteBoard", "BeastBoard", "FashionBoard"][kind]
 	size = Vector2(536, 348)
 	set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	add_theme_stylebox_override("panel", PanelSkin.frame())
 	month = _label(8, 12, 520, "", 22, GOLD)
-	_label(8, 44, 520, "北京时间每月结算   ·   %s   ·   前三名邮件发奖" % ["每次挖宝计 1 次", "每单领奖计 1 次", "免费和押金切磋均计胜场", "三关全过计 1 次", "按最高通关波数排名", "按最高通关层数排名", "免费和金币转盘均计次", "按答题累计积分排名", "每胜一局计 1 场", "仅计精灵镜像挑战胜场", "仅计神兽挑战胜场"][kind], 14, Color("d2b991"))
+	_label(8, 44, 520, "北京时间每月结算   ·   %s   ·   前三名邮件发奖" % ["每次挖宝计 1 次", "每单领奖计 1 次", "免费和押金切磋均计胜场", "三关全过计 1 次", "按最高通关波数排名", "按最高通关层数排名", "免费和金币转盘均计次", "按答题累计积分排名", "每胜一局计 1 场", "仅计精灵镜像挑战胜场", "仅计神兽挑战胜场", "按时装秀累计获票排名"][kind], 14, Color("d2b991"))
 	var columns := [20, 96, 278, 380]
 	var widths := [76, 182, 102, 136]
 	for j in 4:
-		_label(columns[j], 76, widths[j], ["名次", "勇者", ["挖宝次数", "完成单数", "切磋胜场", "通关次数", "最高波数", "最高层数", "转盘次数", "答题积分", "骰局胜场", "竞技胜场", "神兽胜场"][kind], "奖励金币"][j], 15, GOLD)
+		_label(columns[j], 76, widths[j], ["名次", "勇者", ["挖宝次数", "完成单数", "切磋胜场", "通关次数", "最高波数", "最高层数", "转盘次数", "答题积分", "骰局胜场", "竞技胜场", "神兽胜场", "获票数"][kind], "奖励金币"][j], 15, GOLD)
 	for i in 3:
 		var band := ColorRect.new()
 		band.position = Vector2(20, 110 + i * 39)
@@ -48,12 +48,17 @@ func _ready() -> void:
 		add_child(b)
 		PanelSkin.chip(b, b == reload_board)
 		b.size = Vector2(158, 44)
-	back.text = ["返回日常", "返回悬赏", "返回日常", "返回金库", "返回试炼", "返回秘境", "返回转盘", "返回答题", "返回骰局", "返回竞技", "返回神兽"][kind]
+	back.text = ["返回日常", "返回悬赏", "返回日常", "返回金库", "返回试炼", "返回秘境", "返回转盘", "返回答题", "返回骰局", "返回竞技", "返回神兽", "返回时装秀"][kind]
 	back.position = Vector2(100, 282)
 	back.pressed.connect(queue_free)
 	reload_board.text = "刷新榜单"
 	reload_board.position = Vector2(278, 282)
-	if kind == Kind.BEAST:
+	if kind == Kind.FASHION:
+		reload_board.pressed.connect(GameApp.fashion_action.bind("season"))
+		GameApp.fashion_season_changed.connect(_update)
+		_update({})
+		GameApp.fashion_action("season")
+	elif kind == Kind.BEAST:
 		reload_board.pressed.connect(GameApp.sprite_action.bind("beast_season"))
 		GameApp.beast_season_changed.connect(_update)
 		_update({})
@@ -113,13 +118,13 @@ func _refresh_bounty() -> void:
 	_update(GameApp.bounty)
 
 func _update(state: Dictionary) -> void:
-	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季"][kind]
+	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季"][kind]
 	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else title + "暂未开放"}
 	month.text = title + ("    ·    " + s.month if s.has("month") else "")
 	var me: Dictionary = s.get("me", {})
 	var score: String = {Kind.TRIAL: "wave", Kind.REALM: "tier"}.get(kind, "count")
-	var unit: String = {Kind.TRIAL: "波", Kind.REALM: "层", Kind.QUIZ: "分", Kind.DICE: "场", Kind.SPRITE: "场", Kind.BEAST: "场"}.get(kind, "次")
-	var caption: String = ["我的挖宝", "我的悬赏", "我的胜场", "我的通关", "本月最高", "本月最高", "我的转盘", "我的积分", "我的胜场", "我的胜场", "我的胜场"][kind]
+	var unit: String = {Kind.TRIAL: "波", Kind.REALM: "层", Kind.QUIZ: "分", Kind.DICE: "场", Kind.SPRITE: "场", Kind.BEAST: "场", Kind.FASHION: "票"}.get(kind, "次")
+	var caption: String = ["我的挖宝", "我的悬赏", "我的胜场", "我的通关", "本月最高", "本月最高", "我的转盘", "我的积分", "我的胜场", "我的胜场", "我的胜场", "我的获票"][kind]
 	personal.text = s.get("msg", "%s  %d %s     ·     %s" % [caption, me.get(score, 0), unit, "第 %d 名" % me.rank if me.get("rank", 0) else "未上榜"])
 	for i in 3:
 		var row: Dictionary = s.top[i] if i < s.get("top", []).size() else {}

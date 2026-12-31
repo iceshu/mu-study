@@ -15,6 +15,7 @@ var board: Dictionary = {}
 var candidate: Dictionary = {}
 var picked: Dictionary = {}
 var toggle := Button.new()
+var season := Button.new()
 var pages := HBoxContainer.new()
 var scroll := ScrollContainer.new()
 
@@ -41,6 +42,13 @@ func _ready() -> void:
 	toggle.add_theme_font_override("font", MuTheme.body_font())
 	PanelSkin.chip(toggle, true)
 	toggle.pressed.connect(_toggle_show)
+	panel.add_child(season)
+	season.position = Vector2(210, 7)
+	season.size = Vector2(90, 44)
+	season.text = "赛季榜"
+	PanelSkin.chip(season, true)
+	season.hide()
+	season.pressed.connect(_open_season)
 	panel.add_child(pages)
 	pages.position = Vector2(462,7)
 	pages.hide()
@@ -169,10 +177,18 @@ func _paint_halo(row: Dictionary) -> void:
 		panel.draw_line(center + v*105, center + v*(120 if i%3 == 0 else 112), Color(aura,0.64), 1.3, true)
 	_text(panel, 304, 342, "拖动旋转预览", DIM, 15)
 
+func _open_season() -> void:
+	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
+	ui.kind = ui.Kind.FASHION
+	panel.hide()
+	ui.tree_exited.connect(panel.show)
+	add_child(ui)
+
 func _toggle_show() -> void:
 	show_mode = not show_mode
 	toggle.text = "返回衣柜" if show_mode else "每周时装秀"
 	pages.visible = show_mode
+	season.visible = show_mode
 	board = {}
 	scroll.scroll_vertical = 0
 	_refresh()
@@ -242,7 +258,7 @@ func _pick(button: Button, entry: Dictionary, outfit: Dictionary) -> void:
 
 func _paint_show() -> void:
 	_text(panel,23,37,"时装秀",GOLD,23)
-	_text(panel,127,35,board.get("week","每周评选"),DIM)
+	_text(panel,103,35,board.get("week","每周评选"),DIM,15)
 	if not candidate.is_empty(): _paint_halo(candidate)
 	if not board.has("week"):
 		_text(panel,502,197,board.get("msg","等待服务器同步"),DIM)

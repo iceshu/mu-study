@@ -151,7 +151,9 @@ func handle_rider(_cmd: int, _seq: int, payload: Variant) -> void:
 		app.rider_changed.emit(int(payload.id), int(payload.mount), int(payload.get("star", 0)), str(payload.get("mountTint", "")))
 
 func handle_fashion(_cmd: int, _seq: int, payload: Variant) -> void:
-	if payload is Dictionary:
+	if payload is Dictionary and payload.has("season"):
+		app.fashion_season_changed.emit(payload)
+	elif payload is Dictionary:
 		app.fashion_changed.emit(payload)
 
 func handle_wardrobe(_cmd: int, _seq: int, payload: Variant) -> void:

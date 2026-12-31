@@ -33,7 +33,7 @@ const FashionPage = 10
 
 // Apply at most one action and return a consistent board snapshot. The clock
 // rejects late writes from world queues after a week has already been paid.
-func (s *SQLiteStore) Fashion(week string, id int64, costume int, vote int64, page int) (FashionBoard, error) {
+func (s *SQLiteStore) Fashion(week, month string, id int64, costume int, vote int64, page int) (FashionBoard, error) {
 	b := FashionBoard{Page: page, Rows: []FashionEntry{}}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -43,7 +43,19 @@ func (s *SQLiteStore) Fashion(week string, id int64, costume int, vote int64, pa
 	if costume > 0 {
 		_, err = tx.Exec(`INSERT INTO fashion_entries(week,id,costume) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM fashion_clock WHERE week>?) ON CONFLICT(week,id) DO NOTHING`, week, id, costume, week)
 	} else if vote > 0 {
-		_, err = tx.Exec(`INSERT INTO fashion_votes SELECT e.week,?,e.serial FROM fashion_entries e JOIN characters c ON c.id=e.id WHERE e.week=? AND e.serial=? AND e.id<>? AND c.slot IS NOT NULL AND c.delete_at=0 ON CONFLICT(week,voter) DO NOTHING`, id, week, vote, id)
+		// Only a newly accepted ballot credits the recipient. The month is
+		// determined at vote time, not by the Monday of the show.
+		var recipient int64
+		err = tx.QueryRow(`INSERT INTO fashion_votes SELECT e.week,?,e.serial
+			FROM fashion_entries e JOIN characters c ON c.id=e.id
+			WHERE e.week=? AND e.serial=? AND e.id<>? AND c.slot IS NOT NULL AND c.delete_at=0
+			ON CONFLICT(week,voter) DO NOTHING
+			RETURNING (SELECT id FROM fashion_entries WHERE serial=?)`, id, week, vote, id, vote).Scan(&recipient)
+		if errors.Is(err, sql.ErrNoRows) {
+			err = nil
+		} else if err == nil && month != "" {
+			err = addSeasonTotalTx(tx, FashionSeason, month, recipient, 1)
+		}
 	}
 	if err != nil {
 		return b, err

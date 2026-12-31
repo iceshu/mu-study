@@ -226,6 +226,7 @@ signal story_changed
 var story := {}
 signal codex_changed(state: Dictionary)
 signal fashion_changed(state: Dictionary)
+signal fashion_season_changed(state: Dictionary)
 signal wardrobe_changed
 signal appearance_changed(id: int, look: Dictionary)
 var wardrobe: Dictionary = {}
@@ -972,7 +973,10 @@ func request_codex() -> void:
 
 func fashion_action(action := "info", week := "", costume := 0, entry := 0, page := 0) -> void:
 	if offline or not client.is_open():
-		fashion_changed.emit({"msg":"连接服务器后参加时装秀"})
+		if action == "season":
+			fashion_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		else:
+			fashion_changed.emit({"msg":"连接服务器后参加时装秀"})
 		return
 	client.send_cmd(Proto.C2S_FASHION, {"action":action, "week":week, "costume":costume, "entry":entry, "page":page})
 

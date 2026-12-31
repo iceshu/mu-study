@@ -77,7 +77,11 @@ func (w *World) fashion(e *Entity, q proto.FashionRequest, now time.Time) fashio
 	default:
 		out.Msg = "无效操作"
 	}
-	b, err := db.Fashion(out.Week, e.AccountID, costume, vote, q.Page)
+	month := ""
+	if len(w.content.FashionSeason) > 0 {
+		month = raceMonth(now)
+	}
+	b, err := db.Fashion(out.Week, month, e.AccountID, costume, vote, q.Page)
 	if err != nil {
 		return fashionResult{Msg: "时装秀同步失败，请重试"}
 	}
@@ -104,6 +108,14 @@ func (w *World) onFashion(s *net.Session, f proto.Frame) {
 	}
 	w.post(func(w *World) {
 		if e := w.playerOf(s); e != nil {
+			if q.Action == "season" {
+				var gold []int
+				if w.content != nil {
+					gold = w.content.FashionSeason
+				}
+				w.send(e, proto.CmdS2CFashion, f.Seq, map[string]any{"season": w.countSeasonBoard(store.FashionSeason, gold, e.AccountID, time.Now())})
+				return
+			}
 			w.send(e, proto.CmdS2CFashion, f.Seq, w.fashion(e, q, time.Now()))
 		}
 	})

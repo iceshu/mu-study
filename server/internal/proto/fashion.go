@@ -1,8 +1,8 @@
 package proto
 
 const (
-	CmdC2SFashion uint16 = 1238
-	CmdS2CFashion uint16 = 1239
+	CmdC2SFashion uint16 = 1238 // info | enter | vote | season
+	CmdS2CFashion uint16 = 1239 // weekly show or {season: {month,gold,top,me} | {msg} | null}
 )
 
 type FashionRequest struct {
