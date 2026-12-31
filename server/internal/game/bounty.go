@@ -176,7 +176,13 @@ func (w *World) bountyAction(e *Entity, r bountyRequest, now time.Time) string {
 	default:
 		return "无效操作"
 	}
-	if err := w.persistBag(&next); err != nil {
+	var err error
+	if r.Action == "claim" {
+		err = w.persistCountSeason(&next, now, store.BountySeason, w.content.BountySeason)
+	} else {
+		err = w.persistBag(&next)
+	}
+	if err != nil {
 		return "保存失败，请重试"
 	}
 	*e = next
@@ -195,7 +201,10 @@ func (w *World) onBounty(s *net.Session, f proto.Frame) {
 		if e == nil || w.content == nil || w.content.Bounty.Limit == 0 {
 			return
 		}
-		msg := w.bountyAction(e, r, time.Now())
-		w.send(e, proto.CmdS2CBounty, f.Seq, w.content.Bounty.state(e.bounty, msg))
+		now := time.Now()
+		msg := w.bountyAction(e, r, now)
+		state := w.content.Bounty.state(e.bounty, msg)
+		state["season"] = w.bountySeasonBoard(e.AccountID, now)
+		w.send(e, proto.CmdS2CBounty, f.Seq, state)
 	})
 }

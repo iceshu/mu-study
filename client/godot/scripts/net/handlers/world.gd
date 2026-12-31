@@ -202,6 +202,9 @@ func handle_hunter(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_bounty(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		# Progress pushes omit the board; explicit null disables it.
+		if not payload.has("season") and app.bounty.has("season"):
+			payload.season = app.bounty.season
 		app.bounty = payload
 		app.bounty_changed.emit()
 

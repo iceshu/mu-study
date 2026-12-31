@@ -197,7 +197,7 @@ func open_weeklyact() -> Control:
 	return ui
 
 func open_treasureseason() -> void:
-	var ui := preload("res://scripts/ui/treasureseason_ui.gd").new()
+	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
 	panel.hide()
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)

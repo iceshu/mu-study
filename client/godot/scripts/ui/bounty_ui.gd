@@ -59,6 +59,8 @@ func _button(title: String, x: int, y: int, width: int, action: String, id: int,
 	b.disabled = not enabled
 	if action == "close":
 		b.pressed.connect(queue_free)
+	elif action == "season":
+		b.pressed.connect(_open_season)
 	elif action == "hunter":
 		b.pressed.connect(_open_hunter)
 	elif action == "wanted":
@@ -66,6 +68,13 @@ func _button(title: String, x: int, y: int, width: int, action: String, id: int,
 	else:
 		b.pressed.connect(GameApp.request_bounty.bind(action, id))
 	panel.add_child(b)
+
+func _open_season() -> void:
+	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
+	ui.is_bounty = true
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
 
 func _open_hunter() -> void:
 	var ui := preload("res://scripts/ui/hunter_ui.gd").new()
@@ -112,4 +121,5 @@ func refresh() -> void:
 		_button(title, 647, y + 13, 118, "claim" if r.accepted else "accept", r.id, ready_now if r.accepted else s.accepted < s.limit)
 	_button("猎人公会", 20, 305, 110, "hunter", 0, true)
 	_label(s.msg if s.msg != "" else "仅统计接取后的进度，刷新保留已接悬赏", 145, 313, 15, MU.TEXT_GOLD)
-	_label("%s    北京时间 0 点重置" % s.date, 550, 314, 14, SOFT)
+	_label("北京时间 0 点重置", 521, 314, 14, SOFT)
+	_button("赛季榜", 660, 305, 110, "season", 0, true)

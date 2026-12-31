@@ -3,6 +3,7 @@ extends Panel
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const GOLD := Color("ffda87")
 const IVORY := Color("fff1d5")
+var is_bounty := false
 var month: Label
 var personal: Label
 var rows: Array[Label] = []
@@ -22,16 +23,16 @@ func _label(x: int, y: int, width: int, text: String, px: int, tint: Color) -> L
 	return l
 
 func _ready() -> void:
-	name = "TreasureBoard"
+	name = "BountyBoard" if is_bounty else "TreasureBoard"
 	size = Vector2(536, 348)
 	set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	add_theme_stylebox_override("panel", PanelSkin.frame())
 	month = _label(8, 12, 520, "", 22, GOLD)
-	_label(8, 44, 520, "北京时间每月结算   ·   每次挖宝计 1 次   ·   前三名邮件发奖", 14, Color("d2b991"))
+	_label(8, 44, 520, "北京时间每月结算   ·   %s计 1 次   ·   前三名邮件发奖" % ("每单领奖" if is_bounty else "每次挖宝"), 14, Color("d2b991"))
 	var columns := [20, 96, 278, 380]
 	var widths := [76, 182, 102, 136]
 	for j in 4:
-		_label(columns[j], 76, widths[j], ["名次", "勇者", "挖宝次数", "奖励金币"][j], 15, GOLD)
+		_label(columns[j], 76, widths[j], ["名次", "勇者", "完成单数" if is_bounty else "挖宝次数", "奖励金币"][j], 15, GOLD)
 	for i in 3:
 		var band := ColorRect.new()
 		band.position = Vector2(20, 110 + i * 39)
@@ -46,21 +47,31 @@ func _ready() -> void:
 		add_child(b)
 		PanelSkin.chip(b, b == reload_board)
 		b.size = Vector2(158, 44)
-	back.text = "返回日常"
+	back.text = "返回悬赏" if is_bounty else "返回日常"
 	back.position = Vector2(100, 282)
 	back.pressed.connect(queue_free)
 	reload_board.text = "刷新榜单"
 	reload_board.position = Vector2(278, 282)
-	reload_board.pressed.connect(func(): GameApp.treasure_action("info"))
-	GameApp.treasure_changed.connect(_update)
-	_update(GameApp.treasure)
-	GameApp.treasure_action("info")
+	if is_bounty:
+		reload_board.pressed.connect(func(): GameApp.request_bounty())
+		GameApp.bounty_changed.connect(_refresh_bounty)
+		_refresh_bounty()
+		GameApp.request_bounty()
+	else:
+		reload_board.pressed.connect(func(): GameApp.treasure_action("info"))
+		GameApp.treasure_changed.connect(_update)
+		_update(GameApp.treasure)
+		GameApp.treasure_action("info")
+
+func _refresh_bounty() -> void:
+	_update(GameApp.bounty)
 
 func _update(state: Dictionary) -> void:
-	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else "寻宝赛季暂未开放"}
-	month.text = "寻宝赛季" + ("    ·    " + s.month if s.has("month") else "")
+	var title := "悬赏赛季" if is_bounty else "寻宝赛季"
+	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else title + "暂未开放"}
+	month.text = title + ("    ·    " + s.month if s.has("month") else "")
 	var me: Dictionary = s.get("me", {})
-	personal.text = s.get("msg", "我的挖宝  %d 次     ·     %s" % [me.get("count", 0), "第 %d 名" % me.rank if me.get("rank", 0) else "未上榜"])
+	personal.text = s.get("msg", "%s  %d 次     ·     %s" % ["我的悬赏" if is_bounty else "我的挖宝", me.get("count", 0), "第 %d 名" % me.rank if me.get("rank", 0) else "未上榜"])
 	for i in 3:
 		var row: Dictionary = s.top[i] if i < s.get("top", []).size() else {}
 		rows[i*4].text = str(i+1)

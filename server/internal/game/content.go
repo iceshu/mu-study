@@ -390,6 +390,7 @@ type Content struct {
 	Fashion      WeeklyConfig
 	Invasion     invasionConfig
 	Bounty       BountyConfig
+	BountySeason []int
 	Hunter       HunterConfig
 	BlackMarket  BlackMarketConfig
 	PriceWatch   PriceWatchConfig
@@ -992,6 +993,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadBounty(dir); err != nil {
+		return nil, err
+	}
+	if err := c.loadBountySeason(filepath.Join(dir, "bountyseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := readYAML(filepath.Join(dir, "stall.yaml"), &c.Stall); err != nil {

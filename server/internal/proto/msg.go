@@ -234,7 +234,7 @@ const (
 	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg}
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
-	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg}
+	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg,season?} (progress pushes omit season)
 	CmdC2SGearCodex          uint16 = 1184 // {id,target} -> S2CCodex with gear and msg
 	CmdC2SRedPacket          uint16 = 1161 // rules | send(channel,total,count) | info(id) | claim(id)
 	CmdS2CRedPacket          uint16 = 1162 // action, id, msg, rules? or packet?
