@@ -19,13 +19,14 @@ const (
 	BossRush     SpeedEvent = "boss"
 	DungeonSpeed SpeedEvent = "dungeon"
 	// Tower uses the same minimum-score ledger, keyed by month rather than week.
-	TowerSeason  SpeedEvent = "tower"
-	FishSeason   SpeedEvent = "fish"
-	MineSeason   SpeedEvent = "mine"
-	CraftSeason  SpeedEvent = "craft"
-	FarmSeason   SpeedEvent = "farm"
-	EscortSeason SpeedEvent = "escort"
-	ArenaSeason  SpeedEvent = "arena" // negative net points; positive totals qualify
+	TowerSeason    SpeedEvent = "tower"
+	FishSeason     SpeedEvent = "fish"
+	MineSeason     SpeedEvent = "mine"
+	CraftSeason    SpeedEvent = "craft"
+	FarmSeason     SpeedEvent = "farm"
+	EscortSeason   SpeedEvent = "escort"
+	TreasureSeason SpeedEvent = "treasure"
+	ArenaSeason    SpeedEvent = "arena" // negative net points; positive totals qualify
 )
 
 // Record the whole party together so settlement cannot split a clear.

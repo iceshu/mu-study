@@ -218,7 +218,7 @@ const (
 	CmdC2SFishing            uint16 = 1171 // {action: info|cast|reel|upgrade|sell|cook, species?:1..4}
 	CmdS2CFishing            uint16 = 1172 // timing, stock, records and leaderboard
 	CmdC2STreasure           uint16 = 1163 // {action: info|dig}
-	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush}
+	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush,revealed,season}
 	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep|first, kind?, fee?, id?}
 	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed,first,best}
 	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}

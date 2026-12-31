@@ -1,0 +1,69 @@
+extends Panel
+
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const GOLD := Color("ffda87")
+const IVORY := Color("fff1d5")
+var month: Label
+var personal: Label
+var rows: Array[Label] = []
+var reload_board := Button.new()
+
+func _label(x: int, y: int, width: int, text: String, px: int, tint: Color) -> Label:
+	var l := Label.new()
+	l.position = Vector2(x, y)
+	l.size = Vector2(width, 32)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	l.text = text
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", tint)
+	add_child(l)
+	return l
+
+func _ready() -> void:
+	name = "TreasureBoard"
+	size = Vector2(536, 348)
+	set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
+	add_theme_stylebox_override("panel", PanelSkin.frame())
+	month = _label(8, 12, 520, "", 22, GOLD)
+	_label(8, 44, 520, "北京时间每月结算   ·   每次挖宝计 1 次   ·   前三名邮件发奖", 14, Color("d2b991"))
+	var columns := [20, 96, 278, 380]
+	var widths := [76, 182, 102, 136]
+	for j in 4:
+		_label(columns[j], 76, widths[j], ["名次", "勇者", "挖宝次数", "奖励金币"][j], 15, GOLD)
+	for i in 3:
+		var band := ColorRect.new()
+		band.position = Vector2(20, 110 + i * 39)
+		band.size = Vector2(496, 36)
+		band.color = [Color("48331c"), Color("2a2420"), Color("251e19")][i]
+		add_child(band)
+		for j in 4:
+			rows.append(_label(columns[j], int(band.position.y) + 2, widths[j], "", 16, GOLD if i == 0 or j == 3 else IVORY))
+	personal = _label(8, 235, 520, "", 17, GOLD)
+	var back := Button.new()
+	for b in [back, reload_board]:
+		add_child(b)
+		PanelSkin.chip(b, b == reload_board)
+		b.size = Vector2(158, 44)
+	back.text = "返回日常"
+	back.position = Vector2(100, 282)
+	back.pressed.connect(queue_free)
+	reload_board.text = "刷新榜单"
+	reload_board.position = Vector2(278, 282)
+	reload_board.pressed.connect(func(): GameApp.treasure_action("info"))
+	GameApp.treasure_changed.connect(_update)
+	_update(GameApp.treasure)
+	GameApp.treasure_action("info")
+
+func _update(state: Dictionary) -> void:
+	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else "寻宝赛季暂未开放"}
+	month.text = "寻宝赛季" + ("    ·    " + s.month if s.has("month") else "")
+	var me: Dictionary = s.get("me", {})
+	personal.text = s.get("msg", "我的挖宝  %d 次     ·     %s" % [me.get("count", 0), "第 %d 名" % me.rank if me.get("rank", 0) else "未上榜"])
+	for i in 3:
+		var row: Dictionary = s.top[i] if i < s.get("top", []).size() else {}
+		rows[i*4].text = str(i+1)
+		rows[i*4+1].text = row.get("name", "—" if s.has("msg") else "虚位以待")
+		rows[i*4+2].text = "%d" % row.count if row else "—"
+		rows[i*4+3].text = "%d" % s.gold[i] if s.has("gold") else "—"

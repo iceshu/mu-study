@@ -376,6 +376,9 @@ type Content struct {
 	Wheel        WheelRules
 	Escort       EscortConfig
 	Treasure     TreasureConfig
+
+	TreasureSeason []int
+
 	Mining       MiningConfig
 	Craft        CraftConfig
 	Fishing      FishingConfig
@@ -798,6 +801,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadTreasure(filepath.Join(dir, "treasure.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadTreasureSeason(filepath.Join(dir, "treasureseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadPity(filepath.Join(dir, "pity.yaml")); err != nil {

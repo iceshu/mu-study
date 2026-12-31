@@ -151,7 +151,7 @@ func (w *World) digTreasure(e *Entity, now time.Time) (string, bool) {
 	} else {
 		*t = store.Treasure{Day: t.Day, Used: t.Used}
 	}
-	if err := w.persistBag(&next); err != nil {
+	if err := w.persistCountSeason(&next, now, store.TreasureSeason, w.content.TreasureSeason); err != nil {
 		return "保存失败，请重试", false
 	}
 	*e = next
@@ -176,7 +176,8 @@ func (w *World) sendTreasure(e *Entity, seq uint32, now time.Time, msg string, a
 	t := e.ach.Treasure
 	w.send(e, proto.CmdS2CTreasure, seq, map[string]any{
 		"mapId": t.Map, "x": t.X, "y": t.Y, "stage": t.Stage, "stages": t.Stages,
-		"left": w.digsLeft(e, now), "msg": msg, "ambush": ambush, "revealed": revealed,
+		"season": w.treasureSeasonBoard(e.AccountID, now),
+		"left":   w.digsLeft(e, now), "msg": msg, "ambush": ambush, "revealed": revealed,
 	})
 }
 

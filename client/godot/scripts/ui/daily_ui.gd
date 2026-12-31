@@ -196,6 +196,12 @@ func open_weeklyact() -> Control:
 	add_child(ui)
 	return ui
 
+func open_treasureseason() -> void:
+	var ui := preload("res://scripts/ui/treasureseason_ui.gd").new()
+	panel.hide()
+	ui.tree_exiting.connect(panel.show)
+	add_child(ui)
+
 func open_sweep() -> Control:
 	var ui := preload("res://scripts/ui/sweep_ui.gd").new()
 	panel.hide()
@@ -287,10 +293,16 @@ func refresh() -> void:
 	preload("res://scripts/ui/hud_panel_style.gd").chip(feast, true)
 	feast.pressed.connect(open_weeklyact)
 	panel.add_child(feast)
+	var treasure := Button.new()
+	treasure.name = "TreasureSeason"
+	treasure.text = "寻宝"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(treasure, true)
+	treasure.pressed.connect(open_treasureseason)
+	panel.add_child(treasure)
 	var x := 62
-	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss, feast]:
+	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss, feast, treasure]:
 		b.position = Vector2(x, 4)
-		b.size = Vector2(47 + 16 * (b.text.length() - 2), 44)
+		b.size = Vector2(44 + 16 * (b.text.length() - 2), 44)
 		x += int(b.size.x) + 3
 	var close := Button.new()
 	close.text = "✕"
