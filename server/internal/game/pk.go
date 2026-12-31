@@ -100,6 +100,7 @@ func (w *World) notePlayerKill(killer, victim *Entity, now time.Time) {
 				amount := w.content.Honor.War
 				if w.war.cfg.Slots > 0 {
 					amount = w.content.Honor.Siege
+					w.recordSiegeKill(killer.AccountID, now)
 				}
 				killer.gainHonor(amount)
 			}

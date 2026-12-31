@@ -201,8 +201,8 @@ const (
 	CmdS2CSpriteChange       uint16 = 1131
 	CmdC2SRebirth            uint16 = 1132
 	CmdS2CRebirthResult      uint16 = 1133
-	CmdC2SGuildWar           uint16 = 1134 // {action: query|enter|bid}; bid raises by one configured step
-	CmdS2CGuildWar           uint16 = 1135 // schedule, siege rules, bids, scores, flags, lord and result
+	CmdC2SGuildWar           uint16 = 1134 // {action: query|enter|bid|season}; bid raises by one configured step
+	CmdS2CGuildWar           uint16 = 1135 // schedule, siege rules, bids, scores, flags, lord and result OR {season}
 	CmdC2SMarriage           uint16 = 1146 // {action:info|propose|accept|decline|teleport|claim|divorce,name?}
 	CmdS2CMarriage           uint16 = 1147 // private spouse, proposal, costs and cooldowns
 	CmdC2SFriend             uint16 = 1140 // {action:info|request|accept|decline|remove|block|unblock|history|send,name?,text?}

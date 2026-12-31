@@ -194,6 +194,9 @@ func handle_mail_notify(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_war(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary: return
+	if payload.has("season"):
+		app.siege_season_changed.emit(payload)
+		return
 	app.war_state = payload
 	app.war_received = Time.get_ticks_msec()
 	if payload.get("result", "") != "":

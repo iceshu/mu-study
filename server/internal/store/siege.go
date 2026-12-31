@@ -6,6 +6,18 @@ import (
 	"time"
 )
 
+func (s *SQLiteStore) RecordSiegeKill(month string, id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := addSeasonTotalTx(tx, SiegeSeason, month, id, 1); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 type SiegeBid struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`

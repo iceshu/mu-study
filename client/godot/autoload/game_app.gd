@@ -55,6 +55,7 @@ signal mail_list(payload: Dictionary)         ## S2C_MailList 1083
 signal mail_claim(payload: Dictionary)        ## S2C_MailClaim 1085
 signal mail_notify(payload: Dictionary)       ## S2C_MailNotify 1086 (X10 red-dot)
 signal war_changed
+signal siege_season_changed(state: Dictionary)
 signal open_war
 var war_state: Dictionary = {}
 var war_received := 0
@@ -1251,6 +1252,8 @@ func send_guild_donate(gold: int) -> bool:
 func send_war(action: String) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_GUILD_WAR, {"action": action})
+	elif action == "season":
+		siege_season_changed.emit({"season":{"msg":"连接服务器后可查看攻城赛季榜"}})
 
 func send_guild_query() -> bool:
 	return _social_handler.send_guild_query()

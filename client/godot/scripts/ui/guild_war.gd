@@ -18,6 +18,7 @@ var countdown: Label
 var rules: Label
 var lord: Label
 var enter: Button
+var season: Button
 var ranks: VBoxContainer
 var cards: Array[Label] = []
 var meters: Array[ProgressBar] = []
@@ -107,6 +108,8 @@ func _ready() -> void:
 	lord = _label(panel, "", Rect2(365,159,316,30), 17, GOLD)
 	rules = _label(panel, "", Rect2(365,192,318,88), 15, MUTED)
 	enter = _button(panel, "进入战场", Rect2(365,290,315,44), _act)
+	season = _button(panel, "赛季榜", Rect2(586,290,94,44), _open_season)
+	season.hide()
 	GameApp.open_war.connect(show_panel)
 	GameApp.war_changed.connect(_refresh)
 	resized.connect(_layout)
@@ -129,7 +132,18 @@ func _act() -> void:
 		confirm_until = Time.get_ticks_msec() + 4000
 	_refresh()
 
+func _open_season() -> void:
+	if has_node("SiegeBoard"): return
+	confirm_until = 0
+	panel.hide()
+	var board := preload("res://scripts/ui/countseason_ui.gd").new()
+	board.kind = board.Kind.SIEGE
+	board.z_index = 27
+	board.tree_exited.connect(show_panel, CONNECT_DEFERRED)
+	add_child(board)
+
 func show_panel() -> void:
+	if has_node("SiegeBoard"): return
 	confirm_until = 0
 	panel.show()
 	GameApp.send_war("query")
@@ -162,6 +176,8 @@ func _refresh() -> void:
 	if s.is_empty(): return
 	_clock()
 	var siege := int(s.get("slots",0)) > 0
+	season.visible = siege
+	enter.size.x = 211 if siege else 315
 	var bidding: bool = siege and not s.open and s.now < s.start
 	schedule.text = ("周日" if siege else "每日") + " %s – %s  北京时间" % [_hm(s.start), _hm(s.end)]
 	var winner := str(s.lord.name)

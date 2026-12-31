@@ -218,10 +218,21 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 	}
 	w.post(func(w *World) {
 		e := w.playerOf(sess)
-		if e == nil || w.realm.war == nil {
+		if e == nil {
 			return
 		}
 		a := w.realm.war
+		if q.Action == "season" {
+			var board map[string]any
+			if a != nil && a.cfg.Slots > 0 {
+				board = w.countSeasonBoard(store.SiegeSeason, w.content.SiegeSeason, e.AccountID, time.Now())
+			}
+			w.send(e, proto.CmdS2CGuildWar, f.Seq, map[string]any{"season": board})
+			return
+		}
+		if a == nil {
+			return
+		}
 		msg := ""
 		if q.Action == "bid" && a.cfg.Slots > 0 && e.warGuild != 0 {
 			a.bid(w, e, f.Seq)
