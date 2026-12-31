@@ -160,7 +160,7 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 			}
 		}
 		next.ach.CraftXP++
-		if err := w.persistBag(&next); err != nil {
+		if err := w.persistCraft(&next, now); err != nil {
 			return "", "保存失败，请重试"
 		}
 		*e = next
@@ -205,6 +205,6 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 			}
 			recipes = append(recipes, map[string]any{"id": v.ID, "item": v.Item, "name": name, "desc": desc, "level": v.Level, "success": success, "crit": crit, "costs": costs})
 		}
-		w.send(e, proto.CmdS2CCraft, f.Seq, map[string]any{"level": level, "progress": e.ach.CraftXP % c.Craft.Levelup, "goal": c.Craft.Levelup, "recipes": recipes, "quality": quality, "msg": msg})
+		w.send(e, proto.CmdS2CCraft, f.Seq, map[string]any{"level": level, "progress": e.ach.CraftXP % c.Craft.Levelup, "goal": c.Craft.Levelup, "recipes": recipes, "quality": quality, "msg": msg, "season": w.craftSeasonBoard(e.AccountID, now)})
 	})
 }

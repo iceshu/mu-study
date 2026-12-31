@@ -330,6 +330,7 @@ type Content struct {
 	FishContest  FishContestConfig
 	FishSeason   []int
 	MineSeason   []int
+	CraftSeason  []int
 	Weekly       WeeklyConfig
 	Race         RaceConfig
 	RaceSeason   RaceSeasonConfig
@@ -897,6 +898,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadWings(filepath.Join(dir, "wings.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadCraftSeason(filepath.Join(dir, "craftseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMineSeason(filepath.Join(dir, "mineseason.yaml")); err != nil {

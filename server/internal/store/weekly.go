@@ -28,11 +28,19 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 	if err = savePlayerTx(ctx, tx, p); err != nil {
 		return err
 	}
-	if season == MineSeason && d.Ore > 0 {
-		// Negative totals sort highest yield first. Never reopen a paid month.
+	// A paid craft always counts once, independent of quality or stack size.
+	total := 0
+	switch season {
+	case MineSeason:
+		total = d.Ore
+	case CraftSeason:
+		total = 1
+	}
+	if total > 0 {
+		// Negative totals sort highest first. Never reopen a paid month.
 		_, err = tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
 		SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
-		ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, season, month, p.AccountID, -d.Ore, season, month)
+		ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, season, month, p.AccountID, -total, season, month)
 		if err != nil {
 			return err
 		}

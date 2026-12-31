@@ -214,7 +214,7 @@ const (
 	CmdC2SMining             uint16 = 1173 // {action: info|mine|upgrade|refine, id?: node or recipe ID}
 	CmdS2CMining             uint16 = 1174 // current map nodes, progression, stock and recipes
 	CmdC2SCraft              uint16 = 1175 // {action: info|make, id?: recipe ID}
-	CmdS2CCraft              uint16 = 1176 // recipe states, progression, quality and message
+	CmdS2CCraft              uint16 = 1176 // recipe states, progression, quality, message and optional season {month,gold,top,me}
 	CmdC2SFishing            uint16 = 1171 // {action: info|cast|reel|upgrade|sell|cook, species?:1..4}
 	CmdS2CFishing            uint16 = 1172 // timing, stock, records and leaderboard
 	CmdC2STreasure           uint16 = 1163 // {action: info|dig}
