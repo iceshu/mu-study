@@ -18,6 +18,8 @@ var category := 0
 var sorting := 0
 var query := ""
 var tab := 0
+var season_open := false
+var season: Dictionary = {}
 var stall := false
 var stall_id := 0
 var stall_name := ""
@@ -129,6 +131,12 @@ func _refresh() -> void:
 		return
 	listings = []
 	more = false
+	if season_open:
+		season = {}
+		request_seq = GameApp.send_market({"action":"season"})
+		message = "查询中…" if request_seq >= 0 else "未连接服务器"
+		_render()
+		return
 	if tab != 2 or rules.is_empty():
 		request_seq = GameApp.send_market({"action":"browse", "mine":tab == 1, "scope":"stall" if stall else SCOPES[tab], "stallId":stall_id, "page":page, "category":"" if category == 0 else CATEGORIES[category], "search":query, "sort":SORTS[sorting]})
 		message = "查询中…" if request_seq >= 0 else "未连接服务器"
@@ -142,6 +150,11 @@ func _reply(seq: int, data: Dictionary) -> void:
 	if not data.get("ok", false):
 		message = str(data.get("msg", "交易失败"))
 		status.text = message
+		return
+	if season_open:
+		season = data.season
+		message = ""
+		_render()
 		return
 	rules = data.config
 	if data.action != "browse":
@@ -219,6 +232,10 @@ func _render() -> void:
 	for child in layout.get_children():
 		layout.remove_child(child)
 		child.queue_free()
+	if season_open:
+		_render_season()
+		_fit.call_deferred()
+		return
 	var top := _line(layout, 4)
 	var title := _text(top, " 玩家摆摊  " if stall else " 交易行 ", GOLD, 24)
 	title.add_theme_font_override("font", MuTheme.title_font())
@@ -275,12 +292,51 @@ func _render() -> void:
 			status.text = "%s   ·   限 %d 组   ·   成交税 %d%%   ·   收款及退货请查邮件" % [heading, rules.limit, rules.tax]
 	if tab >= 3 and message.is_empty() and rules.has("increment"):
 		status.text = "加价 ≥ %d%%   ·   最后 %d 分钟出价延时 %d 分钟（限 %d 次）" % [rules.increment, rules.extensionMinutes, rules.extensionMinutes, rules.extensionCap]
+	if not stall:
+		_button(foot, "赛季榜", _toggle_season, true, 86).name = "Season"
 	if tab != 2:
 		_button(foot, "刷新", _refresh)
 		_button(foot, "上一页", _go.bind(-1)).disabled = page == 0
 		_text(foot, " 第 %d 页 " % (page + 1), GOLD)
 		_button(foot, "下一页", _go.bind(1)).disabled = not more
 	_fit.call_deferred()
+
+func _toggle_season() -> void:
+	if committing:
+		return
+	season_open = not season_open
+	request_seq = -1
+	message = ""
+	_refresh()
+
+func _render_season() -> void:
+	var header := _line(layout)
+	var title := _text(header, " 交易赛季   ·   " + str(season.get("month", "月榜")), GOLD, 24, true)
+	title.add_theme_font_override("font", MuTheme.title_font())
+	_button(header, "刷新", _refresh, false, 84).name = "Refresh"
+	_button(header, "返回交易行", _toggle_season, false, 110).name = "Back"
+	layout.add_child(HSeparator.new())
+	status = _text(layout, message, MUTED, 15, true)
+	if season.is_empty():
+		return
+	status.text = "北京时间自然月   ·   统计一口价和拍卖的税前成交额，不含摆摊   ·   月末前三名邮件领奖"
+	var labels := _line(layout)
+	for col in [["  名次",100],["卖家",0],["成交额 / 金币",225],["奖励 / 金币",150]]:
+		_text(labels, col[0], MUTED, 15, col[1] == 0).custom_minimum_size.x = col[1]
+	for i in 3:
+		var entry: Dictionary = season.top[i] if i < season.top.size() else {}
+		var card := PanelContainer.new()
+		card.size_flags_vertical = SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _box(Color("302416") if i == 0 else Color("211e1a"), LINE, 0, 6))
+		layout.add_child(card)
+		var line := _line(card)
+		_text(line, "  第 %d 名" % (i + 1), GOLD, 18).custom_minimum_size.x = 100
+		_text(line, entry.get("name", "虚位以待"), IVORY, 18, true)
+		_text(line, _amount(int(entry.sales)) if not entry.is_empty() else "—", JADE, 18).custom_minimum_size.x = 225
+		_text(line, _amount(int(season.gold[i])), GOLD, 18).custom_minimum_size.x = 150
+	var rank := int(season.me.rank)
+	var place := "第 %d 名" % rank if rank > 0 else "未上榜"
+	_text(layout, " 我的成交额   %s 金币      ·      %s" % [_amount(int(season.me.sales)), place], JADE, 18)
 
 func _amount(n: int) -> String:
 	var s := str(n)

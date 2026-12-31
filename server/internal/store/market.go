@@ -135,9 +135,10 @@ func (s *SQLiteStore) ListWithAlerts(ctx context.Context, l Listing, limit int, 
 }
 
 type Settlement struct {
-	Sold   bool
-	Player *PlayerData
-	Mail   []MailDraft
+	Sold      bool
+	SaleMonth string // empty when market season is disabled
+	Player    *PlayerData
+	Mail      []MailDraft
 }
 
 // Settle consumes immutable escrow exactly once across all world goroutines.
@@ -160,7 +161,7 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 		return nil, err
 	}
 	if st.Sold {
-		if err = recordSale(ctx, tx, l); err != nil {
+		if err = recordSale(ctx, tx, l, st.SaleMonth); err != nil {
 			return nil, err
 		}
 	}

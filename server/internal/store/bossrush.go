@@ -27,6 +27,7 @@ const (
 	EscortSeason   SpeedEvent = "escort"
 	TreasureSeason SpeedEvent = "treasure"
 	BountySeason   SpeedEvent = "bounty"
+	MarketSeason   SpeedEvent = "market"
 	CaravanSeason  SpeedEvent = "caravan"
 	ArenaSeason    SpeedEvent = "arena" // negative net points; positive totals qualify
 )

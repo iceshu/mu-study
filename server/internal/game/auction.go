@@ -67,6 +67,7 @@ func (w *World) bid(ctx context.Context, next *Entity, q marketRequest, c Market
 		l.Bidder = next.AccountID
 		window := int64(c.ExtensionMinutes) * 60
 		if instant {
+			st.SaleMonth = w.marketSaleMonth()
 			st.Mail = append(st.Mail, auctionSale(*l, c.Tax)...)
 		} else if l.Expires-now <= window && l.Extensions < c.ExtensionCap {
 			l.Expires += window

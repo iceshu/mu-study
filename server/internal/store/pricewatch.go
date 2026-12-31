@@ -15,7 +15,12 @@ CREATE INDEX price_targets ON price_watch(tpl,ceiling);`
 // Round up: a match guarantees the entire stack costs at most count * ceiling.
 func unitPrice(l Listing) int { return 1 + (l.Price-1)/max(1, l.Item.Count) }
 
-func recordSale(ctx context.Context, tx *sql.Tx, l Listing) error {
+func recordSale(ctx context.Context, tx *sql.Tx, l Listing, month string) error {
+	if month != "" && !l.Stall {
+		if err := addSeasonTotalTx(tx, MarketSeason, month, l.Owner, l.Price); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO price_history(tpl,unit,sold) VALUES(?,?,unixepoch())`, l.Item.TplID, unitPrice(l)); err != nil {
 		return err
 	}

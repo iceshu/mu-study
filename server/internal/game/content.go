@@ -378,6 +378,7 @@ type Content struct {
 	Treasure     TreasureConfig
 
 	TreasureSeason []int
+	MarketSeason   []int
 	CaravanSeason  []int
 
 	Mining       MiningConfig
@@ -839,6 +840,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadCaravan(filepath.Join(dir, "caravan.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadMarketSeason(filepath.Join(dir, "marketseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadCaravanSeason(filepath.Join(dir, "caravanseason.yaml")); err != nil {

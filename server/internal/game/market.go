@@ -77,6 +77,7 @@ type marketRequest struct {
 }
 
 type marketReply struct {
+	Season *marketBoard    `json:"season,omitempty"`
 	Action string          `json:"action"`
 	OK     bool            `json:"ok"`
 	Msg    string          `json:"msg"`
@@ -98,7 +99,7 @@ func (w *World) onMarket(sess *net.Session, f proto.Frame) {
 		if out.OK && q.Action == "browse" {
 			e.markGuide(guideMarket)
 		}
-		if out.OK && q.Action != "browse" && q.Action != "watch" {
+		if out.OK && q.Action != "browse" && q.Action != "season" && q.Action != "watch" {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		}
 		_ = sess.Send(proto.CmdS2CMarket, f.Seq, out)
@@ -141,6 +142,9 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		c = MarketConfig{Limit: s.Limit, Hours: s.Hours, Tax: s.Tax, MaxPrice: c.MaxPrice}
 	}
 	out.Config = c
+	if q.Action == "season" && !stall {
+		return w.marketSeasonReply(out, e.AccountID)
+	}
 	ctx := context.Background()
 	if q.Action == "browse" {
 		if q.Page < 0 || q.Page > 100000 || len(q.Search) > 128 || len(q.Category) > 16 {
@@ -254,6 +258,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				next.Gold -= l.Price
 				next.ach.Trades++
 				st.Sold = true
+				st.SaleMonth = w.marketSaleMonth()
 				tax := int(int64(l.Price) * int64(c.Tax) / 100)
 				st.Mail = append(st.Mail, store.MailDraft{
 					AccountID: l.Owner, Title: venue + " · 出售成功",
@@ -318,7 +323,7 @@ func (w *World) expireMarket() {
 	for _, id := range ids {
 		sent, err := db.Settle(ctx, id, true, func(l store.Listing) (store.Settlement, error) {
 			if l.Bidder != 0 {
-				return store.Settlement{Sold: true, Mail: auctionSale(l, w.realm.market.Tax)}, nil
+				return store.Settlement{Sold: true, SaleMonth: w.marketSaleMonth(), Mail: auctionSale(l, w.realm.market.Tax)}, nil
 			}
 			return store.Settlement{Mail: []store.MailDraft{marketReturn(l, l.Owner, "到期退回")}}, nil
 		})
