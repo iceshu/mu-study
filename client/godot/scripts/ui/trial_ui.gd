@@ -1,5 +1,6 @@
 extends Control
 
+const SeasonBoard = preload("res://scripts/ui/countseason_ui.gd")
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
 var banner := false
@@ -28,13 +29,21 @@ func _ready() -> void:
 		close.position = Vector2(449, 7)
 		close.size = Vector2(44, 44)
 		close.pressed.connect(queue_free)
+		var season := Button.new()
+		season.name = "TrialSeason"
+		panel.add_child(season)
+		PanelSkin.chip(season, false)
+		season.text = "赛季榜"
+		season.position = Vector2(60, 270)
+		season.size = Vector2(144, 46)
+		season.pressed.connect(_open_season)
 	action = Button.new()
 	panel.add_child(action)
 	PanelSkin.chip(action, not banner, banner)
 	action.add_theme_font_override("font", MU.body_font())
 	action.add_theme_font_size_override("font_size", 16 if banner else 18)
-	action.position = Vector2(258, 8) if banner else Vector2(129, 270)
-	action.size = Vector2(66, 44) if banner else Vector2(248, 46)
+	action.position = Vector2(258, 8) if banner else Vector2(218, 270)
+	action.size = Vector2(66, 44) if banner else Vector2(228, 46)
 	action.pressed.connect(func() -> void: GameApp.trial_action("leave" if banner else "enter"))
 	resized.connect(_fit)
 	_fit()
@@ -42,6 +51,13 @@ func _ready() -> void:
 	_update(GameApp.trial_state)
 	if not banner:
 		GameApp.trial_action("info")
+
+func _open_season() -> void:
+	var board := SeasonBoard.new()
+	board.kind = SeasonBoard.Kind.TRIAL
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	panel.position = ((size - panel.size) / 2).round()

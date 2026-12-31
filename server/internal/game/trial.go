@@ -106,7 +106,9 @@ func trialKill(w *World, mob, _ *Entity) {
 	}
 	delete(r.alive, mob.ID)
 	if len(r.alive) == 0 {
-		r.next = time.Now().Add(time.Duration(r.cfg.Break) * time.Second)
+		now := time.Now()
+		r.next = now.Add(time.Duration(r.cfg.Break) * time.Second)
+		w.recordTrialSeason(e.AccountID, r.wave, now)
 		e.trialBest = max(e.trialBest, r.wave)
 		gold, exp := r.cfg.reward(r.wave)
 		if _, ok := addGold(e.Gold, gold); !ok {
@@ -129,6 +131,10 @@ func (w *World) onTrial(sess *net.Session, f proto.Frame) {
 	w.post(func(w *World) {
 		e := w.playerOf(sess)
 		if e == nil || w.content == nil {
+			return
+		}
+		if req.Action == "season" {
+			w.send(e, proto.CmdS2CTrial, f.Seq, map[string]any{"season": w.trialSeasonBoard(e.AccountID, time.Now())})
 			return
 		}
 		msg, moved := w.trialAction(e, req.Action)

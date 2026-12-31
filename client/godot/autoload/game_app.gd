@@ -292,6 +292,7 @@ var secret_state := {}
 signal duel_changed(state: Dictionary)
 signal duel_season_changed(state: Dictionary)
 signal trial_changed(state: Dictionary)
+signal trial_season_changed(state: Dictionary)
 var trial_state := {}
 signal tower_changed(state: Dictionary)
 var tower_state: Dictionary = {}
@@ -1154,7 +1155,9 @@ func duel_action(action: String, target: int, token := 0, gold := 0) -> void:
 
 func trial_action(action: String) -> void:
 	if offline or not client.is_open():
-		if action != "info":
+		if action == "season":
+			trial_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		elif action != "info":
 			toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_TRIAL, {"action": action})

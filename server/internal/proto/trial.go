@@ -1,8 +1,8 @@
 package proto
 
 const (
-	CmdC2STrial uint16 = 1232 // {action: info | enter | leave}
-	CmdS2CTrial uint16 = 1233
+	CmdC2STrial uint16 = 1232 // {action: info | enter | leave | season}
+	CmdS2CTrial uint16 = 1233 // TrialState or {season: {month,gold,top,me} | {msg} | null}
 )
 
 type TrialState struct {

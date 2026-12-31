@@ -353,6 +353,9 @@ func handle_duel(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_trial(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.has("season"):
+			app.trial_season_changed.emit(payload)
+			return
 		app.trial_state = payload
 		app.trial_changed.emit(payload)
 		if not str(payload.get("msg", "")).is_empty():

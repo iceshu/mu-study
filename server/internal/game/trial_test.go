@@ -99,12 +99,23 @@ func TestTrialBestSQLite(t *testing.T) {
 	c := w.content.Trial
 	e := &Entity{ID: 1, Kind: "player", Name: "runner", AccountID: a.ID, Level: 30}
 	w.entities = map[int64]*Entity{1: e}
-	for _, wave := range []int{101, 1} {
+	e.trialBest = 100
+	w.trial = &trialRun{cfg: c, wave: 120, player: 1, alive: map[int64]bool{2: true, 3: true}}
+	trialKill(w, &Entity{ID: 2}, e)
+	if w.trialSeasonBoard(a.ID, time.Now())["me"].(trialPlace).Rank != 0 {
+		t.Fatal("partial wave ranked")
+	}
+	best := 0
+	for _, wave := range []int{2, 101, 1} {
 		w.trial = &trialRun{cfg: c, wave: wave, player: 1, alive: map[int64]bool{2: true}}
 		trialKill(w, &Entity{ID: 2}, e)
+		best = max(best, wave)
+		if got := w.trialSeasonBoard(a.ID, time.Now())["me"].(trialPlace).Wave; got != best {
+			t.Fatal("monthly best", got)
+		}
 	}
 	loaded := &Entity{AccountID: a.ID}
-	if ok, err := w.loadPlayerInto(loaded); !ok || err != nil || loaded.trialBest != 101 || loaded.Gold != (c.Cap+1)*c.Gold || loaded.tower.Best != 0 {
+	if ok, err := w.loadPlayerInto(loaded); !ok || err != nil || loaded.trialBest != 101 || loaded.Gold != (c.Cap+3)*c.Gold || loaded.tower.Best != 0 {
 		t.Fatal(err, loaded.trialBest, loaded.Gold)
 	}
 }
