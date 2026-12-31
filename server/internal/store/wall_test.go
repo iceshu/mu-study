@@ -26,7 +26,7 @@ func TestWall(t *testing.T) {
 	now := time.Date(2026, 1, 1, 23, 59, 0, 0, time.UTC)
 	run := func(u *PlayerData, q WallRequest, cost int) WallState {
 		t.Helper()
-		state, gold, err := s.Wall(r, q, *u, now)
+		state, gold, err := s.Wall(r, q, *u, now, false)
 		if err != nil || gold != u.Gold-cost || (state.Msg != "") != (cost == 0 && q.Action != "info") {
 			t.Fatalf("%+v: %+v gold=%d err=%v", q, state, gold, err)
 		}

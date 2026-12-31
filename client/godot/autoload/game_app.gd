@@ -287,6 +287,7 @@ signal skill_preset_changed(state: Dictionary)
 signal wheel_changed(state: Dictionary)
 signal wheel_season_changed(state: Dictionary)
 signal wall_changed(state: Dictionary)
+signal wall_season_changed(state: Dictionary)
 signal sweep_changed(state: Dictionary)
 signal weekly_changed(state: Dictionary)
 signal mining_changed(state: Dictionary)
@@ -1145,7 +1146,10 @@ func trust_action(action: String, mask := 0, fee := 0) -> void:
 
 func wall_action(action: String, text := "", id := 0) -> void:
 	if offline or not client.is_open():
-		wall_changed.emit({"msg":"请连接服务器"})
+		if action == "season":
+			wall_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		else:
+			wall_changed.emit({"msg":"请连接服务器"})
 		return
 	client.send_cmd(Proto.C2S_WALL, {"action":action, "text":text, "id":id})
 

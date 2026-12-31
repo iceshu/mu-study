@@ -82,7 +82,7 @@ func (r WallRules) accepts(text string) bool {
 }
 
 // Keep usage independent of the rolling feed so eviction never refunds quota.
-func (s *SQLiteStore) Wall(r WallRules, q WallRequest, u PlayerData, now time.Time) (WallState, int, error) {
+func (s *SQLiteStore) Wall(r WallRules, q WallRequest, u PlayerData, now time.Time, seasonEnabled bool) (WallState, int, error) {
 	state := WallState{Rules: r, Rows: []WallPost{}}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -131,6 +131,13 @@ func (s *SQLiteStore) Wall(r WallRules, q WallRequest, u PlayerData, now time.Ti
 				if n == 1 {
 					fee = r.LikeGold
 					state.Likes++
+					// Credit the author before rolling-feed eviction can erase the like.
+					if seasonEnabled {
+						var author int64
+						if err = tx.QueryRow(`SELECT author FROM wall_posts WHERE id=?`, q.ID).Scan(&author); err == nil {
+							err = addSeasonTotalTx(tx, WallSeason, now.Format("2006-01"), author, 1)
+						}
+					}
 				} else {
 					state.Msg = "不能重复点赞、给自己或已过期留言点赞"
 				}

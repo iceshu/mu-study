@@ -9,6 +9,7 @@ var post: Button
 var prev: Button
 var next: Button
 var refresh: Button
+var season: Button
 var likes: Array[Button] = []
 var rows: Array = []
 var page := 0
@@ -26,6 +27,7 @@ func _ready() -> void:
 	panel.draw.connect(_paint)
 	resized.connect(_fit)
 	_fit()
+	season = _button("赛季榜",333,8,82,_open_season)
 	refresh = _button("刷新",426,8,80,_request.bind("info"))
 	prev = _button("‹",518,8,52,_page.bind(-1))
 	next = _button("›",658,8,52,_page.bind(1))
@@ -43,6 +45,13 @@ func _ready() -> void:
 	post = _button("发布留言",598,303,172,_post)
 	GameApp.wall_changed.connect(_reply)
 	_request("info")
+
+func _open_season() -> void:
+	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
+	ui.kind = ui.Kind.WALL
+	panel.hide()
+	ui.tree_exited.connect(panel.show)
+	add_child(ui)
 
 func _fit() -> void:
 	var k := minf(1.5,minf((size.x-16)/792,(size.y-16)/368))
@@ -125,7 +134,7 @@ func _paint() -> void:
 	MU.draw_gold_corners(panel,rect.grow(-4),20)
 	_text(24,40,"世界留言墙",26,MU.GOLD_HI)
 	if not rules.is_empty():
-		_text(186,36,"今日  留言 %d/%d    点赞 %d/%d" % [posts_used,rules.dailyPosts,likes_used,rules.dailyLikes],16,MU.TEXT_SUB)
+		_text(166,36,"留言 %d/%d  ·  赞 %d/%d" % [posts_used,rules.dailyPosts,likes_used,rules.dailyLikes],15,MU.TEXT_SUB,162)
 	_text(584,36,"%02d / %02d" % [page+1,_pages()],16,MU.GOLD)
 	for i in PAGE:
 		var idx := page*PAGE+i

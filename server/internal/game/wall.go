@@ -26,10 +26,22 @@ func (w *World) onWall(sess *net.Session, f proto.Frame) {
 		var reply any = map[string]string{"msg": "当前无法操作"}
 		defer func() { _ = sess.Send(proto.CmdS2CWall, f.Seq, reply) }()
 		e, r := w.playerOf(sess), w.realm
-		if e == nil || r == nil || r.wall.PostGold == 0 || (q.Action != "info" && (e.Dead || w.trades[e.ID] != nil)) {
+		if e == nil || r == nil || r.wall.PostGold == 0 {
 			return
 		}
-		state, gold, err := r.marketDB.Wall(r.wall, q, w.snapshotPlayer(e), time.Now().In(shanghai))
+		now := time.Now().In(shanghai)
+		var awards []int
+		if w.content != nil {
+			awards = w.content.WallSeason
+		}
+		if q.Action == "season" {
+			reply = map[string]any{"season": w.countSeasonBoard(store.WallSeason, awards, e.AccountID, now)}
+			return
+		}
+		if q.Action != "info" && (e.Dead || w.trades[e.ID] != nil) {
+			return
+		}
+		state, gold, err := r.marketDB.Wall(r.wall, q, w.snapshotPlayer(e), now, len(awards) > 0)
 		if err != nil {
 			w.log.Error("wall", "err", err)
 			return

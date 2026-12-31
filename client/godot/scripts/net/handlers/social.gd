@@ -69,7 +69,10 @@ func handle_party_invite(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_wall(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.wall_changed.emit(payload)
+		if payload.has("season"):
+			app.wall_season_changed.emit(payload)
+		else:
+			app.wall_changed.emit(payload)
 
 func handle_follow(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary or not payload.get("enabled") is bool:
