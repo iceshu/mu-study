@@ -236,12 +236,15 @@ signal rebirth_result(payload: Dictionary)
 var achievements: Dictionary = {}
 signal sprites_changed(state: Dictionary)
 signal sprite_season_changed(state: Dictionary)
+signal beast_season_changed(state: Dictionary)
 signal companion_changed(id: int, tier: int, stage: int)
 var sprites: Dictionary = {}
 
 func sprite_action(action := "info", id := 0, fee := 0, lv := 0) -> void:
 	if offline or not client.is_open():
-		if action == "season":
+		if action == "beast_season":
+			beast_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		elif action == "season":
 			sprite_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
 		elif action != "info": toast.emit("请连接服务器")
 		return

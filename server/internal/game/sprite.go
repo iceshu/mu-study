@@ -182,7 +182,14 @@ func (w *World) spriteActionAt(e *Entity, q spriteRequest, now time.Time) string
 		}
 	}
 	w.recompute(&next, false)
-	if err := w.persistWeekly(&next, now, score); err != nil {
+	var err error
+	// Only the challenger gains beast ladder points on victory.
+	if q.Action == "beast" && next.sprites.Beast.Points > e.sprites.Beast.Points {
+		err = w.persistCountSeason(&next, now, store.BeastSeason, w.content.BeastSeason)
+	} else {
+		err = w.persistWeekly(&next, now, score)
+	}
+	if err != nil {
 		return "保存失败，请重试"
 	}
 	mercChanged := e.away(mercAgent) != next.away(mercAgent)
@@ -206,6 +213,11 @@ func (w *World) onSprite(sess *net.Session, f proto.Frame) {
 	}
 	w.post(func(w *World) {
 		if e := w.playerOf(sess); e != nil && w.content != nil {
+			if q.Action == "beast_season" {
+				board := w.countSeasonBoard(store.BeastSeason, w.content.BeastSeason, e.AccountID, time.Now())
+				w.send(e, proto.CmdS2CSpriteState, f.Seq, map[string]any{"beast_season": board})
+				return
+			}
 			if q.Action == "season" {
 				board := w.countSeasonBoard(store.SpriteSeason, w.content.SpriteSeason, e.AccountID, time.Now())
 				w.send(e, proto.CmdS2CSpriteState, f.Seq, map[string]any{"season": board})

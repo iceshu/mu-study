@@ -196,8 +196,8 @@ const (
 	CmdC2SMount              uint16 = 1126
 	CmdS2CMountState         uint16 = 1127
 	CmdS2CRider              uint16 = 1128
-	CmdC2SSprite             uint16 = 1129 // sprite actions | season
-	CmdS2CSpriteState        uint16 = 1130 // sprite state or {season}
+	CmdC2SSprite             uint16 = 1129 // sprite actions | season | beast_season
+	CmdS2CSpriteState        uint16 = 1130 // sprite state, {season} or {beast_season}
 	CmdS2CSpriteChange       uint16 = 1131
 	CmdC2SRebirth            uint16 = 1132
 	CmdS2CRebirthResult      uint16 = 1133

@@ -93,7 +93,7 @@ func _open_season() -> void:
 	if not panel.visible: return
 	const Board = preload("res://scripts/ui/countseason_ui.gd")
 	var board := Board.new()
-	board.kind = Board.Kind.SPRITE
+	board.kind = Board.Kind.BEAST if tab == 7 else Board.Kind.SPRITE
 	panel.hide()
 	board.tree_exited.connect(panel.show)
 	add_child(board)
@@ -150,6 +150,7 @@ func _refresh() -> void:
 		_action(422,300,136,"返回对阵" if beast_report else "上场战报","beast_report",0,0,0,str(beast.replay).is_empty())
 		_action(566,300,161,"挑战神兽" if int(beast.left) else "今日已达上限","beast",int(beast.ticket),0,int(beast.serial),blocked)
 		PanelSkin.chip(buttons.back(),not blocked)
+		_action(110,300,90,"赛季榜","season",0,0,0)
 		return
 	if tab == 6:
 		if trip_clock: _trip_actions(data.expedition)
@@ -240,7 +241,7 @@ func _paint_beast(a: Dictionary) -> void:
 	var hint := "三轮总伤害决胜，平局守方胜"
 	if not a.me.ready: hint = "请装备坐骑并让宠物跟随"
 	if state.get("msg","") != "": hint = state.msg
-	_text(117,328,hint,DIM,15)
+	_text(210,328,str(hint).left(14),DIM,14)
 
 func _paint() -> void:
 	PanelSkin.draw_window(panel,Rect2(Vector2.ZERO,panel.size))
