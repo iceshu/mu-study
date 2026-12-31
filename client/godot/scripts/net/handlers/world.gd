@@ -339,6 +339,9 @@ func handle_preset(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_trust(_cmd: int, seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.has("season"):
+			app.trust_season_changed.emit(payload)
+			return
 		app.trust_changed.emit(payload)
 		if seq == 0 and not str(payload.get("msg", "")).is_empty():
 			app.toast.emit(str(payload.msg))

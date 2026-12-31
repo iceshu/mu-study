@@ -2,6 +2,7 @@ extends Control
 
 const MU = preload("res://scripts/ui/mu_theme.gd")
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const Board = preload("res://scripts/ui/countseason_ui.gd")
 const DESIGN := Vector2(792, 368)
 const TITLES := ["日常讨伐", "竞技场训练", "万魔塔扫荡"]
 var panel := Control.new()
@@ -26,11 +27,23 @@ func _ready() -> void:
 		var b := _button(Vector2(652, 102 + i * 61), 108, "")
 		b.pressed.connect(_toggle.bind(i))
 		buttons.append(b)
+	var season := _button(Vector2(470, 303), 118, "赛季榜")
+	season.name = "TrustSeason"
+	season.pressed.connect(_open_season)
 	save = _button(Vector2(602, 303), 158, "保存计划")
 	save.pressed.connect(_save)
 	GameApp.trust_changed.connect(_reply)
 	_refresh()
 	GameApp.trust_action("info")
+
+func _open_season() -> void:
+	if not panel.visible:
+		return
+	var board := Board.new()
+	board.kind = Board.Kind.TRUST
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	var factor := minf(1.5, minf((size.x - 16) / DESIGN.x, (size.y - 16) / DESIGN.y))
@@ -105,4 +118,4 @@ func _paint() -> void:
 		_text(340, y + 6, row if row else "—", 15, MU.TEXT_MAIN if row else MU.TEXT_MUTED)
 	panel.draw_line(Vector2(18, 284), Vector2(774, 284), Color("806334"))
 	_text(30, 315, "每日最多 %d 金币" % cost, 19, MU.GOLD_HI)
-	_text(30, 341, "正在同步…" if busy else (str(state.get("msg", "")) if state.get("msg", "") else "计划持续生效，按上方顺序执行。跳过不收费，取消全选可关闭。"), 15, MU.TEXT_SUB)
+	_text(30, 341, "正在同步…" if busy else (str(state.get("msg", "")) if state.get("msg", "") else "按顺序每日执行，跳过不收费。取消全选可关闭。"), 15, MU.TEXT_SUB)

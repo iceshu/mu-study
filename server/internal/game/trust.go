@@ -8,6 +8,7 @@ import (
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 type TrustConfig struct {
@@ -51,15 +52,16 @@ func (w *World) saveTrust(e *Entity, q proto.TrustRequest) string {
 
 // Only bankOffline calls this. Keep the report and date even on an all-skipped
 // day; changing a plan or reconnecting must not reopen today's settlement.
-func (w *World) stageTrust(e *Entity, now time.Time) {
+func (w *World) stageTrust(e *Entity, now time.Time) int {
 	if w.content == nil || e.lastSeen <= 0 || e.Dead {
-		return
+		return 0
 	}
 	c, t := w.content.Trust, e.ach.Trust
 	day := dailyDate(now)
 	if c.Fee == 0 || t.Mask == 0 || t.Day >= day || now.Unix()-e.lastSeen < int64(c.Minutes)*60 {
-		return
+		return 0
 	}
+	completed := 0
 	t.Day, t.Paid, t.Results = day, 0, [3]string{}
 	for i := range t.Results {
 		if t.Mask&(1<<i) == 0 {
@@ -80,9 +82,11 @@ func (w *World) stageTrust(e *Entity, now time.Time) {
 		if ok {
 			*e = next
 			t.Paid += c.Fee
+			completed++
 		}
 	}
 	e.ach.Trust = t
+	return completed
 }
 
 func (w *World) stagePlan(e *Entity, i int, now time.Time) (string, bool) {
@@ -152,6 +156,10 @@ func (w *World) onTrust(s *net.Session, f proto.Frame) {
 			if w.content.Trust.Fee == 0 {
 				msg = "离线托管暂未开放"
 			}
+		case "season":
+			board := w.countSeasonBoard(store.TrustSeason, w.content.TrustSeason, e.AccountID, time.Now())
+			w.send(e, proto.CmdS2CTrust, f.Seq, map[string]any{"season": board})
+			return
 		case "save":
 			msg = w.saveTrust(e, q)
 		default:

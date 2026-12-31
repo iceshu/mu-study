@@ -33,14 +33,20 @@ func (w *World) bankOffline(e *Entity, now time.Time) error {
 	p.Gold += gain.Gold
 	p.Capped = p.Capped || gain.Capped
 	next := *e
-	w.stageTrust(&next, now)
+	completed := w.stageTrust(&next, now)
 	data := w.snapshotPlayer(&next)
 	data.Pending, data.LastSeen = p, now.Unix()
 	if w.comebackEligible(e, now) {
 		data.Achievements.ComebackStart = now.Unix()
 		data.Achievements.ComebackClaims = 0
 	}
-	if err := w.players.SavePlayer(context.Background(), data); err != nil {
+	var err error
+	if db, ok := w.players.(*store.SQLiteStore); ok && completed > 0 && len(w.content.TrustSeason) > 0 {
+		err = db.SaveTrustCompletion(data, raceMonth(now), completed)
+	} else {
+		err = w.players.SavePlayer(context.Background(), data)
+	}
+	if err != nil {
 		return err
 	}
 	*e = next

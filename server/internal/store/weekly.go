@@ -24,6 +24,11 @@ func addSeasonTotalTx(tx *sql.Tx, season SpeedEvent, month string, id int64, tot
 	return err
 }
 
+// SaveTrustCompletion checkpoints the login and successful tasks together.
+func (s *SQLiteStore) SaveTrustCompletion(p PlayerData, month string, completed int) error {
+	return s.saveSeasonDelta(p, TrustSeason, month, completed)
+}
+
 // SaveCaravan commits both gains and losses with the sale and FIFO cost removal.
 func (s *SQLiteStore) SaveCaravan(p PlayerData, month string, profit int) error {
 	return s.saveSeasonDelta(p, CaravanSeason, month, profit)

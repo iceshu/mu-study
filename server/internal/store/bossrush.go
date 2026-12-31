@@ -48,6 +48,7 @@ const (
 
 	ExpeditionSeason SpeedEvent = "expedition"
 	ChainSeason      SpeedEvent = "chain"
+	TrustSeason      SpeedEvent = "trust"
 )
 
 // Record the whole party together so settlement cannot split a clear.

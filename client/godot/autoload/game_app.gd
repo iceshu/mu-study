@@ -288,6 +288,7 @@ signal dice_season_changed(state: Dictionary)
 signal quiz_changed(state: Dictionary)
 signal quiz_season_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
+signal trust_season_changed(state: Dictionary)
 signal preset_changed(state: Dictionary)
 signal skill_preset_changed(state: Dictionary)
 signal wheel_changed(state: Dictionary)
@@ -1152,7 +1153,10 @@ func preset_action(action: String, slot := 0, new_name := "") -> void:
 
 func trust_action(action: String, mask := 0, fee := 0) -> void:
 	if offline or not client.is_open():
-		trust_changed.emit({"msg": "请连接服务器后设置托管"})
+		if action == "season":
+			trust_season_changed.emit({"season": {"msg": "请连接服务器后查看托管赛季"}})
+		else:
+			trust_changed.emit({"msg": "请连接服务器后设置托管"})
 		return
 	client.send_cmd(Proto.C2S_TRUST, {"action": action, "mask": mask, "fee": fee})
 

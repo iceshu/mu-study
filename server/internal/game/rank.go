@@ -275,6 +275,7 @@ func (r *Realm) refreshRankSnapshot() {
 	r.settleBeastSeason(now)
 	r.settleExpeditionSeason(now)
 	r.settleChainSeason(now)
+	r.settleTrustSeason(now)
 	r.settleFashionSeason(now)
 	r.settleWallSeason(now)
 	r.settlePacketSeason(now)
