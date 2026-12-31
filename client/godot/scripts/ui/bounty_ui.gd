@@ -71,7 +71,7 @@ func _button(title: String, x: int, y: int, width: int, action: String, id: int,
 
 func _open_season() -> void:
 	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
-	ui.is_bounty = true
+	ui.kind = ui.Kind.BOUNTY
 	panel.hide()
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)

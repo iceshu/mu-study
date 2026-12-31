@@ -341,6 +341,9 @@ func handle_secret(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_duel(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.get("phase") == "season":
+			app.duel_season_changed.emit(payload)
+			return
 		app.duel_changed.emit(payload)
 		if not str(payload.get("msg", "")).is_empty():
 			app.toast.emit(str(payload.msg))

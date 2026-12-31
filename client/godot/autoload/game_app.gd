@@ -289,6 +289,7 @@ signal farm_changed(state: Dictionary)
 signal secret_changed(state: Dictionary)
 var secret_state := {}
 signal duel_changed(state: Dictionary)
+signal duel_season_changed(state: Dictionary)
 signal trial_changed(state: Dictionary)
 var trial_state := {}
 signal tower_changed(state: Dictionary)

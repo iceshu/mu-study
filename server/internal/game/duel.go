@@ -97,6 +97,15 @@ func (w *World) duelCheck(e, t *Entity, gold int) string {
 	return ""
 }
 func (w *World) duelAction(e *Entity, q proto.DuelRequest, now time.Time) {
+	// Board reads are independent of invitations, including their expiry/token.
+	if q.Action == "season" {
+		var board map[string]any
+		if w.content != nil {
+			board = w.duelSeasonBoard(e.AccountID, now)
+		}
+		w.send(e, proto.CmdS2CDuel, 0, map[string]any{"phase": "season", "season": board})
+		return
+	}
 	reply := func(s proto.DuelState) { w.send(e, proto.CmdS2CDuel, 0, s) }
 	fail := func(msg string) { reply(w.duelState(e, nil, "closed", msg)) }
 	db, ok := w.players.(*store.SQLiteStore)
@@ -169,7 +178,11 @@ func (w *World) duelAction(e *Entity, q proto.DuelRequest, now time.Time) {
 	y.DuelLosses++
 	x.Gold += d.gold
 	y.Gold -= d.gold
-	if err := db.SaveDuel(x, y); err != nil {
+	month := ""
+	if len(w.content.DuelSeason) > 0 {
+		month = raceMonth(now)
+	}
+	if err := db.SaveDuel(x, y, month); err != nil {
 		w.log.Error("duel settlement", "err", err)
 		w.closeDuel(e, "结算失败，未扣金币")
 		return

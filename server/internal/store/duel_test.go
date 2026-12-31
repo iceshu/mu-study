@@ -30,8 +30,16 @@ func TestDuelRollbackSecondWrite(t *testing.T) {
 	}
 	winner.Gold, winner.DuelWins = 2000, 1
 	loser.Gold, loser.DuelLosses = 0, 1
-	if db.SaveDuel(winner, loser) == nil {
+	if db.SaveDuel(winner, loser, "2026-12") == nil {
 		t.Fatal("expected failed second write")
+	}
+	if _, err := db.db.Exec(`DROP TRIGGER reject_loss;
+		CREATE TRIGGER reject_score BEFORE INSERT ON weekly_speed
+		BEGIN SELECT RAISE(ABORT, 'forced score failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if db.SaveDuel(winner, loser, "2026-12") == nil {
+		t.Fatal("expected failed season write")
 	}
 	for _, p := range []PlayerData{winner, loser} {
 		got, err := db.LoadPlayer(ctx, p.AccountID)

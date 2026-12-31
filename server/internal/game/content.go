@@ -346,6 +346,7 @@ type Content struct {
 	Secret       SecretConfig
 	Trial        TrialConfig
 	Duel         DuelConfig
+	DuelSeason   []int
 	TeamRaid     TeamRaidConfig
 	Tower        TowerConfig
 	lfg          lfgConfig
@@ -897,6 +898,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadDuel(filepath.Join(dir, "duel.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadDuelSeason(filepath.Join(dir, "duelseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTrial(filepath.Join(dir, "trial.yaml")); err != nil {

@@ -196,8 +196,10 @@ func open_weeklyact() -> Control:
 	add_child(ui)
 	return ui
 
-func open_treasureseason() -> void:
+func open_countseason(duel: bool) -> void:
 	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
+	if duel:
+		ui.kind = ui.Kind.DUEL
 	panel.hide()
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
@@ -214,7 +216,12 @@ func refresh() -> void:
 		panel.remove_child(child)
 		child.queue_free()
 	panel.queue_redraw()
-	_label("日常", Rect2(14, 7, 48, 38), GOLD, 20)
+	var duel := Button.new()
+	duel.name = "DuelSeason"
+	duel.text = "切磋"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(duel, true)
+	duel.pressed.connect(open_countseason.bind(true))
+	panel.add_child(duel)
 	var quiz := Button.new()
 	quiz.name = "Quiz"
 	quiz.text = "答题"
@@ -297,10 +304,10 @@ func refresh() -> void:
 	treasure.name = "TreasureSeason"
 	treasure.text = "寻宝"
 	preload("res://scripts/ui/hud_panel_style.gd").chip(treasure, true)
-	treasure.pressed.connect(open_treasureseason)
+	treasure.pressed.connect(open_countseason.bind(false))
 	panel.add_child(treasure)
-	var x := 62
-	for b in [quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss, feast, treasure]:
+	var x := 15
+	for b in [duel, quiz, sweep, farm, wheel, bounty, fishing, mining, craft, contest, chain, raid, boss, feast, treasure]:
 		b.position = Vector2(x, 4)
 		b.size = Vector2(44 + 16 * (b.text.length() - 2), 44)
 		x += int(b.size.x) + 3
