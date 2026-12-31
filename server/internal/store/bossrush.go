@@ -45,6 +45,8 @@ const (
 	MarketSeason   SpeedEvent = "market"
 	CaravanSeason  SpeedEvent = "caravan"
 	ArenaSeason    SpeedEvent = "arena" // negative net points; positive totals qualify
+
+	ExpeditionSeason SpeedEvent = "expedition"
 )
 
 // Record the whole party together so settlement cannot split a clear.

@@ -325,6 +325,9 @@ type Content struct {
 	WingRecipe   AdvanceRule
 	Pets         PetConfig
 	Expedition   []ExpeditionRoute
+
+	ExpeditionSeason []int
+
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
 	FishContest  FishContestConfig
@@ -974,6 +977,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSprites(filepath.Join(dir, "sprites.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadExpeditionSeason(filepath.Join(dir, "expeditionseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadBeastSeason(filepath.Join(dir, "beastseason.yaml")); err != nil {

@@ -93,7 +93,7 @@ func _open_season() -> void:
 	if not panel.visible: return
 	const Board = preload("res://scripts/ui/countseason_ui.gd")
 	var board := Board.new()
-	board.kind = Board.Kind.BEAST if tab == 7 else Board.Kind.SPRITE
+	board.kind = {6: Board.Kind.EXPEDITION, 7: Board.Kind.BEAST}.get(tab, Board.Kind.SPRITE)
 	panel.hide()
 	board.tree_exited.connect(panel.show)
 	add_child(board)
@@ -153,7 +153,9 @@ func _refresh() -> void:
 		_action(110,300,90,"赛季榜","season",0,0,0)
 		return
 	if tab == 6:
-		if trip_clock: _trip_actions(data.expedition)
+		if trip_clock:
+			_trip_actions(data.expedition)
+			_action(618,319,104,"赛季榜","season",0,0,0)
 		return
 	if tab == 5:
 		if data.has("pets"): _pet_actions(data.pets)
@@ -400,7 +402,7 @@ func _paint_trips(data: Dictionary) -> void:
 		panel.draw_rect(Rect2(x+15,250,200,3),Color("453727"))
 		if id: panel.draw_rect(Rect2(x+15,250,200*(1.0-float(left)/int(t.seconds)),3),ink)
 	_text(24,345,"离线计时   ·   领取后伙伴归队   ·   佣兵远征期间不助战",DIM,15)
-	_text(482,345,str(state.get("msg","")),GOLD,14)
+	_text(422,345,str(state.get("msg","")),GOLD,14)
 
 func _arena(a: Dictionary) -> void:
 	for rect in [Rect2(18,58,326,264),Rect2(354,58,374,264)]:

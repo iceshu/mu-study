@@ -48,7 +48,7 @@ func run() -> void:
 		ui.tabs[6].pressed.emit()
 		await frame()
 		check(Rect2(Vector2.ZERO,Vector2(size)).encloses(ui.panel.get_global_rect()),"panel fits")
-		check(ui.buttons.size()==6 and ui.buttons[3].text=="领取战利品" and ui.buttons[4].disabled and ui.buttons[5].text.contains("18000"),"claim, countdown, unlock")
+		check(ui.buttons.size()==7 and ui.buttons[3].text=="领取战利品" and ui.buttons[4].disabled and ui.buttons[5].text.contains("18000"),"claim, countdown, unlock")
 		for b in ui.tabs+ui.buttons:
 			check(ui.panel.get_global_rect().encloses(b.get_global_rect()),"button inside")
 		var image := root.get_texture().get_image()
