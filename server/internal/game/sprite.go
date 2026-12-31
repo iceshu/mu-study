@@ -80,6 +80,10 @@ type spriteRequest struct {
 }
 
 func (w *World) spriteAction(e *Entity, q spriteRequest) string {
+	return w.spriteActionAt(e, q, time.Now())
+}
+
+func (w *World) spriteActionAt(e *Entity, q spriteRequest, now time.Time) string {
 	if q.Action == "info" {
 		return ""
 	}
@@ -87,7 +91,6 @@ func (w *World) spriteAction(e *Entity, q spriteRequest) string {
 		return "当前状态不可操作"
 	}
 	next := *e
-	now := time.Now()
 	var score store.WeeklyScore
 	switch q.Action {
 	case "dispatch", "claim_trip", "unlock_trip":
@@ -203,6 +206,11 @@ func (w *World) onSprite(sess *net.Session, f proto.Frame) {
 	}
 	w.post(func(w *World) {
 		if e := w.playerOf(sess); e != nil && w.content != nil {
+			if q.Action == "season" {
+				board := w.countSeasonBoard(store.SpriteSeason, w.content.SpriteSeason, e.AccountID, time.Now())
+				w.send(e, proto.CmdS2CSpriteState, f.Seq, map[string]any{"season": board})
+				return
+			}
 			w.sendSprites(e, f.Seq, w.spriteAction(e, q))
 		}
 	})

@@ -336,6 +336,7 @@ type Content struct {
 	RaceSeason   RaceSeasonConfig
 	TowerSeason  []int
 	SpriteArena  SpriteArenaConfig
+	SpriteSeason []int
 	Beast        SpriteArenaConfig
 	Arena        ArenaConfig
 	ArenaSeason  []int
@@ -946,6 +947,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadSprites(filepath.Join(dir, "sprites.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadSpriteSeason(filepath.Join(dir, "spriteseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadWings(filepath.Join(dir, "wings.yaml")); err != nil {

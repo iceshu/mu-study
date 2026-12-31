@@ -80,12 +80,23 @@ func _action(x:int,y:int,width:int,label:String,action:String,id:int,fee:int,lv:
 		b.pressed.connect(func() -> void:
 			beast_report = not beast_report
 			_refresh())
+	elif action == "season":
+		b.pressed.connect(_open_season)
 	elif action == "replay":
 		b.pressed.connect(func() -> void:
 			replay = not replay
 			_refresh())
 	else:
 		b.pressed.connect(GameApp.sprite_action.bind(action,id,fee,lv))
+
+func _open_season() -> void:
+	if not panel.visible: return
+	const Board = preload("res://scripts/ui/countseason_ui.gd")
+	var board := Board.new()
+	board.kind = Board.Kind.SPRITE
+	panel.hide()
+	board.tree_exited.connect(panel.show)
+	add_child(board)
 
 func _select(index:int) -> void:
 	tab = index
@@ -150,8 +161,9 @@ func _refresh() -> void:
 		if not data.has("arena"): return
 		var a: Dictionary = data.arena
 		var locked := not int(data.active) or not int(a.rival.id) or not int(a.left)
-		_action(378,266,142,"返回竞技" if replay else "上场战报","replay",0,0,0,str(a.replay).is_empty())
-		_action(530,266,176,"挑战镜像" if int(a.left) else "今日已达上限","duel",int(a.ticket),0,int(a.serial),locked)
+		_action(366,266,108,"返回竞技" if replay else "上场战报","replay",0,0,0,str(a.replay).is_empty())
+		_action(580,266,136,"挑战镜像" if int(a.left) else "今日已达上限","duel",int(a.ticket),0,int(a.serial),locked)
+		_action(482,266,90,"赛季榜","season",0,0,0)
 		return
 	if tab == 3:
 		_action(392,216,242,"兑换祝福宝石 ×1","buy",0,int(data.price),0,int(data.essence)<int(data.price))

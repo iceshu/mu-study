@@ -120,6 +120,9 @@ func handle_dungeon(_cmd: int, _seq: int, payload: Variant) -> void:
 			app.set_dungeon_state(payload)
 
 func handle_sprites(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.has("season"):
+		app.sprite_season_changed.emit(payload)
+		return
 	if not payload is Dictionary or not payload.get("rows") is Array: return
 	app.sprites = payload
 	app.sprites_changed.emit(payload)

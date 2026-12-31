@@ -45,6 +45,9 @@ func (w *World) persistWeekly(e *Entity, now time.Time, d store.WeeklyScore) err
 		season = store.FishSeason
 	} else if d.Ore > 0 && len(w.content.MineSeason) > 0 {
 		season = store.MineSeason
+	} else if d.Sprite > 0 && len(w.content.SpriteSeason) > 0 {
+		// Only a winning mirror duel gives a positive ladder delta.
+		season = store.SpriteSeason
 	}
 	if !ok || e.AccountID == 0 || (week == "" && points == 0 && fishEnd == 0 && season == "") || d == (store.WeeklyScore{}) {
 		return w.persistBag(e)
