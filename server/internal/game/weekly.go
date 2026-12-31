@@ -40,8 +40,13 @@ func (w *World) persistWeekly(e *Entity, now time.Time, d store.WeeklyScore) err
 	if d.Fish > 0 {
 		fishEnd, _ = w.content.FishContest.window(now)
 	}
-	season := d.Fish > 0 && len(w.content.FishSeason) > 0
-	if !ok || e.AccountID == 0 || (week == "" && points == 0 && fishEnd == 0 && !season) || d == (store.WeeklyScore{}) {
+	var season store.SpeedEvent
+	if d.Fish > 0 && len(w.content.FishSeason) > 0 {
+		season = store.FishSeason
+	} else if d.Ore > 0 && len(w.content.MineSeason) > 0 {
+		season = store.MineSeason
+	}
+	if !ok || e.AccountID == 0 || (week == "" && points == 0 && fishEnd == 0 && season == "") || d == (store.WeeklyScore{}) {
 		return w.persistBag(e)
 	}
 	if err := db.SaveWeekly(w.snapshotPlayer(e), week, d, raceMonth(now), points, fishEnd, season); err != nil {

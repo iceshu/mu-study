@@ -186,6 +186,6 @@ func (w *World) onMining(s *net.Session, frame proto.Frame) {
 		for _, v := range r.Recipes {
 			recipes = append(recipes, map[string]any{"name": v.Name, "need": v.Need, "reward": w.content.Items[v.Item].Name})
 		}
-		w.send(e, proto.CmdS2CMining, frame.Seq, map[string]any{"map": w.mapID, "msg": msg, "level": r.level(m), "goal": r.Levelup, "progress": m.Mined % r.Levelup, "pick": m.Pick + 1, "cost": r.Upgrade * (1 + m.Pick), "left": r.left(m, now), "cap": r.Cap, "chance": r.CrystalPct + r.level(m) - 1, "stock": m.Stock, "recipes": recipes, "nodes": w.miningNodes(e, now)})
+		w.send(e, proto.CmdS2CMining, frame.Seq, map[string]any{"map": w.mapID, "msg": msg, "level": r.level(m), "goal": r.Levelup, "progress": m.Mined % r.Levelup, "pick": m.Pick + 1, "cost": r.Upgrade * (1 + m.Pick), "left": r.left(m, now), "cap": r.Cap, "chance": r.CrystalPct + r.level(m) - 1, "stock": m.Stock, "recipes": recipes, "nodes": w.miningNodes(e, now), "season": w.mineSeasonBoard(e.AccountID, now)})
 	})
 }

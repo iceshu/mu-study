@@ -101,6 +101,9 @@ func TestWeeklyActionHooks(t *testing.T) {
 	w.mine(e, miningRequest{"mine", 1}, now)
 	w.mine(e, miningRequest{"mine", 1}, now)
 	ore := e.ach.Mining.Stock[0] + 1
+	if me := w.mineSeasonBoard(p.ID, now)["me"].(minePlace); me.Ore != ore || me.Rank != 1 {
+		t.Fatal("season must count crystal and exclude failed second mine", me)
+	}
 	if ore < 2 || e.ach.Mining.Mined != 1 {
 		t.Fatal(e.ach.Mining)
 	}

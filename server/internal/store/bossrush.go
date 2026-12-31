@@ -21,6 +21,7 @@ const (
 	// Tower uses the same minimum-score ledger, keyed by month rather than week.
 	TowerSeason SpeedEvent = "tower"
 	FishSeason  SpeedEvent = "fish"
+	MineSeason  SpeedEvent = "mine"
 	ArenaSeason SpeedEvent = "arena" // negative net points; positive totals qualify
 )
 

@@ -329,6 +329,7 @@ type Content struct {
 	SpriteEvo    SpriteEvo
 	FishContest  FishContestConfig
 	FishSeason   []int
+	MineSeason   []int
 	Weekly       WeeklyConfig
 	Race         RaceConfig
 	RaceSeason   RaceSeasonConfig
@@ -896,6 +897,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadWings(filepath.Join(dir, "wings.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadMineSeason(filepath.Join(dir, "mineseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadFishSeason(filepath.Join(dir, "fishseason.yaml")); err != nil {

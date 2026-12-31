@@ -18,7 +18,7 @@ const FishScoreBase = 1000001
 
 // SaveWeekly commits the action and its score together. A world tick queued
 // across settlement belongs to the open week, never a paid week.
-func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64, fishSeason bool) error {
+func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month string, points int, fishEnd int64, season SpeedEvent) error {
 	ctx := context.Background()
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -28,7 +28,16 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 	if err = savePlayerTx(ctx, tx, p); err != nil {
 		return err
 	}
-	if fishSeason && d.Fish > 0 {
+	if season == MineSeason && d.Ore > 0 {
+		// Negative totals sort highest yield first. Never reopen a paid month.
+		_, err = tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
+		SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
+		ON CONFLICT(event,week,id) DO UPDATE SET ms=ms+excluded.ms`, season, month, p.AccountID, -d.Ore, season, month)
+		if err != nil {
+			return err
+		}
+	}
+	if season == FishSeason && d.Fish > 0 {
 		if err := recordRushTx(tx, FishSeason, month, int64(FishScoreBase-d.Fish), p.AccountID); err != nil {
 			return err
 		}
