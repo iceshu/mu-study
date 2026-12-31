@@ -112,6 +112,9 @@ func handle_arena(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_dungeon(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		if payload.has("season"):
+			app.raid_season_changed.emit(payload)
+			return
 		if app.dungeon_state.get("phase") == "run" and payload.get("phase") not in ["run", "result"]:
 			return
 		if payload.get("phase") == "error":

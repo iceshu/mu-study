@@ -8,7 +8,7 @@ const (
 type DungeonRequest struct {
 	Couple bool   `json:"couple,omitempty"`
 	Raid   bool   `json:"raid,omitempty"`
-	Action string `json:"action"` // info, open, confirm, decline, start, leave
+	Action string `json:"action"` // info, open, confirm, decline, start, leave, season (read-only raid board)
 	Check  int64  `json:"check"`
 	Fee    int    `json:"fee"`
 }

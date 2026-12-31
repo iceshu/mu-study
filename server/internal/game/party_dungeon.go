@@ -107,6 +107,11 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 		if e == nil || w.content == nil {
 			return
 		}
+		if req.Action == "season" {
+			board := w.countSeasonBoard(store.RaidSeason, w.content.RaidSeason, e.AccountID, time.Now())
+			w.send(e, proto.CmdS2CPartyDungeon, f.Seq, map[string]any{"season": board})
+			return
+		}
 		if w.dungeon != nil {
 			if w.dungeon.done {
 				return

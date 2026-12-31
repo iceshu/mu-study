@@ -9,7 +9,7 @@ func (s *SQLiteStore) RaidLocked(id int64, week string) (bool, error) {
 }
 
 // One high-water mark per character. Deleting a claimed mail cannot reset it.
-func (s *SQLiteStore) RaidLoot(week string, m MailDraft) (int64, error) {
+func (s *SQLiteStore) RaidLoot(week, month string, m MailDraft) (int64, error) {
 	raw, err := json.Marshal(m.Attachments)
 	if err != nil {
 		return 0, err
@@ -25,6 +25,11 @@ func (s *SQLiteStore) RaidLoot(week string, m MailDraft) (int64, error) {
 	}
 	if n, err := r.RowsAffected(); err != nil || n == 0 {
 		return 0, err
+	}
+	if month != "" {
+		if err := addSeasonTotalTx(tx, RaidSeason, month, m.AccountID, 1); err != nil {
+			return 0, err
+		}
 	}
 	var id int64
 	err = tx.QueryRow(`INSERT INTO mails(account_id,sender,title,body,attachments) VALUES(?,?,?,?,?) RETURNING id`, m.AccountID, m.Sender, m.Title, m.Body, string(raw)).Scan(&id)

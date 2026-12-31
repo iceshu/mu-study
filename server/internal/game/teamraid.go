@@ -45,7 +45,7 @@ func (r TeamRaidConfig) dungeon() DungeonConfig {
 
 type raidDB interface {
 	RaidLocked(int64, string) (bool, error)
-	RaidLoot(string, store.MailDraft) (int64, error)
+	RaidLoot(string, string, store.MailDraft) (int64, error)
 }
 
 func (w *World) raidGate(id int64, now time.Time) string {
@@ -69,7 +69,11 @@ func (w *World) raidReward(e *Entity, now time.Time) string {
 		return "邮件服务不可用"
 	}
 	m := store.MailDraft{AccountID: e.AccountID, Sender: "团队副本", Title: "王冠战利品", Body: "三阶段挑战成功，请领取本周奖励。", Attachments: []store.MailAttachment{{Gold: r.Gold}, {TplID: r.Item, Count: 1}}}
-	id, err := db.RaidLoot(hallMonday(now).Format(time.DateOnly), m)
+	month := ""
+	if len(w.content.RaidSeason) > 0 {
+		month = raceMonth(now)
+	}
+	id, err := db.RaidLoot(hallMonday(now).Format(time.DateOnly), month, m)
 	if err != nil {
 		return "结算失败，未扣次数，请重试"
 	}

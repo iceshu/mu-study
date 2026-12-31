@@ -7,6 +7,8 @@ var panel := Control.new()
 var shade := ColorRect.new()
 var primary := Button.new()
 var mode := Button.new()
+const SeasonBoard = preload("res://scripts/ui/countseason_ui.gd")
+var season := Button.new()
 var speed := Button.new()
 var speed_open := false
 var board: Dictionary = {}
@@ -25,11 +27,15 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.draw.connect(_paint)
-	for b in [primary, mode, speed, close]:
+	for b in [primary, mode, speed, season, close]:
 		panel.add_child(b)
 		PanelSkin.chip(b, b == primary)
 		b.add_theme_font_override("font", MU.body_font())
 		b.add_theme_font_size_override("font_size", 17)
+	season.text = "赛季榜"
+	season.position = Vector2(224, 288)
+	season.size = Vector2(154, 44)
+	season.pressed.connect(_open_season)
 	speed.position = Vector2(383, 8)
 	speed.size = Vector2(112, 44)
 	speed.pressed.connect(_open_speed)
@@ -45,6 +51,13 @@ func _ready() -> void:
 	resized.connect(_fit)
 	GameApp.dungeon_changed.connect(_update)
 	hide()
+
+func _open_season() -> void:
+	var ui := SeasonBoard.new()
+	ui.kind = SeasonBoard.Kind.RAID
+	panel.hide()
+	ui.tree_exited.connect(panel.show, CONNECT_ONE_SHOT)
+	add_child(ui)
 
 func _open_speed() -> void:
 	speed_open = true
@@ -81,6 +94,10 @@ func _fit() -> void:
 		panel.position.y = 8
 
 func _update(data: Dictionary) -> void:
+	var ui := get_node_or_null("RaidBoard")
+	if ui:
+		remove_child(ui)
+		ui.queue_free()
 	speed_open = false
 	state = data
 	var phase := str(data.get("phase", ""))
@@ -93,6 +110,7 @@ func _update(data: Dictionary) -> void:
 	primary.disabled = false
 	var raid := bool(data.get("raid", false))
 	mode.visible = phase == "lobby" and not data.get("couple", false)
+	season.visible = mode.visible and raid
 	speed.visible = mode.visible and not raid
 	speed.text = "副本竞速"
 	mode.text = "普通副本" if raid else "团队副本 · 4–8 人"

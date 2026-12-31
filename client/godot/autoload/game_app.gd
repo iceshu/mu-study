@@ -270,6 +270,7 @@ signal wanted_changed(state: Dictionary)
 signal caravan_changed(state: Dictionary)
 signal worldraid_changed(state: Dictionary)
 signal bossrush_changed(state: Dictionary)
+signal raid_season_changed(state: Dictionary)
 signal dungeonspeed_changed(state: Dictionary)
 signal seasonboss_changed(state: Dictionary)
 signal blessing_changed(state: Dictionary)
@@ -1038,6 +1039,12 @@ func escort_action(action: String) -> void:
 func treasure_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_TREASURE, {"action": action})
+
+func request_raid_season() -> void:
+	if offline or not client.is_open():
+		raid_season_changed.emit({"season":{"msg":"连接服务器后可查看团本赛季榜"}})
+		return
+	client.send_cmd(Proto.C2S_PARTY_DUNGEON, {"action":"season"})
 
 func request_dungeonspeed() -> void:
 	if offline or not client.is_open():
