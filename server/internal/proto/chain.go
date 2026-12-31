@@ -17,13 +17,14 @@ type ChainRing struct {
 }
 
 type ChainState struct {
-	Date    string      `json:"date"`
-	Done    int         `json:"done"`
-	Skipped uint16      `json:"skipped"`
-	Count   int         `json:"count"`
-	Skip    int         `json:"skip"`
-	Bonus   int         `json:"bonus"`
-	Gold    int         `json:"gold"`
-	Rings   []ChainRing `json:"rings"`
-	Msg     string      `json:"msg"`
+	Date    string         `json:"date"`
+	Done    int            `json:"done"`
+	Skipped uint16         `json:"skipped"`
+	Count   int            `json:"count"`
+	Skip    int            `json:"skip"`
+	Bonus   int            `json:"bonus"`
+	Gold    int            `json:"gold"`
+	Rings   []ChainRing    `json:"rings"`
+	Season  map[string]any `json:"season,omitempty"`
+	Msg     string         `json:"msg"`
 }

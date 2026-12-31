@@ -3,7 +3,7 @@ extends Panel
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const GOLD := Color("ffda87")
 const IVORY := Color("fff1d5")
-enum Kind { TREASURE, BOUNTY, DUEL, VAULT, TRIAL, REALM, WHEEL, QUIZ, DICE, SPRITE, BEAST, FASHION, WALL, PACKET, RAID, SIEGE, EXPEDITION }
+enum Kind { TREASURE, BOUNTY, DUEL, VAULT, TRIAL, REALM, WHEEL, QUIZ, DICE, SPRITE, BEAST, FASHION, WALL, PACKET, RAID, SIEGE, EXPEDITION, CHAIN }
 var kind := Kind.TREASURE
 var month: Label
 var personal: Label
@@ -86,6 +86,11 @@ func _ready() -> void:
 		GameApp.expedition_season_changed.connect(_update)
 		_update({})
 		GameApp.sprite_action("expedition_season")
+	elif kind == Kind.CHAIN:
+		reload_board.pressed.connect(GameApp.request_chain.bind("season"))
+		GameApp.chain_changed.connect(_update)
+		_update({})
+		GameApp.request_chain("season")
 	elif kind == Kind.BEAST:
 		reload_board.pressed.connect(GameApp.sprite_action.bind("beast_season"))
 		GameApp.beast_season_changed.connect(_update)
@@ -146,13 +151,13 @@ func _refresh_bounty() -> void:
 	_update(GameApp.bounty)
 
 func _update(state: Dictionary) -> void:
-	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季", "留言赛季", "红包赛季", "团本赛季", "盟战赛季" if daily_war else "攻城赛季", "远征赛季"][kind]
+	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季", "留言赛季", "红包赛季", "团本赛季", "盟战赛季" if daily_war else "攻城赛季", "远征赛季", "任务链赛季"][kind]
 	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else title + "暂未开放"}
 	month.text = title + ("    ·    " + s.month if s.has("month") else "")
 	var me: Dictionary = s.get("me", {})
 	var score: String = {Kind.TRIAL: "wave", Kind.REALM: "tier"}.get(kind, "count")
 	var unit: String = {Kind.TRIAL: "波", Kind.REALM: "层", Kind.QUIZ: "分", Kind.DICE: "场", Kind.SPRITE: "场", Kind.BEAST: "场", Kind.FASHION: "票", Kind.WALL: "赞", Kind.PACKET: "金币"}.get(kind, "次")
-	var caption: String = ["我的挖宝", "我的悬赏", "我的胜场", "我的通关", "本月最高", "本月最高", "我的转盘", "我的积分", "我的胜场", "我的胜场", "我的胜场", "我的获票", "我的获赞", "我已发出", "我的通关", "我的击杀", "我的领奖"][kind]
+	var caption: String = ["我的挖宝", "我的悬赏", "我的胜场", "我的通关", "本月最高", "本月最高", "我的转盘", "我的积分", "我的胜场", "我的胜场", "我的胜场", "我的获票", "我的获赞", "我已发出", "我的通关", "我的击杀", "我的领奖", "我的完成"][kind]
 	personal.text = s.get("msg", "%s  %d %s     ·     %s" % [caption, me.get(score, 0), unit, "第 %d 名" % me.rank if me.get("rank", 0) else "未上榜"])
 	for i in 3:
 		var row: Dictionary = s.top[i] if i < s.get("top", []).size() else {}

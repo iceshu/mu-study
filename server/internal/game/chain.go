@@ -78,6 +78,10 @@ func (w *World) onChain(sess *net.Session, f proto.Frame) {
 			_ = sess.Send(proto.CmdS2CChain, f.Seq, proto.ChainState{Msg: "每日任务链暂未开放"})
 			return
 		}
+		if req.Action == "season" {
+			_ = sess.Send(proto.CmdS2CChain, f.Seq, proto.ChainState{Season: w.chainSeasonBoard(e.AccountID, time.Now())})
+			return
+		}
 		msg, changed := w.chainAction(e, req, time.Now())
 		_ = sess.Send(proto.CmdS2CChain, f.Seq, w.chainState(e, msg))
 		if changed {
@@ -89,7 +93,9 @@ func (w *World) onChain(sess *net.Session, f proto.Frame) {
 // Date and one-based ring are optimistic guards against stale or replayed payments.
 func (w *World) chainAction(e *Entity, req proto.ChainReq, now time.Time) (string, bool) {
 	e.resetChain(dailyDate(now))
-	if req.Action == "info" {
+	if req.Action == "season" {
+		return "", false
+	} else if req.Action == "info" {
 		return "", false
 	}
 	if e.Dead || w.trades[e.ID] != nil {
@@ -136,7 +142,11 @@ func (w *World) chainAction(e *Entity, req proto.ChainReq, now time.Time) (strin
 	}
 	p.Done++
 	p.Count = 0
-	if err := w.persistBag(&next); err != nil {
+	if req.Action == "claim" && p.Done == len(cfg.Rings) {
+		if err := w.persistChainSeason(&next, now); err != nil {
+			return "保存失败，请重试", false
+		}
+	} else if err := w.persistBag(&next); err != nil {
 		return "保存失败，请重试", false
 	}
 	*e = next

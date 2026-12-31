@@ -47,9 +47,26 @@ const (
 	ArenaSeason    SpeedEvent = "arena" // negative net points; positive totals qualify
 
 	ExpeditionSeason SpeedEvent = "expedition"
+	ChainSeason      SpeedEvent = "chain"
 )
 
 // Record the whole party together so settlement cannot split a clear.
+// SaveChainCompletion persists the character and its monthly chain completion atomically.
+func (s *SQLiteStore) SaveChainCompletion(p PlayerData, month string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = savePlayerTx(context.Background(), tx, p); err != nil {
+		return err
+	}
+	if err = addSeasonTotalTx(tx, ChainSeason, month, p.AccountID, 1); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *SQLiteStore) RecordRush(event SpeedEvent, week string, ms int64, ids ...int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {

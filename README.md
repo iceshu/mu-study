@@ -188,7 +188,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G79 每日任务链：日常 → 任务链，北京时间零点重置。按序完成十环，逐环领取递增的金币和经验；每次回收操作计一次。可付 3000 金币跳过未达标的一环，不发该环奖励；全程未跳环时末环额外奖励 8000 金币。
 - [x] G78 称号墙：成就殿堂 → 称号墙，查看来源、收集进度和常驻防御，直接佩戴或卸下。
 
-G152 部署须同步 `server/configs/expeditionseason.yaml`，保留 `expedition.yaml`，重启服务端并更新 Godot 客户端。缺失赛季配置仅关闭月榜、计数和月奖。`gold` 为前三名金币（1–1000000，非递增）。复用 SQLite `weekly_speed` / `weekly_speed_clock`，事件 `expedition`，week 为北京时间月份，ms 为负领奖次数；无需迁表，不回填历史。领奖与计数同事务；启动和刷榜时补结旧月，发信与清榜同事务，调奖前先结旧月。1129 `{action:"expedition_season"}` → 1130 `{expedition_season:{month,gold,top,me}}`，行 `{rank,name,count}`，未上榜 rank=0；关闭时榜单为 null，查询失败时为 `{msg}`。
+G153 部署须同步 `server/configs/chainseason.yaml`（保留 `chain.yaml`），重启服务端并更新 Godot 客户端。缺失赛季配置仅关闭任务链月榜、计数和月奖。每日十环全部领取计 1 次；前三名按完成次数排序，月初结算并通过邮件发放金币。协议复用 1216/1217，`{action:"season"}` 返回 `season:{month,gold,top,me}`。\n\nG152 部署须同步 `server/configs/expeditionseason.yaml`，保留 `expedition.yaml`，重启服务端并更新 Godot 客户端。缺失赛季配置仅关闭月榜、计数和月奖。`gold` 为前三名金币（1–1000000，非递增）。复用 SQLite `weekly_speed` / `weekly_speed_clock`，事件 `expedition`，week 为北京时间月份，ms 为负领奖次数；无需迁表，不回填历史。领奖与计数同事务；启动和刷榜时补结旧月，发信与清榜同事务，调奖前先结旧月。1129 `{action:"expedition_season"}` → 1130 `{expedition_season:{month,gold,top,me}}`，行 `{rank,name,count}`，未上榜 rank=0；关闭时榜单为 null，查询失败时为 `{msg}`。
 
 G151 部署须同步 `server/configs/warseason.yaml`、`server/configs/guild_war.yaml`（生产保持 `manual: false`），更新 Godot 客户端并重启服务端。默认仍为周日攻城；设置服务端环境变量 `MU_GUILD_WAR=daily` 改用每日盟战，两种模式互斥，建议在本轮竞标开始前切换。缺失赛季文件仅关闭盟战月榜、计数和月奖。`gold` 为前三名金币（1–1000000，非递增）。复用 SQLite `weekly_speed` / `weekly_speed_clock`，事件 `war`，week 为北京时间月份，ms 为负击杀次数；无需迁表，不回填历史。启动和刷榜时补结旧月，发信与清榜同事务，调奖前先结旧月。复用 1134 `{action:"season"}`，由服务端按活动模式选择榜单；1135 返回 `{season:{month,gold,top,me}}`，行 `{rank,name,count}`，未上榜 rank=0；关闭时 season 为 null，查询失败时为 `{msg}`。
 

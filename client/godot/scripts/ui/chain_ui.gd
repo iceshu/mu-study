@@ -12,6 +12,7 @@ var confirming := false
 var notice := "正在获取任务…"
 var claim := Button.new()
 var skip := Button.new()
+var season := Button.new()
 
 func _ready() -> void:
 	name = "ChainUI"
@@ -30,6 +31,12 @@ func _ready() -> void:
 	close.size = Vector2(44,44)
 	close.pressed.connect(queue_free)
 	panel.add_child(close)
+	season.text = "任务链赛季"
+	season.position = Vector2(24, 290)
+	season.size = Vector2(180, 48)
+	season.add_theme_font_size_override("font_size", 16)
+	season.pressed.connect(_open_season)
+	panel.add_child(season)
 	for b in [skip, claim]:
 		b.position = Vector2(447 if b == skip else 620, 290)
 		b.size = Vector2(156, 48)
@@ -72,6 +79,13 @@ func _skip() -> void:
 		claim.text = "取消"
 		claim.disabled = false
 		panel.queue_redraw()
+
+func _open_season() -> void:
+	GameApp.request_chain("season")
+	var ui := preload("res://scripts/ui/countseason_ui.gd").new()
+	ui.kind = ui.Kind.CHAIN
+	ui.name = "ChainSeasonBoard"
+	get_parent().add_child(ui)
 
 func _submit(action: String) -> void:
 	if not GameApp.request_chain(action, state.date, int(state.done)+1):

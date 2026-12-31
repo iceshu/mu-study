@@ -327,6 +327,7 @@ type Content struct {
 	Expedition   []ExpeditionRoute
 
 	ExpeditionSeason []int
+	ChainSeason      []int
 
 	Sprites      []Sprite
 	SpriteEvo    SpriteEvo
@@ -700,6 +701,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadChain(filepath.Join(dir, "chain.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadChainSeason(filepath.Join(dir, "chainseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadTravel(filepath.Join(dir, "travel.yaml")); err != nil {
