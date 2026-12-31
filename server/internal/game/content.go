@@ -353,6 +353,7 @@ type Content struct {
 	affixes      []proto.Affix
 	Dice         diceConfig
 	Heist        heistConfig
+	VaultSeason  []int
 	Wanted       wantedConfig
 	BossRush     bossRushConfig
 	DungeonSpeed []int
@@ -853,6 +854,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadHeist(filepath.Join(dir, "vault.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadVaultSeason(filepath.Join(dir, "vaultseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadDice(filepath.Join(dir, "dice.yaml")); err != nil {

@@ -300,7 +300,10 @@ func handle_wanted(_cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_heist(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.heist_changed.emit(payload)
+		if payload.has("season"):
+			app.vault_season_changed.emit(payload)
+		else:
+			app.heist_changed.emit(payload)
 
 func handle_dice(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -177,8 +177,8 @@ const (
 	CmdS2CCaravan            uint16 = 1248 // current market, quotes and cargo
 	CmdC2SWanted             uint16 = 1245 // info | fund(target,rev,step), page
 	CmdS2CWanted             uint16 = 1246 // local PK board and gold pools
-	CmdC2SHeist              uint16 = 1243 // info | start | bypass | disarm
-	CmdS2CHeist              uint16 = 1244 // solo vault state and optional loot
+	CmdC2SHeist              uint16 = 1243 // info | start | bypass | disarm | season
+	CmdS2CHeist              uint16 = 1244 // solo vault state and optional loot, or {season}
 	CmdC2SDice               uint16 = 1241 // info | roll(day,round,wager)
 	CmdS2CDice               uint16 = 1242 // daily rules, progress, balance and optional roll
 	CmdC2SGuildBid           uint16 = 1240

@@ -58,6 +58,8 @@ func (w *World) heist(e *Entity, q heistRequest, now time.Time) map[string]any {
 		return map[string]any{"day": day, "week": week, "daily": c.Daily, "chance": c.Chance, "loot": c.Loot, "played": p.Played, "step": p.Step, "score": p.Score, "best": p.Best, "gold": e.Gold, "msg": msg}
 	}
 	switch {
+	case q.Action == "season":
+		return map[string]any{"season": w.countSeasonBoard(store.VaultSeason, w.content.VaultSeason, e.AccountID, now)}
 	case c.Daily == 0:
 		return reply("金库暂未开放")
 	case q.Action == "info":
@@ -121,7 +123,13 @@ func (w *World) heist(e *Entity, q heistRequest, now time.Time) map[string]any {
 	default:
 		return reply(msgBadPayload)
 	}
-	if err := w.persistBag(&next); err != nil {
+	var err error
+	if tier > 0 {
+		err = w.persistCountSeason(&next, now, store.VaultSeason, w.content.VaultSeason)
+	} else {
+		err = w.persistBag(&next)
+	}
+	if err != nil {
 		return reply("保存失败，请重试")
 	}
 	*e = next

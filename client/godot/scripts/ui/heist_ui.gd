@@ -28,7 +28,15 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_label("宝藏金库", Rect2(16,5,132,44), 24, GOLD)
-	progress = _label("", Rect2(152,5,534,44), 16, MU.TEXT_MAIN)
+	progress = _label("", Rect2(144,5,436,44), 15, MU.TEXT_MAIN)
+	var season := Button.new()
+	season.name = "VaultSeason"
+	season.text = "赛季榜"
+	STYLE.chip(season, false)
+	season.position = Vector2(584, 6)
+	season.size = Vector2(96, 44)
+	season.pressed.connect(_open_season)
+	panel.add_child(season)
 	var close := Button.new()
 	MU.apply_close_button(close)
 	close.position = Vector2(692,6)
@@ -48,6 +56,13 @@ func _ready() -> void:
 	GameApp.heist_changed.connect(_refresh)
 	_refresh({"msg":"等待服务器…"})
 	GameApp.heist_action("info")
+
+func _open_season() -> void:
+	var board := preload("res://scripts/ui/countseason_ui.gd").new()
+	board.kind = board.Kind.VAULT
+	panel.hide()
+	board.tree_exiting.connect(panel.show)
+	add_child(board)
 
 func _fit() -> void:
 	var k := minf(1.42, minf((size.x-20)/SIZE.x, (size.y-20)/SIZE.y))
@@ -101,7 +116,7 @@ func _refresh(data: Dictionary) -> void:
 	var valid := int(data.get("daily",0)) > 0
 	var step := int(data.get("step",0))
 	var active := valid and step > 0
-	progress.text = "今日已用  %d / %d      本周已奖  %d      金币  %d" % [data.played,data.daily,data.best,data.gold] if valid else ""
+	progress.text = "今日 %d / %d    本周已奖 %d    金币 %d" % [data.played,data.daily,data.best,data.gold] if valid else ""
 	score.text = "%d 分" % data.get("score",0)
 	trap.text = "第 %d 关   ·   %s" % [step,TRAPS[step-1]] if active else "金库入口"
 	result.text = data.get("msg","")

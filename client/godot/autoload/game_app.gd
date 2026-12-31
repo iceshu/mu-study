@@ -269,6 +269,7 @@ signal totem_changed(state: Dictionary)
 signal runeword_changed(state: Dictionary)
 signal artifact_changed(state: Dictionary)
 signal heist_changed(state: Dictionary)
+signal vault_season_changed(state: Dictionary)
 signal dice_changed(state: Dictionary)
 signal quiz_changed(state: Dictionary)
 signal trust_changed(state: Dictionary)
@@ -1084,7 +1085,10 @@ func wanted_action(page: int, row := {}, step := 0) -> void:
 
 func heist_action(action: String, state := {}) -> void:
 	if offline or not client.is_open():
-		heist_changed.emit({"msg":"连接服务器后潜入金库"})
+		if action == "season":
+			vault_season_changed.emit({"season":{"msg":"连接服务器后查看榜单"}})
+		else:
+			heist_changed.emit({"msg":"连接服务器后潜入金库"})
 		return
 	client.send_cmd(Proto.C2S_HEIST, {"action":action, "day":state.get("day", ""), "played":state.get("played", 0), "step":state.get("step", 0)})
 
