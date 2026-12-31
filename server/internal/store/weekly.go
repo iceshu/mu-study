@@ -36,12 +36,12 @@ func (s *SQLiteStore) SaveWeekly(p PlayerData, week string, d WeeklyScore, month
 	if err = savePlayerTx(ctx, tx, p); err != nil {
 		return err
 	}
-	// A paid craft always counts once, independent of quality or stack size.
+	// A paid craft or delivered cart counts once regardless of quality.
 	total := 0
 	switch season {
 	case MineSeason:
 		total = d.Ore
-	case CraftSeason:
+	case CraftSeason, EscortSeason:
 		total = 1
 	}
 	if total > 0 {

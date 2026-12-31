@@ -8,6 +8,7 @@ import (
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 const escortCart = -38
@@ -237,7 +238,13 @@ func (w *World) escortReward(e *Entity, r *escortRun, now time.Time, share bool)
 	next.Gold = balance
 	next.ach.Earned += gold
 	leveled := w.applyExp(&next, xp)
-	if w.persistBag(&next) != nil {
+	var err error
+	if share {
+		err = w.persistBag(&next)
+	} else {
+		err = w.persistCountSeason(&next, now, store.EscortSeason, w.content.EscortSeason)
+	}
+	if err != nil {
 		return "保存失败，请重试", false
 	}
 	*e = next
@@ -273,6 +280,8 @@ func (w *World) sendEscort(e *Entity, seq uint32, now time.Time, msg string, set
 		c := r.cart
 		d["active"], d["tier"], d["x"], d["y"], d["hp"], d["maxHp"] = true, r.tier, c.X, c.Y, c.HP, c.MaxHP
 		d["step"], d["total"], d["wave"], d["enemies"], d["seconds"] = r.step, len(r.path)-1, r.wave, len(r.raiders), int(r.end.Sub(now).Seconds())
+	} else {
+		d["season"] = w.escortSeasonBoard(e.AccountID, now)
 	}
 	w.send(e, proto.CmdS2CEscort, seq, d)
 }

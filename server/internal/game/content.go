@@ -381,6 +381,7 @@ type Content struct {
 	Fishing      FishingConfig
 	Farm         FarmConfig
 	FarmSeason   []int
+	EscortSeason []int
 	FarmHelp     FarmHelpConfig
 	Housing      HousingConfig
 	Fashion      WeeklyConfig
@@ -782,6 +783,9 @@ func LoadContent(dir string) (*Content, error) {
 		}
 	}
 	if err := c.loadEscort(filepath.Join(dir, "escort.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadEscortSeason(filepath.Join(dir, "escortseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMining(filepath.Join(dir, "mining.yaml")); err != nil {

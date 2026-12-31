@@ -24,12 +24,16 @@ func (c *Content) loadCraftSeason(path string) error {
 }
 
 func (w *World) persistCraft(e *Entity, now time.Time) error {
+	return w.persistCountSeason(e, now, store.CraftSeason, w.content.CraftSeason)
+}
+
+func (w *World) persistCountSeason(e *Entity, now time.Time, event store.SpeedEvent, awards []int) error {
 	db, ok := w.players.(*store.SQLiteStore)
-	if !ok || e.AccountID == 0 || len(w.content.CraftSeason) == 0 {
+	if !ok || e.AccountID == 0 || len(awards) == 0 {
 		return w.persistBag(e)
 	}
-	// Empty week: craft shares the transaction ledger but isn't a weekly event.
-	if err := db.SaveWeekly(w.snapshotPlayer(e), "", store.WeeklyScore{}, raceMonth(now), 0, 0, store.CraftSeason); err != nil {
+	// Empty week: monthly counts share the ledger without a weekly event.
+	if err := db.SaveWeekly(w.snapshotPlayer(e), "", store.WeeklyScore{}, raceMonth(now), 0, 0, event); err != nil {
 		return err
 	}
 	e.dirty = true
