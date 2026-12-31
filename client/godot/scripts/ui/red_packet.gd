@@ -12,6 +12,7 @@ var amount: LineEdit
 var shares: LineEdit
 var rules: Label
 var scope: Button
+var season: Button
 
 func _ready() -> void:
 	layer = 80
@@ -94,7 +95,8 @@ func compose(ch: String) -> void:
 	channel = ch
 	_base("发红包")
 	_label("恭 喜 发 财", Rect2(23,176,184,44), 23)
-	_label("到期余款由邮件退回", Rect2(22,238,186,40), 14)
+	_label("到期余款由邮件退回", Rect2(22,213,186,32), 14)
+	season = _button("赛季榜", Rect2(42,252,146,44), _open_season)
 	_label("发送至", Rect2(228,65,98,42), 16, MUTED)
 	scope = _button("", Rect2(334,65,212,42), _toggle)
 	_scope_text()
@@ -105,6 +107,13 @@ func compose(ch: String) -> void:
 	rules = notice
 	action = _button("封入金币  ·  发送", Rect2(249,255,298,48), _send, true)
 	GameApp.send_packet({"action":"rules"})
+
+func _open_season() -> void:
+	var board = preload("res://scripts/ui/countseason_ui.gd").new()
+	board.kind = board.Kind.PACKET
+	frame.hide()
+	board.tree_exited.connect(frame.show)
+	add_child(board)
 
 func _scope_text() -> void:
 	scope.text = "世界  ⇄" if channel == "world" else "战盟  ⇄"

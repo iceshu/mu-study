@@ -39,7 +39,12 @@ func routes() -> Dictionary:
 
 func handle_packet(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
-		app.packet_result.emit(payload)
+		if payload.has("season"):
+			app.packet_season_changed.emit(payload)
+		elif payload.get("action") == "season":
+			app.packet_season_changed.emit({"season":{"msg":payload.get("msg", "暂未开放")}})
+		else:
+			app.packet_result.emit(payload)
 
 func handle_marriage(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -84,4 +84,14 @@ func TestWorldPacket(t *testing.T) {
 	if json.Unmarshal(f.Payload, &out) != nil || out.Packet.King != 1 || out.Packet.Claims[0].Gold != 300 || !out.Packet.Claims[0].Mine {
 		t.Fatal(string(f.Payload))
 	}
+	writeFrame(t, ctx, a, 1161, 4, map[string]any{"action": "season", "total": 999999})
+	f = wait(af, 1162)
+	var board struct {
+		Season struct {
+			Me struct{ Rank, Count int }
+		}
+	}
+	if json.Unmarshal(f.Payload, &board) != nil || board.Season.Me.Rank != 1 || board.Season.Me.Count != 300 {
+		t.Fatal(string(f.Payload))
+	}
 }

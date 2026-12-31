@@ -43,6 +43,15 @@ func (w *World) onRedPacket(sess *net.Session, f proto.Frame) {
 		if e == nil || r == nil || r.packets.MinLevel == 0 {
 			return
 		}
+		now := time.Now()
+		var awards []int
+		if w.content != nil {
+			awards = w.content.PacketSeason
+		}
+		if q.Action == "season" {
+			reply = map[string]any{"season": w.countSeasonBoard(store.PacketSeason, awards, e.AccountID, now)}
+			return
+		}
 		if q.Action == "rules" {
 			reply["rules"] = r.packets
 			reply["msg"] = ""
@@ -51,7 +60,11 @@ func (w *World) onRedPacket(sess *net.Session, f proto.Frame) {
 		if q.Action != "info" && (e.Dead || w.trades[e.ID] != nil) {
 			return
 		}
-		p, gold, err := r.marketDB.RedPacket(r.packets, q, w.snapshotPlayer(e), time.Now())
+		month := ""
+		if len(awards) > 0 {
+			month = raceMonth(now)
+		}
+		p, gold, err := r.marketDB.RedPacket(r.packets, q, w.snapshotPlayer(e), now, month)
 		if err != nil {
 			var userErr store.PacketError
 			if errors.As(err, &userErr) {

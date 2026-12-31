@@ -236,8 +236,8 @@ const (
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
 	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg,season?} (progress pushes omit season)
 	CmdC2SGearCodex          uint16 = 1184 // {id,target} -> S2CCodex with gear and msg
-	CmdC2SRedPacket          uint16 = 1161 // rules | send(channel,total,count) | info(id) | claim(id)
-	CmdS2CRedPacket          uint16 = 1162 // action, id, msg, rules? or packet?
+	CmdC2SRedPacket          uint16 = 1161 // season | rules | send(channel,total,count) | info(id) | claim(id)
+	CmdS2CRedPacket          uint16 = 1162 // {season} or action, id, msg, rules? or packet?
 	CmdS2CCodex              uint16 = 1160 // tabs [monsters,items,maps,titles], pages, defense, rewards
 	CmdC2SFarm               uint16 = 1157 // {action,peer?,plot? (zero-based),seed? (1..3)}
 	CmdS2CFarm               uint16 = 1158 // farm snapshot or {msg}

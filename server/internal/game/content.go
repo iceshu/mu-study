@@ -402,6 +402,7 @@ type Content struct {
 	Fashion       WeeklyConfig
 	FashionSeason []int
 	WallSeason    []int
+	PacketSeason  []int
 
 	Invasion     invasionConfig
 	Bounty       BountyConfig
@@ -949,6 +950,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadFashion(filepath.Join(dir, "fashion.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadPacketSeason(filepath.Join(dir, "packetseason.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadWallSeason(filepath.Join(dir, "wallseason.yaml")); err != nil {

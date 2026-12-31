@@ -51,7 +51,7 @@ func TestPacketEscrow(t *testing.T) {
 	r := PacketRules{10, 1000, 10, 2, 1, 1}
 	run := func(u *PlayerData, q PacketRequest, want string) Packet {
 		t.Helper()
-		p, g, e := s.RedPacket(r, q, *u, now)
+		p, g, e := s.RedPacket(r, q, *u, now, "")
 		if e != nil {
 			if e.Error() != want {
 				t.Fatalf("%v: %v want %s", q, e, want)

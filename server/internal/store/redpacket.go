@@ -81,7 +81,7 @@ func packetClaims(tx *sql.Tx, p *Packet, viewer int64) (int, bool, error) {
 }
 
 // One writer connection serializes membership, daily limits, player snapshot and escrow.
-func (s *SQLiteStore) RedPacket(r PacketRules, q PacketRequest, u PlayerData, now time.Time) (Packet, int, error) {
+func (s *SQLiteStore) RedPacket(r PacketRules, q PacketRequest, u PlayerData, now time.Time, seasonMonth string) (Packet, int, error) {
 	var p Packet
 	if q.Action != "info" && u.Level < r.MinLevel {
 		return p, 0, PacketError("等级不足")
@@ -117,6 +117,12 @@ func (s *SQLiteStore) RedPacket(r PacketRules, q PacketRequest, u PlayerData, no
 		err = tx.QueryRow(`INSERT INTO packets(sender,name,guild,total,shares,day,expires) VALUES(?,?,?,?,?,?,?) RETURNING id`, u.AccountID, p.Sender, guild, p.Total, p.Count, day, p.Expires).Scan(&p.ID)
 		if err != nil {
 			return p, 0, err
+		}
+		// Rank gross sends, not claims or later refunds. Empty month disables scoring.
+		if seasonMonth != "" {
+			if err = addSeasonTotalTx(tx, PacketSeason, seasonMonth, u.AccountID, p.Total); err != nil {
+				return p, 0, err
+			}
 		}
 		u.Gold -= p.Total
 	case "info", "claim":
