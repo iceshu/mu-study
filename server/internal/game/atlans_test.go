@@ -8,7 +8,33 @@ import (
 	"mirserver/internal/conf"
 )
 
+type regionFixture struct {
+	id                     string
+	gate, fee, guide       int
+	spawnX, spawnY         int
+	wallX, wallY           int
+	maxLevel, live         int
+	minRespawn, maxRespawn int
+}
+
 func TestAtlansRealm(t *testing.T) {
+	testSharedRegion(t, regionFixture{
+		id: "atlans", gate: 100, fee: 5000, guide: 9301,
+		spawnX: 32, spawnY: 10, wallX: 24, wallY: 17,
+		maxLevel: 107, live: 25, minRespawn: 25, maxRespawn: 30,
+	})
+}
+
+func TestTarkanRealm(t *testing.T) {
+	testSharedRegion(t, regionFixture{
+		id: "tarkan", gate: 120, fee: 7000, guide: 9401,
+		spawnX: 12, spawnY: 32, wallX: 18, wallY: 27,
+		maxLevel: 129, live: 25, minRespawn: 20, maxRespawn: 25,
+	})
+}
+
+func testSharedRegion(t *testing.T, want regionFixture) {
+	id, gate, fee := want.id, want.gate, want.fee
 	root := moduleRoot(t)
 	cfg, err := conf.Load(filepath.Join(root, "configs/server.yaml"))
 	if err != nil {
@@ -24,40 +50,40 @@ func TestAtlansRealm(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(r.Stop)
-	zone := r.World("atlans")
+	zone := r.World(id)
 	if zone == nil {
 		t.Fatal("missing shared map")
 	}
 	callWorld(t, r.World("lorencia"), func(w *World) error {
 		e := &Entity{ID: 1, X: 53, Y: 63}
 		initPlayer(e)
-		e.Level, e.Gold = 100, 5000
+		e.Level, e.Gold = gate, fee
 		found := false
 		for _, dest := range w.talkResult(e, 4).Teleports {
-			if dest.MapID == "atlans" && dest.MinLevel == 100 && dest.Fee == 5000 {
+			if dest.MapID == id && dest.MinLevel == gate && dest.Fee == fee {
 				found = true
 			}
 		}
 		if !found {
 			return fmt.Errorf("missing town destination")
 		}
-		if _, to := w.travel(e, "atlans", 10000); to != nil {
+		if _, to := w.travel(e, id, 10000); to != nil {
 			return fmt.Errorf("travel before discovery")
 		}
-		e.visit("atlans")
-		if res, to := w.travel(e, "atlans", 10000); !res.Moved || to != zone {
+		e.visit(id)
+		if res, to := w.travel(e, id, 10000); !res.Moved || to != zone {
 			return fmt.Errorf("travel after discovery: %+v", res)
 		}
 		return nil
 	})
 	callWorld(t, zone, func(w *World) error {
 		x, y := w.terrain.Spawn()
-		if x != 32 || y != 10 || !w.inSafeZone(x, y) || !w.terrain.IsWalkable(x, y) || w.terrain.IsWalkable(24, 17) {
-			return fmt.Errorf("incorrect arrival or reef")
+		if x != want.spawnX || y != want.spawnY || !w.inSafeZone(x, y) || !w.terrain.IsWalkable(x, y) || w.terrain.IsWalkable(want.wallX, want.wallY) {
+			return fmt.Errorf("incorrect arrival or wall")
 		}
-		hero := &Entity{ID: 1, X: x, Y: y, Level: 100}
+		hero := &Entity{ID: 1, X: x, Y: y, Level: gate}
 		back := false
-		for _, dest := range w.talkResult(hero, 9301).Teleports {
+		for _, dest := range w.talkResult(hero, want.guide).Teleports {
 			if dest.MapID == "lorencia" && dest.Fee == 0 {
 				back = true
 			}
@@ -71,15 +97,15 @@ func TestAtlansRealm(t *testing.T) {
 				live++
 			}
 		}
-		if live != 25 {
+		if live != want.live {
 			return fmt.Errorf("live monsters: %d", live)
 		}
 		for _, s := range c.Spawns {
-			if s.Map != "atlans" {
+			if s.Map != id {
 				continue
 			}
 			m := c.Monsters[s.TplID]
-			if m.Boss || m.Level < 100 || m.Level > 107 || m.RespawnSec < 25 || m.RespawnSec > 30 {
+			if m.Boss || m.Level < gate || m.Level > want.maxLevel || m.RespawnSec < want.minRespawn || m.RespawnSec > want.maxRespawn {
 				return fmt.Errorf("bad template %d", s.TplID)
 			}
 			for y := s.Y - s.Radius; y <= s.Y+s.Radius; y++ {

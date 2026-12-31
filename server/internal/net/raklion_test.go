@@ -20,14 +20,18 @@ import (
 
 // Exercise real command 1049 over a loopback WebSocket with an in-memory DB.
 func TestRaklionTeleportRoundTrip(t *testing.T) {
-	testLevel100RoundTrip(t, "raklion", 40, 12)
+	testTeleportRoundTrip(t, "raklion", 40, 12, 100, 5000)
 }
 
 func TestAtlansTeleportRoundTrip(t *testing.T) {
-	testLevel100RoundTrip(t, "atlans", 32, 10)
+	testTeleportRoundTrip(t, "atlans", 32, 10, 100, 5000)
 }
 
-func testLevel100RoundTrip(t *testing.T, destination string, x, y int) {
+func TestTarkanTeleportRoundTrip(t *testing.T) {
+	testTeleportRoundTrip(t, "tarkan", 12, 32, 120, 7000)
+}
+
+func testTeleportRoundTrip(t *testing.T, destination string, x, y, gate, fee int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cfg, err := conf.Load(filepath.Join(moduleRoot(t), "configs/server.yaml"))
@@ -60,7 +64,7 @@ func testLevel100RoundTrip(t *testing.T, destination string, x, y int) {
 	if proto.CmdC2STeleport != 1049 {
 		t.Fatal("teleport command changed")
 	}
-	for _, level := range []int{99, 100, 150} {
+	for _, level := range []int{gate - 1, gate, 150} {
 		t.Run(fmt.Sprintf("level_%d", level), func(t *testing.T) {
 			conn := dial(t, ctx, addr)
 			defer conn.Close(websocket.StatusNormalClosure, "bye")
@@ -84,14 +88,14 @@ func testLevel100RoundTrip(t *testing.T, destination string, x, y int) {
 				return decodeTeleport(t, waitPred(t, frames, 5*time.Second, "teleport result", func(f proto.Frame) bool { return f.Cmd == proto.CmdS2CTeleportResult && f.Seq == seq }))
 			}
 			res := teleport(2, destination)
-			if level < 100 {
+			if level < gate {
 				if res.OK || res.Msg != "level too low" || res.Gold != 10000 {
 					t.Fatalf("low level result %+v", res)
 				}
 				t.Logf("Lv%d 1049 devias -> %s rejected: %s, gold unchanged %d", level, destination, res.Msg, res.Gold)
 				return
 			}
-			if !res.OK || res.MapID != destination || res.Gold != 5000 {
+			if !res.OK || res.MapID != destination || res.Gold != 10000-fee {
 				t.Fatalf("%s result %+v", destination, res)
 			}
 			change := func(id string, x, y int) {
@@ -105,9 +109,9 @@ func testLevel100RoundTrip(t *testing.T, destination string, x, y int) {
 				}
 			}
 			change(destination, x, y)
-			if destination == "atlans" {
+			if destination == "atlans" || destination == "tarkan" {
 				res = teleport(3, "lorencia")
-				if !res.OK || res.MapID != "lorencia" || res.Gold != 5000 {
+				if !res.OK || res.MapID != "lorencia" || res.Gold != 10000-fee {
 					t.Fatalf("free return %+v", res)
 				}
 				change("lorencia", 50, 55)

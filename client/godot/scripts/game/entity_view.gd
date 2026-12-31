@@ -188,6 +188,8 @@ func _icewind_spec() -> Dictionary:
 		data = preload("res://scripts/game/icewind_region.gd").read_data()
 	elif GameApp.map_id == "raklion":
 		data = preload("res://scripts/game/raklion_region.gd").read_data()
+	elif GameApp.map_id == "tarkan":
+		data = {"monsters": preload("res://scripts/game/tarkan_region.gd").monsters()}
 	elif GameApp.map_id in ["calmness", "atlans"]:
 		data = preload("res://scripts/game/calmness_region.gd").read_data()
 	elif GameApp.map_id == "elbeland":

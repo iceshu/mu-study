@@ -898,3 +898,16 @@ quests:
     requires: 257
     objectives: [{type: kill, tplId: 48, count: 10}]
     rewards: {exp: 3180, gold: 1060, items: [{tplId: 101, count: 5}]}
+  - id: 259
+    name: 沙道上的毒蝶
+    npcId: 9401
+    minLevel: 120
+    objectives: [{type: kill, tplId: 53, count: 18}]
+    rewards: {exp: 6480, gold: 2160, items: [{tplId: 101, count: 5}]}
+  - id: 260
+    name: 断柱后的狼群
+    npcId: 9401
+    minLevel: 124
+    requires: 259
+    objectives: [{type: kill, tplId: 55, count: 14}]
+    rewards: {exp: 5418, gold: 1806, items: [{tplId: 101, count: 5}]}

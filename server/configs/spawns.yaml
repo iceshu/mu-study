@@ -204,3 +204,13 @@ spawns:
   - {map: atlans, tplId: 48, x: 16, y: 48, count: 2, radius: 2}
   - {map: atlans, tplId: 48, x: 48, y: 48, count: 2, radius: 2}
   - {map: atlans, tplId: 49, x: 32, y: 54, count: 3, radius: 2}
+  # 死亡沙漠：保留原地图的图鉴首刷点。
+  - {map: tarkan, tplId: 53, x: 25, y: 32, count: 3, radius: 2}
+  - {map: tarkan, tplId: 53, x: 21, y: 17, count: 3, radius: 2}
+  - {map: tarkan, tplId: 53, x: 21, y: 47, count: 3, radius: 2}
+  - {map: tarkan, tplId: 63, x: 39, y: 32, count: 3, radius: 2}
+  - {map: tarkan, tplId: 63, x: 39, y: 21, count: 3, radius: 2}
+  - {map: tarkan, tplId: 63, x: 39, y: 43, count: 3, radius: 2}
+  - {map: tarkan, tplId: 55, x: 62, y: 32, count: 3, radius: 2}
+  - {map: tarkan, tplId: 55, x: 55, y: 13, count: 2, radius: 2}
+  - {map: tarkan, tplId: 55, x: 55, y: 51, count: 2, radius: 2}

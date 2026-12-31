@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "beb9aea1ee2f27a8",
+  "version": "4de2373160d0a442",
   "classes": [
     {
       "advanceFrom": 0,
@@ -3629,6 +3629,53 @@
           }
         ]
       }
+    },
+    {
+      "id": 259,
+      "name": "沙道上的毒蝶",
+      "npcId": 9401,
+      "minLevel": 120,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 53,
+          "count": 18
+        }
+      ],
+      "rewards": {
+        "exp": 6480,
+        "gold": 2160,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 260,
+      "name": "断柱后的狼群",
+      "npcId": 9401,
+      "minLevel": 124,
+      "requires": 259,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 55,
+          "count": 14
+        }
+      ],
+      "rewards": {
+        "exp": 5418,
+        "gold": 1806,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
     }
   ],
   "exp": {
@@ -4270,6 +4317,11 @@
       "map": "atlans",
       "x": 35,
       "y": 10
+    },
+    "9401": {
+      "map": "tarkan",
+      "x": 12,
+      "y": 35
     }
   },
   "monsterSpawns": {

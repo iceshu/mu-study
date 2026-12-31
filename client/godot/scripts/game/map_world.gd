@@ -53,6 +53,7 @@ const DarkForest = preload("res://scripts/game/darkforest_region.gd")
 const Crywolf = preload("res://scripts/game/crywolf_region.gd")
 const Kanturu = preload("res://scripts/game/kanturu_region.gd")
 const Kalima = preload("res://scripts/game/kalima_region.gd")
+const Tarkan = preload("res://scripts/game/tarkan_region.gd")
 const Atlans = preload("res://scripts/game/atlans_region.gd")
 const Karutan = preload("res://scripts/game/karutan_region.gd")
 const Loren = preload("res://scripts/game/loren_region.gd")
@@ -137,7 +138,7 @@ func _ready() -> void:
 	if not _is_lorencia() and _grade.is_empty():
 		_setup_glow() # Don't override emission caps on graded props.
 	_entry_step("glow")
-	if GameApp.map_id not in ["devias", "raklion", "calmness", "elbeland", "darkforest", "crywolf", "kanturu", "kalima", "karutan", "loren", "atlans"]:
+	if GameApp.map_id not in ["devias", "raklion", "calmness", "elbeland", "darkforest", "crywolf", "kanturu", "kalima", "karutan", "loren", "atlans", "tarkan"]:
 		_setup_town_torches()
 	_entry_step("torches_particles")
 	Icewind.place_portals(self, _region_data.get("portals", []))
@@ -147,7 +148,7 @@ func _ready() -> void:
 	_entry_step("player")
 	_spawn_placeholders_if_offline()
 	_entry_step("offline_entities")
-	if GameApp.map_id not in ["devias", "raklion", "calmness", "elbeland", "darkforest", "crywolf", "kanturu", "kalima", "karutan", "loren", "atlans"]:
+	if GameApp.map_id not in ["devias", "raklion", "calmness", "elbeland", "darkforest", "crywolf", "kanturu", "kalima", "karutan", "loren", "atlans", "tarkan"]:
 		_spawn_armor_display()
 	_entry_step("armor")
 	if GameApp.map_id in ["dungeon", "bloodcastle", "devilsquare"]:
@@ -557,7 +558,7 @@ func cancel_target() -> void: return _combat.cancel_target()
 func _follow_local_path(path: Array) -> void: return _move._follow_local_path(path)
 
 # Safe rectangles mirror server/configs/server.yaml. Unknown maps fail closed.
-const PVP_SAFE := {"atlans": [26,4,38,15], "lorencia": [39,44,60,65], "noria": [34,6,46,18], "devias": [34,4,46,16], "dungeon": [3,3,14,13], "raklion": [34,4,46,16], "calmness": [34,6,46,18], "elbeland": [34,4,46,16], "darkforest": [34,4,46,16], "crywolf": [34,4,46,16], "kanturu": [34,4,46,16], "kalima": [34,4,46,16], "karutan": [34,4,46,16], "loren": [34,4,46,16]}
+const PVP_SAFE := {"tarkan": [6,26,16,38], "atlans": [26,4,38,15], "lorencia": [39,44,60,65], "noria": [34,6,46,18], "devias": [34,4,46,16], "dungeon": [3,3,14,13], "raklion": [34,4,46,16], "calmness": [34,6,46,18], "elbeland": [34,4,46,16], "darkforest": [34,4,46,16], "crywolf": [34,4,46,16], "kanturu": [34,4,46,16], "kalima": [34,4,46,16], "karutan": [34,4,46,16], "loren": [34,4,46,16]}
 
 func _in_pvp_safe(tile: Vector2i) -> bool: return _combat._in_pvp_safe(tile)
 
@@ -665,6 +666,12 @@ const REGION_GRADES := {
 		"sky": Color("251729"), "mist": Color("9e5342"), "density": 0.005,
 		"tint": Color("efc6aa"), "desaturate": 0.58,
 	},
+	"tarkan": {
+		"sun": Color("ffe1b0"), "energy": 1.12, "elevation": 38.0, "blur": 1.2,
+		"ambient": Color("ffdbb3"), "bounce": 0.49, "fill": Color("b9cded"), "rim": 0.27,
+		"sky": Color("92bbd7"), "mist": Color("efbd82"), "density": 0.005,
+		"tint": Color("ffce91"), "desaturate": 0.38,
+	},
 	"atlans": {
 		"sun": Color("d0edff"), "energy": 0.85, "elevation": 64.0, "blur": 1.6,
 		"ambient": Color("91baff"), "bounce": 0.55, "fill": Color("60c7ed"), "rim": 0.32,
@@ -726,7 +733,7 @@ func _setup_sun() -> void:
 				light.visible = false
 
 func height_at(x: float, z: float) -> float:
-	if GameApp.map_id == "atlans":
+	if GameApp.map_id in ["atlans", "tarkan"]:
 		return 0.0
 	if GameApp.map_id == "calmness":
 		return Calmness.height_at(x, z)
@@ -831,6 +838,9 @@ func map_display_name() -> String:
 func _build_ground() -> void:
 	if GameApp.map_id == "atlans":
 		Atlans.build_ground(self)
+		return
+	if GameApp.map_id == "tarkan":
+		Tarkan.build_ground(self)
 		return
 	if GameApp.map_id == "calmness":
 		Calmness.build_ground(self)
@@ -1023,6 +1033,8 @@ func _build_fallback_wall_visuals() -> void:
 		shown += 1
 
 func _map_zone_labels(mid: String) -> Array:
+	if mid == "tarkan":
+		return Tarkan.ZONES
 	if mid == "atlans":
 		return Atlans.ZONES
 	if mid == "lorencia":
@@ -1339,6 +1351,9 @@ func _collect_mesh_instances(n: Node, out: Array) -> void:
 func _place_env_props() -> void:
 	if GameApp.map_id == "atlans":
 		Atlans.place_props(self)
+		return
+	if GameApp.map_id == "tarkan":
+		Tarkan.place_props(self)
 		return
 	if MapProps.handles(GameApp.map_id):
 		MapProps.place(self, GameApp.map_id, Vector2(GameApp.my_pos))

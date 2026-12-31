@@ -209,7 +209,7 @@ func _map_cn_name(mid: String) -> String:
 	const NAMES := {
 		"lorencia": "勇者大陆", "devias": "冰风谷", "noria": "仙踪林",
 		"dungeon": "地下城", "bloodcastle": "血色城堡", "devilsquare": "恶魔广场",
-		"atlans": "亚特兰蒂斯", "raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "坎特鲁",
+		"tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯", "raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "坎特鲁",
 	}
 	return str(NAMES.get(mid, mid))
 

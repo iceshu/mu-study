@@ -33,3 +33,5 @@ maps:
   - {id: karutan, path: configs/maps/karutan.tmj, name: 卡伦特, minLevel: 170, fee: 10000, safe: [[34, 4, 46, 16]]}
   - {id: bloodcastle, path: configs/maps/bloodcastle.tmj, name: 血色城堡, instance: true}
   - {id: devilsquare, path: configs/maps/devilsquare.tmj, name: 恶魔广场, instance: true}
+  # Append to preserve existing codex page membership.
+  - {id: tarkan, path: configs/maps/tarkan.tmj, name: 死亡沙漠, minLevel: 120, fee: 7000, safe: [[6, 26, 16, 38]]}
