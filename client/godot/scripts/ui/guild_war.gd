@@ -7,6 +7,7 @@ const CREAM := Color("fff0cd")
 const MUTED := Color("bea888")
 const JADE := Color("80dfc6")
 const FLAGS := ["西门", "水晶", "东门"]
+var title: Label
 var heading: Label
 var confirm_until := 0
 var world: Node3D
@@ -77,7 +78,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", _box(Color("100f11fc"), Color("c9964d")))
 	add_child(panel)
 	panel.hide()
-	var title := _label(panel, "罗兰攻城战", Rect2(24,10,178,40), 26, GOLD)
+	title = _label(panel, "罗兰攻城战", Rect2(24,10,178,40), 26, GOLD)
 	title.add_theme_font_override("font", Mu.title_font())
 	schedule = _label(panel, "每日 20:00 – 20:30  北京时间", Rect2(204,14,230,32), 15, MUTED)
 	countdown = _label(panel, "等待战报", Rect2(450,12,180,38), 18, JADE, true)
@@ -133,7 +134,7 @@ func _act() -> void:
 	_refresh()
 
 func _open_season() -> void:
-	if has_node("SiegeBoard"): return
+	if has_node("SiegeBoard") or has_node("WarBoard"): return
 	confirm_until = 0
 	panel.hide()
 	var board := preload("res://scripts/ui/countseason_ui.gd").new()
@@ -143,7 +144,7 @@ func _open_season() -> void:
 	add_child(board)
 
 func show_panel() -> void:
-	if has_node("SiegeBoard"): return
+	if has_node("SiegeBoard") or has_node("WarBoard"): return
 	confirm_until = 0
 	panel.show()
 	GameApp.send_war("query")
@@ -176,8 +177,9 @@ func _refresh() -> void:
 	if s.is_empty(): return
 	_clock()
 	var siege := int(s.get("slots",0)) > 0
-	season.visible = siege
-	enter.size.x = 211 if siege else 315
+	title.text = "罗兰攻城战" if siege else "罗兰盟战"
+	season.show()
+	enter.size.x = 211
 	var bidding: bool = siege and not s.open and s.now < s.start
 	schedule.text = ("周日" if siege else "每日") + " %s – %s  北京时间" % [_hm(s.start), _hm(s.end)]
 	var winner := str(s.lord.name)
@@ -230,7 +232,7 @@ func _refresh() -> void:
 		if strip.visible and world.is_inside_tree(): _flag(i, Vector3(f.x,0,f.y), FLAGS[i]+" · "+state, int(s.radius))
 	if GameApp.map_id == "lorencia" and winner: _flag(0, Vector3(50,0,51), "罗兰城主 · "+winner, 0)
 	var timer: String = "%d 秒复活" % s.revive if s.revive > 0 else countdown.text
-	strip.text = "攻城战    %s    我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
+	strip.text = ("攻城战" if siege else "盟战") + "    %s    我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
 
 func _hm(epoch: int) -> String:
 	return Time.get_time_string_from_unix_time(epoch+28800).left(5)

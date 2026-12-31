@@ -48,7 +48,7 @@ func (w *World) recordSiegeKill(id int64, now time.Time) {
 	if !ok || id <= 0 || len(w.content.SiegeSeason) == 0 {
 		return
 	}
-	if err := db.RecordSiegeKill(raceMonth(now), id); err != nil {
+	if err := db.RecordWarKill(store.SiegeSeason, raceMonth(now), id); err != nil {
 		w.log.Error("siege season kill", "account", id, "err", err)
 	}
 }

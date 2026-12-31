@@ -1253,7 +1253,7 @@ func send_war(action: String) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_GUILD_WAR, {"action": action})
 	elif action == "season":
-		siege_season_changed.emit({"season":{"msg":"连接服务器后可查看攻城赛季榜"}})
+		siege_season_changed.emit({"season":{"msg":"连接服务器后可查看赛季榜"}})
 
 func send_guild_query() -> bool:
 	return _social_handler.send_guild_query()

@@ -85,7 +85,12 @@ func run() int {
 		logger.Error("market", "err", err)
 		return 1
 	}
-	warCfg, err := game.LoadSiegeConfig("configs/siege.yaml")
+	var warCfg game.GuildWarConfig
+	if os.Getenv("MU_GUILD_WAR") == "daily" {
+		warCfg, err = game.LoadGuildWarConfig("configs/guild_war.yaml")
+	} else {
+		warCfg, err = game.LoadSiegeConfig("configs/siege.yaml")
+	}
 	if err != nil {
 		logger.Error("guild war", "err", err)
 		return 1

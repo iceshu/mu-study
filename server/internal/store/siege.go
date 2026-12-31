@@ -6,13 +6,13 @@ import (
 	"time"
 )
 
-func (s *SQLiteStore) RecordSiegeKill(month string, id int64) error {
+func (s *SQLiteStore) RecordWarKill(event SpeedEvent, month string, id int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := addSeasonTotalTx(tx, SiegeSeason, month, id, 1); err != nil {
+	if err := addSeasonTotalTx(tx, event, month, id, 1); err != nil {
 		return err
 	}
 	return tx.Commit()

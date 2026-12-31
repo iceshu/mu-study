@@ -23,13 +23,16 @@ func _label(x: int, y: int, width: int, text: String, px: int, tint: Color) -> L
 	add_child(l)
 	return l
 
+var daily_war := false
+
 func _ready() -> void:
-	name = ["TreasureBoard", "BountyBoard", "DuelBoard", "VaultBoard", "TrialBoard", "RealmBoard", "WheelBoard", "QuizBoard", "DiceBoard", "SpriteBoard", "BeastBoard", "FashionBoard", "WallBoard", "PacketBoard", "RaidBoard", "SiegeBoard"][kind]
+	daily_war = kind == Kind.SIEGE and int(GameApp.war_state.get("slots", 0)) == 0
+	name = ["TreasureBoard", "BountyBoard", "DuelBoard", "VaultBoard", "TrialBoard", "RealmBoard", "WheelBoard", "QuizBoard", "DiceBoard", "SpriteBoard", "BeastBoard", "FashionBoard", "WallBoard", "PacketBoard", "RaidBoard", "WarBoard" if daily_war else "SiegeBoard"][kind]
 	size = Vector2(536, 348)
 	set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	add_theme_stylebox_override("panel", PanelSkin.frame())
 	month = _label(8, 12, 520, "", 22, GOLD)
-	_label(8, 44, 520, "北京时间每月结算   ·   %s   ·   前三名邮件发奖" % ["每次挖宝计 1 次", "每单领奖计 1 次", "免费和押金切磋均计胜场", "三关全过计 1 次", "按最高通关波数排名", "按最高通关层数排名", "免费和金币转盘均计次", "按答题累计积分排名", "每胜一局计 1 场", "仅计精灵镜像挑战胜场", "仅计神兽挑战胜场", "按时装秀累计获票排名", "按留言累计获赞排名", "按发出金币排名，退款不扣减", "每周首次团本通关计 1 次", "仅计攻城战击杀敌盟勇者"][kind], 14, Color("d2b991"))
+	_label(8, 44, 520, "北京时间每月结算   ·   %s   ·   前三名邮件发奖" % ["每次挖宝计 1 次", "每单领奖计 1 次", "免费和押金切磋均计胜场", "三关全过计 1 次", "按最高通关波数排名", "按最高通关层数排名", "免费和金币转盘均计次", "按答题累计积分排名", "每胜一局计 1 场", "仅计精灵镜像挑战胜场", "仅计神兽挑战胜场", "按时装秀累计获票排名", "按留言累计获赞排名", "按发出金币排名，退款不扣减", "每周首次团本通关计 1 次", "仅计盟战击杀敌盟勇者" if daily_war else "仅计攻城战击杀敌盟勇者"][kind], 14, Color("d2b991"))
 	var columns := [20, 96, 278, 380]
 	var widths := [76, 182, 102, 136]
 	for j in 4:
@@ -48,7 +51,7 @@ func _ready() -> void:
 		add_child(b)
 		PanelSkin.chip(b, b == reload_board)
 		b.size = Vector2(158, 44)
-	back.text = ["返回日常", "返回悬赏", "返回日常", "返回金库", "返回试炼", "返回秘境", "返回转盘", "返回答题", "返回骰局", "返回竞技", "返回神兽", "返回时装秀", "返回留言墙", "返回红包", "返回团本", "返回攻城"][kind]
+	back.text = ["返回日常", "返回悬赏", "返回日常", "返回金库", "返回试炼", "返回秘境", "返回转盘", "返回答题", "返回骰局", "返回竞技", "返回神兽", "返回时装秀", "返回留言墙", "返回红包", "返回团本", "返回盟战" if daily_war else "返回攻城"][kind]
 	back.position = Vector2(100, 282)
 	back.pressed.connect(queue_free)
 	reload_board.text = "刷新榜单"
@@ -138,7 +141,7 @@ func _refresh_bounty() -> void:
 	_update(GameApp.bounty)
 
 func _update(state: Dictionary) -> void:
-	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季", "留言赛季", "红包赛季", "团本赛季", "攻城赛季"][kind]
+	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季", "留言赛季", "红包赛季", "团本赛季", "盟战赛季" if daily_war else "攻城赛季"][kind]
 	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else title + "暂未开放"}
 	month.text = title + ("    ·    " + s.month if s.has("month") else "")
 	var me: Dictionary = s.get("me", {})

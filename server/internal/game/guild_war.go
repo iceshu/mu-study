@@ -224,8 +224,12 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 		a := w.realm.war
 		if q.Action == "season" {
 			var board map[string]any
-			if a != nil && a.cfg.Slots > 0 {
-				board = w.countSeasonBoard(store.SiegeSeason, w.content.SiegeSeason, e.AccountID, time.Now())
+			if a != nil && w.content != nil {
+				event, gold := store.WarSeason, w.content.WarSeason
+				if a.cfg.Slots > 0 {
+					event, gold = store.SiegeSeason, w.content.SiegeSeason
+				}
+				board = w.countSeasonBoard(event, gold, e.AccountID, time.Now())
 			}
 			w.send(e, proto.CmdS2CGuildWar, f.Seq, map[string]any{"season": board})
 			return

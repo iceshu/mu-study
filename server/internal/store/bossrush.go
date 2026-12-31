@@ -37,6 +37,7 @@ const (
 	PacketSeason   SpeedEvent = "packet"
 	RaidSeason     SpeedEvent = "raid"
 	SiegeSeason    SpeedEvent = "siege"
+	WarSeason      SpeedEvent = "war"
 	FashionSeason  SpeedEvent = "fashion"
 	TrialSeason    SpeedEvent = "trial"
 	RealmSeason    SpeedEvent = "realm"
