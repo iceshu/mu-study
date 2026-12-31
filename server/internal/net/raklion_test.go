@@ -20,6 +20,14 @@ import (
 
 // Exercise real command 1049 over a loopback WebSocket with an in-memory DB.
 func TestRaklionTeleportRoundTrip(t *testing.T) {
+	testLevel100RoundTrip(t, "raklion", 40, 12)
+}
+
+func TestAtlansTeleportRoundTrip(t *testing.T) {
+	testLevel100RoundTrip(t, "atlans", 32, 10)
+}
+
+func testLevel100RoundTrip(t *testing.T, destination string, x, y int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cfg, err := conf.Load(filepath.Join(moduleRoot(t), "configs/server.yaml"))
@@ -75,16 +83,16 @@ func TestRaklionTeleportRoundTrip(t *testing.T) {
 				writeFrame(t, ctx, conn, proto.CmdC2STeleport, seq, proto.TeleportReq{MapID: id})
 				return decodeTeleport(t, waitPred(t, frames, 5*time.Second, "teleport result", func(f proto.Frame) bool { return f.Cmd == proto.CmdS2CTeleportResult && f.Seq == seq }))
 			}
-			res := teleport(2, "raklion")
+			res := teleport(2, destination)
 			if level < 100 {
 				if res.OK || res.Msg != "level too low" || res.Gold != 10000 {
 					t.Fatalf("low level result %+v", res)
 				}
-				t.Logf("Lv%d 1049 devias -> raklion rejected: %s, gold unchanged %d", level, res.Msg, res.Gold)
+				t.Logf("Lv%d 1049 devias -> %s rejected: %s, gold unchanged %d", level, destination, res.Msg, res.Gold)
 				return
 			}
-			if !res.OK || res.MapID != "raklion" || res.Gold != 5000 {
-				t.Fatalf("raklion result %+v", res)
+			if !res.OK || res.MapID != destination || res.Gold != 5000 {
+				t.Fatalf("%s result %+v", destination, res)
 			}
 			change := func(id string, x, y int) {
 				f := waitPred(t, frames, 5*time.Second, "map change", func(f proto.Frame) bool { return f.Cmd == proto.CmdS2CMapChange })
@@ -96,7 +104,15 @@ func TestRaklionTeleportRoundTrip(t *testing.T) {
 					t.Fatalf("map change %+v", mc)
 				}
 			}
-			change("raklion", 40, 12)
+			change(destination, x, y)
+			if destination == "atlans" {
+				res = teleport(3, "lorencia")
+				if !res.OK || res.MapID != "lorencia" || res.Gold != 5000 {
+					t.Fatalf("free return %+v", res)
+				}
+				change("lorencia", 50, 55)
+				return
+			}
 			// Walk four tiles to the client's return portal before sending 1049 again.
 			path := []proto.Point{{X: 40, Y: 12}, {X: 41, Y: 12}, {X: 42, Y: 12}, {X: 43, Y: 12}, {X: 44, Y: 12}}
 			writeFrame(t, ctx, conn, proto.CmdC2SMove, 3, proto.MoveReq{Path: path})

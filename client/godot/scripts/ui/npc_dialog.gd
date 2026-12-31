@@ -56,6 +56,7 @@ const NPC_SUBTITLES := {
 	9201: "冰风谷 · 远征军武器匠",
 	9202: "冰风谷 · 雪原补给掌柜",
 	9203: "冰风谷 · 传送魔导士",
+	9301: "亚特兰蒂斯 · 海沟向导",
 }
 
 func show_npc_dialog(npc_id: int, title: String) -> void:
@@ -447,6 +448,7 @@ const TELEPORT_BIOMES := {
 	"devias": {"bg": Color(0.10, 0.15, 0.22), "accent": Color(0.55, 0.84, 1.0), "drops": ["灵魂宝石", "冰之指环", "女神铠甲", "卓越法杖"]},
 	"dungeon": {"bg": Color(0.14, 0.09, 0.11), "accent": Color(0.95, 0.45, 0.38), "drops": ["生命宝石", "玛雅武器", "卓越护腿", "恶魔卷轴"]},
 	"raklion": {"bg": Color(0.09, 0.14, 0.24), "accent": Color(0.45, 0.92, 1.0), "drops": ["创造宝石", "冰霜巨剑", "大天使残片", "卓越首饰"]},
+	"atlans": {"bg": Color("08204a"), "accent": Color("48ffe4"), "drops": ["罗马短剑", "圆盾", "治疗药水"]},
 	"calmness": {"bg": Color(0.08, 0.16, 0.18), "accent": Color(0.42, 0.96, 0.82), "drops": ["生命宝石", "灵魂宝石", "卓越双翼", "高阶防具"]},
 	"elbeland": {"bg": Color(0.11, 0.12, 0.20), "accent": Color(0.68, 0.64, 1.0), "drops": ["创造宝石", "幻术秘典", "卓越法袍", "祝福宝石"]},
 	"darkforest": {"bg": Color(0.07, 0.13, 0.10), "accent": Color(0.42, 0.86, 0.48), "drops": ["卓越武器", "灵魂宝石", "暗林护符", "高阶手甲"]},

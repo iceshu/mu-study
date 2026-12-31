@@ -49,6 +49,10 @@ func regionalSpawns(t *testing.T, c *Content) map[string]map[int]int {
 func TestRegionalQuestCatalog(t *testing.T) {
 	c := loadTestContent(t)
 	spawns := regionalSpawns(t, c)
+	catalog, _, err := c.buildCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg, err := conf.Load(filepath.Join(moduleRoot(t), "configs/server.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +90,14 @@ func TestRegionalQuestCatalog(t *testing.T) {
 			t.Fatalf("quest %d missing giver", id)
 		}
 		targetMap := ""
+		// Remote quests follow the catalog's first spawn; a local giver
+		// anchors its chain even if the same monsters inhabit another map.
 		for mid, mobs := range spawns {
+			if q.NpcID == 3 {
+				if point, ok := catalog.MonsterSpawns[o.TplID]; ok && point.Map != mid {
+					continue
+				}
+			}
 			if mobs[o.TplID] > 0 && (q.NpcID == 3 || npc.Map == mid) {
 				if targetMap != "" {
 					t.Fatalf("ambiguous target map for %d", id)

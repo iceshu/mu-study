@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "ee87779714f6c394",
+  "version": "beb9aea1ee2f27a8",
   "classes": [
     {
       "advanceFrom": 0,
@@ -3582,6 +3582,53 @@
           }
         ]
       }
+    },
+    {
+      "id": 257,
+      "name": "浅滩的暗影骑士",
+      "npcId": 9301,
+      "minLevel": 100,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 45,
+          "count": 18
+        }
+      ],
+      "rewards": {
+        "exp": 5400,
+        "gold": 1800,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 258,
+      "name": "海沟的幽灵巨人",
+      "npcId": 9301,
+      "minLevel": 101,
+      "requires": 257,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 48,
+          "count": 10
+        }
+      ],
+      "rewards": {
+        "exp": 3180,
+        "gold": 1060,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
     }
   ],
   "exp": {
@@ -4218,6 +4265,11 @@
       "map": "devias",
       "x": 37,
       "y": 12
+    },
+    "9301": {
+      "map": "atlans",
+      "x": 35,
+      "y": 10
     }
   },
   "monsterSpawns": {

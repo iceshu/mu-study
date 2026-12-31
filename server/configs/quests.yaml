@@ -885,3 +885,16 @@ quests:
       items:
       - tplId: 203
         count: 1
+  - id: 257
+    name: 浅滩的暗影骑士
+    npcId: 9301
+    minLevel: 100
+    objectives: [{type: kill, tplId: 45, count: 18}]
+    rewards: {exp: 5400, gold: 1800, items: [{tplId: 101, count: 5}]}
+  - id: 258
+    name: 海沟的幽灵巨人
+    npcId: 9301
+    minLevel: 101
+    requires: 257
+    objectives: [{type: kill, tplId: 48, count: 10}]
+    rewards: {exp: 3180, gold: 1060, items: [{tplId: 101, count: 5}]}

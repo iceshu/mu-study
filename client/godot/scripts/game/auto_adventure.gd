@@ -55,11 +55,18 @@ func _stop_roaming() -> void:
 		world._me.stop_movement()
 	roaming = false
 
+const ATLANS_PACKS = preload('res://scripts/game/atlans_region.gd').PACKS
+
 func _hunt_point() -> Vector2i:
 	var best := Vector2i(world._map_w / 2, world._map_h / 2)
 	var distance := INF
 	var at_spawn := false
-	for spawn in ServerRules.MONSTER_SPAWNS.values():
+	var spawns := ServerRules.MONSTER_SPAWNS.values()
+	if GameApp.map_id == 'atlans':
+		for packs in ATLANS_PACKS.values():
+			for point in packs:
+				spawns.append({'map': 'atlans', 'x': point[0], 'y': point[1]})
+	for spawn in spawns:
 		if spawn.map != GameApp.map_id: continue
 		var tile := Vector2i(spawn.x, spawn.y)
 		var d: int = world._chebyshev(world._me.tile, tile)
@@ -277,6 +284,11 @@ func quest_destination() -> Dictionary:
 		for objective in definition.get('objectives', []):
 			if str(objective.get('type', 'kill')) != 'kill': continue
 			if GameApp.quest_state.progress(id, int(objective.tplId)) < int(objective.count):
+				var giver: Dictionary = ServerRules.NPC_LOCATIONS.get(int(definition.get('npcId', 0)), {})
+				if giver.get('map') == 'atlans':
+					var packs: Array = ATLANS_PACKS.get(int(objective.tplId), [])
+					if not packs.is_empty():
+						return {'map': 'atlans', 'tile': Vector2i(packs[0][0], packs[0][1])}
 				var monster := _monster_destination(int(objective.tplId))
 				if not monster.is_empty():
 					return monster
@@ -320,7 +332,7 @@ func navigate_boss(goal: Dictionary) -> bool:
 		return navigate_to(goal)
 	# No walkable portal chain: guide to a local teleport NPC and leave
 	# destination/fee confirmation to the existing dialog. IDs: npcs.yaml.
-	for id in [4, 8, 9, 9203, 10]:
+	for id in [4, 8, 9, 9203, 10, 9301]:
 		var npc := _npc_destination(id)
 		if npc.get("map") == GameApp.map_id:
 			return navigate_to(npc)

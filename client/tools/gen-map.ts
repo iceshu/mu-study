@@ -19,6 +19,7 @@ const out = join(outDir, "map_data.json");
 interface MapDef {
   id: string;
   path: string;
+  name: string;
   minLevel?: number;
   fee?: number;
   instance?: boolean;
@@ -75,8 +76,12 @@ function mergeRects(W: number, H: number, blocked: (x: number, y: number) => boo
   return rects;
 }
 
-const maps: Record<string, unknown> = {};
+// --map atlans preserves hand-authored portal and region metadata on other maps.
+const only = Bun.argv[2] === "--map" ? Bun.argv[3] : undefined;
+if (Bun.argv[2] === "--map" && !defs.some(d => d.id === only)) throw new Error(`Unknown map: ${only}`);
+const maps: Record<string, unknown> = only ? (await Bun.file(out).json()).maps : {};
 for (const def of defs) {
+  if (only && def.id !== only) continue;
   const tmj = join(serverDir, def.path);
   const tiled = (await Bun.file(tmj).json()) as TiledMap;
   const W = tiled.width;
@@ -96,6 +101,7 @@ for (const def of defs) {
   }
   maps[def.id] = {
     id: def.id,
+    name: def.name,
     width: W,
     height: H,
     tile: tiled.tilewidth,
@@ -108,5 +114,5 @@ for (const def of defs) {
 }
 
 await mkdir(outDir, { recursive: true });
-await Bun.write(out, JSON.stringify({ maps }, null, 2) + "\n");
+await Bun.write(out, only ? JSON.stringify({ maps }) : JSON.stringify({ maps }, null, 2) + "\n");
 console.log("wrote", out, "maps:", Object.keys(maps).join(", "));

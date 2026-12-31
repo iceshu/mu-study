@@ -194,3 +194,13 @@ spawns:
   - {map: loren, tplId: 107, x: 56, y: 44, count: 2, radius: 2}
   - {map: loren, tplId: 108, x: 26, y: 54, count: 2, radius: 2}
   - {map: loren, tplId: 109, x: 40, y: 66, count: 1, radius: 0}
+  # 亚特兰蒂斯：追加在安宁池之后，保留图鉴首刷点导航。
+  - {map: atlans, tplId: 45, x: 16, y: 18, count: 3, radius: 2}
+  - {map: atlans, tplId: 45, x: 48, y: 18, count: 3, radius: 2}
+  - {map: atlans, tplId: 45, x: 32, y: 27, count: 3, radius: 2}
+  - {map: atlans, tplId: 46, x: 10, y: 33, count: 3, radius: 2}
+  - {map: atlans, tplId: 46, x: 54, y: 33, count: 3, radius: 2}
+  - {map: atlans, tplId: 46, x: 32, y: 38, count: 3, radius: 2}
+  - {map: atlans, tplId: 48, x: 16, y: 48, count: 2, radius: 2}
+  - {map: atlans, tplId: 48, x: 48, y: 48, count: 2, radius: 2}
+  - {map: atlans, tplId: 49, x: 32, y: 54, count: 3, radius: 2}
