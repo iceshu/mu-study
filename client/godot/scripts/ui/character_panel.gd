@@ -38,7 +38,8 @@ func _ready() -> void:
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(_close)
 	for i in KEYS.size():
-		var b := _button(KEYS[i], "+", Vector2(197, 104 + 46 * i))
+		var b := _button(KEYS[i], "+1", Vector2(197, 104 + 46 * i))
+		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(_allocate.bind(KEYS[i]))
 		plus.append(b)
 	growth_entry = _button("Growth", "成长", Vector2(260, 8))
@@ -91,7 +92,7 @@ func _button(id: String, caption: String, pos: Vector2) -> Button:
 	b.name = id
 	b.text = caption
 	b.position = pos
-	PanelSkin.chip(b, caption == "+")
+	PanelSkin.chip(b, caption == "+1")
 	b.add_theme_font_size_override("font_size", 22)
 	add_child(b)
 	return b
@@ -193,12 +194,15 @@ func _refresh(_payload = null) -> void:
 	elif ritual and not offer.is_empty():
 		var next := int(GameApp.latest_attrs.rebirth) + 1
 		var current := {"next": next, "gold": int(offer.gold), "gems": int(offer.gems)}
-		if quote != current: quote.clear()
 		var capped := next > int(offer.max)
+		action.disabled = capped or not shortfalls(offer).is_empty()
+		if quote != current or action.disabled: quote.clear()
 		back.text = "返回属性" if quote.is_empty() else "取消"
 		action.text = "已达上限" if capped else ("开始转生" if quote.is_empty() else "确认转生")
-		action.disabled = capped or not shortfalls(offer).is_empty()
 	elif ritual:
+		quote.clear()
+		back.text = "返回属性"
+		action.text = "暂不可用"
 		action.disabled = true
 	queue_redraw()
 
@@ -383,7 +387,9 @@ func _draw_power() -> void:
 
 func _draw_ritual() -> void:
 	var o: Dictionary = GameApp.latest_attrs.get("rebirthOffer", {})
-	if o.is_empty(): return
+	if o.is_empty():
+		_text(24, 100, 450, "转生条件暂不可用，请稍后再试", SUB, 17)
+		return
 	var n := int(GameApp.latest_attrs.rebirth)
 	var capped := n >= int(o.max)
 	var confirm := not quote.is_empty()
@@ -392,32 +398,47 @@ func _draw_ritual() -> void:
 	_text(170, 36, 264, "Lv.%d    ·    转生%d / %d" % [GameApp.level, n, int(o.max)], IVORY, 17, true)
 	for i in int(o.max):
 		draw_rect(Rect2(23 + i * 46.5, 62, 42, 4), GOLD if i < n else LINE)
+	var pts := int(o.points)
+	var pct := int(o.percent)
+	if capped:
+		_text(24, 108, 450, "已达转生上限 · 永久收益", GOLD, 19)
+		_text(24, 150, 450, "累计转生属性点  %d    ·    当前可分配  %d" % [n * pts, GameApp.free_points], IVORY, 17)
+		_text(24, 185, 450, "生命、魔力、双攻双防  +%d%%" % (n * pct), IVORY, 17)
+		return
 	if confirm:
-		_text(24, 102, 455, "保留    装备、技能、公会、背包及已解锁称号", IVORY, 17)
-		_text(24, 139, 455, "重置    回到 Lv.1，经验清零，原加点及余点清除", red, 17)
-		_text(24, 176, 455, "重发    累计转生属性点 %d 点，操作不可撤销" % ((n+1)*int(o.points)), GOLD, 17)
+		_text(24, 94, 460, "保留    装备、技能、公会、背包及已解锁称号", IVORY, 16)
+		_text(24, 123, 460, "重置    Lv.1 · 经验、原加点及余点清零，不可撤销", red, 16)
+		_text(24, 152, 460, "重发    %d 点 · 返回角色属性，点击 +1 逐点分配" % ((n+1)*pts), GOLD, 16)
 	else:
-		var tier := n if capped else n + 1
-		_text(24, 102, 300, "已达转生上限" if capped else "转生%d  ·  称号〈%s〉" % [tier, o.title], GOLD, 18)
-		if not capped: _text(307, 102, 172, "回到 Lv.1 · 重置加点", red, 15, true)
-		_text(24, 140, 456, "永久属性点    +%d / 次" % int(o.points), IVORY, 16)
-		_text(282, 140, 197, "累计  +%d 点" % (tier*int(o.points)), GOLD, 16, true)
-		_text(24, 172, 456, "生命、魔力、双攻双防    +%d%% / 次" % int(o.percent), IVORY, 16)
-		_text(332, 172, 147, "累计  +%d%%" % (tier*int(o.percent)), GOLD, 16, true)
-	if capped: return
-	draw_style_box(PanelSkin.face(false), Rect2(21, 193, 466, 53))
-	_text(34, 226, 110, "等级  %d" % int(o.level), IVORY if GameApp.level >= int(o.level) else red, 16)
-	_text(150, 226, 177, "金币  %d" % int(o.gold), IVORY if GameApp.inventory.gold >= int(o.gold) else red, 16)
-	_text(328, 226, 142, "祝福宝石  × %d" % int(o.gems), IVORY if _gems(int(o.gemId)) >= int(o.gems) else red, 16, true)
-	var needs := shortfalls(o)
-	_text(24, 271, 462, "还差   " + "   ·   ".join(needs) if not needs.is_empty() else "副本、战斗及交易期间无法转生", red if action.disabled else SUB, 14)
+		_text(24, 94, 290, "转生%d  ·  称号〈%s〉" % [n+1, o.title], GOLD, 18)
+		_text(305, 94, 174, "回到 Lv.1 · 重置加点", red, 15, true)
+		_text(24, 123, 240, "累计转生点 · 重发后可分配", IVORY, 16)
+		_text(265, 123, 214, "%d → %d 点  (+%d)" % [n*pts, (n+1)*pts, pts], GOLD, 16, true)
+		_text(24, 152, 240, "永久加成 · 生命魔力、双攻双防", IVORY, 16)
+		_text(265, 152, 214, "+%d%% → +%d%%" % [n*pct, (n+1)*pct], GOLD, 16, true)
+	draw_style_box(PanelSkin.face(false), Rect2(21, 164, 466, 90))
+	var rows := _requirements(o)
+	for i in rows.size():
+		var row: Array = rows[i]
+		var y := 187 + i * 27
+		var diff := int(row[1]) - int(row[2])
+		var status := "达标" if i == 0 else "扣后剩 %d" % diff
+		_text(35, y, 85, row[0], SUB, 15)
+		_text(120, y, 215, "%d / %d" % [row[1], row[2]], IVORY, 16, true)
+		_text(340, y, 131, status if diff >= 0 else "还差 %d" % -diff, Color("83dfc6") if diff >= 0 else red, 15, true)
+	_text(24, 276, 462, "请在副本外存活，关闭 PK、结束交易并脱战至少 4 秒", SUB, 14)
+
+func _requirements(o: Dictionary) -> Array:
+	return [
+		["等级", GameApp.level, int(o.level), "级"],
+		["金币", GameApp.inventory.gold, int(o.gold), "金币"],
+		["祝福宝石", _gems(int(o.gemId)), int(o.gems), "颗祝福宝石"],
+	]
 
 func shortfalls(o: Dictionary) -> PackedStringArray:
 	var needs := PackedStringArray()
-	if GameApp.level < int(o.level): needs.append("%d 级" % (int(o.level) - GameApp.level))
-	if GameApp.inventory.gold < int(o.gold): needs.append("%d 金币" % (int(o.gold) - GameApp.inventory.gold))
-	var gems := int(o.gems) - _gems(int(o.gemId))
-	if gems > 0: needs.append("%d 颗祝福宝石" % gems)
+	for row in _requirements(o):
+		if row[1] < row[2]: needs.append("%d %s" % [row[2] - row[1], row[3]])
 	return needs
 
 func _text(x: int, baseline: int, width: int, value: String, color := SUB, px := 15, right := false) -> void:
@@ -542,7 +563,7 @@ func _draw() -> void:
 	_text(22, 90, 88, "基础属性", GOLD, 17)
 	var points := GameApp.free_points
 	draw_style_box(PanelSkin.face(points > 0), Rect2(112, 68, 129, 30))
-	_text(122, 89, 110, "剩余点数  %d" % points, GOLD if points > 0 else SUB, 15, true)
+	_text(122, 89, 110, "可分配  %d 点" % points, GOLD if points > 0 else SUB, 15, true)
 	var title := str(GameApp.achievements.get("title", ""))
 	var values := [GameApp.stat_str, GameApp.stat_agi, GameApp.stat_vit, GameApp.stat_ene]
 	for i in values.size():

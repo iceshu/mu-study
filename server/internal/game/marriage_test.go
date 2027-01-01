@@ -94,7 +94,7 @@ func TestMarriageLifecycle(t *testing.T) {
 		t.Fatal("party intimacy")
 	}
 	a.world = &World{instance: true}
-	act(two, "teleport", "当前无法传送")
+	act(two, "teleport", "副本内不可传送")
 	if w.coupleBonus(2) != 0 {
 		t.Fatal("remote bonus")
 	}
@@ -117,6 +117,16 @@ func TestMarriageLifecycle(t *testing.T) {
 	saved, err := b.db.LoadPlayer(context.Background(), 2)
 	if err != nil || saved.Gold != c.Reward {
 		t.Fatal(err, saved.Gold)
+	}
+	act(two, "bond", "亲密度任务未完成")
+	p.Points += 23
+	a.pairs[2], z.pairs[1] = p, p
+	act(two, "bond", "同心任务 ×2 · 10000 金币")
+	act(two, "bond", "亲密度任务未完成")
+	rows, err = b.db.Marriages()
+	saved, loadErr := b.db.LoadPlayer(context.Background(), 2)
+	if err != nil || loadErr != nil || saved.Gold != c.Reward+10000 || b.bondProgress(rows[2], p.Points) != 3 || b.bondProgress(rows[1], p.Points) != 23 {
+		t.Fatal("individual bond payout and rollover", err, loadErr)
 	}
 	act(one, "divorce", msgNotEnoughGold)
 	one.Gold = c.Divorce

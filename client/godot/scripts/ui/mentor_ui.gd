@@ -18,6 +18,12 @@ var shop_tab: Button
 var shopping := false
 var buy: Array[Button] = []
 var selected := -1
+var roster: Array[Button] = []
+var focus_name := ""
+var task_level := 0
+var task_paid := 0
+var next_level := 0
+var guidance := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -45,7 +51,12 @@ func _ready() -> void:
 	suggest = _button("匹配在线师父", 46, 216, 166, true)
 	suggest.pressed.connect(func(): GameApp.mentor_action("suggest"))
 	invite = _button("发起邀请", 330, 282, 120, true)
-	invite.pressed.connect(func(): GameApp.mentor_action("invite", target.text))
+	invite.pressed.connect(func():
+		if target.editable:
+			GameApp.mentor_action("invite", target.text)
+		else:
+			GameApp.mentor_action("info")
+	)
 	accept = _button("接受", 278, 282, 82, true)
 	decline = _button("婉拒", 368, 282, 82)
 	accept.pressed.connect(func(): GameApp.mentor_action("accept", str(state.invite)))
@@ -54,6 +65,14 @@ func _ready() -> void:
 		var b := _button("解除", 368, 102 + i*58, 82)
 		b.pressed.connect(_dissolve.bind(i))
 		remove.append(b)
+		var row := Button.new()
+		panel.add_child(row)
+		row.flat = true
+		row.position = Vector2(24,100+i*58)
+		row.size = Vector2(336,49)
+		row.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		row.pressed.connect(_select_task.bind(i))
+		roster.append(row)
 	shop_tab = _button("师徒商店", 574, 7, 130, true)
 	shop_tab.pressed.connect(func():
 		shopping = not shopping
@@ -127,15 +146,54 @@ func _update(data: Dictionary) -> void:
 	for i in 3:
 		remove[i].visible = not shopping and i < rows.size()
 		remove[i].text = "解除"
+		roster[i].visible = remove[i].visible
+	var index := 0
+	for i in rows.size():
+		if rows[i].name == focus_name: index = i
+	_select_task(index)
 	var pending := str(data.get("invite", "")) != ""
 	accept.visible = pending and not shopping
 	decline.visible = pending and not shopping
 	target.visible = not pending and not shopping
 	invite.visible = not pending and not shopping
-	target.editable = target.visible
+	var bound: bool = not rows.is_empty() and rows[0].role == "师父"
+	var full := rows.size() >= int(data.get("rules", {}).get("capacity", 3))
+	var cooling := int(data.get("cooldown", 0)) > 0
+	target.editable = target.visible and not (bound or full or cooling)
+	invite.text = "发起邀请" if target.editable else "刷新状态"
+	if not target.editable: target.clear()
+	target.placeholder_text = "输入在线角色名"
+	if bound: target.placeholder_text = "已有师父"
+	elif full: target.placeholder_text = "徒弟名额已满"
+	elif cooling: target.placeholder_text = "解除冷却中"
 	suggest.visible = target.visible and rows.is_empty() and int(data.get("level", 0)) < int(data.get("rules", {}).get("below", 0)) and int(data.get("paid", 0)) < 100 and int(data.get("cooldown", 0)) == 0
 	if suggest.visible and not str(data.get("suggestion", "")).is_empty():
 		target.text = data.suggestion
+	panel.queue_redraw()
+
+func _select_task(index: int) -> void:
+	var rows: Array = state.get("rows", [])
+	var row: Dictionary = {} if rows.is_empty() else rows[index]
+	focus_name = str(row.get("name", ""))
+	var mine: bool = row.get("role", "") == "师父"
+	var progress: Dictionary = state if mine or rows.is_empty() else row
+	task_level = int(progress.get("level", 0))
+	task_paid = int(progress.get("paid", 0))
+	next_level = 0
+	for reward in state.get("rules", {}).get("rewards", []):
+		if int(reward.level) > task_paid:
+			next_level = int(reward.level)
+			break
+	guidance = ""
+	if not rows.is_empty():
+		if row.online:
+			guidance = "同图组队 · 徒弟经验 +%d%%" % int(state.rules.bonus)
+		else:
+			guidance = "师父离线 · 可独自升级完成任务" if mine else "徒弟离线 · 上线后可同图组队"
+		if confirm:
+			confirm = ""
+			status = ""
+			for b in remove: b.text = "解除"
 	panel.queue_redraw()
 
 func _text(x: int, y: int, s: String, px := 16, color := Color("f5e6cc"), width := -1) -> void:
@@ -156,11 +214,19 @@ func _paint() -> void:
 	if shopping:
 		_paint_shop(cfg)
 		return
-	_text(409, 36, "组队经验 +%d%%" % int(cfg.bonus), 15, JADE)
+	_text(409, 36, "徒弟组队经验 +%d%%" % int(cfg.bonus), 15, JADE)
 	var rows: Array = state.rows
 	var pupil: bool = not rows.is_empty() and rows[0].role == "师父"
 	_text(26, 86, "我的师父" if pupil or suggest.visible else "门下弟子    %d / %d" % [rows.size(), int(cfg.capacity)], 18, MU.TEXT_GOLD)
-	_text(269, 85, "我的修行" if pupil or suggest.visible else "出师进度", 15, DIM)
+	var online := 0
+	for row in rows:
+		if row.online: online += 1
+	if not rows.is_empty():
+		_text(210,85,"我的出师进度" if pupil else "在线 %d/%d    ·    点选查看任务" % [online,rows.size()],15,JADE if online else DIM)
+	if pupil:
+		_text(36,190,"我的修行    Lv.%d  →  Lv.%d" % [task_level,next_level],19,MU.TEXT_GOLD)
+		_text(36,224,"完成日常、组队打怪，提升等级。",16)
+		_text(36,254,"首次达到各档等级，师徒各得一封奖励邮件。",16,DIM)
 	if rows.is_empty():
 		_text(46, 161, "尚未结为师徒", 20, MU.TEXT_GOLD)
 		_text(46, 198, "匹配只填入名字，发起邀请后等对方确认。" if suggest.visible else "输入角色名，邀请好友拜师或收徒。", 16, DIM)
@@ -168,7 +234,10 @@ func _paint() -> void:
 		var r: Dictionary = rows[i]
 		var y: int = 100 + i*58
 		panel.draw_style_box(PanelSkin.face(false), Rect2(24,y,336,49))
-		panel.draw_circle(Vector2(40,y+24), 4, JADE if r.online else DIM)
+		if r.name == focus_name:
+			panel.draw_rect(Rect2(24,y,336,49),MU.TEXT_GOLD,false,1.5)
+		panel.draw_circle(Vector2(40,y+24), 5, JADE if r.online else DIM)
+		if not r.online: panel.draw_circle(Vector2(40,y+24), 3, Color("18151b"))
 		_text(52,y+30,str(r.name),17,MU.TEXT_MAIN,116)
 		_text(173,y+30,"在线" if r.online else "离线",15,JADE if r.online else DIM)
 		_text(213,y+30,"Lv.%d" % int(r.level),15,DIM)
@@ -178,20 +247,31 @@ func _paint() -> void:
 		panel.draw_rect(Rect2(280,y+31,0.68*mini(100,lv),4),MU.GOLD_HI)
 	if accept.visible: _text(24,311,"邀请来自  " + str(state.invite),17,MU.TEXT_GOLD,245)
 	var hint := "师父 ≥ %d  ·  徒弟 < %d  ·  等级差 ≥ %d" % [int(cfg.min),int(cfg.below),int(cfg.gap)]
+	if not rows.is_empty(): hint = guidance
 	if int(state.cooldown)>0: hint = "解除冷却剩余 %d 分钟" % ceili(float(state.cooldown)/60)
 	_text(26,348,status if status else hint,15,DIM,430)
-	_text(490,86,"双人奖励",18,MU.TEXT_GOLD)
-	_text(675,85,"邮件发放",15,DIM)
+	_text(490,86,"师徒任务" if rows else "奖励预览",18,MU.TEXT_GOLD)
+	_text(611,85,"双方各得 · 邮件发放",15,DIM)
+	var bonuses: Array = cfg.get("shop",{}).get("bonuses",[])
 	for i in cfg.rewards.size():
 		var r: Dictionary = cfg.rewards[i]
-		var y: int = 100 + 58*i
-		panel.draw_style_box(PanelSkin.face(false),Rect2(488,y,276,49))
-		var done := int(state.paid)>=int(r.level)
-		_text(500,y+30,"Lv.%d" % int(r.level),17,JADE if done else MU.GOLD_HI)
-		_text(570,y+30,"%d万金币  ·  祝福宝石 ×%d" % [int(r.gold)/10000,int(r.gems)],15)
-	_text(490,289,"百级出师  ·  解锁专属称号",17,MU.TEXT_GOLD)
-	_text(490,317,"师  一代名师     /     徒  青出于蓝",16,DIM)
-	_text(490,346,"同图组队 · 徒弟经验 +%d%%" % int(cfg.bonus),14,DIM)
+		var y: int = 98 + 61*i
+		var level := int(r.level)
+		var done := task_paid >= level and (not rows.is_empty() or int(state.level) < int(cfg.min))
+		var active := not rows.is_empty() and level == next_level
+		panel.draw_style_box(PanelSkin.face(false),Rect2(488,y,276,56))
+		if active: panel.draw_rect(Rect2(488,y,3,56),MU.GOLD_HI)
+		var label := "已寄送" if done else ("未达成" if rows else "达标奖励")
+		if active: label = "还差 %d 级" % (level-task_level) if level > task_level else "待结算"
+		_text(499,y+22,"Lv.%d" % level,16,MU.TEXT_GOLD)
+		_text(565,y+22,label,15,JADE if done else (MU.GOLD_HI if active else DIM))
+		if i < bonuses.size(): _text(653,y+22,"师徒值 +%d" % int(bonuses[i]),14,DIM)
+		var gold := int(r.gold)
+		var amount := "%d万" % (gold/10000) if gold % 10000 == 0 else str(gold)
+		_text(500,y+46,"金币 %s   ·   祝福宝石 ×%d" % [amount,int(r.gems)],15)
+	_text(490,300,"师徒值仅师父获得 · 每档限一次",15,DIM)
+	_text(490,325,"百级出师  ·  解锁专属称号",17,MU.TEXT_GOLD)
+	_text(490,347,"师  一代名师     /     徒  青出于蓝",15,DIM)
 
 func _paint_shop(cfg: Dictionary) -> void:
 	_text(26, 87, "宝石兑换", 19, MU.TEXT_GOLD)

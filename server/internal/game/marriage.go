@@ -92,6 +92,46 @@ func (w *World) spouseLine(id int64) string {
 	defer b.Unlock()
 	return marriageLine(b.bonds[id])
 }
+
+const bondStep, bondGold = 10, 5000
+
+// Older marriages predate the wedding snapshot. Credit points above the wedding threshold.
+func (b *friendBook) bondProgress(m store.Marriage, points int) int {
+	base := m.IntimacyBase
+	if base == 0 {
+		base = b.marriage.Points
+	}
+	return max(0, points-base-m.IntimacyPaid)
+}
+
+// Use the same snapshot checks for panel hints and the actual transfer.
+func jumpBlock(w *World, u, v *friendUser) string {
+	if v == nil || v.session == nil {
+		return "伴侣离线"
+	}
+	if w == nil || v.world == nil {
+		return "地图切换中"
+	}
+	if u.dead || v.dead {
+		return "双方需存活"
+	}
+	to := v.world
+	def, ok := w.realm.defs[to.mapID]
+	if w.instance || to.instance || def.Instance {
+		return "副本内不可传送"
+	}
+	if !ok || def.DirectEntryOnly {
+		return "地图禁止传送"
+	}
+	if u.level < def.MinLevel {
+		return fmt.Sprintf("需达到 %d 级", def.MinLevel)
+	}
+	if !to.terrain.IsWalkable(v.x, v.y) {
+		return "落点不可通行"
+	}
+	return ""
+}
+
 func (b *friendBook) pushMarriage(id int64, seq uint32, msg string, now int64) {
 	u := b.users[id]
 	c := b.marriage
@@ -106,13 +146,24 @@ func (b *friendBook) pushMarriage(id int64, seq uint32, msg string, now int64) {
 	}
 	if m.Partner != 0 {
 		data["points"] = u.pairs[m.Partner].Points
-		data["jumpAt"] = m.NextJump
+		data["bondProgress"] = b.bondProgress(m, u.pairs[m.Partner].Points)
+		data["bondStep"], data["bondGold"] = bondStep, bondGold
+		data["partySeconds"], data["partyPoints"] = b.cfg.Seconds, b.cfg.Points
+		if u.world != nil && u.world.content != nil {
+			data["trialPoints"] = u.world.content.Couple.Intimacy
+		}
+		data["jumpAt"], data["jumpSeconds"] = m.NextJump, c.Jump
 		data["divorceAt"] = m.Since + c.Wait
 		data["claimAt"] = m.Since + (m.Claimed+1)*86400*c.Days
 		if v := b.users[m.Partner]; v != nil && v.session != nil && u.pairs[m.Partner].Blocks == 0 {
 			data["online"] = true
 			data["map"] = v.zone
 			data["level"] = v.level
+			data["jumpBlock"] = jumpBlock(u.world, u, v)
+			if u.world != nil {
+				data["destination"] = u.world.realm.defs[v.zone].Name
+				data["sameMap"] = u.world == v.world
+			}
 		}
 	} else if p := b.offers[id]; p.until > now {
 		data["proposal"] = b.users[p.from].name
@@ -208,8 +259,9 @@ func (b *friendBook) marriageAction(w *World, e *Entity, action, name string, no
 			return err
 		}
 		cost = c.Wedding
-		changes[id] = store.Marriage{Partner: k, Name: name, Since: now, Title: c.Recipient}
-		changes[k] = store.Marriage{Partner: id, Name: u.name, Since: now, Title: c.Proposer}
+		base := u.pairs[k].Points
+		changes[id] = store.Marriage{Partner: k, Name: name, Since: now, Title: c.Recipient, IntimacyBase: base}
+		changes[k] = store.Marriage{Partner: id, Name: u.name, Since: now, Title: c.Proposer, IntimacyBase: base}
 		msg = "喜结良缘"
 		notice = msg
 	case "divorce":
@@ -224,6 +276,18 @@ func (b *friendBook) marriageAction(w *World, e *Entity, action, name string, no
 		changes[k] = changes[id]
 		msg = "姻缘已解除"
 		notice = msg
+	case "bond":
+		if k == 0 || name != m.Name {
+			return "伴侣信息已变化"
+		}
+		count := b.bondProgress(m, u.pairs[k].Points) / bondStep
+		if count == 0 {
+			return "亲密度任务未完成"
+		}
+		m.IntimacyPaid += count * bondStep
+		changes[id] = m
+		cost = -count * bondGold
+		msg = fmt.Sprintf("同心任务 ×%d · %d 金币", count, -cost)
 	case "claim":
 		if k == 0 || now < m.Since+(m.Claimed+1)*c.Days*86400 {
 			return "尚未到纪念日"
@@ -240,10 +304,8 @@ func (b *friendBook) marriageAction(w *World, e *Entity, action, name string, no
 		if now < m.NextJump {
 			return "传送冷却中"
 		}
-		to := v.world
-		def, ok := w.realm.defs[to.mapID]
-		if !ok || w.instance || to.instance || def.Instance || def.DirectEntryOnly || e.Dead || e.Level < def.MinLevel || !to.terrain.IsWalkable(v.x, v.y) {
-			return "当前无法传送"
+		if reason := jumpBlock(w, u, v); reason != "" {
+			return reason
 		}
 		m.NextJump = now + c.Jump
 		changes[id] = m

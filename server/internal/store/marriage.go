@@ -6,6 +6,7 @@ import (
 )
 
 type Marriage struct {
+	IntimacyBase, IntimacyPaid        int
 	Partner                           int64
 	Name, Title                       string
 	Since, NextJump, Remarry, Claimed int64

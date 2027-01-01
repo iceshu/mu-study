@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/marriage-g24/after"
+const OUT := "/home/hatch/workspace/mu-game-work/marriage-g207/after"
 var failures := 0
 
 func _initialize() -> void:
@@ -15,7 +15,7 @@ func capture(ui, dim: Vector2i, tag: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	check(Rect2(Vector2.ZERO,Vector2(dim)).encloses(ui.panel.get_global_rect()), "fits %s" % dim)
-	for button in [ui.primary,ui.secondary,ui.picker,ui.claim]:
+	for button in [ui.primary,ui.secondary,ui.picker,ui.claim,ui.trial,ui.invite,ui.refresh,ui.bond]:
 		if button.visible: check(ui.panel.get_global_rect().encloses(button.get_global_rect()),button.text)
 	var img := root.get_texture().get_image()
 	check(img.get_size()==dim and img.save_png(OUT+"/%s_%dx%d.png" % [tag,dim.x,dim.y])==OK,tag)
@@ -52,10 +52,17 @@ func run() -> void:
 		await capture(ui,dim,"proposal")
 		route.call(1147,0,merged(data,{"proposal":"苍月剑心","expires":now+120}))
 		check(ui.primary.text=="接受求婚" and ui.secondary.text=="婉拒","offer")
-		var married := merged(data,{"spouse":"苍月剑心","line":"苍月剑心 的伴侣","level":92,"online":true,"points":378,"since":now-367*86400,"claimAt":now-86400})
+		var married := merged(data,{"spouse":"苍月剑心","line":"苍月剑心 的伴侣","level":92,"online":true,"points":378,"bondProgress":23,"bondStep":10,"bondGold":5000,"destination":"勇者大陆","sameMap":true,"since":now-367*86400,"claimAt":now-86400})
 		route.call(1147,0,married)
 		check(ui.claim.visible and not ui.primary.disabled,"anniversary & jump")
+		check(ui.bond.text=="领取 10000 金币" and not ui.invite.disabled,"bulk payout & party")
 		await capture(ui,dim,"marriage")
+		route.call(1147,0,merged(married,{"jumpBlock":"副本内不可传送","sameMap":false,"bondProgress":3,"claimAt":now+7200}))
+		check(ui.primary.disabled and ui.bond.disabled and ui.invite.disabled,"blocked destination & remainder")
+		await capture(ui,dim,"progress")
+		route.call(1147,0,merged(married,{"online":false,"sameMap":false}))
+		check(ui.primary.disabled and not ui.bond.disabled,"offline rewards")
+		route.call(1147,0,married)
 		ui.secondary.pressed.emit()
 		check(ui.confirm and not ui.claim.visible,"divorce confirmation")
 		route.call(1147,0,merged(married,{"jumpAt":now+600,"divorceAt":now+200}))
