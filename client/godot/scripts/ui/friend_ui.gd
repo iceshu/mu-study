@@ -89,6 +89,7 @@ func _paint() -> void:
 	MU.draw_gold_corners(panel,rect.grow(-4),20)
 	if peer.is_empty():
 		panel.draw_string(MU.title_font(),Vector2(32,41),"好 友 录",0,-1,26,MU.GOLD_HI)
+		panel.draw_string(MU.body_font(),Vector2(300,38),"在线优先 · 同图可快速组队",0,-1,16,JADE)
 	else:
 		panel.draw_string(MU.title_font(),Vector2(158,41),"私聊  ·  "+peer,0,370,23,MU.GOLD_HI)
 		panel.draw_string(MU.body_font(),Vector2(574,38),"最近 50 条消息",0,-1,16,SAND)
@@ -214,8 +215,17 @@ func _update(data: Dictionary) -> void:
 			GameApp.friend_action("history",peer)
 		return
 	_clear()
+	var visible_rows: Array = []
 	for r in state.get("rows",[]):
-		if r.kind == tab: _row(r)
+		if r.kind == tab: visible_rows.append(r)
+	# Keep the useful ordering even when an older server or an offline fixture
+	# sends rows in database order: online friends first, then name.
+	if tab == "friend":
+		visible_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if bool(a.get("online", false)) != bool(b.get("online", false)):
+				return bool(a.get("online", false))
+			return str(a.get("name", "")) < str(b.get("name", "")))
+	for r in visible_rows: _row(r)
 	if counts[tab] == 0:
 		var empty := _label(list,{"friend":"输入角色名，邀请战友同行","request":"暂无好友申请","block":"暂无屏蔽角色"}[tab],0,0,720,SAND,18)
 		empty.custom_minimum_size.y = 196
@@ -232,9 +242,10 @@ func _row(r: Dictionary) -> void:
 		var elapsed := maxi(0,int(Time.get_unix_time_from_system())-int(r.last))
 		var ago := "%d 分钟前" % maxi(1,elapsed/60) if elapsed < 3600 else ("%d 小时前" % (elapsed/3600) if elapsed < 86400 else "%d 天前" % (elapsed/86400))
 		var zone := str(maps.get(r.map,{}).get("name",r.map))
-		_label(box,"在线 · "+zone if r.online else ("离线 · "+ago if r.last else "离线"),170,14,150,JADE if r.online else SAND)
+		var presence := ("● 在线 · "+zone) if r.online else ("○ 离线 · "+ago if r.last else "○ 离线")
+		_label(box,presence,170,14,150,JADE if r.online else SAND)
 		_label(box,"亲密 %d" % int(r.points),325,14,94,SAND)
-		if r.online: _button(box,"组队",412,4,62,_act.bind("invite",r.name),true)
+		if r.online: _button(box,"邀组队",412,4,68,_act.bind("invite",r.name),true)
 		var n := int(r.unread)
 		_button(box,"私聊 · %d" % n if n else "私聊",480,4,82,_chat.bind(r.name),n>0)
 		_button(box,"移除",566,4,74,_act.bind("remove",r.name))

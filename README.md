@@ -20,6 +20,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] 名人堂周冠军、等级 / 战力 / 竞技场 / 万魔塔 / 战盟排行榜
 - [x] G198 排行榜：区分等级、万魔塔、竞技总积分和月赛净积分；本人名次固定在榜底。周冠军称号、金币与周结算倒计时独立显示；竞技赛季可预览前三奖励、查看超越第三名所需积分和换季倒计时。验收 `tests/rank_ui_verify.gd`、`tests/hall_verify.gd`。
 - [x] G201 竞技场赛季可玩性：挑战面板明确今日已用 / 剩余免费次数、付费挑战、匹配战力档位与分档奖励预览；服务端同步每日额度和奖励层级。验收 `tests/arena_verify.gd`、`tests/arenaseason_verify.gd`。
+- [x] G208 战盟：日常清单区分首次参与和次数用满，捐献前比较各档扣后金币或缺口、贡献与升级门槛；成员页展示今日参与人数及每人捐献、远征、战图、赴宴次数。验收 `tests/guild_daily_verify.gd`、`tests/guild_ui_verify.gd`。
 - [x] G205 转生可玩性：角色属性 → 转生，对照本次前后累计转生点与永久加成，逐项核对等级、金币及祝福宝石缺口或扣后余额。确认前说明重置范围，成功后在角色属性点 +1 逐点分配。验收 `tests/rebirth_verify.gd`。
 - [x] G206 师徒堂：点选徒弟查看个人修行任务、距下一档所差等级、双方邮件奖励与师父额外师徒值；显示在线人数、离线修行及同图组队提示。验收 `tests/mentor_verify.gd`。
 - [x] G204 套装可玩性：角色面板显示各套装完成度、缺失部件与获取来源，并预览 2 / 4 / 6 件套装加成；翅膀与宝石玩法保持独立。验收 `tests/set_verify.gd`。
@@ -402,6 +403,8 @@ G60 部署时须随服务端同步 `server/configs/merc.yaml` 并重启；缺失
 
 ### 进行中 / 待做
 
+- [x] G210 组队可玩性：招募大厅明确空位/等级状态，普通组队入口固定到组队副本；就绪检查显示出发规则与倒计时，副本大厅展示战利品模式预览。验收 `tests/lfg_verify.gd`、`tests/party_dungeon_verify.gd`。
+
 - [x] G173 Trade disconnect hotfix: pre-login connection failures silently reset trade state; active trades still show the disconnect result. Regression coverage in `client/godot/tests/trade_verify.gd`.
 - [x] G168 Loot/economy pacing audit: server-config source/sink review and potion shop correction (101/102: 20 -> 10 gold); see `docs/G168-ECONOMY-AUDIT.md`.
 - [x] G158 模型库存审计：怪物/NPC/职业装备/地图道具盘点与补模优先级
@@ -436,6 +439,7 @@ G164 部署须同步 `server/configs/{classes,skills,items,advance}.yaml`、服�
 - [x] G176 装备成长：工坊同屏展示强化、洗练与套装进度，预览下一级消耗、成功率和穿戴战力变化，提供下一步建议与材料掉落、购买地点。验收 `tests/equip_growth_verify.gd`。
 - [x] G186 成长路线：角色属性 → 战力 · 成长，查看当前练级点与坐标、后续地图和试炼等级、登录期间最近 20 条战力变化；转生预览列出费用缺口、永久收益与重置范围。验收 `tests/rebirth_verify.gd`。
 - [x] G187 聊天与社交：频道未读与 @本人 高亮、分频道草稿及快捷语预填；好友上线可同图邀请或跨图查看；屏蔽前确认，举报资料需附截图手动交给管理员。验收 `tests/chat_verify.gd`、`tests/social_verify.gd`、`tests/friend_verify.gd`。
+- [x] G209 好友易用性：好友录在线优先且按名字稳定排序，在线好友使用明确的「邀组队」快捷入口；私聊、亲密度、离线时间和屏蔽确认保持清晰。验收 `tests/friend_verify.gd`。
 - [x] G189 设置与无障碍：画面页可选低/中/高画质、30/60 FPS；省电临时切到低画质 30 FPS，关闭恢复原选择。三档字号用于设置、NPC 对话、头顶名称和掉落；色弱辅助为背包、装备与掉落添加品质文字。操作页可关受击震动，设置本地保存。验收 `tests/settings_verify.gd`。
 - [x] G193 每日清单：菜单 → 日常，同屏查看任务进度、活跃宝箱、七日连签与北京零点倒计时。一键领取包含任务及随之解锁的宝箱，不代签；其他玩法从「更多活动」进入。1110 新增 `resetIn`（距刷新秒数），旧服按本机时间估算。验收 `tests/daily_verify.gd`。
 - [x] G192 成就殿堂 → 时装衣柜：查看套装收藏进度与防御，试穿未解锁时装、拖动旋转，点色盘预览染色与光环，点称号切换已获得的称号并查看来源。试染和称号展示仅本地预览，不改变实际穿戴或时装秀作品。验收 `tests/fashion_verify.gd`。

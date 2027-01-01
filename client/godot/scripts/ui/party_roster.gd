@@ -37,7 +37,10 @@ func _ready() -> void:
 	PanelSkin.chip(finder, true)
 	finder.pressed.connect(func() -> void:
 		set_open(false)
-		GameApp.lfg_ui.reopen())
+		# Keep the team entry point deterministic: this button is for ordinary teams,
+		# while the dungeon board can switch to the 4–8 player raid queue.
+		GameApp.lfg_ui.activity = "组队副本"
+		GameApp.lfg_ui.reopen()
 	header.add_child(finder)
 	var dungeon := Button.new()
 	dungeon.name = "PartyDungeonButton"

@@ -20,6 +20,7 @@ var donate_box: HBoxContainer
 var daily := preload("res://scripts/ui/guild_daily.gd").new()
 var activity := Label.new()
 var donating := false
+var wallet := -1
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
 var auction := preload("res://scripts/ui/guild_auction.gd").new()
 var season := preload("res://scripts/ui/guild_season.gd").new()
@@ -127,6 +128,7 @@ func _ready() -> void:
 	donate_box.add_theme_constant_override("separation", 16)
 	body.add_child(donate_box)
 	offers = _scroll_column(1.65)
+	offers.add_theme_constant_override("separation", 2)
 	ranking = _scroll_column(1.0)
 	body.add_child(pin)
 	pin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -167,6 +169,7 @@ func _ready() -> void:
 			status.text = "未连接服务器"
 	)
 	_render_donate({})
+	GameApp.inventory.changed.connect(_wallet_changed)
 	GameApp.guild_sync.connect(_on_guild_sync)
 	GameApp.guild_result.connect(_on_guild_result)
 	GameApp.chat_msg.connect(_on_chat_msg)
@@ -287,21 +290,30 @@ func _daily_action(tab: String) -> void:
 		GameApp._social_handler.guild_clock.welcome = false
 		if chat_input.text.is_empty():
 			chat_input.text = "大家好，我刚加入战盟，请多关照！"
-		daily.render(snapshot, false)
+		daily.render(snapshot, false, donating)
 	_show_tab(tab)
 
+func _wallet_changed() -> void:
+	if wallet != GameApp.inventory.gold and guild_id > 0:
+		daily.render(snapshot, GameApp._social_handler.guild_clock.welcome, donating)
+		_render_donate(snapshot)
+
 func _donate(gold: int) -> void:
-	if donating:
+	if donating or guild_id <= 0 or gold <= 0 or not gold in snapshot.get("donateOptions", []):
+		return
+	if gold > GameApp.inventory.gold:
+		status.text = "金币不足"
 		return
 	donating = GameApp.send_guild_donate(gold)
 	if donating:
 		status.text = "正在捐献…"
-		if daily.quick:
-			daily.quick.disabled = true
+		daily.render(snapshot, GameApp._social_handler.guild_clock.welcome, true)
+		_render_donate(snapshot)
 	else:
 		status.text = "未连接服务器"
 
 func _render_donate(data: Dictionary) -> void:
+	wallet = GameApp.inventory.gold
 	for col in [offers, ranking]:
 		for child in col.get_children():
 			col.remove_child(child)
@@ -329,10 +341,13 @@ func _render_donate(data: Dictionary) -> void:
 	fill.bg_color = MuTheme.TEXT_GOLD
 	bar.add_theme_stylebox_override("fill", fill)
 	offers.add_child(bar)
-	offers.add_child(_label("成员上限 %d · 经验加成 +%d%%" % [data.get("memberCap", 0), data.get("expBonusPct", 0)]))
+	var benefits := _label("成员上限 %d · 经验加成 +%d%%" % [data.get("memberCap", 0), data.get("expBonusPct", 0)])
+	benefits.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	offers.add_child(benefits)
 	var ordered := members.duplicate()
 	ordered.sort_custom(func(a, b): return int(a.get("contribution", 0)) > int(b.get("contribution", 0)))
 	var left := 0
+	var contribution := 0
 	var title := _label("贡献排行 · 前十")
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	ranking.add_child(title)
@@ -341,6 +356,7 @@ func _render_donate(data: Dictionary) -> void:
 		var mine := GameApp.my_account_id > 0 and int(entry.get("accountId", 0)) == GameApp.my_account_id
 		if mine:
 			left = int(entry.get("donateLeft", 0))
+			contribution = int(entry.get("contribution", 0))
 		if i >= 10:
 			continue
 		var line := HBoxContainer.new()
@@ -351,17 +367,29 @@ func _render_donate(data: Dictionary) -> void:
 		Row.cell(line, "%02d" % (i + 1), MuTheme.TEXT_SUB, 26)
 		Row.cell(line, str(entry.get("name", "")), ink)
 		Row.cell(line, str(entry.get("contribution", 0)), ink, 62).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var remaining := _label("今日剩余捐献次数  %d / %d" % [left, data.get("donateDailyMax", 0)])
+	var remaining := _label("今日剩余 %d / %d 次   ·   持有 %s 金币" % [left, data.get("donateDailyMax", 0), _gold_text(wallet)])
+	remaining.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	remaining.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	offers.add_child(remaining)
 	var cost := int(data.get("donateExpPerGold", 0))
 	for gold in options:
 		var text := "捐献 %s 金币" % _gold_text(int(gold))
+		var balance := wallet - int(gold)
+		var preview := "余 %s 金币" % _gold_text(balance) if balance >= 0 else "还差 %s 金币" % _gold_text(-balance)
 		if cost > 0:
-			text += "  (+%d 经验/贡献)" % (int(gold) / cost)
-		var button := _button(offers, text, _donate.bind(int(gold)))
+			var gain := int(gold) / cost
+			text += "  (+%d 经验/贡献)" % gain
+			preview += "  ·  贡献至 %d" % (contribution + gain)
+			if goal > 0 and current + gain >= goal:
+				preview += "  ·  可升级"
+		if left <= 0 or donating:
+			preview = "捐献中…" if donating else "今日次数已用完"
+		var button := _button(offers, text + "\n" + preview, _donate.bind(int(gold)))
 		button.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
-		button.disabled = left <= 0
+		button.add_theme_constant_override("line_spacing", 0)
+		button.disabled = left <= 0 or donating or balance < 0 or gold <= 0
+		if balance < 0 and left > 0 and not donating:
+			button.add_theme_color_override("font_disabled_color", MuTheme.TEXT_WARN)
 
 func _show_tab(name_: String) -> void:
 	_tab = name_
@@ -452,7 +480,9 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	tabs.get_node("feast").visible = guild_id > 0
 	tabs.get_node("season").visible = guild_id > 0 and payload.get("season") is Dictionary
 	_fit()
-	daily.render(payload, guild_id > 0 and GameApp._social_handler.guild_clock.welcome)
+	if previous != guild_id:
+		donating = false
+	daily.render(payload, guild_id > 0 and GameApp._social_handler.guild_clock.welcome, donating)
 	if guild_id > 0 and previous != guild_id:
 		_show_tab("daily")
 	_render_members()
@@ -495,14 +525,20 @@ func _render_members() -> void:
 		return
 	var ordered := members.duplicate()
 	var scores := {}
+	var breakdown := {}
+	var active := 0
 	var online_count := 0
 	var total := 0
 	for member in ordered:
 		var counts := daily.progress_of(snapshot, member)
 		total = counts.size()
 		scores[member.accountId] = daily.completed(counts)
+		breakdown[member.accountId] = daily.activity_detail(counts)
+		active += int(scores[member.accountId] > 0)
 		online_count += int(member.get("online", false))
-	activity.text = "在线 %d / %d    ·    今日活跃按参与项目数排序，在线优先" % [online_count, members.size()]
+	activity.text = "在线 %d/%d  ·  在线优先" % [online_count, members.size()]
+	if total:
+		activity.text += "  ·  今日参与 %d 人  ·  次数：捐献 / 远征 / 战图 / 宴会" % active
 	ordered.sort_custom(func(a, b):
 		if a.get("online", false) != b.get("online", false):
 			return a.get("online", false)
@@ -533,10 +569,13 @@ func _render_members() -> void:
 		Row.cell(line, "Lv%d" % level, ink, 54)
 		Row.cell(line, ServerRules.class_name_of(int(entry.get("class", 0))), ink, 60)
 		Row.cell(line, "在线" if online else "离线", MuTheme.TEXT_OK if online else ink, 40)
-		Row.cell(line, "活跃 %d/%d" % [scores[account_id], total] if total else "—", ink, 74)
-		if leader:
+		var score := int(scores[account_id])
+		var detail := "今日 %d/%d 项\n%s" % [score, total, breakdown[account_id]] if total else "—"
+		var cell := Row.cell(line, detail, MuTheme.TEXT_OK if total and score == total else ink, 132)
+		cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if leader and leader_id == GameApp.my_account_id:
 			var spacer := Control.new()
-			spacer.custom_minimum_size.x = 72
+			spacer.custom_minimum_size.x = 124 if snapshot.has("pin") else 72
 			line.add_child(spacer)
 		if not leader and leader_id == GameApp.my_account_id:
 			if snapshot.has("pin"):
@@ -549,6 +588,7 @@ func _on_guild_result(payload: Dictionary) -> void:
 	if donating:
 		donating = false
 		daily.render(snapshot, GameApp._social_handler.guild_clock.welcome)
+		_render_donate(snapshot)
 	if bool(payload.get("ok", false)):
 		if _tab in ["raid", "auction", "map", "feast"]:
 			status.text = str(payload.get("msg", ""))

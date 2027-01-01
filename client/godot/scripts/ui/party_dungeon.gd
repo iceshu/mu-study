@@ -254,7 +254,8 @@ func _paint() -> void:
 		var count := _signed_up(team)
 		var baseline := int(panel.size.y) - 36
 		var tint := MU.TEXT_WARN if check_left <= 10 else MU.GOLD_HI
-		_text(25, baseline, "就绪 %d/%d   ·   %02d 秒" % [count, team.size(), check_left], 16, tint)
+		_text(25, 30, "准备检查 · 队长和已确认队员将出发", 17, MU.GOLD_HI, -1, true)
+		_text(25, baseline, "就绪 %d/%d   ·   %02d 秒后取消" % [count, team.size(), check_left], 16, tint)
 		panel.draw_rect(Rect2(25, baseline + 9, 148, 3), Color("453929"))
 		panel.draw_rect(Rect2(25, baseline + 9, 148 * check_left / 60.0, 3), tint)
 	if state.get("couple", false):
@@ -265,6 +266,8 @@ func _paint() -> void:
 		return
 	_text(24, 39, "组队副本", 26, MU.GOLD_HI, -1, true)
 	_text(153, 37, "%d 波   /   %s" % [state.waves, clock], 16, MU.TEXT_SUB)
+	var loot := str(state.get("loot", ""))
+	_text(365, 37, "战利品 · " + loot if not loot.is_empty() else "战利品 · 每人一份", 15, MU.GOLD_HI, 168)
 	Affix.draw_strip(panel, state, 57)
 	var members: Array = state.get("members", [])
 	var compact := members.size() > 5
@@ -291,6 +294,7 @@ func _paint() -> void:
 		_text(455, y+23, status, 15, tint)
 	var hint := str(state.get("msg", ""))
 	_text(25, 271, hint if hint else "2–5 人出发 · 清波复活 · 通关经验、金币和物品每人一份", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 510)
+	_text(25, 300, "战利品预览：" + (loot if not loot.is_empty() else "通关后按队伍规则结算"), 15, MU.TEXT_MAIN, 510)
 	_text(212, 316, "免费 %d 次" % state.free, 15, MU.GOLD_HI)
 
 func _speed_time(ms: int) -> String:

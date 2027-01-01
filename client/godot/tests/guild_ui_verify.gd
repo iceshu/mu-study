@@ -65,6 +65,7 @@ func run() -> void:
 	ui._on_guild_result({"ok": false, "msg": "guild full"})
 	check(ui.status.text == "guild full", "result failure shown")
 	app.my_account_id = 2
+	app.inventory.gold = 75000
 	var data := {"guildId": 9, "name": "苍穹", "level": 4, "exp": 650, "expNext": 1000,
 		"donateOptions": [10000, 50000, 200000], "donateDailyMax": 3, "donateExpPerGold": 1000,
 		"memberCap": 65, "expBonusPct": 4, "members": []}
@@ -77,16 +78,27 @@ func run() -> void:
 	check(ui.offers.get_child(3).text.contains("2 / 3"), "daily donations remaining")
 	check(ui.offers.get_child_count() == 7 and not ui.offers.get_child(4).disabled and ui.offers.get_child(4).text.contains("10,000 金币  (+10"), "tier buttons")
 	check(ui.ranking.get_child_count() == 11 and ui.ranking.get_child(1).get_child(2).text == "300", "top ten by contribution")
+	check(ui.offers.get_child(4).text.contains("余 65,000") and ui.offers.get_child(4).text.contains("贡献至 220"), "wallet and contribution preview")
+	check(ui.offers.get_child(6).disabled and ui.offers.get_child(6).text.contains("还差 125,000"), "unaffordable tier")
 	var out := OS.get_environment("GUILD_SHOTS")
 	for resolution in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.size = resolution
 		for frame in 6:
 			await process_frame
-		check(ui.panel.get_global_rect().encloses(ui.offers.get_child(6).get_global_rect()), "last tier fits %s" % resolution)
+		check(ui.offers.get_parent().get_global_rect().encloses(ui.offers.get_child(6).get_global_rect()), "last tier fits %s" % resolution)
 		if not out.is_empty():
 			await RenderingServer.frame_post_draw
 			var shot := root.get_texture().get_image()
 			check(shot.get_size() == resolution and shot.save_png(out.path_join("guild_%dx%d.png" % [resolution.x, resolution.y])) == OK, "donation screenshot %s" % resolution)
+	app._social_handler.handle_guild_result(1096, 0, {"ok":true,"msg":"donated","gold":25000})
+	check(app.inventory.gold == 25000 and ui.offers.get_child(5).disabled, "authoritative donation balance")
+	app._social_handler.handle_guild_result(1096, 0, {"ok":true,"msg":"ok"})
+	check(app.inventory.gold == 25000, "other guild results leave wallet alone")
+	app._social_handler.handle_guild_result(1096, 0, {"ok":true,"msg":"donated"})
+	check(app.inventory.gold == 0 and ui.offers.get_child(4).disabled, "omitted zero balance")
+	data.expNext = 700
+	ui._on_guild_sync(data)
+	check(ui.offers.get_child(5).text.contains("可升级") and not ui.offers.get_child(4).text.contains("可升级"), "exact threshold")
 	data.members[1].donateLeft = 0
 	data.expNext = 0
 	ui._on_guild_sync(data)

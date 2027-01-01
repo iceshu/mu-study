@@ -167,6 +167,8 @@ func apply_state(data: Dictionary) -> void:
 		var allowed: bool = GameApp.level >= r.minLevel and r.count < data.capacity and r.seconds > 0
 		_label(line, "要求 Lv.%d" % r.minLevel, 128, MU.TEXT_MUTED if allowed else MU.TEXT_WARN)
 		_label(line, "%d / %d 人" % [r.count, data.capacity], 104, MU.TEXT_SUB)
+		var state_text := "空位可加入" if allowed else ("等级不足" if GameApp.level < r.minLevel else "已满或已过期")
+		_label(line, state_text, 94, MU.TEXT_OK if allowed else MU.TEXT_WARN)
 		_label(line, "%d 秒" % r.seconds, 90, MU.TEXT_MUTED)
 		var join := _button(line, "我的招募" if r.mine else "一键入队", _request.bind("join", int(r.id)), allowed and not r.mine)
 		join.disabled = r.mine or not allowed or not GameApp.party_members.is_empty()
@@ -177,7 +179,7 @@ func apply_state(data: Dictionary) -> void:
 	post.disabled = options.is_empty()
 	queue.disabled = post.disabled or not GameApp.party_members.is_empty()
 	cancel.disabled = mine.is_empty() and waiting.is_empty()
-	status.text = "点击队伍直接加入  ·  自动匹配需确认邀请  ·  发布或匹配将替换原招募"
+	status.text = "点击队伍直接加入  ·  空位/等级一目了然  ·  自动匹配需确认邀请"
 	if dungeon.visible:
 		status.text = ("普通出发 2–5 人" if activity == "组队副本" else "团队出发 4–8 人") + "  ·  一键入队直接加入，自动匹配需确认"
 	if not mine.is_empty(): status.text = "正在招募  ·  " + mine

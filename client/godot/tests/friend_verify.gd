@@ -48,6 +48,8 @@ func run() -> void:
 		ui.tabs[2].pressed.emit()
 		check(ui.list.get_child_count()==1 and ui.tab=="block","blocks")
 		ui.tabs[0].pressed.emit()
+		check(ui.list.get_child(0).get_child(0).text == "苍月剑心" and ui.list.get_child(1).get_child(0).text == "霜羽", "online friends sorted first")
+		check(ui.list.get_child(0).get_child(3).text == "邀组队", "quick invite is explicit")
 		await capture(ui,dim,"friends")
 		ui.list.get_child(0).get_child(-1).pressed.emit()
 		var safety = ui.panel.get_node("Safety")

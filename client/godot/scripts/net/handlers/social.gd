@@ -248,6 +248,10 @@ func handle_guild_result(_cmd: int, _seq: int, payload: Variant) -> void:
 		var gres: Dictionary = payload.duplicate(true)
 		gres["gold"] = int(gres.get("gold", 0))
 		var gmsg := str(gres.get("msg", "")).strip_edges()
+		# Donations return the balance on 1096, not inventory sync. Zero is omitted.
+		if gres.get("ok", false) and gmsg == "donated":
+			app.inventory.gold = gres.gold
+			app.inventory.changed.emit()
 		gmsg = {
 			"donate limit": "今日捐献次数已用完", "not enough gold": "金币不足",
 			"bad donate tier": "无效的捐献档位", "not in guild": "请先加入战盟",
