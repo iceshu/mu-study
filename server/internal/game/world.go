@@ -28,6 +28,7 @@ const worldTick = 100 * time.Millisecond
 // several worlds; a World built with NewWorld stands alone (tests).
 type World struct {
 	lfg       []*lfgEntry
+	recruits  map[int64]guildRecruit
 	oreReady  map[int]time.Time // world-loop owned, keyed by configured node ID
 	wild      *Entity
 	nextWild  time.Time

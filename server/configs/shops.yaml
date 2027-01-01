@@ -14,8 +14,9 @@ shops:
       - {tplId: 12, price: 500}
   - id: 2
     items:
-      - {tplId: 101, price: 20}
-      - {tplId: 102, price: 20}
+      # Entry-level sustain: one potion is affordable from the first monster band.
+      - {tplId: 101, price: 10}
+      - {tplId: 102, price: 10}
       # 祝福/灵魂/玛雅：常规高价补货（≥204/205 的 50000；对齐强化耗金与混沌 10 万金配方）。
       - {tplId: 201, price: 50000}
       - {tplId: 202, price: 60000}

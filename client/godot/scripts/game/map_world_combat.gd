@@ -140,6 +140,8 @@ func choose_attack_target(max_tiles: int, origin: Vector2i = Vector2i(-1,-1), ra
 	var lowest_hp := afk or GameApp.target_lowest_hp_first
 	for entity: EntityView in world._entities.values():
 		if not world._is_attack_candidate(entity): continue
+		# Do not repeatedly lock a capture target that auto-attack must release.
+		if entity.has_meta("wild") and (afk or entity.hp * 10 <= entity.max_hp * 3): continue
 		if radius >= 0 and world._chebyshev(origin, entity.tile) > radius: continue
 		var distance := world._chebyshev(world._me.tile, entity.tile)
 		if distance > max_tiles: continue
@@ -626,7 +628,9 @@ func _apply_damage_now(p: Dictionary) -> void:
 		return
 	if amount > 0:
 		ev.apply_server_damage(amount, exc, target_hp, target_max_hp, crit, false, skill_id, str(p.get("element", "")))
-		if int(p.get("attackerId", 0)) == GameApp.my_entity_id:
+		if attacker_id == GameApp.my_entity_id:
+			if is_instance_valid(world._me):
+				ev.recoil_from(world._me.position, exc or crit)
 			# One discrete confirmed impact, not a held-input/frame callback.
 			# D1: same skillId within 100ms shares one hit-stop (AOE multi-packet).
 			var tier := "large" if (exc or crit) else ("medium" if skill_id > 0 else "small")
@@ -702,10 +706,15 @@ func _apply_entity_die_now(entity_id: int, killer_id: int, force_chain: bool = f
 			world._feel().vibrate(40)
 		world._despawn_with_death(ev)
 		world.play_combat_sfx("death_sting")
+	# A delayed death must not steal a newer manual or auto lock.
+	if is_instance_valid(world._selected_target):
+		return
 	if was_locked_mob and not world._pickup_dead and world._me != null and is_instance_valid(world._me) and world._me.hp > 0:
 		var chain_origin: Vector2i = world._adventure.origin if world._adventure.enabled else world._me.tile
 		var chain_radius: int = world._adventure.radius if world._adventure.enabled else 12
-		var next_target: EntityView = world.choose_attack_target(chain_radius, chain_origin, chain_radius)
+		# Match AutoAdventure.tick across opposite edges of the same patrol area.
+		var reach := chain_radius * 2 if world._adventure.enabled else chain_radius
+		var next_target: EntityView = world.choose_attack_target(reach, chain_origin, chain_radius)
 		if is_instance_valid(next_target):
 			world._chase_search = null
 			world._chase_key.clear()

@@ -1262,8 +1262,8 @@ func send_war(action: String) -> void:
 	elif action == "season":
 		siege_season_changed.emit({"season":{"msg":"连接服务器后可查看赛季榜"}})
 
-func send_guild_query() -> bool:
-	return _social_handler.send_guild_query()
+func send_guild_query(recruit := "", guild := 0) -> bool:
+	return _social_handler.send_guild_query(recruit, guild)
 
 func send_guild_create(guild_name: String) -> bool:
 	return _social_handler.send_guild_create(guild_name)

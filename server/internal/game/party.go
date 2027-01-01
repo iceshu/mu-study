@@ -100,6 +100,10 @@ func (b *partyBook) invite(from, to *Entity, now time.Time) string {
 func (b *partyBook) accept(to, from *Entity, mapID string, now time.Time) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.acceptLocked(to, from, mapID, now)
+}
+
+func (b *partyBook) acceptLocked(to, from *Entity, mapID string, now time.Time) string {
 	inv, ok := b.invites[to.AccountID]
 	if !ok || inv.from != from.AccountID || now.Sub(inv.at) > partyInviteTTL {
 		return msgNoInvite
@@ -352,6 +356,10 @@ func (w *World) partyInvite(e *Entity, targetID int64, now time.Time) string {
 	if w.realm == nil || t == nil || t.Kind != "player" || t.ID == e.ID || !w.inView(e.X, e.Y, t.ID) {
 		return msgInvalidTarget
 	}
+	return w.invitePartyMember(e, t, now)
+}
+
+func (w *World) invitePartyMember(e, t *Entity, now time.Time) string {
 	if w.blocked(e.AccountID, t.AccountID) {
 		return msgInvalidTarget
 	}

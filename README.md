@@ -384,11 +384,14 @@ G60 部署时须随服务端同步 `server/configs/merc.yaml` 并重启；缺失
 
 ### 进行中 / 待做
 
+- [x] G168 Loot/economy pacing audit: server-config source/sink review and potion shop correction (101/102: 20 -> 10 gold); see `docs/G168-ECONOMY-AUDIT.md`.
 - [x] G158 模型库存审计：怪物/NPC/职业装备/地图道具盘点与补模优先级
 - [x] G159 CC0 怪物替换：Quaternius/KayKit 模型、区域映射与四段动画验收
 - [x] G161 CC0 场景与随从：KayKit 城镇、地牢道具，Quaternius 四档坐骑、四宠物与四精灵（`tests/cc0_props_verify.gd`）
 - [x] G162 模型瘦身：删除 22 个已无代码/JSON/场景/transition_resources 引用的旧 Tripo 模型（节省 84.72 MiB）
 - [x] G165 天空之城（Icarus）：勇者大陆传送使者 (53,63) → Lv140、9000 金币，抵达云桥南侧安全区 (36,80)，到访后解锁快速旅行。云端传送使者 (39,80) 提供两段支线（Lv140 / 141）和免费返城。九座浮岛共 9 组 25 只怪，复用 Lv140 / 142 / 146 模板，外观为 CC0 羽卫、星魂与飞龙。验收：`tests/icarus_verify.gd`。
+- [x] G167 战斗手感（仅 Godot 客户端）：按服务端伤害反馈分级闪光与模型后仰，目标血条显示四等分刻度和掉血残影；技能按实际 ID 表现（含魔剑士），多重箭朝向目标。挂机击杀后在原巡逻区内接续索敌，不覆盖新锁定。设置 → 挂机可分别调整红蓝药阈值（10%–90%，低于时触发）。验收：`tests/combat_polish_verify.gd`、`tests/skill_vfx_range_verify.gd`。
+- [x] G169 社交：组队大厅副本/世界首领一键入队（自动匹配仍需确认），战盟页同地图招募（盟主发布 5 分钟、可撤销），好友上线提示与同地图快捷组队，队伍/战盟快捷语（自定义槽位共用）。验收 `tests/social_verify.gd`。
 - [x] G166 新手引导：角色首次登录六步提示（可跳过）、任务寻路与方位距离、日常和任务链入口、复活/满包/升级提示（`tests/onboarding_verify.gd`）。进度仅保存在本机，任务与装备以服务端同步为准。
 - [x] G163 CC0 画风统一：色块地表、日光与地牢分区光照、奶油木色圆角登录/HUD/面板、名牌和飘字。`tools/run_godot_tests.sh monster_models_verify mount_verify sprite_verify` 会先补全中断的模型导入。
 - [x] G160 CC0 人物替换：KayKit 15 套 NPC、6 套职业、四部位染色与动作验收（`tests/cc0_people_verify.gd`）

@@ -562,13 +562,18 @@ func (w *World) guildReply(e *Entity, fromID int64, accept bool, now time.Time) 
 	if !ok {
 		return msgNoGuildInvite
 	}
-	g, err := b.db.GetGuild(context.Background(), inv.guildID)
+	return w.joinGuild(e, inv.guildID)
+}
+
+func (w *World) joinGuild(e *Entity, guildID int64) string {
+	b := w.realm.guilds
+	g, err := b.db.GetGuild(context.Background(), guildID)
 	if err != nil {
 		return msgGuildGone
 	}
 	level, _, _ := guildLevel(g.Exp, b.cfg)
 	_, err = b.db.AddMember(context.Background(), store.GuildAddMember{
-		AccountID: e.AccountID, GuildID: inv.guildID,
+		AccountID: e.AccountID, GuildID: guildID,
 		Name: e.Name, Class: e.Class, Level: e.Level,
 		MaxMembers: memberCap(b.cfg, level),
 	})
@@ -593,7 +598,7 @@ func (w *World) guildReply(e *Entity, fromID int64, accept bool, now time.Time) 
 	if e.warGuild != 0 {
 		w.broadcastTitle(e)
 	}
-	b.pushGuild(inv.guildID)
+	b.pushGuild(guildID)
 	return msgOK
 }
 
@@ -778,9 +783,26 @@ func (w *World) onGuildQuery(sess *net.Session, f proto.Frame) {
 			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
 			return
 		}
+		var req struct {
+			Recruit string
+			GuildID int64
+		}
+		if len(f.Payload) > 0 && json.Unmarshal(f.Payload, &req) != nil {
+			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: msgBadPayload})
+			return
+		}
+		now := time.Now()
+		if req.Recruit != "" {
+			if reason := w.recruitAction(e, req.Recruit, req.GuildID, now); reason != msgOK {
+				_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: reason})
+				return
+			}
+		}
 		m, err := b.db.GetMember(context.Background(), e.AccountID)
 		if errors.Is(err, store.ErrGuildMemberNotFound) {
-			_ = sess.Send(proto.CmdS2CGuildSync, seq, b.emptySync())
+			board := b.emptySync()
+			board.Recruits = w.recruitBoard(e, now)
+			_ = sess.Send(proto.CmdS2CGuildSync, seq, board)
 			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
 			return
 		}
@@ -793,6 +815,9 @@ func (w *World) onGuildQuery(sess *net.Session, f proto.Frame) {
 			_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{Msg: err.Error()})
 			return
 		}
+		ad := w.recruits[m.GuildID]
+		active := ad.leader == e.ID && now.Before(ad.until)
+		msg.Recruiting = &active
 		_ = sess.Send(proto.CmdS2CGuildSync, seq, msg)
 		_ = sess.Send(proto.CmdS2CGuildResult, seq, proto.GuildResult{OK: true, Msg: msgOK})
 	})

@@ -200,9 +200,9 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
 	_value_slider(page, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")
 	_toggle(page, "auto_use_skills", "自动技能轮转", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
-	_section(page, "自动使用药水")
-	_pct_slider(page, "auto_hp_pct", "HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
-	_pct_slider(page, "auto_mp_pct", "MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
+	_section(page, "挂机自动用药 · 每秒最多一次，红药优先")
+	_pct_slider(page, "auto_hp_pct", "红药 · HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
+	_pct_slider(page, "auto_mp_pct", "蓝药 · MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
 
 # ---------------------------------------------------------------- actions
 func _set_camera_preset(index: int) -> void:

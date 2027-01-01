@@ -78,7 +78,7 @@ func (w *World) pruneLFG(now time.Time) {
 	})
 }
 
-func (w *World) lfgInvite(l *lfgEntry, to *Entity, now time.Time) string {
+func (w *World) lfgInvite(l *lfgEntry, to *Entity, now time.Time, direct bool) string {
 	from := w.entities[l.owner]
 	if from == nil || from == to || !now.Before(l.until) || w.blocked(from.AccountID, to.AccountID) {
 		return "无法加入该队伍"
@@ -99,6 +99,9 @@ func (w *World) lfgInvite(l *lfgEntry, to *Entity, now time.Time) string {
 		return "请先处理已有邀请"
 	}
 	b.invites[to.AccountID] = partyInvite{from: from.AccountID, at: now, listing: l}
+	if direct {
+		return b.acceptLocked(to, from, w.mapID, now)
+	}
 	w.send(to, proto.CmdS2CPartyInvite, 0, proto.PartyInvite{FromID: from.ID, FromName: from.Name})
 	return ""
 }
@@ -113,7 +116,7 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 	case "join":
 		for _, l := range w.lfg {
 			if l.id == r.ID && !l.queued {
-				if err := w.lfgInvite(l, e, now); err != "" {
+				if err := w.lfgInvite(l, e, now, r.Direct); err != "" {
 					return err
 				}
 				w.removeLFG(e.ID)
@@ -145,7 +148,7 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 	// FIFO. Two solo seekers form a public listing with the first as leader.
 	if queued {
 		for _, l := range w.lfg {
-			if l.activity == r.Activity && w.lfgInvite(l, e, now) == "" {
+			if l.activity == r.Activity && w.lfgInvite(l, e, now, false) == "" {
 				if l.queued {
 					l.queued = false
 					w.pushLFG(w.entities[l.owner], now)
@@ -158,7 +161,7 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 	if !queued {
 		slots := partyMax - max(1, len(members))
 		for _, l := range slices.Clone(w.lfg) {
-			if l.queued && l.activity == r.Activity && w.lfgInvite(entry, w.entities[l.owner], now) == "" {
+			if l.queued && l.activity == r.Activity && w.lfgInvite(entry, w.entities[l.owner], now, false) == "" {
 				w.removeLFG(l.owner)
 				w.pushLFG(w.entities[l.owner], now)
 				slots--
@@ -199,6 +202,9 @@ func (w *World) handleLFG(e *Entity, r proto.LFGReq, now time.Time) proto.LFGSta
 	}
 	w.pruneLFG(now)
 	msg := w.lfgAction(e, r, now)
+	if msg == "" && r.Action == "join" && r.Direct {
+		w.pruneLFG(now)
+	}
 	return w.lfgState(e, now, msg)
 }
 

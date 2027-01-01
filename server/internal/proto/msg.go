@@ -1409,8 +1409,19 @@ type GuildSeason struct {
 	Me     GuildPlace   `json:"me"`
 }
 
+type GuildRecruit struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Leader   string `json:"leader"`
+	Level    int    `json:"level"`
+	Count    int    `json:"count"`
+	Capacity int    `json:"capacity"`
+}
+
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Recruits         []GuildRecruit   `json:"recruits,omitempty"`
+	Recruiting       *bool            `json:"recruiting,omitempty"`
 	Season           *GuildSeason     `json:"season,omitempty"`
 	Feast            *GuildFeast      `json:"feast,omitempty"`
 	Map              *GuildMap        `json:"guildMap,omitempty"`

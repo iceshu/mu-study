@@ -14,7 +14,8 @@ func run() -> void:
 	if out_dir.is_empty():
 		out_dir = "/home/hatch/workspace/combat-vfx-verification"
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	get_tree().root.size = Vector2i(1280, 800)
+	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	get_tree().root.size = Vector2i(1280, 844)
 	stage = Node3D.new()
 	get_tree().root.add_child(stage)
 	var env := WorldEnvironment.new()
@@ -52,7 +53,7 @@ func run() -> void:
 	controller.map_world = stage
 	await get_tree().process_frame
 	await snap("00_character_reference")
-	for entry in [["01_warrior_single", 1, 101], ["02_warrior_aoe", 1, 102], ["03_mage_shield", 2, 203], ["04_elf_arrow", 3, 301], ["05_mage_projectile", 2, 201], ["06_mage_aoe", 2, 202], ["09_elf_heal", 3, 303], ["10_elf_aoe", 3, 302]]:
+	for entry in [["01_warrior_single", 1, 101], ["02_warrior_aoe", 1, 102], ["03_mage_shield", 2, 203], ["04_elf_arrow", 3, 301], ["05_mage_projectile", 2, 201], ["06_mage_aoe", 2, 202], ["09_elf_heal", 3, 303], ["10_elf_aoe", 3, 302], ["11_fallback", 7, 99999]]:
 		GameApp.my_class = entry[1]
 		fighter.visible = entry[1] != 2
 		var mage: Node3D
@@ -96,7 +97,7 @@ func run() -> void:
 	controller._vfx_evil_spirit(Vector3.ZERO, 3.0 * GameConfig.TILE)
 	await get_tree().create_timer(1.0).timeout
 	for child in stage.get_children():
-		if child is CombatEffect:
+		if child is CombatEffect or child.has_meta("beam_shader_mats"):
 			push_error("Effect leaked after lifetime: " + child.name)
 			get_tree().quit(1)
 			return
@@ -112,8 +113,8 @@ func clear_fx() -> void:
 	for tween in get_tree().get_processed_tweens():
 		tween.kill()
 	for child in stage.get_children():
-		if child is CombatEffect:
-			child.queue_free()
+		if child is CombatEffect or child.has_meta("beam_shader_mats"):
+			child.free()
 
 func snap(filename: String) -> void:
 	await get_tree().process_frame

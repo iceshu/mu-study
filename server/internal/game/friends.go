@@ -176,11 +176,17 @@ func (b *friendBook) rows(id int64) []friendRow {
 	return out
 }
 func (b *friendBook) push(id int64, seq uint32, msg, peer string, history []store.Whisper) {
+	b.pushState(id, seq, msg, peer, history, "")
+}
+func (b *friendBook) pushState(id int64, seq uint32, msg, peer string, history []store.Whisper, onlineFriend string) {
 	u := b.users[id]
 	if u.session == nil {
 		return
 	}
 	data := map[string]any{"rows": b.rows(id), "msg": msg, "limit": b.cfg.Runes}
+	if onlineFriend != "" {
+		data["onlineFriend"] = onlineFriend
+	}
 	if history != nil {
 		data["peer"] = peer
 		data["history"] = history
@@ -195,7 +201,7 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	defer b.Unlock()
 	id := e.AccountID
 	u := b.user(id, e.Name, 0)
-	msg := ""
+	msg, onlineFriend := "", ""
 	if zone == "" {
 		u.session = nil
 		u.world = nil
@@ -203,6 +209,7 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	} else {
 		if u.session == nil {
 			msg = e.Name + " 上线了"
+			onlineFriend = e.Name
 		}
 		u.session = e.sess
 	}
@@ -215,7 +222,7 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	b.push(id, 0, "", "", nil)
 	for k, p := range u.pairs {
 		if p.Sender == mutual {
-			b.push(k, 0, msg, "", nil)
+			b.pushState(k, 0, msg, "", nil, onlineFriend)
 			if zone == "" {
 				delete(b.together, [2]int64{p.Lo, p.Hi})
 			}
@@ -397,6 +404,35 @@ func (b *friendBook) tick(parties *partyBook, now time.Time) {
 		}
 	}
 }
+func (w *World) inviteFriend(e *Entity, name string) string {
+	b := w.realm.friends
+	var target *Entity
+	for _, p := range w.entities {
+		if p.Kind == "player" && p.Name == name {
+			target = p
+			break
+		}
+	}
+	if target == nil || target == e {
+		return "请在同一地图邀请在线好友"
+	}
+	b.Lock()
+	u := b.users[e.AccountID]
+	var mutualFriend bool
+	if u != nil {
+		pair, ok := u.pairs[target.AccountID]
+		mutualFriend = ok && pair.Sender == mutual && pair.Blocks == 0
+	}
+	b.Unlock()
+	if !mutualFriend {
+		return "无法邀请该好友"
+	}
+	if msg := w.invitePartyMember(e, target, time.Now()); msg != msgPartyInvited {
+		return msg
+	}
+	return "已邀请「" + name + "」组队"
+}
+
 func (w *World) onFriend(s *net.Session, f proto.Frame) {
 	var q struct{ Action, Name, Text string }
 	if json.Unmarshal(f.Payload, &q) != nil {
@@ -412,9 +448,13 @@ func (w *World) onFriend(s *net.Session, f proto.Frame) {
 			w.send(e, proto.CmdS2CFriend, f.Seq, map[string]string{"msg": "好友暂未开放"})
 			return
 		}
+		name := strings.TrimSpace(q.Name)
+		if q.Action == "invite" {
+			w.send(e, proto.CmdS2CFriend, f.Seq, map[string]string{"msg": w.inviteFriend(e, name)})
+			return
+		}
 		b.Lock()
 		defer b.Unlock()
-		name := strings.TrimSpace(q.Name)
 		if q.Action == "send" && w.emoteConfig().blocked(q.Text) {
 			b.push(e.AccountID, f.Seq, "消息包含屏蔽词", name, nil)
 			return

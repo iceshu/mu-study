@@ -134,7 +134,7 @@ func TestTownQuestShopAndSkills(t *testing.T) {
 		}
 		hero.X, hero.Y = 44, 62
 		bought = w.buyResult(hero, 2, 101, 2)
-		if !bought.OK || hero.Gold != 160 || bagCount(hero, 101) != 2 {
+		if !bought.OK || hero.Gold != 180 || bagCount(hero, 101) != 2 {
 			return fmt.Errorf("buy %+v gold=%d potions=%d", bought, hero.Gold, bagCount(hero, 101))
 		}
 		var slot int
@@ -144,11 +144,11 @@ func TestTownQuestShopAndSkills(t *testing.T) {
 			}
 		}
 		partial := w.sellResult(hero, 2, slot, 1)
-		if partial.OK || partial.Msg != msgBadCount || hero.Gold != 160 {
+		if partial.OK || partial.Msg != msgBadCount || hero.Gold != 180 {
 			return fmt.Errorf("partial sell %+v", partial)
 		}
 		sold := w.sellResult(hero, 2, slot, 2)
-		if !sold.OK || hero.Gold != 170 || bagCount(hero, 101) != 0 {
+		if !sold.OK || hero.Gold != 190 || bagCount(hero, 101) != 0 {
 			return fmt.Errorf("sell %+v gold=%d left=%d", sold, hero.Gold, bagCount(hero, 101))
 		}
 
@@ -195,12 +195,12 @@ func TestTownQuestShopAndSkills(t *testing.T) {
 			hero.Inv[i] = Item{TplID: 8, Count: 1}
 		}
 		full := w.completeQuest(hero, 1)
-		if full.OK || full.Msg != msgBagFull || hero.Quests[1].Done || hero.Gold != 170 || hero.Exp != 0 {
+		if full.OK || full.Msg != msgBagFull || hero.Quests[1].Done || hero.Gold != 190 || hero.Exp != 0 {
 			return fmt.Errorf("full %+v gold=%d exp=%d done=%v", full, hero.Gold, hero.Exp, hero.Quests[1].Done)
 		}
 		hero.Inv[0] = Item{}
 		done := w.completeQuest(hero, 1)
-		if !done.OK || !hero.Quests[1].Done || hero.Gold != 220 || hero.Level != 2 || hero.Exp != 0 || bagCount(hero, 2) != 1 {
+		if !done.OK || !hero.Quests[1].Done || hero.Gold != 240 || hero.Level != 2 || hero.Exp != 0 || bagCount(hero, 2) != 1 {
 			return fmt.Errorf("turn in %+v gold=%d lv=%d exp=%d sword=%d", done, hero.Gold, hero.Level, hero.Exp, bagCount(hero, 2))
 		}
 

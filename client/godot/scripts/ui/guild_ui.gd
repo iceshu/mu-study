@@ -28,6 +28,7 @@ var offers: VBoxContainer
 var ranking: VBoxContainer
 var name_edit: LineEdit
 var invite_edit: LineEdit
+var recruit_button: Button
 var chat_log: VBoxContainer
 var chat_input: LineEdit
 var member_rows: VBoxContainer
@@ -208,6 +209,8 @@ func _build_members() -> void:
 	invite_edit.placeholder_text = "附近玩家实体 ID"
 	invite_edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	actions.add_child(invite_edit)
+	recruit_button = _button(actions, "招募", _toggle_recruit)
+	recruit_button.hide()
 	_button(actions, "邀请", _invite).custom_minimum_size.x = 72
 	_button(actions, "退出", _leave).custom_minimum_size.x = 72
 	_button(actions, "解散", _disband).custom_minimum_size.x = 72
@@ -344,12 +347,15 @@ func _pin_request(action: String, id: int, text: String, target: int) -> void:
 	if not GameApp.send_guild_pin(guild_id, action, id, text, target):
 		status.text = "未连接服务器"
 
-func _request() -> void:
+func _toggle_recruit() -> void:
+	_request("close" if snapshot.get("recruiting", false) else "open", guild_id)
+
+func _request(action := "", id := 0) -> void:
 	if pending:
 		return
 	pending = true
 	status.text = "加载中…"
-	if not GameApp.send_guild_query():
+	if not GameApp.send_guild_query(action, id):
 		pending = false
 		status.text = "未连接服务器"
 
@@ -396,7 +402,12 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	guild_name = str(payload.get("name", ""))
 	leader_id = int(payload.get("leaderId", 0))
 	members = payload.get("members", [])
+	# Membership pushes don't carry the map-local recruitment state.
+	if guild_id > 0 and guild_id == snapshot.get("guildId", 0) and not payload.has("recruiting"):
+		payload["recruiting"] = snapshot.get("recruiting", false)
 	snapshot = payload
+	for tab in tabs.get_children():
+		tab.visible = guild_id > 0 or tab.name in ["members", "create"]
 	tabs.get_node("create").visible = guild_id <= 0
 	tabs.get_node("feast").visible = guild_id > 0
 	tabs.get_node("season").visible = guild_id > 0 and payload.get("season") is Dictionary
@@ -412,7 +423,7 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	auction.update_snapshot(_tab, snapshot)
 	_render_donate(payload)
 	if guild_id <= 0:
-		status.text = "未加入战盟"
+		status.text = "本地图 · 战盟招募"
 	else:
 		status.text = "%s · Lv.%d · %d 人" % [guild_name, payload.get("level", 1), members.size()]
 
@@ -420,8 +431,21 @@ func _render_members() -> void:
 	for child in member_rows.get_children():
 		member_rows.remove_child(child)
 		child.queue_free()
+	invite_edit.get_parent().visible = guild_id > 0
+	recruit_button.visible = guild_id > 0 and leader_id == GameApp.my_account_id
+	recruit_button.text = "停止招募" if snapshot.get("recruiting", false) else "招募5分"
+	tabs.get_node("members").text = "招募" if guild_id <= 0 else "成员"
 	if guild_id <= 0:
-		member_rows.add_child(_label("暂无战盟，可切换到「建盟」页签创建"))
+		var ads: Array = snapshot.get("recruits", [])
+		member_rows.add_child(_label("暂无公开招募，可刷新或切换到「建盟」创建战盟" if ads.is_empty() else "盟主在线招募中 · 点击加入，无需等待审批"))
+		for ad in ads:
+			var line := HBoxContainer.new()
+			member_rows.add_child(line)
+			Row.band(line, false)
+			Row.cell(line, "Lv.%d  %s" % [ad.level, ad.name], MuTheme.TEXT_GOLD)
+			Row.cell(line, "盟主  " + str(ad.leader), MuTheme.TEXT_MAIN)
+			Row.cell(line, "%d / %d" % [ad.count, ad.capacity], MuTheme.TEXT_SUB, 74)
+			_button(line, "加入战盟", _request.bind("join", int(ad.id))).disabled = ad.count >= ad.capacity
 		return
 	for raw in members:
 		if not (raw is Dictionary):

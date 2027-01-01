@@ -100,7 +100,7 @@ func reopen() -> void:
 func _request(action: String, id := 0) -> void:
 	refresh_in = 10
 	level.apply()
-	if not GameApp.request_lfg({"action":action, "activity":activity, "minLevel":int(level.value), "id":id}):
+	if not GameApp.request_lfg({"action":action, "direct":action == "join", "activity":activity, "minLevel":int(level.value), "id":id}):
 		status.text = "未连接服务器"
 
 func _process(delta: float) -> void:
@@ -136,11 +136,11 @@ func apply_state(data: Dictionary) -> void:
 		card.add_child(line)
 		_label(line, "Lv.%d" % r.level, 78, MU.TEXT_SUB)
 		_label(line, r.name, 0)
-		var allowed: bool = GameApp.level >= r.minLevel
+		var allowed: bool = GameApp.level >= r.minLevel and r.count < data.capacity and r.seconds > 0
 		_label(line, "要求 Lv.%d" % r.minLevel, 128, MU.TEXT_MUTED if allowed else MU.TEXT_WARN)
 		_label(line, "%d / %d 人" % [r.count, data.capacity], 104, MU.TEXT_SUB)
 		_label(line, "%d 秒" % r.seconds, 90, MU.TEXT_MUTED)
-		var join := _button(line, "我的招募" if r.mine else "申请加入", _request.bind("join", int(r.id)), allowed and not r.mine)
+		var join := _button(line, "我的招募" if r.mine else "一键入队", _request.bind("join", int(r.id)), allowed and not r.mine)
 		join.disabled = r.mine or not allowed or not GameApp.party_members.is_empty()
 	if rows.get_child_count() == 0:
 		var empty := _label(rows, "暂无招募，发布队伍或自动匹配同伴", 0, MU.TEXT_MUTED)
@@ -149,7 +149,7 @@ func apply_state(data: Dictionary) -> void:
 	post.disabled = options.is_empty()
 	queue.disabled = post.disabled or not GameApp.party_members.is_empty()
 	cancel.disabled = mine.is_empty() and waiting.is_empty()
-	status.text = "匹配所选活动，收到邀请后确认入队。发布或匹配会替换当前招募。"
+	status.text = "点击队伍直接加入  ·  自动匹配需确认邀请  ·  发布或匹配将替换原招募"
 	if not mine.is_empty(): status.text = "正在招募  ·  " + mine
 	if not waiting.is_empty(): status.text = "匹配中  ·  %s   剩余 %d 秒" % [waiting, data.seconds]
 	if not str(data.get("msg", "")).is_empty(): status.text = data.msg

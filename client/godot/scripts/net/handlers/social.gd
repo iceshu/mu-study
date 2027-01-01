@@ -57,6 +57,7 @@ func handle_friend(_cmd: int, _seq: int, payload: Variant) -> void:
 		if payload.has("rows"):
 			app.friend_state = {"rows": payload.rows, "limit": payload.get("limit", 120)}
 			app.friends_changed.emit(payload)
+		if payload.has("onlineFriend"): return
 		if payload.get("msg", "") != "": app.toast.emit(str(payload.msg))
 
 func handle_mentor(_cmd: int, _seq: int, payload: Variant) -> void:
@@ -399,11 +400,12 @@ func send_guild_donate(gold: int) -> bool:
 		return false
 	return app.client.send_cmd(Proto.C2S_GUILD_DONATE, {"gold": gold}) >= 0
 
-func send_guild_query() -> bool:
+func send_guild_query(recruit := "", guild := 0) -> bool:
 	if app.offline or not app.client.is_open():
 		app.toast.emit("未连接服务器")
 		return false
-	return app.client.send_cmd(Proto.C2S_GUILD_QUERY, {}) >= 0
+	var body := {} if recruit.is_empty() else {"recruit": recruit, "guildId": guild}
+	return app.client.send_cmd(Proto.C2S_GUILD_QUERY, body) >= 0
 
 func send_guild_create(guild_name: String) -> bool:
 	if app.offline or not app.client.is_open():

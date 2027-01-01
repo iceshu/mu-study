@@ -287,7 +287,7 @@ func skill_vfx_spec(id: int) -> Dictionary:
 		effect = "aura"
 	elif bool(ServerRules.skill(id).get("aoe", false)):
 		effect = "ring"
-	elif kind == "phys" and ServerRules.skill_range(id) <= 2:
+	elif kind == "phys" and not ServerRules.skill(id).is_empty() and ServerRules.skill_range(id) <= 2:
 		effect = "slash"
 	return {"effect": effect, "radius": ServerRules.skill_range(id) * GameConfig.TILE}
 
@@ -324,7 +324,7 @@ func play_skill_vfx(id: int, center: Vector3, target: Vector3) -> void:
 	var col := _skill_fx_color(id)
 	match spec.effect:
 		"ring":
-			_vfx_aoe_skill(id, center, float(spec.radius), col)
+			_vfx_aoe_skill(id, center, float(spec.radius), col, target - center)
 		"aura":
 			_vfx_aura_skill(id, center if ServerRules.skill_kind(id) == "buff" else target, col)
 		"slash":
@@ -348,7 +348,8 @@ func _make_torus_mesh(radius: float, col: Color, width_ratio: float = 0.93) -> M
 	material.emission_enabled = true
 	material.emission = col
 	material.emission_energy_multiplier = 1.6
-	mesh.material_override = material
+	# CombatEffect._prepare animates surface overrides, not material_override.
+	torus.material = material
 	return mesh
 
 ## Keep child 0 as exact range TorusMesh so skill_vfx_range_verify preserves contract,
@@ -365,7 +366,7 @@ func _spawn_sky_strike(pos: Vector3, col: Color, radius: float, height: float, d
 	tw.tween_method(func(a: float) -> void: CombatEffect.fade_sky_beam(strike, a), 1.0, 0.0, dur)
 	tw.chain().tween_callback(strike.queue_free)
 
-func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color) -> void:
+func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color, direction: Vector3) -> void:
 	var root := CombatEffect.new()
 	map_world.add_child(root)
 	root.position = pos + Vector3(0, 0.15, 0)
@@ -395,6 +396,7 @@ func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color) -> void:
 				root.add_child(ice)
 				extras.append(ice)
 		302: # 多重箭：七矢翠金扇形齐射 + 穿风冲击光环
+			root.rotation.y = atan2(direction.x, direction.z)
 			_spawn_sky_strike(pos, col, 0.36, 6.5, 0.38, false, 0.18)
 			for i in range(7):
 				var ang := float(i - 3) * 0.26
@@ -489,6 +491,21 @@ func _vfx_projectile_skill(id: int, pos: Vector3, target: Vector3, col: Color) -
 	else:
 		proj.rotation = Vector3(0.0, ang, 0.0)
 		proj.scale = Vector3.ONE * 0.75
+	# A moving core keeps shots legible against their sky strike, including
+	# catalog additions using the generic fireball art.
+	var core := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.14
+	sphere.height = 0.28
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	var light := StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.albedo_color = col.lerp(Color.WHITE, 0.8)
+	sphere.material = light
+	core.mesh = sphere
+	proj.add_child(core)
+	proj._prepare(core)
 	var end_p := target + Vector3(0, 1.1, 0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(proj, "position", end_p, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

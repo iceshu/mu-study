@@ -1691,7 +1691,7 @@ func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target
 	if is_miss:
 		_spawn_damage_pop(0, DamagePopType.MISS)
 		return
-	_play_hit_reaction(skill_id)
+	_play_hit_reaction(skill_id, is_excellent or is_crit)
 	_spawn_damage_pop(amount, _resolve_damage_pop_type(is_excellent, is_crit), element)
 
 ## 治疗回血飘字（1016 amount=0 的治愈术 / AttrSync HP 上涨）。
@@ -1776,9 +1776,31 @@ func _stone_recursive(node: Node, stone: Material) -> void:
 	for child in node.get_children():
 		_stone_recursive(child, stone)
 
-static var _flash_white: StandardMaterial3D
+# Recoil only the monster render child. Leave tile, root, grounding Y and
+# chase/attack state untouched, even when another hit interrupts the return.
+var _recoil: Tween
+var _recoil_rest: Vector2
 
-func flash_hit() -> void:
+func recoil_from(source: Vector3, heavy: bool) -> void:
+	var body := _model if is_instance_valid(_model) else _mesh
+	if kind != 1 or hp <= 0 or _petrified or not is_instance_valid(body) or not body.is_inside_tree():
+		return
+	var away := Vector2(position.x - source.x, position.z - source.z).normalized()
+	if _recoil and _recoil.is_valid():
+		_recoil.kill()
+	else:
+		_recoil_rest = Vector2(body.position.x, body.position.z)
+	var kick := _recoil_rest + away * (0.21 if heavy else 0.11) * GameConfig.TILE
+	_recoil = body.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_recoil.tween_property(body, "position:x", kick.x, 0.055)
+	_recoil.parallel().tween_property(body, "position:z", kick.y, 0.055)
+	_recoil.tween_property(body, "position:x", _recoil_rest.x, 0.15)
+	_recoil.parallel().tween_property(body, "position:z", _recoil_rest.y, 0.15)
+
+static var _flash_white: StandardMaterial3D
+static var _flash_gold: StandardMaterial3D
+
+func flash_hit(heavy := false) -> void:
 	if _petrified:
 		return
 	_flash_id += 1
@@ -1787,8 +1809,11 @@ func flash_hit() -> void:
 		_flash_white = StandardMaterial3D.new()
 		_flash_white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_flash_white.albedo_color = Color.WHITE
-	_flash_recursive(_model if is_instance_valid(_model) else _mesh, _flash_white)
-	var deadline := Time.get_ticks_usec() + 80000
+		_flash_gold = _flash_white.duplicate()
+		_flash_gold.albedo_color = Color("ffdb85")
+	_flash_recursive(_model if is_instance_valid(_model) else _mesh, _flash_gold if heavy else _flash_white)
+	# Heavy flash stays readable through the large tier's 90 ms stop.
+	var deadline := Time.get_ticks_usec() + (125000 if heavy else 80000)
 	while token == _flash_id and Time.get_ticks_usec() < deadline:
 		await get_tree().process_frame
 	if token == _flash_id:
@@ -1807,23 +1832,24 @@ func _flash_recursive(node: Node, white: Material) -> void:
 	for child in node.get_children():
 		_flash_recursive(child, white)
 
-func _play_hit_reaction(skill_id: int = 0) -> void:
-	flash_hit()
+func _play_hit_reaction(skill_id: int = 0, heavy := false) -> void:
+	flash_hit(heavy)
 	var burst := CombatEffect.make("hit")
 	if skill_id > 0:
 		PlayerController._tint_fx(burst, PlayerController._skill_fx_color(skill_id))
 	add_child(burst)
 	burst.position = Vector3(0, 1.15, 0)
-	burst.scale = Vector3.ONE * 0.25
+	# Start outside the torso silhouette so the star is visible during hit-stop.
+	burst.scale = Vector3.ONE * (0.85 if heavy else 0.55)
 	var fx_tween := create_tween().set_parallel(true)
-	fx_tween.tween_property(burst, "scale", Vector3.ONE * 0.65, 0.18)
+	fx_tween.tween_property(burst, "scale", Vector3.ONE * (1.3 if heavy else 0.95), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fx_tween.tween_method(burst.set_opacity, 1.0, 0.0, 0.24)
 	fx_tween.chain().tween_callback(burst.queue_free)
 	# A3: mid-swing hits keep the attack clip — flash + FX only, no hit segment.
 	if _attack_remaining <= 0.0:
 		_play_clip(["HitRecieve", "RecieveHit", "Hit"], false, 0.08)
 	get_tree().create_timer(0.45).timeout.connect(func() -> void:
-		if _attack_remaining > 0.0 or _moving:
+		if hp <= 0 or is_in_group("mu_dying_entities") or _attack_remaining > 0.0 or _moving:
 			return
 		_play_idle()
 	)

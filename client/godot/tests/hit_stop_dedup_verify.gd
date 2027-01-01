@@ -125,7 +125,7 @@ func run() -> void:
 		"excellent upgrade does not call hit_stop again (got %d)" % feel.hit_stop_calls)
 	check(rig._shake_trauma > trauma_after_first,
 		"excellent upgrade raises trauma without extra stop")
-	check(_count_damage_pops(world._entities[targets[1]]) >= 1,
+	check(_has_excellent_pop(world._entities[targets[1]], 12),
 		"suppressed packet still spawns damage pop")
 
 	while Engine.time_scale == 0.0:
@@ -137,9 +137,9 @@ func run() -> void:
 	print("HIT_STOP_DEDUP failures=%d" % failures)
 	quit(0 if failures == 0 else 1)
 
-func _count_damage_pops(node: Node) -> int:
-	var n := 0
+func _has_excellent_pop(node: Node, amount: int) -> bool:
+	# X3 puts the 卓越 badge on a separate child, not a numeric prefix.
 	for child in node.get_children():
-		if child is Label3D and (str(child.text).begins_with("-") or str(child.text).begins_with("卓越一击")):
-			n += 1
-	return n
+		if child is Label3D and child.text == "%d!" % amount and child.get_meta("damage_pop_type", -1) == node.DamagePopType.EXCELLENT:
+			return true
+	return false

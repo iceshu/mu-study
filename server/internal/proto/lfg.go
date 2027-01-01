@@ -6,6 +6,7 @@ const (
 )
 
 type LFGReq struct {
+	Direct   bool   `json:"direct,omitempty"` // explicit join only; queues still require confirmation
 	Action   string `json:"action"`
 	Activity string `json:"activity"`
 	MinLevel int    `json:"minLevel"`

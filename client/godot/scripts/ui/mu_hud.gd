@@ -966,7 +966,30 @@ func _on_tower_changed(_data: Dictionary) -> void:
 	_refresh_map_title()
 	_sync_panel_chrome_visibility()
 
+var _online_toast: Button
+
+func _show_online_friend(who: String) -> void:
+	if is_instance_valid(_online_toast): _online_toast.queue_free()
+	var invite := Button.new()
+	_online_toast = invite
+	invite.name = "OnlineFriend"
+	invite.text = "好友 %s 上线了   ·   邀请组队" % who
+	invite.clip_text = true
+	invite.z_index = 26
+	PanelSkin.chip(invite, true, false)
+	add_child(invite)
+	invite.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	invite.offset_left = -176
+	invite.offset_right = 176
+	invite.offset_top = 74
+	invite.offset_bottom = 122
+	invite.pressed.connect(func():
+		GameApp.friend_action("invite", who)
+		invite.queue_free())
+	invite.create_tween().tween_interval(7).finished.connect(invite.queue_free)
+
 func _friend_alert(data: Dictionary) -> void:
+	if data.has("onlineFriend"): _show_online_friend(data.onlineFriend)
 	var count := 0
 	for row in data.get("rows", []):
 		count += int(row.get("unread", 0)) + int(row.kind == "request")

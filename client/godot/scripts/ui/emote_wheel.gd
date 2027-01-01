@@ -1,7 +1,8 @@
 extends Control
 
 const MuTheme = preload("res://scripts/ui/mu_theme.gd")
-const DEFAULTS := ["来我这里集合！", "准备好了，出发！", "需要支援！"]
+const DEFAULTS := ["副本入口集合！", "准备好了，出发！", "首领出现，需要支援！"]
+const GUILD_DEFAULTS := ["战盟招募中，欢迎加入！", "组队副本还缺人！", "世界首领集合！"]
 const GOLD := Color("ebc984")
 const CENTER := Vector2(148, 164)
 var channel := "party"
@@ -65,11 +66,12 @@ func _ready() -> void:
 		line.pressed.connect(_send.bind("", line))
 		phrases.append(line)
 		var edit := Button.new()
-		_place(edit, "改", Vector2(528, 110 + i * 51), Vector2(52, 44))
+		_place(edit, "编辑", Vector2(528, 110 + i * 51), Vector2(52, 44))
 		edit.pressed.connect(_edit.bind(i))
 	_place(hint, "", Vector2(303, 260), Vector2(286, 34), 14)
 	_place(editor, "", Vector2.ZERO, Vector2(204, 44))
 	editor.max_length = 24
+	editor.text_changed.connect(func(s): hint.text = "%d / 24 字   ·   切换频道取消" % s.length())
 	editor.text_submitted.connect(func(_s): _save())
 	_place(save, "保存", Vector2.ZERO, Vector2(52, 44), 15)
 	save.pressed.connect(_save)
@@ -81,12 +83,13 @@ func _select(ch: String) -> void:
 	for i in 2:
 		var active := (i == 0) == (ch == "party")
 		tabs[i].add_theme_stylebox_override("normal", MuTheme._flat_box(Color("633f19") if active else Color("18191e"), GOLD if active else Color("574a39")))
+	var defaults := GUILD_DEFAULTS if ch == "guild" else DEFAULTS
 	for i in 3:
-		phrases[i].text = GameApp.quick_phrases[i] if GameApp.quick_phrases[i] else DEFAULTS[i]
+		phrases[i].text = GameApp.quick_phrases[i] if GameApp.quick_phrases[i] else defaults[i]
 		phrases[i].tooltip_text = phrases[i].text
 	editor.hide()
 	save.hide()
-	hint.text = "点击发送   ·   改写后随角色保存"
+	hint.text = "点击发送  ·  自定义短语在两频道共用"
 
 func _edit(i: int) -> void:
 	edit_slot = i + 1
@@ -119,6 +122,9 @@ func _send(ch: String, b: Button) -> void:
 		ch = channel
 	if ch == "party" and GameApp.party_members.is_empty():
 		hint.text = "请先加入队伍"
+		return
+	if ch == "guild" and GameApp.guild_id <= 0:
+		hint.text = "请先加入战盟"
 		return
 	if GameApp.request_chat(ch, b.text):
 		hide()

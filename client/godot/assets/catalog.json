@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "dd20c242c94dae5f",
+  "version": "4b3f0d74e912abd8",
   "classes": [
     {
       "advanceFrom": 0,
@@ -1936,11 +1936,11 @@
       "items": [
         {
           "tplId": 101,
-          "price": 20
+          "price": 10
         },
         {
           "tplId": 102,
-          "price": 20
+          "price": 10
         },
         {
           "tplId": 201,

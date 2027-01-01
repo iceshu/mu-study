@@ -30,6 +30,8 @@ func run() -> void:
 			for child in stage.get_children():
 				if child is CombatEffect:
 					count += 1
+					if id == 302:
+						check((child.basis * Vector3.BACK).is_equal_approx(Vector3.RIGHT), "arrow fan faces resolved target")
 					if aoe:
 						var torus := child.get_child(0).mesh as TorusMesh
 						check(torus != null and is_equal_approx(torus.outer_radius, radius), "actual AOE mesh outer radius equals hit range")
@@ -39,6 +41,9 @@ func run() -> void:
 				tween.custom_step(0.42)
 			for child in stage.get_children():
 				if child is CombatEffect:
+					if expected in ["ring", "aura"]:
+						var mat := child.get_child(0).get_active_material(0) as StandardMaterial3D
+						check(mat.albedo_color.a < 0.5, "range ring fades instead of cutting off")
 					if expected == "projectile":
 						check(child.position.is_equal_approx(Vector3(radius, 1.1, 0)), "single projectile reaches selected target, not fixed 9 units")
 					check(int(child.get_meta("skill_id", -1)) == id, "effect belongs to skill")
@@ -48,6 +53,9 @@ func run() -> void:
 			for child in stage.get_children():
 				if child is CombatEffect:
 					child.free()
+	controller.play_skill_vfx(99999, Vector3.ZERO, Vector3.RIGHT)
+	var fallback := stage.get_child(-1) as CombatEffect
+	check(fallback != null and fallback.get_meta("skill_id") == 99999 and not fallback._materials.is_empty(), "uncatalogued skill has visible fallback with original id")
 	stage.free()
 	print("skill_vfx_range_verify: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(0 if failures == 0 else 1)

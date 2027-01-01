@@ -25,6 +25,7 @@ var level_label: Label
 var hp_label: Label
 var close_button: Button
 var hp_ratio := 1.0
+var _loss_edge := 1.0
 var border_color: Color = BORDER_MONSTER
 
 ## Chrome gate from mu_hud._sync_panel_chrome_visibility (same path as top bar).
@@ -101,8 +102,11 @@ func _world():
 		return null
 	return get_tree().get_first_node_in_group("movement_authority")
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_sync_from_world()
+	if _loss_edge > hp_ratio:
+		_loss_edge = move_toward(_loss_edge, hp_ratio, delta * maxf(0.16, (_loss_edge - hp_ratio) * 5.0))
+		panel.queue_redraw()
 	if visible:
 		_layout()
 
@@ -113,10 +117,13 @@ func _sync_from_world() -> void:
 		sel = world._selected_target
 	if is_instance_valid(sel):
 		if not _has_snap or _watch != sel or _snap_hp != sel.hp or _snap_max_hp != maxi(sel.max_hp, 1):
+			var taking_damage := _has_snap and _watch == sel and _snap_max_hp == sel.max_hp and sel.hp < _snap_hp
 			if not _has_snap or _watch != sel:
 				_portrait = _boss_portrait(sel)
 			_watch = sel
 			_capture(sel)
+			if not taking_damage:
+				_loss_edge = hp_ratio
 			panel.queue_redraw()
 		if sel.hp <= 0 or sel.is_in_group("mu_dying_entities"):
 			_arm_death_hide()
@@ -131,8 +138,11 @@ func _sync_from_world() -> void:
 			# Freed after death despawn — treat as death if we were armed or snap hp is 0.
 			died = _hide_deadline_ms >= 0 or _snap_hp <= 0
 		if died:
+			# Damage and deselection can arrive between two HUD frames.
+			if is_instance_valid(_watch) and _watch.hp != _snap_hp:
+				_capture(_watch)
+				panel.queue_redraw()
 			_arm_death_hide()
-			_watch = null
 		else:
 			_clear_snap()
 			_watch = null
@@ -148,6 +158,7 @@ func _arm_death_hide() -> void:
 
 func _clear_snap() -> void:
 	_has_snap = false
+	_watch = null
 	_portrait = null
 	_hide_deadline_ms = -1
 	_snap_name = ""
@@ -305,5 +316,14 @@ func _on_panel_draw() -> void:
 	panel.draw_rect(bar.grow(1.0), Color("ad8045"))
 	panel.draw_rect(bar, Color("311817"))
 	MuTheme.draw_bar(panel, bar, hp_ratio, "hp")
+	# The red edge and numbers snap immediately; only the lost segment fades back.
+	var edge := bar.position.x + bar.size.x * hp_ratio
+	if _loss_edge > hp_ratio:
+		panel.draw_rect(Rect2(edge, bar.position.y + 2, bar.size.x * (_loss_edge - hp_ratio), bar.size.y - 4), Color("f7ac4bbc"))
+	for quarter in range(1, 4):
+		var x := bar.position.x + bar.size.x * quarter / 4.0
+		panel.draw_rect(Rect2(x, bar.position.y, 2, 5), MuTheme.GOLD_HI)
+	if hp_ratio > 0.0 and hp_ratio < 1.0:
+		panel.draw_rect(Rect2(edge - 1, bar.position.y + 1, 2, bar.size.y - 2), Color("fff2bd"))
 	# Retain faction/rank on the left rail without tinting the gold carving.
 	panel.draw_rect(Rect2(5, 12, 3, rect.size.y - 24), border_color)
