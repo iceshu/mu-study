@@ -17,6 +17,7 @@ var pity_rules: Dictionary = {}
 var last_equip_result: Dictionary = {}
 var gear_score := false
 var bag_token := ""
+var buybacks: Dictionary = {} # receipt id -> entire sold stack
 # Slots are not identities (sort, equip, and stack moves). Protect every copy
 # of a favorite template on this device, scoped to the active character.
 var favorites: Array = []
@@ -58,6 +59,7 @@ func reset() -> void:
 	equip.clear()
 	gear_score = false
 	bag_token = ""
+	buybacks.clear()
 	favorites = []
 	_owner = ""
 	gold = 0
@@ -74,6 +76,9 @@ func apply_sync(payload: Dictionary) -> void:
 	bag.clear()
 	equip.clear()
 	bag_token = str(payload.get("bagToken", ""))
+	buybacks.clear()
+	for receipt in payload.get("buybacks", []):
+		buybacks[int(receipt.id)] = receipt.duplicate(true)
 	gear_score = bool(payload.get("gearScore", false))
 	capacity = clampi(int(payload.get("capacity", 40)), 1, BAG_SIZE)
 	maximum = int(payload.get("maximum", 80))

@@ -34,6 +34,8 @@ func run() -> void:
 		var hud = world._hud
 		hud._ensure_hud_phase2()
 		var data := {"best": 38, "floor": 0, "remaining": 0, "free": 1, "fee": 0, "swept": false, "sweepPercent": 50}
+		data.merge({"previewEnemy":"蜘蛛 ×4", "preview":"1 层 · 37 金币 · 18 经验", "milestone":40, "milestoneGold":2500, "gemPercent":35,
+			"sweepGold":11115, "sweepExp":5557, "affix":{"name":"狂怒", "hp":0, "attack":20, "reward":25}})
 		var ui
 		if mid == "lorencia":
 			hud.open_menu()
@@ -54,11 +56,19 @@ func run() -> void:
 			check(ui.visible and Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()), "fits %s" % dims)
 			check(ui.secondary.size.y >= 44 and not ui.secondary.disabled, "touch control")
 		if mid == "lorencia":
+			check(ui._milestone(38).contains("2500") and ui._sweep_hint(38).contains("11115"), "server rewards")
+			var fresh := data.duplicate()
+			fresh.best = 0
+			fresh.milestone = 10
+			app._on_frame(1115, 0, fresh)
+			check(ui.secondary.disabled and ui._sweep_hint(0).contains("第 1 层"), "first clear unlock")
 			data.free = 0
 			data.fee = 5000
 			data.swept = true
 			app._on_frame(1115, 0, data)
 			check(ui.secondary.disabled and ui.primary.text.contains("5000"), "sweep lock and paid price")
+			check(ui._sweep_hint(38).contains("零点"), "daily reset hint")
+			await shot("swept")
 			ui.queue_free()
 			hud.open_rank()
 			var board = hud.get_node("RankUI")
@@ -76,6 +86,15 @@ func run() -> void:
 			data.remaining = 0
 			app._on_frame(1115, 0, data)
 			check(not ui.primary.disabled and ui.primary.text == "下一层", "next after clear")
+			data.floor = 39
+			data.best = 39
+			data.canRepeat = true
+			data.previewEnemy = "血色巫师长 ×1"
+			data.previewGold = 4000
+			data.previewExp = 750
+			app._on_frame(1115, 0, data)
+			check(ui.repeat.visible and ui.primary.text == "下一层", "milestone or retry")
+			await shot("milestone")
 			data.floor = 100
 			app._on_frame(1115, 0, data)
 			check(ui.primary.disabled, "summit")

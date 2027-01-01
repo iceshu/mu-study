@@ -28,17 +28,17 @@ func _ready() -> void:
 				queue_free())
 	panel = Control.new()
 	add_child(panel)
-	panel.size = Vector2(410, 54) if banner else Vector2(510, 350)
+	panel.size = Vector2(504, 58) if banner else Vector2(550, 368)
 	panel.draw.connect(_paint)
 	if not banner:
-		var close := _button(Vector2(452, 6), 44, false, false)
+		var close := _button(Vector2(492, 6), 44, false, false)
 		close.text = "✕"
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
-		season = _button(Vector2(126, 7), 92, true, false)
+		season = _button(Vector2(142, 7), 96, true, false)
 		season.text = "赛季榜"
 		season.pressed.connect(_toggle_season)
-		var trial := _button(Vector2(225, 7), 106, true, false)
+		var trial := _button(Vector2(246, 7), 114, true, false)
 		trial.name = "TrialEntry"
 		trial.text = "无尽试炼"
 		trial.pressed.connect(func() -> void:
@@ -46,17 +46,17 @@ func _ready() -> void:
 			ui.name = "TrialUI"
 			get_parent().add_child(ui)
 			queue_free())
-		var secret := _button(Vector2(338, 7), 106, true, false)
+		var secret := _button(Vector2(368, 7), 114, true, false)
 		secret.name = "SecretEntry"
 		secret.text = "秘境钥匙"
 		secret.pressed.connect(func() -> void:
 			get_parent().add_child(preload("res://scripts/ui/secret_ui.gd").new())
 			queue_free())
 		GameApp.tower_action("info")
-	primary = _button(Vector2(258, 5) if banner else Vector2(262, 282), 80 if banner else 222, true, false)
-	secondary = _button(Vector2(344, 5) if banner else Vector2(26, 282), 58 if banner else 222, false, banner)
+	primary = _button(Vector2(352, 7) if banner else Vector2(282, 306), 80 if banner else 242, true, false)
+	secondary = _button(Vector2(438, 7) if banner else Vector2(26, 306), 58 if banner else 242, false, banner)
 	if banner:
-		repeat = _button(Vector2(150, 5), 104, false, false)
+		repeat = _button(Vector2(226, 7), 120, false, false)
 		repeat.add_theme_font_size_override("font_size", 14)
 		repeat.pressed.connect(func() -> void: GameApp.tower_action("repeat"))
 	primary.pressed.connect(func() -> void: GameApp.tower_action("next" if _inside() else "enter"))
@@ -122,10 +122,15 @@ func _update(data: Dictionary) -> void:
 		secondary.disabled = false
 	else:
 		var fee := int(data.get("fee", 0))
-		primary.text = "免费挑战" if fee == 0 else "挑战 · %d 金币" % fee
+		var best := int(data.get("best", 0))
 		primary.disabled = int(data.get("sweepPercent", 0)) == 0
-		secondary.text = "今日已扫荡" if data.get("swept", false) else "扫荡至 %d 层" % int(data.get("best", 0))
-		secondary.disabled = data.get("swept", false) or int(data.get("best", 0)) == 0
+		primary.text = "免费挑战" if fee == 0 else "挑战 · %d 金币" % fee
+		if primary.disabled:
+			primary.text = "暂未开放" if data.has("floor") else "查询中…"
+		secondary.disabled = primary.disabled or data.get("swept", false) or best == 0
+		secondary.text = "首通解锁扫荡" if best == 0 else "扫荡 1–%d 层" % best
+		if data.get("swept", false):
+			secondary.text = "今日已扫荡"
 	panel.queue_redraw()
 
 func _text(x: int, y: int, s: String, px: int, ink: Color, title := false) -> void:
@@ -171,10 +176,24 @@ func _paint() -> void:
 			detail = "第 1 波  /  " + detail
 		elif state.has("wave"):
 			detail = "第 2 波  /  " + detail
-		if repeat.visible:
-			detail = "下层 %d金 · %d经验" % [state.previewGold, state.previewExp] if current < 100 else "已登顶 · 可重新挑战"
+		if not left:
+			var target := current + 1
+			if current == 100:
+				detail = "已登顶 · 重进从第 1 层开始"
+			else:
+				var kind := "首领" if target % 5 == 0 else "小怪"
+				if target == int(state.get("milestone", 0)):
+					kind = "首通首领"
+				title = "%d 层通关 → %d 层%s" % [current, target, kind]
+				if state.has("previewEnemy"):
+					title = "下层 %d · %s" % [target, state.previewEnemy]
+					if target == int(state.get("milestone", 0)):
+						title = "首通 %d · %s" % [target, state.previewEnemy]
+				detail = "%d 金币 · %d 经验" % [state.get("previewGold", 0), state.get("previewExp", 0)] if state.has("previewGold") else "继续挑战下一层"
+				if target % 10 == 0 and state.has("gemPercent"):
+					detail += " · 祝福 %d%%" % state.gemPercent
 		_text(10, 23, title, 15, MU.GOLD_HI, true)
-		_text(10, 44, detail, 12 if repeat.visible else 14, MU.TEXT_MAIN)
+		_text(10, 46, detail, 13 if repeat.visible else 14, MU.TEXT_MAIN)
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
@@ -183,6 +202,8 @@ func _paint() -> void:
 		_draw_season()
 		return
 	# Tiered crest and ten notches, one per milestone.
+	panel.draw_rect(Rect2(22, 65, 506, 89), Color("100f0fcc"))
+	panel.draw_set_transform(Vector2(12, 18), 0, Vector2(0.76, 0.76))
 	var mid := Vector2(79, 121)
 	panel.draw_circle(mid, 50, Color("321c17"))
 	panel.draw_arc(mid, 50, 0, TAU, 64, MU.GOLD_DIM, 1.5, true)
@@ -193,13 +214,42 @@ func _paint() -> void:
 		panel.draw_rect(Rect2(p + Vector2(-w/2, 9), Vector2(w, 10)), MU.GOLD_DIM)
 		panel.draw_colored_polygon(PackedVector2Array([p, p + Vector2(w, 10), p + Vector2(-w, 10)]), MU.GOLD_HI)
 		panel.draw_rect(Rect2(p + Vector2(-2, 11), Vector2(4, 6)), Color("24150c"))
-	_text(155, 94, "最高纪录", 16, MU.TEXT_SUB)
-	_text(155, 133, "%d 层" % best, 31, MU.GOLD_HI, true)
-	_text(308, 97, "当前层数    %s" % (str(current) if current else "未入塔"), 17, MU.TEXT_MAIN)
-	_text(308, 131, "免费次数    %d 次" % int(state.get("free", 0)), 17, MU.TEXT_MAIN)
+	panel.draw_set_transform(Vector2.ZERO, 0)
+	_text(128, 94, "最高  %d / 100 层" % best, 21, MU.GOLD_HI, true)
+	_text(365, 93, "今日免费  %d 次" % int(state.get("free", 0)), 16, MU.TEXT_MAIN)
 	for i in 10:
-		panel.draw_rect(Rect2(156 + 33*i, 153, 29, 6), MU.GOLD if best >= 10*(i+1) else Color("51402a"))
-	Affix.draw_strip(panel, state, 240)
-	_text(26, 185, "奖励预览    " + str(state.get("preview", "每 10 层有首通奖励及宝石机会")), 15, MU.GOLD_HI)
-	_text(26, 207, "20 秒内清场可阻止精英增援，每 5 层首领半血狂暴。", 15, MU.TEXT_MAIN)
-	_text(26, 226, "死亡或退出即结束。每日扫荡一次，获 %d%% 金币与经验。" % int(state.get("sweepPercent", 0)), 16, MU.TEXT_SUB)
+		var bar := Rect2(128 + 39*i, 106, 35, 6)
+		panel.draw_rect(bar, Color("51402a"))
+		bar.size.x *= clampf((best - 10*i) / 10.0, 0, 1)
+		panel.draw_rect(bar, MU.GOLD)
+	_text(128, 140, _milestone(best), 15, MU.GOLD_HI)
+	_text(26, 178, "迎战", 16, MU.GOLD_HI)
+	var preview := str(state.get("preview", "从第 1 层开始，每 5 层迎战首领"))
+	if state.has("previewEnemy"):
+		preview += "   /   " + str(state.previewEnemy)
+	_text(85, 178, preview, 16, MU.TEXT_MAIN)
+	_text(26, 204, "扫荡", 16, MU.GOLD_HI)
+	_text(85, 204, _sweep_hint(best), 16, MU.TEXT_MAIN)
+	var rate := int(state.get("sweepPercent", 0))
+	if rate > 0:
+		_text(26, 228, "每日扫荡一次，仅得基础金币与经验的 %d%%，不耗入场次数。" % rate, 15, MU.TEXT_SUB)
+	Affix.draw_strip(panel, state, 239)
+	if Affix.caption(state).is_empty():
+		_text(26, 260, "20 秒内清场阻止增援，每 5 层首领半血狂暴。", 15, MU.TEXT_MAIN)
+	_text(26, 291, "死亡或退出后，从第 1 层重进。已获奖励保留，重进消耗入场次数。", 15, MU.TEXT_MAIN)
+
+func _milestone(best: int) -> String:
+	if best >= 100:
+		return "已登顶 · 全部十层首通奖励已获得"
+	if not state.has("milestone"):
+		return "每 10 层首通加奖，有机会获得祝福宝石"
+	return "%d 层首通额外 +%d 金币  ·  祝福宝石 %d%%" % [state.milestone, state.milestoneGold, state.gemPercent]
+
+func _sweep_hint(best: int) -> String:
+	if best == 0:
+		return "先通关第 1 层，再按最高纪录扫荡"
+	if state.get("swept", false):
+		return "今日次数已用完 · 北京时间零点刷新"
+	if state.has("sweepGold"):
+		return "预计 +%d 金币  ·  +%d 经验" % [state.sweepGold, state.get("sweepExp", 0)]
+	return "按最高通关层数结算，不计赛季排名"

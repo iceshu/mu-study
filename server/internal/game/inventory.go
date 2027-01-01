@@ -804,7 +804,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	if worn == nil {
 		worn = []proto.WornSlot{}
 	}
-	return proto.InventorySync{BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
+	return proto.InventorySync{Buybacks: w.receiptViews(e), BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
 }
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {

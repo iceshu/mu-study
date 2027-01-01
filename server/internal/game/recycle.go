@@ -100,6 +100,9 @@ func (w *World) recycleBatch(e *Entity, req proto.RecycleReq) proto.RecycleResul
 		}
 		res.Exp += min(25, 1+it.Level+sell/1000)
 		res.Count++
+		if sellOnly {
+			next.recordSale(it, sell)
+		}
 		next.Inv[slot] = Item{}
 	}
 	if scoped && res.Count != len(req.Slots) {

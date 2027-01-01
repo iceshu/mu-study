@@ -117,6 +117,28 @@ func TestTowerFloors(t *testing.T) {
 	})
 }
 
+func TestTowerPreview(t *testing.T) {
+	w := &World{content: loadTestContent(t)}
+	c := w.content.Tower
+	s := proto.TowerState{Best: 38, Affix: proto.Affix{Reward: 25}}
+	w.towerEncounter(&s)
+	g, xp := c.sweepYield(38)
+	if s.SweepGold != g || s.SweepExp != xp || s.Milestone != 40 || s.MilestoneGold != c.Bonus*125/100 || s.GemPercent != c.Gem {
+		t.Fatalf("lobby: %+v", s)
+	}
+	s = proto.TowerState{Best: towerTop, Swept: true}
+	w.towerEncounter(&s)
+	if s.SweepGold != 0 || s.SweepExp != 0 || s.Milestone != 0 {
+		t.Fatalf("completed: %+v", s)
+	}
+	w.tower = &towerRun{cfg: c, floor: 39}
+	s = proto.TowerState{Best: 39}
+	w.towerEncounter(&s)
+	if s.PreviewEnemy != w.content.Monsters[c.Bands[3].Boss].Name+" ×1" || s.PreviewGold != 40*c.Gold+c.Bonus || s.PreviewExp != 40*c.Exp || s.SweepGold != 0 {
+		t.Fatalf("next boss: %+v", s)
+	}
+}
+
 func TestTowerMilestoneSweepSQLite(t *testing.T) {
 	ctx := context.Background()
 	db, err := store.OpenSQLite(ctx, t.TempDir()+"/tower.db")

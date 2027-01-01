@@ -83,37 +83,40 @@ func (w *World) towerStats(m MonsterTpl) MonsterTpl {
 	return m
 }
 
+// Keep the preview and spawn selection on the same band boundaries.
+func (c TowerConfig) encounter(floor int) (mob, tpl, count int) {
+	for _, b := range c.Bands {
+		if floor <= b.End {
+			if floor%5 == 0 {
+				return b.Mob, b.Boss, 1
+			}
+			return b.Mob, b.Mob, c.Wave
+		}
+	}
+	return 0, 0, 0
+}
+
 func (w *World) startFloor(e *Entity) {
 	r := w.tower
 	if r.remaining != 0 || r.floor >= towerTop || e.Dead {
 		return
 	}
 	r.floor++
-	for _, b := range r.cfg.Bands {
-		if r.floor > b.End {
-			continue
+	mob, tpl, count := r.cfg.encounter(r.floor)
+	r.mob, r.boss = mob, nil
+	for i := 0; i < count; i++ {
+		x, y := 18+i%4, 10+i/4
+		if !w.IsWalkable(x, y) {
+			x, y, _ = w.openTileIn(dsArena)
 		}
-		r.boss = nil
-		r.mob = b.Mob
-		tpl, count := b.Mob, r.cfg.Wave
-		if r.floor%5 == 0 {
-			tpl, count = b.Boss, 1
-		}
-		for i := 0; i < count; i++ {
-			x, y := 18+i%4, 10+i/4
-			if !w.IsWalkable(x, y) {
-				x, y, _ = w.openTileIn(dsArena)
+		if m := w.spawnMonster(tpl, x, y, -1, 2); m != nil {
+			if r.floor%5 == 0 {
+				r.boss = m
+			} else if i == 0 {
+				r.nextWave = time.Now().Add(20 * time.Second)
 			}
-			if m := w.spawnMonster(tpl, x, y, -1, 2); m != nil {
-				if r.floor%5 == 0 {
-					r.boss = m
-				} else if i == 0 {
-					r.nextWave = time.Now().Add(20 * time.Second)
-				}
-				r.remaining++
-			}
+			r.remaining++
 		}
-		break
 	}
 }
 

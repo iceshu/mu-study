@@ -48,6 +48,8 @@ func run() -> void:
 			check(ui.action.disabled and not banner.visible, "wait for server")
 			app._on_frame(1233, 0, data)
 			check(ui.state.best == 37, "personal record")
+			check(ui._target_reward().contains("38 波") and ui._target_reward().contains("900 金币"), "record target respects reward cap")
+			check(ui.action.text.contains("第 1 波"), "retry starts at wave one")
 			await capture(ui, "trial")
 		else:
 			for i in 3:

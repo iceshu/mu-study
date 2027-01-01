@@ -15,17 +15,23 @@ type Affix struct {
 
 type TowerState struct {
 	Encounter
-	CanRepeat    bool           `json:"canRepeat,omitempty"`
-	PreviewGold  int            `json:"previewGold,omitempty"`
-	PreviewExp   int            `json:"previewExp,omitempty"`
-	Season       map[string]any `json:"season,omitempty"`
-	Affix        Affix          `json:"affix"`
-	Floor        int            `json:"floor"` // 0 outside
-	Best         int            `json:"best"`
-	Remaining    int            `json:"remaining"`
-	Free         int            `json:"free"`
-	Fee          int            `json:"fee"`
-	Swept        bool           `json:"swept"`
-	SweepPercent int            `json:"sweepPercent"`
-	Msg          string         `json:"msg,omitempty"`
+	PreviewEnemy  string         `json:"previewEnemy,omitempty"`
+	SweepGold     int            `json:"sweepGold,omitempty"`
+	SweepExp      int            `json:"sweepExp,omitempty"`
+	Milestone     int            `json:"milestone,omitempty"`
+	MilestoneGold int            `json:"milestoneGold,omitempty"`
+	GemPercent    int            `json:"gemPercent"`
+	CanRepeat     bool           `json:"canRepeat,omitempty"`
+	PreviewGold   int            `json:"previewGold,omitempty"`
+	PreviewExp    int            `json:"previewExp,omitempty"`
+	Season        map[string]any `json:"season,omitempty"`
+	Affix         Affix          `json:"affix"`
+	Floor         int            `json:"floor"` // 0 outside
+	Best          int            `json:"best"`
+	Remaining     int            `json:"remaining"`
+	Free          int            `json:"free"`
+	Fee           int            `json:"fee"`
+	Swept         bool           `json:"swept"`
+	SweepPercent  int            `json:"sweepPercent"`
+	Msg           string         `json:"msg,omitempty"`
 }

@@ -2,7 +2,7 @@ extends Control
 class_name ShopUI
 
 # Standalone overlay; no dependency on the concurrently redesigned HUD.
-# Skin only: 3-col icon grid + ornate detail pane. Purchase wire stays unchanged.
+# Buy, sell and redeem share the grid and a fixed quote footer.
 const MuTheme = preload("res://scripts/ui/mu_theme.gd")
 const SLOT_MIN := 48.0
 const DETAIL_ICON_BG := Color(0.10, 0.05, 0.07, 0.94)
@@ -10,7 +10,15 @@ const ATTR_ORANGE := Color(1.0, 0.55, 0.28)
 const REQ_TITLE := Color(1.0, 0.78, 0.35)
 
 var shop_id: int = 1
-var selling: bool = false
+var selling := false
+var redeeming := false
+var receipt_tab: Button
+var compare: Label
+var presets: HBoxContainer
+var counts: HBoxContainer
+var refill: Button
+var tabs: HBoxContainer
+var header: HBoxContainer
 var selected: int = -1 # tplId on buy, bag slot on sell
 var pending: bool = false
 var waiting_sync: bool = false
@@ -60,6 +68,7 @@ func _ready() -> void:
 			kind = "disabled"
 		var box := MuTheme.button_box(kind)
 		box.set_content_margin_all(8)
+		box.modulate_color *= Color(0.47, 0.39, 0.42)
 		theme.set_stylebox(state, "Button", box)
 	self.theme = theme
 	var shade := ColorRect.new()
@@ -73,12 +82,14 @@ func _ready() -> void:
 			hide()
 	)
 	panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", MuTheme.panel_style())
+	var frame := MuTheme.panel_style()
+	frame.modulate_color = Color("472c29")
+	panel.add_theme_stylebox_override("panel", frame)
 	add_child(panel)
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 6)
 	panel.add_child(layout)
-	var header := HBoxContainer.new()
+	header = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
 	layout.add_child(header)
 	var title := _label("商 店  /  MERCHANT", MuTheme.FS_H1)
@@ -98,11 +109,13 @@ func _ready() -> void:
 	close_btn.custom_minimum_size = Vector2(48, 44)
 	close_btn.pressed.connect(func() -> void: hide())
 	header.add_child(close_btn)
-	var tabs := HBoxContainer.new()
+	tabs = HBoxContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_constant_override("separation", 8)
 	layout.add_child(tabs)
 	_buy_tab_btn = _button(tabs, "购买", func() -> void: set_tab(false))
 	_sell_tab_btn = _button(tabs, "出售", func() -> void: set_tab(true))
+	receipt_tab = _button(tabs, "回购", func(): set_tab(false, true))
 	_quick_sell_btn = _button(tabs, "一键卖白装", _sell_all_white_gear)
 	_quick_sell_btn.name = "QuickSellWhiteButton"
 	_quick_sell_btn.visible = false
@@ -213,13 +226,22 @@ func _ready() -> void:
 	detail_footer.size_flags_vertical = Control.SIZE_SHRINK_END
 	detail_footer.add_theme_constant_override("separation", 4)
 	detail_column.add_child(detail_footer)
+	compare = _label("", MuTheme.FS_SMALL)
+	compare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	compare.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	detail_footer.add_child(compare)
+	presets = HBoxContainer.new()
+	detail_footer.add_child(presets)
+	_button(presets, "10瓶", func(): quantity.value = 10)
+	_button(presets, "50瓶", func(): quantity.value = 50)
+	refill = _button(presets, "补足", func(): quantity.value = _refill_count())
 	quantity = SpinBox.new()
 	quantity.min_value = 1
 	quantity.max_value = 999
 	quantity.value = 1
 	quantity.custom_minimum_size = Vector2(72, 40)
 	quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var counts := HBoxContainer.new()
+	counts = HBoxContainer.new()
 	counts.add_theme_constant_override("separation", 4)
 	counts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_footer.add_child(counts)
@@ -230,7 +252,9 @@ func _ready() -> void:
 	var plus_btn := _button(counts, "+", func() -> void: quantity.value += 1)
 	plus_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	plus_btn.custom_minimum_size = Vector2(44, 40)
-	quantity.value_changed.connect(func(_value: float) -> void: _cancel_confirmation())
+	quantity.value_changed.connect(func(_value: float) -> void:
+		_cancel_confirmation()
+		_quote())
 	action = _button(detail_footer, "购买", show_confirmation)
 	_style_gold_cta(action)
 	confirmation = _label("")
@@ -261,6 +285,8 @@ func _ready() -> void:
 	gold_label.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	gold_row.add_child(gold_label)
 	message = _label("")
+	message.clip_text = true
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	layout.add_child(message)
 	resized.connect(_fit)
@@ -273,6 +299,7 @@ func _ready() -> void:
 func _detail_frame_style() -> StyleBox:
 	var box := MuTheme.panel_style()
 	# Thin stone/gold rim leaves the existing detail column's content room.
+	box.modulate_color = Color("312427")
 	box.texture_margin_left = 12
 	box.texture_margin_top = 12
 	box.texture_margin_right = 12
@@ -294,7 +321,7 @@ func _style_gold_cta(btn: Button) -> void:
 			kind = "pressed"
 		var box := MuTheme.button_box(kind)
 		box.set_content_margin_all(10)
-		box.modulate_color = Color(1.15, 1.05, 0.75, 1.0) if state != "disabled" else Color(0.7, 0.65, 0.55, 1.0)
+		box.modulate_color = Color("ac6250") if state != "disabled" else Color("52484a")
 		btn.add_theme_stylebox_override(state, box)
 	btn.add_theme_color_override("font_color", MuTheme.GOLD_HI)
 	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.85))
@@ -322,18 +349,27 @@ func _fit() -> void:
 		return
 	var short := size.y <= 420.0
 	var narrow := size.x <= 900.0
+	if short and size.x >= 720:
+		if tabs.get_parent() != header:
+			tabs.reparent(header, false)
+			header.move_child(tabs, 1)
+	elif tabs.get_parent() == header:
+		tabs.reparent(header.get_parent(), false)
+		header.get_parent().move_child(tabs, 1)
 	var max_w := minf(size.x - (16.0 if short else 24.0), 920.0)
 	var max_h := minf(size.y - (12.0 if short else 24.0), 610.0)
 	panel.size = Vector2(max_w, max_h)
 	panel.position = (size - panel.size) / 2.0
 	if detail_host != null:
-		var detail_w := 250.0 if short or narrow else 300.0
+		var detail_w := 300.0 if short or narrow else 320.0
 		detail_w = minf(detail_w, maxf(200.0, panel.size.x * 0.42))
 		detail_host.custom_minimum_size.x = detail_w
 		# Keep scroll content width inside frame (content margin 16×2).
 		if detail != null:
 			detail.custom_minimum_size.x = maxf(160.0, detail_w - 40.0)
 	if detail_icon_frame != null:
+		_compact_detail()
+		detail_icon_frame.visible = not short
 		var icon_side := 64.0 if short else 100.0
 		detail_icon_frame.custom_minimum_size = Vector2(icon_side, icon_side)
 		if detail_icon != null:
@@ -390,16 +426,30 @@ func open_shop(id: int) -> void:
 	_fit()
 	call_deferred("_resize_slots")
 
-func set_tab(sell: bool) -> void:
+func set_tab(sell: bool, receipts := false) -> void:
 	selling = sell
+	redeeming = receipts
+	scroll.scroll_vertical = 0
+	MuTheme.apply_chrome_button(receipt_tab, "primary" if redeeming else "secondary")
 	selected = -1
 	if _buy_tab_btn != null:
-		MuTheme.apply_chrome_button(_buy_tab_btn, "secondary" if selling else "primary")
+		MuTheme.apply_chrome_button(_buy_tab_btn, "secondary" if selling or redeeming else "primary")
 	if _sell_tab_btn != null:
 		MuTheme.apply_chrome_button(_sell_tab_btn, "primary" if selling else "secondary")
+	for tab in [_buy_tab_btn, _sell_tab_btn, receipt_tab]:
+		var active := receipt_tab if redeeming else (_sell_tab_btn if selling else _buy_tab_btn)
+		if tab != active:
+			tab.get_theme_stylebox("normal").modulate_color = Color("684442")
 	if _quick_sell_btn != null:
 		_quick_sell_btn.visible = selling
 	_rebuild()
+	if not selling and not redeeming:
+		for id in _entries():
+			if _potion(id) and (selected < 0 or _stock(id) < _stock(selected)):
+				selected = id
+	elif redeeming and not _entries().is_empty():
+		selected = _entries().keys()[0]
+	_refresh_slot_styles()
 	_update_detail()
 
 func _sell_all_white_gear() -> void:
@@ -420,7 +470,7 @@ func _sell_all_white_gear() -> void:
 	batch_confirm.title = "批量出售"
 	batch_confirm.ok_button_text = "确认出售"
 	batch_confirm.cancel_button_text = "取消"
-	preload("res://scripts/ui/bag_preview.gd").fill(batch_confirm, "所有页 · 未强化白装", slots, total_gold)
+	preload("res://scripts/ui/bag_preview.gd").fill(batch_confirm, "未强化白装 · 仅保留最近 12 组回购", slots, total_gold)
 	batch_confirm.confirmed.connect(func():
 		if not selling or token != inv.bag_token or slots != inv.batch_slots(false, true):
 			_toast("背包已变化，请重新确认")
@@ -439,20 +489,25 @@ func _clear_rows() -> void:
 		child.queue_free()
 	_slot_buttons.clear()
 
+func _entries() -> Dictionary:
+	if redeeming:
+		return GameApp.inventory.buybacks
+	return GameApp.inventory.bag if selling else ServerRules.SHOPS.get(shop_id, {})
+
 func _rebuild() -> void:
 	_clear_rows()
-	gold_label.text = "%s" % GameApp.inventory.gold
-	var entries: Dictionary = GameApp.inventory.bag if selling else ServerRules.SHOPS.get(shop_id, {})
+	receipt_tab.text = "回购 · %d" % GameApp.inventory.buybacks.size()
+	var entries := _entries()
 	var side := _slot_side()
 	for key in entries:
-		var tpl_id: int = int(entries[key].get("tplId", 0)) if selling else int(key)
-		var count: int = int(entries[key].get("count", 1)) if selling else 1
-		var sample: Dictionary = entries[key] if selling else {"tplId": tpl_id}
+		var sample: Dictionary = entries[key] if selling or redeeming else {"tplId": key}
+		var tpl_id := int(sample.tplId)
+		var count := int(sample.get("count", 1))
 		var slot := _make_slot(int(key), tpl_id, sample, count, side)
 		rows.add_child(slot)
 		_slot_buttons[int(key)] = slot
 	if entries.is_empty():
-		rows.add_child(_label("背包暂无物品"))
+		rows.add_child(_label("暂无回购物品" if redeeming else "背包暂无物品"))
 
 func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: float) -> Button:
 	var btn := Button.new()
@@ -497,9 +552,12 @@ func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: flo
 		if short_name.length() > 6:
 			short_name = short_name.substr(0, 6)
 		var price_val := ServerRules.sell_price(tpl_id) if selling else int(ServerRules.SHOPS.get(shop_id, {}).get(key, 0))
+		if redeeming:
+			price_val = int(sample.price)
+			short_name = str(ItemAttrView.title_info(sample).text)
 		caption.text = "%s\n%d金" % [short_name, price_val] if price_val > 0 else short_name
 		btn.add_child(caption)
-	if selling and count > 1:
+	if (selling or redeeming) and count > 1:
 		var badge := Label.new()
 		badge.name = "Count"
 		badge.text = "×%d" % count
@@ -510,15 +568,16 @@ func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: flo
 		badge.offset_top = -18
 		btn.add_child(badge)
 	btn.pressed.connect(select_item.bind(key))
-	btn.tooltip_text = ItemAttrView.compact_text(sample) if selling else ServerRules.item_name(tpl_id)
+	btn.tooltip_text = ItemAttrView.compact_text(sample) if selling or redeeming else ServerRules.item_name(tpl_id)
 	return btn
 
 func _apply_slot_style(btn: Button, is_sel: bool, sample: Dictionary) -> void:
 	var box := MuTheme.slot_style(is_sel)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var styled: StyleBoxTexture = box.duplicate() if box is StyleBoxTexture else MuTheme.slot_style(is_sel)
-		if state == "hover" and styled is StyleBoxTexture:
-			(styled as StyleBoxTexture).modulate_color = Color(1.12, 1.08, 0.95, 1.0)
+		styled.modulate_color = Color("ab8055") if is_sel else Color("443a40")
+		if state == "hover":
+			styled.modulate_color *= 1.2
 		btn.add_theme_stylebox_override(state, styled)
 	if is_sel:
 		btn.add_theme_color_override("font_color", MuTheme.GOLD_HI)
@@ -526,14 +585,12 @@ func _apply_slot_style(btn: Button, is_sel: bool, sample: Dictionary) -> void:
 		btn.add_theme_color_override("font_color", ItemAttrView.title_color(sample))
 
 func _refresh_slot_styles() -> void:
-	var entries: Dictionary = GameApp.inventory.bag if selling else ServerRules.SHOPS.get(shop_id, {})
+	var entries := _entries()
 	for key in _slot_buttons:
 		var btn: Button = _slot_buttons[key]
 		if not is_instance_valid(btn):
 			continue
-		var sample: Dictionary = entries.get(key, {"tplId": key}) if selling else {"tplId": int(key)}
-		if not selling and entries.has(key):
-			sample = {"tplId": int(key)}
+		var sample: Dictionary = entries[key] if selling or redeeming else {"tplId": int(key)}
 		_apply_slot_style(btn, int(key) == selected, sample)
 
 func select_item(key: int) -> void:
@@ -542,7 +599,9 @@ func select_item(key: int) -> void:
 	_update_detail()
 
 func _selected_tpl() -> int:
-	return int(GameApp.inventory.bag.get(selected, {}).get("tplId", 0)) if selling else selected
+	if not _entries().has(selected):
+		return 0
+	return int(_entries()[selected].tplId) if selling or redeeming else selected
 
 func _clear_container(node: Node) -> void:
 	for child in node.get_children():
@@ -625,15 +684,16 @@ func _fill_attrs_and_reqs(tpl_id: int, sample: Dictionary) -> void:
 		desc = " · ".join(parts)
 	detail_desc.text = desc
 	# Compat probe text: name + stats + unit price line (same info as before).
-	var head := ItemAttrView.compact_text(sample) if selling else ServerRules.item_name(tpl_id)
-	detail_text.text = "%s\n%s\n%s %d 金 / 件" % [head, ServerRules.item_stats(tpl_id), "售出" if selling else "买入", _unit_price()]
+	var head := ItemAttrView.compact_text(sample) if selling or redeeming else ServerRules.item_name(tpl_id)
+	detail_text.text = "%s\n%s\n%s %d 金 / 件" % [head, ServerRules.item_stats(tpl_id), "回购" if redeeming else ("售出" if selling else "买入"), _unit_price()]
 
 func _update_detail() -> void:
 	_cancel_confirmation()
 	var tpl_id := _selected_tpl()
 	var valid := tpl_id > 0
 	detail_icon.texture = _icon(tpl_id) if valid else null
-	var sample2: Dictionary = GameApp.inventory.bag.get(selected, {}) if selling else {"tplId": tpl_id}
+	var sample2: Dictionary = _entries().get(selected, {}) if selling or redeeming else {"tplId": tpl_id}
+	detail_scroll.scroll_vertical = 0
 	if valid:
 		var info := ItemAttrView.title_info(sample2)
 		detail_name.text = str(info.text)
@@ -647,38 +707,97 @@ func _update_detail() -> void:
 		detail_desc.text = ""
 		detail_text.text = "选择物品查看属性"
 		detail_text.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
-	quantity.editable = not selling
-	quantity.max_value = int(GameApp.inventory.bag.get(selected, {}).get("count", 1)) if selling else 999
-	quantity.value = quantity.max_value if selling else 1
-	var unit := _unit_price()
-	if selling:
-		action.text = "出售整组"
+	counts.visible = valid and not selling and not redeeming
+	presets.visible = counts.visible and _potion(tpl_id)
+	quantity.max_value = int(sample2.get("count", 1)) if selling or redeeming else 999
+	quantity.value = quantity.max_value if selling or redeeming else 1
+	compare.visible = valid
+	if valid:
+		var retail := 0
+		for offers in ServerRules.SHOPS.values():
+			if offers.has(tpl_id):
+				retail = int(offers[tpl_id])
+		compare.text = "店价 %s   /   售出 %d 金 · 单件" % [str(retail) if retail else "—", ServerRules.sell_price(tpl_id)]
+		if presets.visible:
+			compare.text = "%s  ·  店价 %d  /  售出 %d 金" % [ServerRules.item_name(tpl_id), retail, ServerRules.sell_price(tpl_id)]
+	if presets.visible:
+		var n := _refill_count()
+		refill.text = "补 %d" % n if n else "补足"
+		refill.disabled = n == 0
+		message.text = "推荐补给  ·  %s 已有 %d 瓶，建议备足 50 瓶  ·  当前可补 %d 瓶" % [ServerRules.item_name(tpl_id), _stock(tpl_id), n]
 	else:
-		action.text = "购买  %d 金" % unit if valid else "购买"
-	action.disabled = not valid or pending or waiting_sync or (selling and (unit <= 0 or GameApp.inventory.locked(sample2)))
-	gold_label.text = "%s" % GameApp.inventory.gold
+		message.text = "本次在线最近 12 组 · 按原售出价整组回购，离线清空" if selling or redeeming else "选择商品查看属性与价格"
+	_compact_detail()
+	_quote()
+	gold_label.text = "余额  %s 金" % GameApp.inventory.gold
+
+func _compact_detail() -> void:
+	# On phones the recommendation already names the potion; avoid a clipped
+	# duplicate heading above the fixed quote when the presets are visible.
+	detail_scroll.visible = not (size.y <= 420 and presets.visible)
+	if not detail_scroll.visible:
+		detail_footer.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	else:
+		detail_footer.size_flags_vertical = Control.SIZE_SHRINK_END
+
+func _potion(id: int) -> bool:
+	return ServerRules.item_type(id) in ["hp", "mp"]
+
+func _stock(id: int) -> int:
+	var total := 0
+	for item in GameApp.inventory.bag.values():
+		if int(item.tplId) == id:
+			total += int(item.count)
+	return total
+
+func _refill_count() -> int:
+	var inv = GameApp.inventory
+	var stock := _stock(selected)
+	var room: int = (inv.capacity - inv.bag.size()) * 99
+	for item in inv.bag.values():
+		if int(item.tplId) == selected:
+			room += 99 - int(item.count)
+	return maxi(0, mini(50 - stock, mini(room, int(inv.gold / maxi(1, _unit_price())))))
+
+func _quote() -> void:
+	var verb := "回购" if redeeming else ("出售" if selling else "购买")
+	var n := int(quantity.value)
+	var total := _unit_price() * n
+	action.text = "%s ×%d   ·   %d 金" % [verb, n, total] if _selected_tpl() > 0 else verb
+	action.disabled = pending or waiting_sync or total <= 0 or (selling and GameApp.inventory.locked(_entries().get(selected, {})))
 
 func _unit_price() -> int:
+	if redeeming:
+		var receipt: Dictionary = _entries().get(selected, {})
+		return int(receipt.get("price", 0)) / int(receipt.get("count", 1))
 	return ServerRules.sell_price(_selected_tpl()) if selling else int(ServerRules.SHOPS.get(shop_id, {}).get(selected, 0))
 
 func _cancel_confirmation() -> void:
 	if confirm_button != null:
 		confirm_button.hide()
+		confirmation.hide()
 		confirmation.text = ""
 		if action != null:
 			action.show()
 
 func show_confirmation() -> void:
-	if selected < 0 or pending or waiting_sync:
+	if action.disabled:
 		return
-	confirmation.text = "%s ×%d，共 %d 金？" % ["出售" if selling else "购买", int(quantity.value), _unit_price() * int(quantity.value)]
+	confirmation.show()
+	confirmation.text = ServerRules.item_name(_selected_tpl()) + "  " + action.text + "？"
 	action.hide()
 	confirm_button.show()
 
 func confirm_trade() -> void:
-	if selected < 0 or pending or waiting_sync:
+	if action.disabled or not confirm_button.visible or not visible:
 		return
-	var sent := GameApp.send_shop_sell(selected, int(quantity.value)) if selling else GameApp.send_shop_buy(shop_id, selected, int(quantity.value))
+	var sent := false
+	if redeeming:
+		sent = GameApp.send_shop_buy(shop_id, -selected, 1)
+	elif selling:
+		sent = GameApp.send_shop_sell(selected, int(quantity.value))
+	else:
+		sent = GameApp.send_shop_buy(shop_id, selected, int(quantity.value))
 	_cancel_confirmation()
 	if not sent:
 		return
@@ -701,11 +820,14 @@ func _result(payload: Dictionary) -> void:
 	_update_detail()
 
 func _inventory_changed() -> void:
+	var completed := waiting_sync
 	waiting_sync = false
-	if selling and not GameApp.inventory.bag.has(selected):
+	if not _entries().has(selected):
 		selected = -1
 	_rebuild()
 	_update_detail()
+	if completed:
+		_toast("交易成功 · 背包已更新")
 
 func _toast(text: String) -> void:
 	if visible:

@@ -147,6 +147,20 @@ func (w *World) towerEncounter(s *proto.TowerState) {
 			p.Wave, p.Warning = 2, eliteHint(f+1)
 		}
 	}
+	_, tpl, count := c.encounter(f)
+	if count > 0 {
+		s.PreviewEnemy = fmt.Sprintf("%s ×%d", w.content.Monsters[tpl].Name, count)
+	}
+	s.GemPercent = c.Gem
+	if s.Best < towerTop {
+		s.Milestone = (s.Best/10 + 1) * 10
+		first, _ := c.payout(s.Milestone, s.Best, s.Affix)
+		replay, _ := c.payout(s.Milestone, s.Milestone, s.Affix)
+		s.MilestoneGold = first - replay
+	}
+	if w.tower == nil && !s.Swept && s.Best > 0 {
+		s.SweepGold, s.SweepExp = c.sweepYield(min(towerTop, s.Best))
+	}
 	gold, xp := c.payout(f, s.Best, s.Affix)
 	s.PreviewGold, s.PreviewExp = gold, xp
 	p.Preview = fmt.Sprintf("%d 层 · %d 金币 · %d 经验", f, gold, xp)

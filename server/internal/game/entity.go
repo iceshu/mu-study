@@ -123,6 +123,8 @@ type Entity struct {
 	BagCapacity    int
 	bagConfig      BagConfig
 	Inv            [bagSize]Item
+	buybacks       []shopReceipt // session only; immutable across staged Entity copies
+	lastReceipt    int
 	Equip          map[string]Item
 	Gear           gearBonus
 	lastSave       time.Time

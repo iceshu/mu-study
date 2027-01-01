@@ -161,6 +161,11 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 	c := w.content.Arena
 	s.Band, s.Seconds, s.Power = c.Band, c.Seconds, w.combatPower(e)
 	s.Free, s.Fee = e.arenaPrice(c, time.Now())
+	s.Daily = c.Free
+	s.Rewards = make([]proto.ArenaReward, 0, len(c.Tiers))
+	for _, tier := range c.Tiers {
+		s.Rewards = append(s.Rewards, proto.ArenaReward{Rank: tier.End, Gold: tier.Gold})
+	}
 	start, rows, err := db.ArenaWindow(e.AccountID, c.Band)
 	me, target := -1, -1
 	for i, a := range rows {

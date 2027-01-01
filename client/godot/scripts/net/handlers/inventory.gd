@@ -141,6 +141,12 @@ func shop_sell_payload(bag_slot: int, count: int) -> Dictionary:
 
 func send_shop_buy(shop_id: int, tpl_id: int, count: int) -> bool:
 	var offers: Dictionary = ServerRules.SHOPS.get(shop_id, {})
+	if tpl_id < 0 and count == 1 and not offers.is_empty():
+		var receipt: Dictionary = app.inventory.buybacks.get(-tpl_id, {})
+		if receipt.is_empty():
+			app.toast.emit("回购记录已失效")
+			return false
+		offers = {tpl_id: int(receipt.price)}
 	if not offers.has(tpl_id) or count < 1 or count > 999:
 		app.toast.emit("无效商品或数量")
 		return false

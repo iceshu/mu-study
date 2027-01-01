@@ -34,7 +34,7 @@ func run() -> void:
 	shop.open_shop(1)
 	check(shop.visible and shop.rows.get_child_count() == 9, "offline weapon shop opens")
 	shop.open_shop(2)
-	check(shop.rows.get_child_count() == 7, "offline potion shop opens with gems")
+	check(shop.rows.get_child_count() == 9, "offline potion shop opens with gems, horn and charm")
 	check(ServerRules.SHOPS[2].has(201) and ServerRules.SHOPS[2][201] == 50000, "shop2 sells bless gem 201")
 	check(ServerRules.SHOPS[2].has(202) and ServerRules.SHOPS[2][202] == 60000, "shop2 sells soul gem 202")
 	check(ServerRules.SHOPS[2].has(203) and ServerRules.SHOPS[2][203] == 80000, "shop2 sells maya gem 203")
@@ -61,7 +61,7 @@ func run() -> void:
 	app.map_id = "lorencia"
 	# Independently read YAML prices, including odd price 35 (floor=17).
 	var item_re := RegEx.new()
-	item_re.compile("(?s)- tplId: (\\d+)(.*?)(?=\\n  - tplId:|\\z)")
+	item_re.compile("(?s)- [{]?tplId: (\\d+)(.*?)(?=\\n  - [{]?tplId:|\\z)")
 	var price_re := RegEx.new()
 	price_re.compile("price: (\\d+)")
 	var prices: Dictionary = {}
@@ -89,6 +89,21 @@ func run() -> void:
 	check(app.inventory.gold == 0 and app.inventory.bag.has(4), "result cannot mutate authoritative inventory")
 	app._on_frame(Proto.S2C_INVENTORY_SYNC, 0, {"gold": 35, "slots": [], "equip": []})
 	check(app.inventory.gold == 35 and app.inventory.bag.is_empty(), "1026 refreshes inventory")
+	app.inventory.apply_sync({"gold": 250, "slots": [{"slot": 0, "tplId": 101, "count": 30}, {"slot": 1, "tplId": 102, "count": 7}], "buybacks": [{"id": 4, "tplId": 1, "lvl": 6, "count": 1, "price": 40}]})
+	shop.open_shop(2)
+	check(shop.selected == 102 and shop._refill_count() == 25, "recommend lowest potion stock within budget")
+	shop.refill.pressed.emit()
+	check(shop.quantity.value == 25 and shop.action.text.contains("250 金"), "bulk total")
+	shop.show_confirmation()
+	shop.presets.get_child(0).pressed.emit()
+	check(not shop.confirm_button.visible and shop.quantity.value == 10, "preset invalidates old confirmation")
+	check(shop.compare.text.contains("10") and shop.compare.text.contains("5 金"), "unit price comparison")
+	shop.set_tab(false, true)
+	check(shop.selected == 4 and shop._selected_tpl() == 1 and shop.action.text.contains("40 金") and not shop.counts.visible, "receipt uses sale price, not catalog price")
+	check(app.shop_buy_payload(2, -4, 1) == {"npcId": 2, "tplId": -4, "count": 1}, "redeem only by receipt")
+	shop.show_confirmation()
+	app.inventory.apply_sync({"gold": 210, "slots": []})
+	check(shop.rows.get_child_count() == 1 and shop.action.disabled and not shop.confirm_button.visible and app.inventory.buybacks.is_empty(), "sync consumes receipt and cancels stale confirmation")
 	var captures := OS.get_cmdline_user_args().has("--screenshots")
 	if captures:
 		await screenshots(shop)
@@ -100,22 +115,33 @@ func capture(name: String) -> void:
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("/home/hatch/workspace/verification/shop/" + name + ".png")
+	var out := OS.get_environment("SHOP_SCREEN_DIR")
+	if out.is_empty():
+		out = "/home/hatch/workspace/verification/shop"
+	DirAccess.make_dir_recursive_absolute(out)
+	check(root.get_texture().get_image().save_png(out.path_join(name + ".png")) == OK, name)
 
 func screenshots(shop: Control) -> void:
-	app.inventory.apply_sync({"gold": 12500, "slots": [{"slot": 0, "tplId": 1, "count": 1}, {"slot": 1, "tplId": 101, "count": 12}, {"slot": 2, "tplId": 102, "count": 8}], "equip": []})
+	app.inventory.apply_sync({"gold": 12500, "slots": [{"slot": 0, "tplId": 1, "count": 1}, {"slot": 1, "tplId": 101, "count": 12}, {"slot": 2, "tplId": 102, "count": 8}], "equip": [], "buybacks": [{"id": 6, "tplId": 1, "lvl": 6, "count": 1, "price": ServerRules.sell_price(1)}, {"id": 5, "tplId": 101, "count": 12, "price": 60}, {"id": 4, "tplId": 2, "count": 1, "price": ServerRules.sell_price(2)}]})
 	for resolution in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.content_scale_size = resolution
 		root.size = resolution
 		await process_frame
 		var suffix := "%dx%d" % [resolution.x, resolution.y]
 		shop.open_shop(1)
+		shop.select_item(2)
 		await capture("buy_" + suffix)
 		shop.set_tab(true)
 		shop.select_item(1)
 		await capture("sell_" + suffix)
+		shop.set_tab(false, true)
+		await capture("receipt_" + suffix)
 		shop.open_shop(2)
-		shop.select_item(101)
-		shop.quantity.value = 3
+		shop.refill.pressed.emit()
+		await capture("supply_" + suffix)
 		shop.show_confirmation()
 		await capture("confirm_" + suffix)
+		var bounds: Rect2 = shop.detail_host.get_global_rect().grow(1)
+		for widget in [shop.compare, shop.presets, shop.quantity, shop.confirmation, shop.confirm_button, shop.gold_row]:
+			check(bounds.encloses(widget.get_global_rect()), suffix + " unclipped " + str(widget.name))
+		check(Rect2(Vector2.ZERO, Vector2(resolution)).grow(1).encloses(shop.panel.get_global_rect()), suffix + " panel inside screen")

@@ -673,17 +673,18 @@ type PityRules struct {
 
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
 type InventorySync struct {
-	BagToken     string     `json:"bagToken,omitempty"`
-	GearScore    bool       `json:"gearScore,omitempty"`
-	PityRules    *PityRules `json:"pityRules,omitempty"`
-	UnsocketGold int        `json:"unsocketGold,omitempty"`
-	Capacity     int        `json:"capacity"`
-	Maximum      int        `json:"maximum"`
-	ExpandStep   int        `json:"expandStep"`
-	ExpandCost   int        `json:"expandCost"`
-	Gold         int        `json:"gold"`
-	Slots        []InvSlot  `json:"slots"`
-	Equip        []WornSlot `json:"equip"`
+	Buybacks     []ShopReceipt `json:"buybacks,omitempty"`
+	BagToken     string        `json:"bagToken,omitempty"`
+	GearScore    bool          `json:"gearScore,omitempty"`
+	PityRules    *PityRules    `json:"pityRules,omitempty"`
+	UnsocketGold int           `json:"unsocketGold,omitempty"`
+	Capacity     int           `json:"capacity"`
+	Maximum      int           `json:"maximum"`
+	ExpandStep   int           `json:"expandStep"`
+	ExpandCost   int           `json:"expandCost"`
+	Gold         int           `json:"gold"`
+	Slots        []InvSlot     `json:"slots"`
+	Equip        []WornSlot    `json:"equip"`
 }
 
 // EquipResult is S2C_EquipResult (1027), the ack for 1030 and 1031.
@@ -888,6 +889,7 @@ type SysNotice struct {
 }
 
 // ShopBuyReq is C2S_ShopBuy (1034).
+// Negative tplId redeems a session receipt (-id), count must be 1.
 type ShopBuyReq struct {
 	NpcID int `json:"npcId"`
 	TplID int `json:"tplId"`
@@ -1245,6 +1247,11 @@ type LadderState struct {
 	Loss      int              `json:"loss"`
 	Divisions []LadderDivision `json:"divisions"`
 }
+type ArenaReward struct {
+	Rank int `json:"rank"`
+	Gold int `json:"gold"`
+}
+
 type ArenaState struct {
 	Band    int            `json:"band,omitempty"`
 	Seconds int            `json:"seconds,omitempty"`
@@ -1254,7 +1261,9 @@ type ArenaState struct {
 	Rank    int            `json:"rank"`
 	Points  int            `json:"points"`
 	Free    int            `json:"free"`
+	Daily   int            `json:"daily,omitempty"`
 	Fee     int            `json:"fee"`
+	Rewards []ArenaReward  `json:"rewards,omitempty"`
 	Choices []RankEntry    `json:"choices"`
 	Active  bool           `json:"active"`
 	Result  string         `json:"result"`

@@ -176,6 +176,12 @@ func (w *World) buyResult(e *Entity, npcID, tplID, count int) proto.ShopResult {
 	if msg != "" {
 		return shopResult(e, false, msg)
 	}
+	if tplID < 0 {
+		if count != 1 {
+			return shopResult(e, false, msgBadCount)
+		}
+		return w.redeemSale(e, -tplID)
+	}
 	offer, ok := shopOffer(w.content.Shops[npc.ShopID], tplID)
 	if !ok {
 		return shopResult(e, false, msgNotForSale)
@@ -230,6 +236,7 @@ func (w *World) sellResult(e *Entity, npcID, slot, count int) proto.ShopResult {
 	if !ok {
 		return shopResult(e, false, msgBadCount)
 	}
+	e.recordSale(e.Inv[slot], gain)
 	e.Inv[slot] = Item{}
 	e.Gold = next
 	e.ach.Earned += gain
