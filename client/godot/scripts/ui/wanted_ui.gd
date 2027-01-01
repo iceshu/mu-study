@@ -6,6 +6,7 @@ const DESIGN := Vector2(800, 364)
 const GOLD := Color("ffcf79")
 const SOFT := Color("cbb89a")
 const RED := Color("ff9075")
+const MINT := Color("8fe3c4")
 var panel := Control.new()
 var state := {}
 
@@ -39,7 +40,8 @@ func _draw_poster() -> void:
 		for x in [305, 425]:
 			panel.draw_line(Vector2(x, y + 13), Vector2(x, y + 57), Color("665032"))
 		panel.draw_rect(Rect2(451, y + 54, 134, 3), Color("59462d"))
-		panel.draw_rect(Rect2(451, y + 54, 134 * minf(1, float(state.rows[i].pool) / state.cap), 3), GOLD)
+		var cap := maxi(1, int(state.get("cap", 1)))
+		panel.draw_rect(Rect2(451, y + 54, 134 * minf(1.0, float(state.rows[i].pool) / cap), 3), GOLD)
 
 func _label(value: String, x: int, y: int, px: int, color: Color, width := 0) -> void:
 	var l := Label.new()
@@ -72,8 +74,9 @@ func refresh(s: Dictionary) -> void:
 	panel.queue_redraw()
 	var page := int(s.get("page", 0))
 	_label("通 缉 令", 28, 11, 25, GOLD)
-	_label("本图红名  ·  %d 人" % s.get("total", 0), 167, 19, 16, RED)
+	_label("同地图红名  ·  %d 人" % s.get("total", 0), 167, 19, 16, RED)
 	_label("持有金币   %d" % s.get("gold", 0), 364, 18, 17, GOLD, 248)
+	_label("锁定线索：按赏金优先追猎", 28, 39, 13, MINT, 280)
 	_button("Refresh", "刷新", 632, 9, 86, GameApp.wanted_action.bind(page))
 	_button("Close", "×", 736, 9, 44, queue_free)
 	if s.get("rows", []).is_empty():
@@ -84,11 +87,11 @@ func refresh(s: Dictionary) -> void:
 		var y := 68 + i * 78
 		_label("缉", 48, y + 19, 22, RED)
 		_label(r.name, 102, y + 7, 20, MU.TEXT_MAIN, 192)
-		_label("等级  %d" % r.level, 103, y + 38, 15, SOFT)
-		_label("PK 值", 344, y + 9, 14, SOFT)
-		_label(str(r.pk), 346, y + 28, 21, RED)
-		_label("赏金  ·  金币", 450, y + 5, 14, SOFT)
-		_label(str(r.pool), 450, y + 22, 21, GOLD)
+		_label("等级  %d  ·  PK %d" % [r.level, r.pk], 103, y + 38, 15, SOFT)
+		_label("追猎目标", 344, y + 9, 14, SOFT)
+		_label("红名", 346, y + 28, 21, RED)
+		_label("击杀奖励  ·  金币", 450, y + 5, 14, SOFT)
+		_label("+%d" % r.pool, 450, y + 22, 21, GOLD)
 		var blocked := ""
 		if r.mine:
 			blocked = "本人"
@@ -97,7 +100,7 @@ func refresh(s: Dictionary) -> void:
 		elif s.gold < s.step:
 			blocked = "金币不足"
 		_button("Fund%d" % i, blocked if blocked else "加赏  %d" % s.step, 612, y + 13, 152, GameApp.wanted_action.bind(page, r, int(s.step)), not blocked)
-	_label(s.msg if s.msg else "野外击杀红名自动领取全部赏金  ·  加赏不退还", 26, 315, 15, GOLD, 520)
+	_label(s.msg if s.msg else "追踪提示：进入目标所在地图后击杀 · 赏金自动到账 · 加赏不退还", 26, 315, 15, GOLD, 520)
 	_button("Prev", "上页", 562, 305, 66, GameApp.wanted_action.bind(page - 1), page > 0)
 	_label("%d / %d" % [page + 1, s.pages], 648, 316, 15, SOFT)
 	_button("Next", "下页", 714, 305, 66, GameApp.wanted_action.bind(page + 1), page + 1 < s.pages)

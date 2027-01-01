@@ -41,7 +41,7 @@ func _draw_market() -> void:
 		var center := Vector2(58, y + 35)
 		for radius in [24, 20]:
 			panel.draw_arc(center, radius, 0, TAU, 48, Color(ink, 0.65), 1, true)
-		for x in [177, 365, 556]:
+		for x in [177, 378, 556]:
 			panel.draw_line(Vector2(x, y + 13), Vector2(x, y + 57), Color("665032"))
 		panel.draw_rect(Rect2(95, y + 54, 66, 3), Color("59462d"))
 		panel.draw_rect(Rect2(95, y + 54, 66 * minf(1, float(state.rows[i].held) / state.capacity), 3), ink)
@@ -94,6 +94,11 @@ func _season(s: Dictionary) -> void:
 	_label(board.get("msg", "我的净利润   %d 金币      ·      %s" % [me.get("profit", 0), place]), 52, 265, 20, JADE, 700)
 	_label("售出时按先进先出扣除买价，盈亏相抵  ·  不扣传送费  ·  净利润为正才上榜", 52, 313, 16, SOFT, 710)
 
+func _margin(prefix: String, delta: int, x: int, y: int, width: int) -> void:
+	var ink := JADE if delta > 0 else (Color("ff997e") if delta < 0 else SOFT)
+	var amount := "%+d" % delta if delta != 0 else "持平"
+	_label(prefix + amount, x, y, 16, ink, width)
+
 func refresh(s: Dictionary) -> void:
 	state = s
 	for child in panel.get_children():
@@ -119,14 +124,19 @@ func refresh(s: Dictionary) -> void:
 		_label(str(r.name).right(1), 47, y + 19, 22, GOLD, 27)
 		_label(r.name, 94, y + 5, 19, MU.TEXT_MAIN, 80)
 		_label("在舱  %d" % r.held, 95, y + 31, 14, SOFT, 80)
-		_label("买入价", 198, y + 8, 14, SOFT, 74)
-		_label(str(r.buy), 198, y + 28, 21, GOLD, 80)
-		_label("卖出价", 284, y + 8, 14, SOFT, 74)
-		_label(str(r.sell), 284, y + 28, 21, MU.TEXT_MAIN, 80)
-		_label("异地最高卖价", 389, y + 8, 14, SOFT, 160)
-		_label("%s   %d" % [r.dest, r.best], 389, y + 29, 17, JADE if r.best > r.buy else SOFT, 164)
+		_label("买 %d" % r.buy, 190, y + 7, 17, GOLD, 90)
+		_label("卖 %d" % r.sell, 283, y + 7, 17, MU.TEXT_MAIN, 92)
+		if r.held == 0:
+			_margin("本地转卖  ", r.sell - r.buy, 190, y + 36, 182)
+		elif r.has("nextCost"):
+			_margin("下件本地卖  ", r.sell - r.nextCost, 190, y + 36, 182)
+		else:
+			_label("下件成本未知", 190, y + 36, 16, SOFT, 182)
+		_label("%s 卖 %d" % [r.dest, r.best], 391, y + 7, 16, MU.TEXT_MAIN, 164)
+		_margin("新购转卖  ", r.best - r.buy, 391, y + 36, 164)
 		var blocked := "满舱" if s.used >= s.capacity else ("金币不足" if s.gold < r.buy else "")
 		_button("Buy%d" % i, blocked if blocked else "买入", 573, y + 13, 93, GameApp.caravan_action.bind("buy", s, r), not blocked)
 		_button("Sell%d" % i, "卖出", 676, y + 13, 89, GameApp.caravan_action.bind("sell", s, r), r.held > 0)
-	_label(s.msg if s.msg else "每次交易 1 件  ·  绿色报价高于本地买价，未扣传送费", 26, 313, 15, GOLD, 510)
-	_label("%s    北京 0 点换价" % s.day, 552, 314, 14, SOFT, 224)
+	_label(s.msg if s.msg else "每次交易 1 件  ·  右栏按今日异地最高卖价估算", 26, 300, 15, GOLD, 510)
+	_label("%s  ·  北京 0 点换价" % s.day, 544, 300, 14, SOFT, 236)
+	_label("盈亏未扣传送费，请预留路费  ·  跨日可能亏损，到站先刷新  ·  同种货物先买先卖", 26, 325, 15, SOFT, 750)

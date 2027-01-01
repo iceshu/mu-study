@@ -171,10 +171,10 @@ func _update(data: Dictionary) -> void:
 		accept.show()
 		title.text = "商队押镖   ·   %s镖车" % TIERS[tier]
 		title.add_theme_color_override("font_color", METAL[tier])
-		route.text = "勇者酒馆     ———     南部驿站  (%d, %d)" % [data.destX, data.destY]
-		rules.text = "跟车 %d 格内   /   劫匪 %d 波   /   限时 %d 秒   /   离图放弃" % [data.radius, data.waves, data.seconds]
-		reward.text = "满血   ·   金币 %d     经验 %d     祝福宝石 ×%d" % [data.gold*tier, data.exp*tier, 2*tier]
-		note.text = data.msg if data.msg != "" else "奖励随剩余耐久降低，同行全程的队友另得半奖"
+		route.text = "勇者酒馆  →  南部驿站  (%d, %d)" % [data.destX, data.destY]
+		rules.text = "路线：酒馆出发 → 南部驿站 · %d 格内护车 · 劫匪 %d 波 · %d 秒" % [data.radius, data.waves, data.seconds]
+		reward.text = "奖励预览（满耐久）  ·  金币 %d   经验 %d   祝福宝石 ×%d" % [data.gold*tier, data.exp*tier, 2*tier]
+		note.text = data.msg if data.msg != "" else "耐久越高奖励越多；同队全程协护可获半奖 · 今日剩余 %d/%d 次" % [data.left, data.get("cap", data.left)]
 		refresh.text = "已达最高品质" if tier == 3 else "刷新升品  ·  %d 金币" % data.fee
 		refresh.disabled = tier == 3 or data.left == 0
 		accept.text = "接镖出发  ·  今日余 %d 次" % data.left

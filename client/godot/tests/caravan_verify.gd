@@ -6,6 +6,12 @@ func check(ok: bool, label: String) -> void:
 	print(("PASS: " if ok else "FAIL: ") + label)
 	if not ok: failures += 1
 
+func has_label(panel: Control, text: String) -> bool:
+	for child in panel.get_children():
+		if child is Label and child.text == text:
+			return true
+	return false
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -33,11 +39,14 @@ func run() -> void:
 	var ui = daily.get_node("CaravanUI")
 	check(not daily.panel.visible and not ui.panel.has_node("Buy0"), "offline market")
 	var s := {"market":"勇者大陆","map":"lorencia","day":"2026-12-30","used":3,"capacity":6,"gold":23600,"msg":"","rows":[
-		{"id":"wine","name":"橡木酒","buy":300,"sell":270,"held":2,"dest":"冰风谷","best":729},
-		{"id":"silk","name":"月光绸","buy":760,"sell":684,"held":1,"dest":"冰风谷","best":495},
+		{"id":"wine","name":"橡木酒","buy":300,"sell":270,"held":2,"nextCost":300,"dest":"冰风谷","best":729},
+		{"id":"silk","name":"月光绸","buy":760,"sell":684,"held":1,"nextCost":450,"dest":"冰风谷","best":495},
 		{"id":"crystal","name":"霜水晶","buy":630,"sell":567,"held":0,"dest":"仙踪林","best":810}]}
 	app._dispatch_frame(1248,1,s)
 	check(not ui.panel.get_node("Buy0").disabled and not ui.panel.get_node("Sell1").disabled and ui.panel.get_node("Sell2").disabled, "trade controls")
+	check(has_label(ui.panel, "新购转卖  +429") and has_label(ui.panel, "新购转卖  -265"), "route margins use today's buy, not held cost")
+	check(has_label(ui.panel, "下件本地卖  +234") and has_label(ui.panel, "下件本地卖  -30"), "next FIFO local sale")
+	check(has_label(ui.panel, "本地转卖  -63"), "immediate resale spread")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		for frame in 4: await process_frame
@@ -47,8 +56,13 @@ func run() -> void:
 			check(ui.panel.get_global_rect().encloses(c.get_global_rect()) and (not c is Button or c.get_global_rect().size.y >= 44), c.text)
 		var img := root.get_texture().get_image()
 		check(img.get_size() == dims and img.save_png(out.path_join("caravan_%dx%d.png" % [dims.x,dims.y])) == OK, "saved " + str(dims))
+	s.rows[0].erase("nextCost")
+	s.rows[2].best = s.rows[2].buy
+	s.msg = "购入 橡木酒  ·  金币 −300"
 	s.used = 6
 	app._dispatch_frame(1248,2,s)
+	check(has_label(ui.panel, "下件成本未知") and has_label(ui.panel, "新购转卖  持平"), "legacy cargo and break-even")
+	check(has_label(ui.panel, s.msg) and ui.panel.get_children().any(func(c): return c is Label and c.text.contains("未扣传送费")), "receipt keeps travel warning")
 	check(ui.panel.get_node("Buy0").disabled and not ui.panel.get_node("Sell0").disabled, "full cargo still sells")
 	s.used = 3
 	s.gold = 299

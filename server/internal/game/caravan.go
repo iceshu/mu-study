@@ -179,7 +179,13 @@ func (w *World) caravan(e *Entity, q caravanRequest, day string) map[string]any 
 					best, dest = price, id
 				}
 			}
-			rows = append(rows, map[string]any{"id": g.ID, "name": g.Name, "held": e.cargo[g.ID], "buy": buy, "sell": sell, "dest": c.Markets[dest], "best": best})
+			held := e.cargo[g.ID]
+			row := map[string]any{"id": g.ID, "name": g.Name, "held": held, "buy": buy, "sell": sell, "dest": c.Markets[dest], "best": best}
+			// As in tradeCargo, legacy units without a cost sell first.
+			if costs := e.cargoCosts[g.ID]; held > 0 && len(costs) == held {
+				row["nextCost"] = costs[0]
+			}
+			rows = append(rows, row)
 		}
 	}
 	return map[string]any{"season": w.caravanSeasonBoard(e.AccountID, day[:7]), "day": day, "map": w.mapID, "market": c.Markets[w.mapID], "gold": e.Gold, "capacity": c.Capacity, "used": cargoUsed(e), "rows": rows, "msg": msg}

@@ -22,6 +22,22 @@ func TestCaravanPrices(t *testing.T) {
 	}
 }
 
+func TestCaravanNextCost(t *testing.T) {
+	w := &World{mapID: "lorencia", content: loadTestContent(t)}
+	g := w.content.Caravan.Goods[0]
+	e := &Entity{cargo: map[string]int{g.ID: 3}, cargoCosts: map[string][]int{g.ID: {350, 420}}}
+	const day = "2026-12-30"
+	_, sell := g.quote(w.mapID, day)
+	q := caravanRequest{Action: "info"}
+	for i, want := range []any{nil, 350, 420, nil} {
+		s := w.caravan(e, q, day)
+		if got := s["rows"].([]map[string]any)[0]["nextCost"]; got != want {
+			t.Fatalf("after %d sales: cost %v, want %v", i, got, want)
+		}
+		q = caravanRequest{Action: "sell", Map: w.mapID, Day: day, ID: g.ID, Price: sell, Held: 3 - i}
+	}
+}
+
 func TestCaravanBuySell(t *testing.T) {
 	db := store.NewMemory()
 	w := &World{mapID: "lorencia", content: loadTestContent(t), players: db}

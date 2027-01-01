@@ -273,7 +273,7 @@ func (w *World) sendEscort(e *Entity, seq uint32, now time.Time, msg string, set
 	d := map[string]any{
 		"tier": e.ach.EscortTier, "fee": s.Fee, "left": max(0, s.Cap-e.ach.EscortUsed),
 		"gold": s.Gold, "exp": s.Exp, "radius": s.Radius, "destX": s.X, "destY": s.Y,
-		"seconds": s.Seconds, "waves": len(s.Waves), "active": false, "msg": msg,
+		"seconds": s.Seconds, "waves": len(s.Waves), "cap": s.Cap, "active": false, "msg": msg,
 		"settled": settled,
 	}
 	if r := w.escorts[e.ID]; r != nil {
