@@ -117,6 +117,9 @@ func _minimap_circle_info(rect: Rect2) -> Dictionary:
 ## Each marker: {x, y, kind, self}; coordinates are grid tiles.
 func set_minimap_entities(entities: Array, map_size: Vector2 = Vector2(100, 100)) -> void:
 	guide.sample(hud._map_world(), hud._map_meta.get("safe_rect", []))
+	if hud._npc_dialog:
+		hud._npc_dialog.update_route(guide.route_text)
+		hud._sync_guidance()
 	hud._markers = entities
 	hud._map_size = Vector2(maxf(map_size.x, 1.0), maxf(map_size.y, 1.0))
 	hud.queue_redraw()

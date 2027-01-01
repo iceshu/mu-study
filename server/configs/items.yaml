@@ -30,6 +30,17 @@ items:
     classes: [1]
     price: 80
     starter: true
+  - tplId: 29
+    name: 刻纹剑
+    type: equip
+    slot: weapon
+    atkMin: 1
+    atkMax: 5
+    matk: 3
+    reqStr: 24
+    classes: [7]
+    price: 80
+    starter: true
   - tplId: 2
     name: 短剑
     type: equip
@@ -38,7 +49,7 @@ items:
     atkMax: 7
     speed: 20
     reqStr: 25
-    classes: [1]
+    classes: [1, 7]
     price: 150
   - tplId: 3
     name: 短刀
@@ -60,7 +71,7 @@ items:
     speed: 40
     reqStr: 33
     reqAgi: 30
-    classes: [1]
+    classes: [1, 7]
     price: 1200
   - tplId: 5
     name: 罗马短剑
@@ -72,7 +83,7 @@ items:
     speed: 45
     reqStr: 41
     reqAgi: 34
-    classes: [1]
+    classes: [1, 7]
     price: 2400
   - tplId: 6
     name: 手斧
@@ -99,7 +110,7 @@ items:
     atkMin: 4
     atkMax: 8
     reqStr: 26
-    classes: [1]
+    classes: [1, 7]
     price: 180
   - tplId: 9
     name: 骷髅杖
@@ -152,7 +163,7 @@ items:
     slot: helmet
     def: 2
     reqEne: 10
-    classes: [2]
+    classes: [2, 7]
     price: 40
     starter: true
   - tplId: 14
@@ -162,7 +173,7 @@ items:
     slot: armor
     def: 4
     reqEne: 12
-    classes: [2]
+    classes: [2, 7]
     price: 80
     starter: true
   - tplId: 15
@@ -172,7 +183,7 @@ items:
     slot: pants
     def: 3
     reqEne: 10
-    classes: [2]
+    classes: [2, 7]
     price: 60
     starter: true
   - tplId: 16
@@ -181,7 +192,7 @@ items:
     type: equip
     slot: gloves
     def: 2
-    classes: [2]
+    classes: [2, 7]
     price: 30
     starter: true
   - tplId: 17
@@ -190,7 +201,7 @@ items:
     type: equip
     slot: boots
     def: 2
-    classes: [2]
+    classes: [2, 7]
     price: 30
     starter: true
 
@@ -308,7 +319,7 @@ items:
     slot: ring
     def: 2
     reqStr: 15
-    classes: [1, 2, 3]
+    classes: [1, 2, 3, 7]
     price: 150
   - tplId: 36
     name: 银戒指
@@ -316,7 +327,7 @@ items:
     slot: ring
     def: 4
     reqStr: 45
-    classes: [1, 2, 3]
+    classes: [1, 2, 3, 7]
     price: 800
 
   # 青铜套装（setId 1）：同套 2/4/6 件激活加成，见 sets.yaml。
@@ -375,7 +386,7 @@ items:
     def: 6
     matk: 3
     reqEne: 42
-    classes: [2]
+    classes: [2, 7]
     setId: 2
     price: 2000
   - tplId: 41
@@ -385,7 +396,7 @@ items:
     def: 11
     matk: 5
     reqEne: 48
-    classes: [2]
+    classes: [2, 7]
     setId: 2
     price: 4000
   - tplId: 42
@@ -395,7 +406,7 @@ items:
     def: 8
     matk: 4
     reqEne: 45
-    classes: [2]
+    classes: [2, 7]
     setId: 2
     price: 3000
   - tplId: 43
@@ -405,7 +416,7 @@ items:
     def: 5
     matk: 2
     reqEne: 40
-    classes: [2]
+    classes: [2, 7]
     setId: 2
     price: 1500
   - tplId: 44
@@ -415,7 +426,7 @@ items:
     def: 5
     matk: 2
     reqEne: 40
-    classes: [2]
+    classes: [2, 7]
     setId: 2
     price: 1500
 
@@ -531,7 +542,7 @@ items:
     def: 10
     dmgUp: 12
     absorb: 12
-    classes: [1]
+    classes: [1, 7]
 
   # 二代翅膀（占位：数值高于一代，模型/图标暂复用一代，等美术替换）
   - tplId: 411
@@ -557,4 +568,4 @@ items:
     def: 18
     dmgUp: 25
     absorb: 25
-    classes: [1]
+    classes: [1, 7]

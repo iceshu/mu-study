@@ -15,6 +15,8 @@ RECIPES = {
     'blade_master': ('KBKK', 'Knight_Helmet Knight_Cape 2H_Sword'),
     'grand_master': ('HMKM', 'Mage_Cape Spellbook_open 2H_Staff'),
     'high_elf': ('HRKR', 'Rogue_Cape 2H_Crossbow'),
+    'gladiator': ('HKKM', 'Mage_Cape 1H_Sword'),
+    'duel_master': ('KMKK', 'Knight_Helmet Mage_Cape 1H_Sword'),
     'smith': ('BBBB', '1H_Axe'),
     'keeper': ('KRRK', 'Spellbook'),
     'innkeeper': ('BRBR', 'Mug'),
@@ -33,7 +35,8 @@ RECIPES = {
 }
 CLIPS = {'Idle': 'Idle', 'Walking_A': 'Walk', 'Death_A': 'Death',
          '1H_Melee_Attack_Slice_Diagonal': 'Attack', 'Hit_A': 'Hit'}
-EXTRA = {'mage': 'Spellcast_Shoot', 'grand_master': 'Spellcast_Raise',
+EXTRA = {'gladiator': 'Spellcast_Shoot', 'duel_master': 'Spellcast_Shoot',
+         'mage': 'Spellcast_Shoot', 'grand_master': 'Spellcast_Raise',
          'elf': '1H_Ranged_Shoot', 'high_elf': '2H_Ranged_Shoot',
          'blade_master': '2H_Melee_Attack_Slice'}
 
@@ -139,7 +142,7 @@ def bake(name, parts, props):
                 p['attributes'] = {k: acc(v, src) for k, v in p['attributes'].items()}
                 p['indices'] = acc(p['indices'], src)
                 p['material'] = materials[src]
-            if 'skin' in node and slot >= 2 and name in ('knight', 'blade_master', 'mage', 'grand_master', 'elf', 'high_elf'):
+            if 'skin' in node and slot >= 2 and (name == 'knight' or name in EXTRA):
                 split_limb(result, binary, mesh, slot == 2)
             parent = next(n['name'] for n in doc['nodes'] if i in n.get('children', []))
             target = next(n for n in nodes if n.get('name') == parent)

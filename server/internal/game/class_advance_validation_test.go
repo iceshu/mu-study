@@ -42,10 +42,8 @@ func TestAdvancedClassesStatsSkillsAndPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id := range 3 {
-		t.Run(c.Classes[id+4].Key, func(t *testing.T) {
-			parent := id + 1
-			next := id + 4
+	for parent, next := range map[int]int{1: 4, 2: 5, 3: 6, 7: 8} {
+		t.Run(c.Classes[next].Key, func(t *testing.T) {
 			w := &World{content: c, entities: map[int64]*Entity{99: {ID: 99, Kind: "npc", TplID: 3, X: 10, Y: 10}}}
 			e := &Entity{Kind: "player", Class: parent, Level: 150, X: 10, Y: 10, Str: 80, Agi: 60, Vit: 100, Ene: 100, Quests: map[int]*QuestState{3: {Done: true}}}
 			w.recompute(e, true)

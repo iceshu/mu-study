@@ -2,6 +2,8 @@ extends VBoxContainer
 ## Non-interactive contents shared by the tracker and journal row buttons.
 const MU = preload("res://scripts/ui/mu_theme.gd")
 
+var route: Label
+
 func _init(button: Button, state: QuestState, id: int, compact := false) -> void:
 	button.add_child(self)
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -27,6 +29,12 @@ func _init(button: Button, state: QuestState, id: int, compact := false) -> void
 	badge.add_theme_font_size_override("font_size", MU.FS_SMALL if compact else MU.FS_BODY)
 	badge.add_theme_color_override("font_color", MU.TEXT_MUTED if state.is_finished(id) else MU.TEXT_GOLD)
 	line.add_child(badge)
+	if compact:
+		add_theme_constant_override("separation", 0)
+		route = Label.new()
+		route.add_theme_font_size_override("font_size", MU.FS_TINY)
+		route.add_theme_color_override("font_color", MU.TEXT_GOLD)
+		add_child(route)
 	if not active:
 		badge.text = state.status_text(id)
 		return

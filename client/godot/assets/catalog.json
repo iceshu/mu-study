@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "4de2373160d0a442",
+  "version": "dd20c242c94dae5f",
   "classes": [
     {
       "advanceFrom": 0,
@@ -623,6 +623,56 @@
       ],
       "wings": 401,
       "wings2": 411
+    },
+    {
+      "advanceFrom": 0,
+      "advanceLevel": 0,
+      "advanceQuestId": 0,
+      "id": 7,
+      "key": "gladiator",
+      "name": "魔剑士",
+      "str": 24,
+      "agi": 18,
+      "vit": 20,
+      "ene": 20,
+      "baseHp": 95,
+      "hpPerVit": 2,
+      "baseMp": 40,
+      "mpPerEne": 1.5,
+      "matkFromEne": true,
+      "skills": [
+        101,
+        201,
+        102,
+        203
+      ],
+      "wings": 403,
+      "wings2": 413
+    },
+    {
+      "advanceFrom": 7,
+      "advanceLevel": 150,
+      "advanceQuestId": 3,
+      "id": 8,
+      "key": "duel_master",
+      "name": "魔剑圣",
+      "str": 24,
+      "agi": 18,
+      "vit": 20,
+      "ene": 20,
+      "baseHp": 135,
+      "hpPerVit": 3,
+      "baseMp": 40,
+      "mpPerEne": 1.5,
+      "matkFromEne": true,
+      "skills": [
+        101,
+        201,
+        102,
+        203
+      ],
+      "wings": 403,
+      "wings2": 413
     }
   ],
   "skills": [
@@ -663,7 +713,8 @@
       "mult": 2,
       "aoe": false,
       "classes": [
-        1
+        1,
+        7
       ],
       "kind": "phys",
       "reqLevel": 10,
@@ -682,7 +733,8 @@
       "mult": 1.2,
       "aoe": true,
       "classes": [
-        1
+        1,
+        7
       ],
       "kind": "phys",
       "reqLevel": 15,
@@ -701,7 +753,8 @@
       "mult": 1.8,
       "aoe": false,
       "classes": [
-        2
+        2,
+        7
       ],
       "kind": "magic",
       "reqLevel": 10,
@@ -739,7 +792,8 @@
       "mult": 1,
       "aoe": false,
       "classes": [
-        2
+        2,
+        7
       ],
       "kind": "buff",
       "durationMs": 30000,
@@ -835,7 +889,8 @@
       "atkMax": 7,
       "price": 150,
       "classes": [
-        1
+        1,
+        7
       ],
       "reqStr": 25,
       "speed": 20
@@ -864,7 +919,8 @@
       "atkMax": 15,
       "price": 1200,
       "classes": [
-        1
+        1,
+        7
       ],
       "reqStr": 33,
       "reqAgi": 30,
@@ -879,7 +935,8 @@
       "atkMax": 18,
       "price": 2400,
       "classes": [
-        1
+        1,
+        7
       ],
       "reqStr": 41,
       "reqAgi": 34,
@@ -921,7 +978,8 @@
       "atkMax": 8,
       "price": 180,
       "classes": [
-        1
+        1,
+        7
       ],
       "reqStr": 26
     },
@@ -992,7 +1050,8 @@
       "def": 2,
       "price": 40,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 10,
       "starter": true,
@@ -1006,7 +1065,8 @@
       "def": 4,
       "price": 80,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 12,
       "starter": true,
@@ -1020,7 +1080,8 @@
       "def": 3,
       "price": 60,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 10,
       "starter": true,
@@ -1034,7 +1095,8 @@
       "def": 2,
       "price": 30,
       "classes": [
-        2
+        2,
+        7
       ],
       "starter": true,
       "setId": 5
@@ -1047,7 +1109,8 @@
       "def": 2,
       "price": 30,
       "classes": [
-        2
+        2,
+        7
       ],
       "starter": true,
       "setId": 5
@@ -1202,6 +1265,21 @@
       "setId": 1
     },
     {
+      "tplId": 29,
+      "name": "刻纹剑",
+      "type": "equip",
+      "slot": "weapon",
+      "atkMin": 1,
+      "atkMax": 5,
+      "matk": 3,
+      "price": 80,
+      "classes": [
+        7
+      ],
+      "reqStr": 24,
+      "starter": true
+    },
+    {
       "tplId": 30,
       "name": "青铜盔",
       "type": "equip",
@@ -1276,7 +1354,8 @@
       "classes": [
         1,
         2,
-        3
+        3,
+        7
       ],
       "reqStr": 15
     },
@@ -1290,7 +1369,8 @@
       "classes": [
         1,
         2,
-        3
+        3,
+        7
       ],
       "reqStr": 45
     },
@@ -1303,7 +1383,8 @@
       "matk": 3,
       "price": 2000,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 42,
       "setId": 2
@@ -1317,7 +1398,8 @@
       "matk": 5,
       "price": 4000,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 48,
       "setId": 2
@@ -1331,7 +1413,8 @@
       "matk": 4,
       "price": 3000,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 45,
       "setId": 2
@@ -1345,7 +1428,8 @@
       "matk": 2,
       "price": 1500,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 40,
       "setId": 2
@@ -1359,7 +1443,8 @@
       "matk": 2,
       "price": 1500,
       "classes": [
-        2
+        2,
+        7
       ],
       "reqEne": 40,
       "setId": 2
@@ -1559,7 +1644,8 @@
       "slot": "wings",
       "def": 10,
       "classes": [
-        1
+        1,
+        7
       ],
       "dmgUp": 12,
       "absorb": 12,
@@ -1596,7 +1682,8 @@
       "slot": "wings",
       "def": 18,
       "classes": [
-        1
+        1,
+        7
       ],
       "dmgUp": 25,
       "absorb": 25
@@ -3676,6 +3763,53 @@
           }
         ]
       }
+    },
+    {
+      "id": 261,
+      "name": "云桥上的羽卫",
+      "npcId": 9501,
+      "minLevel": 140,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 57,
+          "count": 18
+        }
+      ],
+      "rewards": {
+        "exp": 7560,
+        "gold": 2520,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 262,
+      "name": "飞龙圣殿",
+      "npcId": 9501,
+      "minLevel": 141,
+      "requires": 261,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 58,
+          "count": 14
+        }
+      ],
+      "rewards": {
+        "exp": 6132,
+        "gold": 2044,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
     }
   ],
   "exp": {
@@ -4322,6 +4456,11 @@
       "map": "tarkan",
       "x": 12,
       "y": 35
+    },
+    "9501": {
+      "map": "icarus",
+      "x": 39,
+      "y": 80
     }
   },
   "monsterSpawns": {

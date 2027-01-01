@@ -310,6 +310,8 @@ func (w *World) rootClassOf(class int) int {
 		return classMage
 	case 6:
 		return classTaoist
+	case 8:
+		return 7
 	default:
 		return class
 	}

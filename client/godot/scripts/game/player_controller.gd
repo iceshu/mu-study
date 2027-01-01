@@ -259,12 +259,14 @@ func trigger_mu_skill(slot: int, aim: Dictionary = {}) -> void:
 	_skill_cd = SKILL_GCD
 	var center := player.position
 	var facing: Vector3 = aim.get("direction", Vector3(sin(player._target_yaw), 0, cos(player._target_yaw)))
-	player.play_attack_towards(center + facing)
+	player.play_attack_towards(center + facing, server_skill)
 	var kind := ServerRules.skill_kind(server_skill)
 	if map_world.has_method("play_combat_sfx"):
 		var class_sfx := ClassVisuals.skill_sfx(GameApp.my_class)
 		if kind == "heal":
 			map_world.play_combat_sfx("heal_chime")
+		elif kind in ["magic", "buff"] and class_sfx.is_empty():
+			map_world.play_combat_sfx("magic_zap")
 		elif not class_sfx.is_empty():
 			# Class cast whoosh at press; contact layers land on the swing impact frame.
 			map_world.play_combat_sfx(class_sfx)

@@ -911,3 +911,16 @@ quests:
     requires: 259
     objectives: [{type: kill, tplId: 55, count: 14}]
     rewards: {exp: 5418, gold: 1806, items: [{tplId: 101, count: 5}]}
+  - id: 261
+    name: 云桥上的羽卫
+    npcId: 9501
+    minLevel: 140
+    objectives: [{type: kill, tplId: 57, count: 18}]
+    rewards: {exp: 7560, gold: 2520, items: [{tplId: 101, count: 5}]}
+  - id: 262
+    name: 飞龙圣殿
+    npcId: 9501
+    minLevel: 141
+    requires: 261
+    objectives: [{type: kill, tplId: 58, count: 14}]
+    rewards: {exp: 6132, gold: 2044, items: [{tplId: 101, count: 5}]}

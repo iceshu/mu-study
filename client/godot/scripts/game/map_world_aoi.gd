@@ -79,6 +79,9 @@ func _spawn_placeholders_if_offline() -> void:
 	if GameApp.map_id == "tarkan":
 		world.Tarkan.spawn_preview(world)
 		return
+	if GameApp.map_id == "icarus":
+		world.Icarus.spawn_preview(world)
+		return
 	if GameApp.map_id == "atlans":
 		world.Atlans.spawn_preview(world)
 		return

@@ -48,6 +48,39 @@ classes:
     skills: [301, 302, 303]
     wings: 401
     wings2: 411
+  - id: 7
+    key: gladiator
+    name: 魔剑士
+    str: 24
+    agi: 18
+    vit: 20
+    ene: 20
+    baseHp: 95
+    hpPerVit: 2
+    baseMp: 40
+    mpPerEne: 1.5
+    matkFromEne: true
+    skills: [101, 201, 102, 203]
+    wings: 403
+    wings2: 413
+  - id: 8
+    key: duel_master
+    name: 魔剑圣
+    advanceFrom: 7
+    advanceLevel: 150
+    advanceQuestId: 3
+    str: 24
+    agi: 18
+    vit: 20
+    ene: 20
+    baseHp: 135
+    hpPerVit: 3
+    baseMp: 40
+    mpPerEne: 1.5
+    matkFromEne: true
+    skills: [101, 201, 102, 203]
+    wings: 403
+    wings2: 413
   - id: 4
     key: blade_master
     name: 剑圣

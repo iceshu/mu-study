@@ -31,7 +31,12 @@ func run() -> void:
 		assert(img.save_png(out + "/select-%dx%d.png" % [dim.x,dim.y]) == OK)
 		picker.cards[3].pressed.emit()
 		picker._change("create")
-		assert(picker.cards.size() == 3 and not picker.field.secret)
+		assert(picker.cards.size() == 4 and not picker.field.secret)
+		picker.cards[3].pressed.emit()
+		assert(picker.profession == 7 and picker.slot == 4)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png(out + "/create-mg-%dx%d.png" % [dim.x,dim.y]) == OK)
 		picker.cards[1].pressed.emit()
 		assert(picker.profession == 2)
 		picker._back()
@@ -39,5 +44,13 @@ func run() -> void:
 		picker._change("delete")
 		assert(picker.field.secret)
 		picker._back()
+		var full: Array = app.roster.duplicate()
+		full.append({"slot":4, "id":50, "name":"暮星", "class":7, "level":45, "rebirth":0, "power":3120, "lastPlayed":1798400800, "deleteAt":0})
+		picker.show_rows(full, login.CLASS_ART)
+		assert(picker.slot == 4)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png(out + "/select-mg-%dx%d.png" % [dim.x,dim.y]) == OK)
+		picker.show_rows(app.roster, login.CLASS_ART)
 		print("PASS multichar ",dim)
 	quit()

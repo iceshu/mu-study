@@ -56,6 +56,7 @@ func _stop_roaming() -> void:
 	roaming = false
 
 const LOCAL_PACKS = {
+	'icarus': preload('res://scripts/game/icarus_region.gd').PACKS,
 	'atlans': preload('res://scripts/game/atlans_region.gd').PACKS,
 	'tarkan': preload('res://scripts/game/tarkan_region.gd').PACKS,
 }
@@ -279,10 +280,12 @@ func _explicit_target(definition: Dictionary) -> Dictionary:
 			dest['npc'] = npc_id
 	return dest
 
-func quest_destination() -> Dictionary:
-	for id in GameApp.quest_state.quests:
-		if GameApp.quest_state.is_finished(id): continue
+func quest_destination(id := 0) -> Dictionary:
+	if not id: id = GameApp.quest_state.tracked_id()
+	if id and not GameApp.quest_state.is_finished(id):
 		var definition: Dictionary = GameApp.quest_state.definition(id)
+		if not GameApp.quest_state.quests.has(id):
+			return _npc_destination(int(definition.get('npcId', 0)))
 		# Unfinished kill → first spawn of that monster tpl.
 		for objective in definition.get('objectives', []):
 			if str(objective.get('type', 'kill')) != 'kill': continue
@@ -322,20 +325,18 @@ func first_portal(destination: String) -> Dictionary:
 				queue.append({"map":str(portal.target), "first":first})
 	return {}
 
-func navigate_quest() -> bool:
-	var goal := quest_destination()
+func navigate_quest(id := 0) -> bool:
+	if not id: id = GameApp.quest_state.tracked_id()
+	var goal := quest_destination(id)
 	if goal.is_empty(): return false
-	navigation_id = 0
-	for id in GameApp.quest_state.quests:
-		if not GameApp.quest_state.is_finished(id): navigation_id = id; break
-	return _start_navigation(goal, navigation_id)
+	return _start_navigation(goal, id)
 
 func navigate_boss(goal: Dictionary) -> bool:
 	if goal.map == GameApp.map_id or not first_portal(goal.map).is_empty():
 		return navigate_to(goal)
 	# No walkable portal chain: guide to a local teleport NPC and leave
 	# destination/fee confirmation to the existing dialog. IDs: npcs.yaml.
-	for id in [4, 8, 9, 9203, 10, 9301, 9401]:
+	for id in [4, 8, 9, 9203, 10, 9301, 9401, 9501]:
 		var npc := _npc_destination(id)
 		if npc.get("map") == GameApp.map_id:
 			return navigate_to(npc)
@@ -436,7 +437,8 @@ func _advance_navigation() -> void:
 		if navigation_goal.get('portal',false): return # Keep intent until map_world enters portal.
 		if is_instance_valid(world._hud) and world._hud.has_method("show_nav_arrival"):
 			world._hud.show_nav_arrival()
-		if navigation_goal.has('npc') and is_instance_valid(world._hud): world._hud.request_npc_dialog(int(navigation_goal.npc))
+		if navigation_goal.has('npc') and is_instance_valid(world._hud):
+			world._hud.arrive_at_npc(int(navigation_goal.npc))
 		navigation_goal.clear(); navigation_search = null; navigation_path.clear(); _notify_nav_draw()
 		return
 	if world._me._moving: return

@@ -47,6 +47,7 @@ const FIELD := {
 
 # These maps borrow stats and spawn identities, but not visuals.
 const LOCAL := {
+	"icarus": {57: "birb_595", 65: "ghost_581", 58: "dragon_599"},
 	"atlans": {
 		45: "shark_1374",
 		46: "manta_ray_1373",
@@ -65,6 +66,10 @@ static func local(map_id: String, row: Dictionary) -> Dictionary:
 		return row
 	var result := row.duplicate()
 	result.model = DIR + LOCAL[map_id][int(row.tplId)] + ".glb"
+	if map_id == "icarus":
+		result.tint = {57: "fff2b5", 65: "a9eaff", 58: "e1ceff"}[int(row.tplId)]
+		result.scale = 2.8 if int(row.tplId) == 58 else 2.2
+		return result
 	result.scale = 2.45 if map_id == "atlans" else 2.1
 	result.tint = "ffffff" if map_id == "atlans" else "ffca88"
 	return result

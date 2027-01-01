@@ -191,6 +191,12 @@ const PATHS = {
     "res://assets/models/monsters/anglerfish_809.glb",
     "res://assets/models/monsters/goblin_shark_833.glb"
   ],
+  "icarus": [
+    "res://assets/models/monsters/birb_595.glb",
+    "res://assets/models/monsters/ghost_581.glb",
+    "res://assets/models/monsters/dragon_599.glb",
+    "res://assets/models/env/kaykit/pillar_decorated.glb"
+  ],
   "tarkan": [
     "res://assets/models/monsters/cactoro_596.glb",
     "res://assets/models/monsters/cactoro_574.glb",

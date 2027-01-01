@@ -35,3 +35,4 @@ maps:
   - {id: devilsquare, path: configs/maps/devilsquare.tmj, name: 恶魔广场, instance: true}
   # Append to preserve existing codex page membership.
   - {id: tarkan, path: configs/maps/tarkan.tmj, name: 死亡沙漠, minLevel: 120, fee: 7000, safe: [[6, 26, 16, 38]]}
+  - {id: icarus, path: configs/maps/icarus.tmj, name: 天空之城, minLevel: 140, fee: 9000, safe: [[30, 75, 42, 85]]}

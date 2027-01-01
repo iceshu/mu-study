@@ -13,6 +13,7 @@ var shade: ColorRect
 var panel: Control
 var message_label: Label
 var countdown_label: Label
+var hint := Label.new()
 var _remaining := 0.0
 var _active := false
 var _fade: Tween
@@ -75,6 +76,10 @@ func _ready() -> void:
 	countdown_label.add_theme_constant_override("outline_size", 2)
 	countdown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(countdown_label)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	hint.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
+	layout.add_child(hint)
 	resized.connect(_fit)
 	_fit()
 	set_process(false)
@@ -90,6 +95,7 @@ func show_death(killer_name: String = "") -> void:
 		message_label.text = "你被 %s 击败" % killer_name.strip_edges()
 	else:
 		message_label.text = "你被击败"
+	hint.text = "自动复活后，点任务追踪重新寻路" if GameApp.quest_state.tracked_id() else "自动复活后，先补充药水再出发"
 	_remaining = float(GameApp.respawn_sec) if GameApp.respawn_sec > 0 else REVIVE_DELAY_SEC
 	if not _active:
 		modulate.a = 0.0
@@ -129,7 +135,7 @@ func _fit() -> void:
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
 	var pw := mini(420.0, vp.x * 0.72)
-	var ph := mini(160.0, vp.y * 0.36)
+	var ph := minf(184.0, vp.y * 0.55)
 	panel.size = Vector2(pw, ph)
 	panel.position = Vector2((vp.x - pw) * 0.5, (vp.y - ph) * 0.42)
 	panel.queue_redraw()

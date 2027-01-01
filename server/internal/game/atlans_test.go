@@ -33,6 +33,14 @@ func TestTarkanRealm(t *testing.T) {
 	})
 }
 
+func TestIcarusRealm(t *testing.T) {
+	testSharedRegion(t, regionFixture{
+		id: "icarus", gate: 140, fee: 9000, guide: 9501,
+		spawnX: 36, spawnY: 80, wallX: 33, wallY: 71,
+		maxLevel: 147, live: 25, minRespawn: 30, maxRespawn: 30,
+	})
+}
+
 func testSharedRegion(t *testing.T, want regionFixture) {
 	id, gate, fee := want.id, want.gate, want.fee
 	root := moduleRoot(t)
@@ -100,10 +108,12 @@ func testSharedRegion(t *testing.T, want regionFixture) {
 		if live != want.live {
 			return fmt.Errorf("live monsters: %d", live)
 		}
+		groups := 0
 		for _, s := range c.Spawns {
 			if s.Map != id {
 				continue
 			}
+			groups++
 			m := c.Monsters[s.TplID]
 			if m.Boss || m.Level < gate || m.Level > want.maxLevel || m.RespawnSec < want.minRespawn || m.RespawnSec > want.maxRespawn {
 				return fmt.Errorf("bad template %d", s.TplID)
@@ -115,6 +125,9 @@ func testSharedRegion(t *testing.T, want regionFixture) {
 					}
 				}
 			}
+		}
+		if groups != 9 {
+			return fmt.Errorf("spawn groups: %d", groups)
 		}
 		return nil
 	})

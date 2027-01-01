@@ -15,8 +15,18 @@ var _portal_map := ""
 var _portal := NONE
 var _map := ""
 var arrived_until := 0
+var route_text := ""
+var marker := Vector2.INF
+
+static func direction(delta: Vector2i) -> String:
+	if delta == Vector2i.ZERO: return "已到达"
+	var compass := ["东", "东南", "南", "西南", "西", "西北", "北", "东北"]
+	var octant := posmod(roundi(Vector2(delta).angle() * 4.0 / PI), 8)
+	return "%s · %d格" % [compass[octant], roundi(Vector2(delta).length())]
 
 func sample(world, safe: Array) -> void:
+	route_text = ""
+	marker = Vector2.INF
 	quest = NONE
 	goal = NONE
 	path = []
@@ -41,6 +51,8 @@ func sample(world, safe: Array) -> void:
 				var p: Dictionary = adventure.first_portal(dest.map)
 				_portal = NONE if p.is_empty() else Vector2i(p.x, p.y)
 			quest = _portal
+	if quest != NONE:
+		route_text = ("传送口 · " if dest.map != _map else "点击寻路 · ") + direction(quest - world._me.tile)
 	var target := quest if quest != NONE else goal
 	if target == NONE and is_instance_valid(world._selected_target):
 		target = world._selected_target.tile
@@ -49,12 +61,18 @@ func sample(world, safe: Array) -> void:
 		return
 	var point := Vector3(target.x * GameConfig.TILE, world.height_at(target.x, target.y), target.y * GameConfig.TILE)
 	if not cam.is_position_behind(point) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(point)):
+		if quest != NONE and GameApp.quest_state.guide_offer:
+			marker = cam.unproject_position(point + Vector3.UP * 2.2)
 		return
 	# Camera-space XY stays oriented even for targets behind the eye.
 	var local := cam.to_local(point)
 	bearing = Vector2(local.x, -local.y).normalized()
 
 func draw_edge(canvas: Control, safe: Rect2) -> void:
+	if safe.grow(-18).has_point(marker):
+		var chevron := PackedVector2Array([marker + Vector2(-10,-9), marker, marker + Vector2(10,-9)])
+		canvas.draw_polyline(chevron, INK, 9, true)
+		canvas.draw_polyline(chevron, GOLD, 5, true)
 	if bearing == Vector2.ZERO:
 		return
 	var half := safe.size * 0.5 - Vector2(30, 78)

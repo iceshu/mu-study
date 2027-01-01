@@ -205,6 +205,8 @@ func _icewind_spec() -> Dictionary:
 		data = preload("res://scripts/game/icewind_region.gd").read_data()
 	elif GameApp.map_id == "raklion":
 		data = preload("res://scripts/game/raklion_region.gd").read_data()
+	elif GameApp.map_id == "icarus":
+		data = {"monsters": preload("res://scripts/game/icarus_region.gd").monsters()}
 	elif GameApp.map_id == "tarkan":
 		data = {"monsters": preload("res://scripts/game/tarkan_region.gd").monsters()}
 	elif GameApp.map_id in ["calmness", "atlans"]:
@@ -676,9 +678,9 @@ func look_at_pos(world_target: Vector3) -> void:
 	if dir.length_squared() > 0.001:
 		_target_yaw = atan2(dir.x, dir.z)
 
-func play_attack_towards(world_target: Vector3) -> void:
+func play_attack_towards(world_target: Vector3, skill_id := 0) -> void:
 	look_at_pos(world_target)
-	if kind != 1 and _try_play_attack_section():
+	if kind != 1 and _try_play_attack_section(skill_id):
 		return
 	var spec := _icewind_spec()
 	if spec.has("attackClip"):
@@ -695,13 +697,16 @@ func play_attack_towards(world_target: Vector3) -> void:
 
 ## Godot 4.2 has no AnimationPlayer.play_section (4.3+). Replay a configured
 ## [from, to] window scaled into `duration`, forcing a fresh start each swing.
-func _try_play_attack_section() -> bool:
+func _try_play_attack_section(skill_id := 0) -> bool:
 	if _anim == null:
 		return false
 	var cfg := ClassVisuals.attack(_class_id)
 	if _adventurer:
 		# KayKit uses complete clips, not the long legacy Tripo sections.
-		cfg = ClassVisuals.of(_class_id).get("combat", {"clip": "Attack", "to": 1.0})
+		var visuals := ClassVisuals.of(_class_id)
+		cfg = visuals.get("combat", {"clip": "Attack", "to": 1.0})
+		if visuals.has("cast") and ServerRules.skill_kind(skill_id) in ["magic", "buff", "heal"]:
+			cfg = visuals.cast
 	if cfg.is_empty():
 		return false
 	var clip := str(cfg.get("clip", ""))

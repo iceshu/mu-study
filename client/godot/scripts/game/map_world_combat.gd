@@ -351,7 +351,7 @@ func _consume_impact_delay_sec(target_id: int, skill_id: int) -> float:
 	return float(matched_at - now_ms) / 1000.0
 
 func _perform_mu_attack(attacker: EntityView, defender: EntityView, skill_id: int) -> void:
-	attacker.play_attack_towards(defender.position)
+	attacker.play_attack_towards(defender.position, skill_id)
 	if skill_id == 0 and (_is_archer_class(attacker._class_id) or _is_mage_class(attacker._class_id)):
 		world.play_combat_sfx("magic_zap")
 		var flight_dur := _spawn_ranged_basic_vfx(attacker.position, defender.position, attacker._class_id)
@@ -564,7 +564,7 @@ func _on_damage(p: Dictionary) -> void:
 					var victim: EntityView = world._entities[target_id]
 					if victim != null and is_instance_valid(victim):
 						aim = victim.position
-				attacker.play_attack_towards(aim)
+				attacker.play_attack_towards(aim, skill_id)
 				if skill_id == 0 and (_is_archer_class(attacker._class_id) or _is_mage_class(attacker._class_id)) and aim.distance_squared_to(attacker.position) > 0.01:
 					_spawn_ranged_basic_vfx(attacker.position, aim, attacker._class_id)
 	if attacker_id == GameApp.my_entity_id and target_id != GameApp.my_entity_id:

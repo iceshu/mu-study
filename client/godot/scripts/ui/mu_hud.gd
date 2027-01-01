@@ -28,6 +28,8 @@ var _npc_text_label: Label
 var _dialog_payload: Dictionary = {}
 var _dialog_npc_id: int = 0
 var quest_tracker: Button
+var onboarding := preload("res://scripts/ui/onboarding.gd").new()
+var errands := preload("res://scripts/ui/tracker_errands.gd").new()
 var quest_log_button: Button
 var _story_tab: Button
 var _tracker_party_btn: Button
@@ -252,6 +254,15 @@ func show_kill_feedback() -> void:
 	if token == _kill_banner_id:
 		_kill_banner.hide()
 
+func guidance_toast(message: String) -> void:
+	var strip := get_node_or_null("MuTopToast")
+	if not strip or strip.is_queued_for_deletion():
+		strip = preload("res://scenes/mu_top_toast.tscn").instantiate()
+		add_child(strip)
+		strip.z_index = 15 # below modal overlays; don't trigger the chrome blocker
+		strip.get_node("Strip").mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.configure(message, 3.2)
+
 func show_level_up_banner(new_level: int) -> void:
 	if not is_inside_tree():
 		return
@@ -309,6 +320,9 @@ func show_level_up_banner(new_level: int) -> void:
 		_level_banner_sub.text = "生命/魔力已回满 · 剩余 %d 点自由属性点可分配" % maxi(5, GameApp.free_points)
 		_level_banner_action = "equip"
 		_level_banner_btn.text = "立即加点"
+	var goal: String = GameApp.quest_state.tracker_text()
+	if goal.is_empty(): goal = "查看日常任务" if not GameApp.daily_state.is_empty() else "找酒吧老板接任务"
+	guidance_toast("Lv.%d · 下一步：%s" % [new_level, goal])
 	var bw := minf(420.0, _vp().x - 32.0)
 	_level_banner.size = Vector2(bw, 66)
 	_level_banner.position = Vector2((_vp().x - bw) * 0.5, 98.0)
@@ -560,6 +574,8 @@ func _build_hud_phase2() -> void:
 	add_child(_tracker_toggle_btn)
 	_wire_press_scale(_tracker_toggle_btn)
 	if not GameApp.story.is_empty(): _tracker_tab = "story"
+	add_child(onboarding)
+	add_child(errands)
 	GameApp.quest_state.changed.connect(_quest_changed)
 	_quest_changed()
 	_map_title = Label.new()
@@ -798,6 +814,18 @@ func _input(event: InputEvent) -> void:
 				return
 		get_viewport().set_input_as_handled()
 		queue_redraw()
+
+func arrive_at_npc(npc_id: int) -> void:
+	if _panel != "" or _has_blocking_overlay(): return
+	var title := "酒吧老板" if npc_id == 3 else "任务 NPC"
+	var world := _map_world()
+	if world:
+		for entity in world._entities.values():
+			if entity.kind == 2 and int(entity.get_meta("npc_tpl_id", entity.entity_id)) == npc_id:
+				title = entity.display_name
+				break
+	show_npc_dialog(npc_id, title)
+	request_npc_dialog(npc_id)
 
 func request_npc_dialog(npc_id: int) -> void:
 	_npc_dialog.request_npc_dialog(npc_id)
@@ -2073,6 +2101,7 @@ func _sync_panel_chrome_visibility() -> void:
 		_tracker_party_btn.visible = show_chrome
 	if _tracker_toggle_btn:
 		_tracker_toggle_btn.visible = show_chrome
+		_sync_guidance()
 	if not _quick_bar_buttons.is_empty():
 		var qb_fit := false
 		if show_chrome and safe_quick_bar_fits():
@@ -2352,6 +2381,23 @@ func _layout_quest_ui() -> void:
 	_npc_dialog._layout_quest_ui()
 	_position_tracker()
 
+func chat_expanded() -> bool:
+	var chat := get_node_or_null("ChatBox")
+	return chat != null and chat.is_expanded()
+
+func _sync_guidance() -> void:
+	if not onboarding.is_inside_tree(): return
+	onboarding.sync()
+	if errands.is_inside_tree(): errands.sync()
+	if _safe_rect().size.y < 520:
+		# Leave the stick to the left and chat/emotes to the right.
+		var y := quest_tracker.get_rect().end.y + 5
+		if onboarding.visible: y = onboarding.get_rect().end.y + 4
+		if errands.visible: y = errands.get_rect().end.y + 4
+		_timed.position = Vector2(quest_tracker.position.x, y)
+	else:
+		_timed.position = _tracker_toggle_btn.position + Vector2(52, 0)
+
 func _position_tracker() -> void:
 	# The short landscape stick occupies x=24..180, y=70..226.
 	var safe := _safe_rect()
@@ -2363,8 +2409,7 @@ func _position_tracker() -> void:
 		_tracker_toggle_btn.position.x = left + 144
 		quest_tracker.position.x = left
 	if quest_tracker:
-		# On phones the tracker itself shifts right to clear the stick.
-		_timed.position = quest_tracker.position + Vector2(0, quest_tracker.size.y + 5) if safe.size.y < 520 else _tracker_toggle_btn.position + Vector2(52, 0)
+		_sync_guidance()
 
 func _vitals_block_rect(vp: Vector2) -> Rect2:
 	return _vitals._vitals_block_rect(vp)

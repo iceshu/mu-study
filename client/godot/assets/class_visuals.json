@@ -70,6 +70,22 @@
     "idle": {},
     "walkStride": 3.2
   },
+  "gladiator": {
+    "model": "adventurers/gladiator.glb",
+    "portrait": "res://assets/ui/classes/class_gladiator.jpg",
+    "trimColor": [0.32, 0.18, 0.55],
+    "wingColor": [0.58, 0.32, 1.0],
+    "cast": {"clip": "Spellcast_Shoot", "to": 0.93},
+    "walkStride": 3.7
+  },
+  "duel_master": {
+    "model": "adventurers/duel_master.glb",
+    "portrait": "res://assets/ui/classes/class_gladiator.jpg",
+    "trimColor": [0.47, 0.24, 0.75],
+    "wingColor": [0.84, 0.48, 1.0],
+    "cast": {"clip": "Spellcast_Shoot", "to": 0.93},
+    "walkStride": 3.7
+  },
   "high_elf": {
     "model": "adventurers/high_elf.glb",
     "combat": {"clip": "2H_Ranged_Shoot", "to": 1.06},

@@ -46,6 +46,8 @@ func _ready() -> void:
 	add_child(_portraits)
 	class_option.clear()
 	for class_id in ServerRules.class_ids():
+		if int(ServerRules.CLASSES[class_id].get("advanceFrom", 0)) != 0:
+			continue
 		var reach := "远程" if ServerRules.effective_skill_range(0, class_id) > 1 else "近战"
 		class_option.add_item("%s   ·   %s" % [ServerRules.class_name_of(class_id), reach], class_id)
 		var key := ServerRules.class_key(class_id)
@@ -74,7 +76,7 @@ func _show_roster() -> void:
 		picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	picker.show_rows(GameApp.roster, CLASS_ART)
 
-# The dropdown remains authoritative, including advanced classes without art.
+# The dropdown remains authoritative, including custom starters without art.
 func _add_portrait(index: int, art: Texture2D, reach: String) -> void:
 	var card := Button.new()
 	card.name = "Class%d" % index
@@ -379,7 +381,7 @@ func _fit_form() -> void:
 	$ScrollContainer.offset_left = maxf(12, size.x - width - size.x * 0.16)
 	var count := _portraits.get_child_count()
 	var available: float = $ScrollContainer.offset_left - 44.0
-	_portraits.visible = count > 0 and available >= count * 135
+	_portraits.visible = count > 0 and available >= count * 120
 	if _portraits.visible:
 		var span := minf(available, count * 208.0)
 		_portraits.size = Vector2(span, span / count * 1.4 + 76)

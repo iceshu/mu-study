@@ -1314,6 +1314,7 @@ func defaultClasses() []ClassTpl {
 		{ID: 1, Key: "knight", Name: "剑士", Str: 28, Agi: 20, Vit: 25, Ene: 10, BaseHP: 110, HPPerVit: 3, BaseMP: 20, MPPerEne: 1.1, Skills: []int{101, 102}, Wings: 403},
 		{ID: 2, Key: "mage", Name: "魔法师", Str: 18, Agi: 18, Vit: 15, Ene: 30, BaseHP: 60, HPPerVit: 2, BaseMP: 60, MPPerEne: 2, MatkFromEne: true, Skills: []int{201, 202, 203}, Wings: 402},
 		{ID: 3, Key: "elf", Name: "妖精", Str: 22, Agi: 25, Vit: 20, Ene: 15, BaseHP: 80, HPPerVit: 2, BaseMP: 30, MPPerEne: 1.1, MatkFromEne: true, Skills: []int{301, 302, 303}, Wings: 401},
+		{ID: 7, Key: "gladiator", Name: "魔剑士", Str: 24, Agi: 18, Vit: 20, Ene: 20, BaseHP: 95, HPPerVit: 2, BaseMP: 40, MPPerEne: 1.5, MatkFromEne: true, Skills: []int{101, 201, 102, 203}, Wings: 403},
 	}
 }
 

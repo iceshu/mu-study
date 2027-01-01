@@ -17,7 +17,7 @@ const (
 	// to the kill to share its experience.
 	partyExpRange = 10
 	// partyBonusPct is the extra experience per additional member sharing a
-	// kill; partySetBonusPct is added when all three classes share it (奇迹的
+	// kill; partySetBonusPct is added when three distinct class lines share it (奇迹的
 	// 职业组队加成).
 	partyBonusPct    = 10
 	partySetBonusPct = 20
@@ -456,7 +456,7 @@ func (w *World) tickParty(dt float64) {
 
 // shareExp gives a kill's experience to the killer's party members on this
 // map near the kill, split by level, with a bonus per extra member (and more
-// when all three classes are there). Without a party it is grantExp.
+// when three distinct class lines are there). Without a party it is grantExp.
 func (w *World) shareExp(killer, mob *Entity, exp int) {
 	exp = w.blessedExp(exp)
 	var accounts []int64
@@ -478,7 +478,7 @@ func (w *World) shareExp(killer, mob *Entity, exp int) {
 			continue
 		}
 		near = append(near, e)
-		classes[e.Class] = true
+		classes[w.rootClassOf(e.Class)] = true
 		levels += max(e.Level, 1)
 	}
 	if len(near) < 2 {
@@ -486,7 +486,7 @@ func (w *World) shareExp(killer, mob *Entity, exp int) {
 		return
 	}
 	bonus := 100 + partyBonusPct*(len(near)-1)
-	if len(classes) >= w.classCount() {
+	if len(classes) >= 3 {
 		bonus += partySetBonusPct
 	}
 	// Resolve on the same living roster as XP; ExpGain also syncs HP/MP.

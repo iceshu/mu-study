@@ -116,15 +116,6 @@ func (w *World) catalog() *Content {
 	return w.content
 }
 
-// classCount is the number of playable classes; a party with one of each
-// earns the set bonus.
-func (w *World) classCount() int {
-	if c := w.catalog(); c != nil && len(c.Classes) > 0 {
-		return len(c.Classes)
-	}
-	return len(builtinClasses)
-}
-
 func statsUnset(e *Entity) bool {
 	return e != nil && e.Str == 0 && e.Agi == 0 && e.Vit == 0 && e.Ene == 0
 }

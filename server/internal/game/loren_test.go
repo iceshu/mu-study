@@ -73,8 +73,8 @@ func TestLorenRealmAndSpawns(t *testing.T) {
 	}
 
 	// Final half-up stats anchored on dungeon_guard / kanturu_curse_lord.
-	if len(c.Spawns) != 170 {
-		t.Fatalf("spawn groups %d want 170", len(c.Spawns))
+	if len(c.Spawns) != 179 {
+		t.Fatalf("spawn groups %d want 179", len(c.Spawns))
 	}
 	want := []SpawnTpl{}
 	{

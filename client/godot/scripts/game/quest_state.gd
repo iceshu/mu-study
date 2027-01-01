@@ -5,6 +5,15 @@ signal changed
 ## Quest definitions come from the runtime catalog (ServerRules.QUESTS).
 var quests: Dictionary = {}
 var npc_quest_ids: Array = []
+# Local focus only. An unaccepted offer routes to its giver, never the spawn.
+var guide_offer := 0
+
+func tracked_id() -> int:
+	if guide_offer and not is_finished(guide_offer):
+		return guide_offer
+	for id in quests:
+		if not is_finished(id): return id
+	return 0
 
 const GUIDE_VERBS := {
 	"move": "移动",
@@ -19,6 +28,7 @@ const GUIDE_VERBS := {
 }
 
 func reset() -> void:
+	guide_offer = 0
 	quests.clear()
 	npc_quest_ids.clear()
 	changed.emit()
@@ -89,11 +99,11 @@ func status_text(id: int) -> String:
 	return "进行中 %d/%d" % [value.x, value.y]
 
 func tracker_text() -> String:
-	for id in quests:
-		if not is_finished(id):
-			var value := total(id)
-			return "%s  %d/%d" % [definition(id).get("name", str(id)), value.x, value.y]
-	return ""
+	var id := tracked_id()
+	if not id: return ""
+	if not quests.has(id): return "%s · 可接" % definition(id).name
+	var value := total(id)
+	return "%s  %d/%d" % [definition(id).get("name", str(id)), value.x, value.y]
 
 func objectives_text(id: int) -> String:
 	var lines := PackedStringArray()

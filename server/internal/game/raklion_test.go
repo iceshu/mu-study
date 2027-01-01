@@ -37,7 +37,7 @@ func TestRaklionRealmAndSpawns(t *testing.T) {
 		t.Fatalf("definition %+v", def)
 	}
 	targets := r.teleportTargets("devias")
-	want := []string{"lorencia", "noria", "dungeon", "raklion", "atlans", "calmness", "elbeland", "darkforest", "loren", "crywolf", "kanturu", "kalima", "karutan", "tarkan"}
+	want := []string{"lorencia", "noria", "dungeon", "raklion", "atlans", "calmness", "elbeland", "darkforest", "loren", "crywolf", "kanturu", "kalima", "karutan", "tarkan", "icarus"}
 	if len(targets) != len(want) {
 		t.Fatalf("targets %+v", targets)
 	}

@@ -210,7 +210,7 @@ func _map_cn_name(mid: String) -> String:
 	const NAMES := {
 		"lorencia": "勇者大陆", "devias": "冰风谷", "noria": "仙踪林",
 		"dungeon": "地下城", "bloodcastle": "血色城堡", "devilsquare": "恶魔广场",
-		"tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯", "raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "坎特鲁",
+		"icarus": "天空之城", "tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯", "raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "坎特鲁",
 	}
 	return str(NAMES.get(mid, mid))
 
@@ -295,7 +295,7 @@ func _navigate_accepted() -> void:
 			if world._adventure.navigate_to(dest):
 				queue_free()
 				return
-	if world._adventure.navigate_quest():
+	if world._adventure.navigate_quest(selected):
 		queue_free()
 		return
 	message.text = "当前地图没有可用寻路目标"

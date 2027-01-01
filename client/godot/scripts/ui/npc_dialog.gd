@@ -57,6 +57,7 @@ const NPC_SUBTITLES := {
 	9202: "冰风谷 · 雪原补给掌柜",
 	9203: "冰风谷 · 传送魔导士",
 	9401: "死亡沙漠 · 沙海向导",
+	9501: "天空之城 · 云端向导",
 	9301: "亚特兰蒂斯 · 海沟向导",
 }
 
@@ -168,18 +169,21 @@ func _quest_changed() -> void:
 				hud.quest_tracker.text = "◆ 队伍成员 (%d 人)" % members.size()
 		else:
 			hud.quest_tracker.text = "◆ 暂无任务 · 点击接取任务"
-			# Match QuestState.tracker_text(): first unfinished quest, not first ready.
 			var state: QuestState = GameApp.quest_state
-			for id in state.quests:
-				if not state.is_finished(id):
-					hud.quest_tracker.text = ""
-					_tracker_progress = QuestProgress.new(hud.quest_tracker, state, id, true)
-					break
+			var id := state.tracked_id()
+			if id:
+				hud.quest_tracker.text = ""
+				_tracker_progress = QuestProgress.new(hud.quest_tracker, state, id, true)
+				update_route(hud._top_bar.guide.route_text)
 		var show_chrome: bool = (hud._panel == "") and not (hud.has_method("_has_blocking_overlay") and hud._has_blocking_overlay())
 		_apply_tracker_card_style()
 		hud.quest_tracker.size.y = hud.quest_tracker.get_combined_minimum_size().y
 		hud.quest_tracker.visible = show_chrome and not hud._tracker_collapsed
 	_rebuild_dialog_actions()
+
+func update_route(text: String) -> void:
+	if _tracker_progress:
+		_tracker_progress.route.text = text
 
 func _open_quest_panel(id: int) -> void:
 	hud.close_panel()
@@ -345,6 +349,8 @@ func _rebuild_dialog_actions() -> void:
 		var id = int(raw_id)
 		var button = Button.new()
 		button.text = "任务 · %s · %s" % [GameApp.quest_state.definition(id).get("name", str(id)), GameApp.quest_state.status_text(id)]
+		if GameApp.quest_state.guide_offer == id:
+			button.text = "▶ 引导 · " + button.text
 		button.custom_minimum_size = Vector2(88, 44)
 		_apply_dragon_cta_style(button)
 		hud.dialog_actions.add_child(button)
@@ -451,6 +457,7 @@ const TELEPORT_BIOMES := {
 	"devias": {"bg": Color(0.10, 0.15, 0.22), "accent": Color(0.55, 0.84, 1.0), "drops": ["灵魂宝石", "冰之指环", "女神铠甲", "卓越法杖"]},
 	"dungeon": {"bg": Color(0.14, 0.09, 0.11), "accent": Color(0.95, 0.45, 0.38), "drops": ["生命宝石", "玛雅武器", "卓越护腿", "恶魔卷轴"]},
 	"raklion": {"bg": Color(0.09, 0.14, 0.24), "accent": Color(0.45, 0.92, 1.0), "drops": ["创造宝石", "冰霜巨剑", "大天使残片", "卓越首饰"]},
+	"icarus": {"bg": Color("183968"), "accent": Color("bdeaff"), "drops": ["治疗药水", "金币"]},
 	"tarkan": {"bg": Color("482311"), "accent": Color("ffc46a"), "drops": ["治疗药水", "金币"]},
 	"atlans": {"bg": Color("08204a"), "accent": Color("48ffe4"), "drops": ["罗马短剑", "圆盾", "治疗药水"]},
 	"calmness": {"bg": Color(0.08, 0.16, 0.18), "accent": Color(0.42, 0.96, 0.82), "drops": ["生命宝石", "灵魂宝石", "卓越双翼", "高阶防具"]},
