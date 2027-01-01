@@ -16,6 +16,8 @@ signal entity_die(entity_id: int, killer_id: int)  ## S2C_EntityDie 1017
 signal exp_gain(payload: Dictionary)         ## S2C_ExpGain 1018
 signal drop_spawn(drops: Array)               ## S2C_DropSpawn 1019
 signal drop_despawn(ids: Array)               ## S2C_DropDespawn 1020
+# Recent distinct AttrSync readings, retained across map/HUD changes.
+var power_history: Array[int] = []
 var latest_attrs: Dictionary = {} # Last authoritative 1024; retained across HUD recreation.
 signal monster_gaze(payload: Dictionary)
 
@@ -123,6 +125,12 @@ var map_id: String = ""
 signal auto_pickup_changed(enabled: bool)
 const SETTINGS_PATH := "user://settings.cfg"
 var auto_pickup_enabled: bool = true
+enum AfkLoot { ALL, SKIP_PLAIN_GEAR, NONE }
+var afk_loot := AfkLoot.ALL
+
+func set_afk_loot(rule: int) -> void:
+	afk_loot = clampi(rule, AfkLoot.ALL, AfkLoot.NONE) as AfkLoot
+	save_setting("auto", "loot", afk_loot)
 var offline_rewards := {}
 var offline_popup_pending := false
 var recycle_include_blue := false
@@ -652,6 +660,7 @@ func characters(action: String, payload: Dictionary = {}) -> void:
 func select_character(id: int) -> void:
 	if session_state != SessionState.SELECTING:
 		return
+	if character_id != id: power_history.clear()
 	character_id = id
 	_enter_game()
 
@@ -1680,6 +1689,7 @@ func _apply_vitals(p: Dictionary) -> void:
 	_combat_handler.apply_vitals(p)
 
 func end_session(keep_connection := false) -> void:
+	power_history.clear()
 	trial_state = {}
 	trial_changed.emit({})
 	secret_state = {}

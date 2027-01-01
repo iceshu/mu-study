@@ -378,6 +378,18 @@ func _skill_label_offset(index: int) -> Vector2:
 func _draw_static_skills() -> void:
 	_skill_pad._draw_static_skills()
 
+func resume_afk() -> bool:
+	var world := _map_world()
+	if not world or not is_instance_valid(world._me) or world._me.hp <= 0 or GameApp.hp <= 0 or (not GameApp.offline and not GameApp.client.game_commands_enabled):
+		GameApp.toast.emit("请在连接恢复并复活后再挂机")
+		return false
+	if not world._adventure.enabled:
+		world._adventure.set_enabled(true)
+	_sync_auto_battle_label(world)
+	var settings := get_node_or_null("SettingsUI")
+	if settings: settings.queue_free()
+	return true
+
 func _on_afk_report(state: Dictionary) -> void:
 	var action: String = state.get("action", "")
 	if action != "history" and not (action == "stop" and not state.get("history", []).is_empty()):

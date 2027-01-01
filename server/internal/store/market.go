@@ -106,15 +106,37 @@ func (s *SQLiteStore) ListMarket(ctx context.Context, l Listing, limit int, p Pl
 }
 
 func (s *SQLiteStore) ListWithAlerts(ctx context.Context, l Listing, limit int, p PlayerData, cooldown int) ([]Mail, error) {
-	raw, err := json.Marshal(l.Item)
-	if err != nil {
-		return nil, err
+	return s.replaceListing(ctx, 0, l, limit, p, cooldown)
+}
+
+// Relist replaces the ID so a pending purchase can never pay a revised price.
+func (s *SQLiteStore) Relist(ctx context.Context, id int64, l Listing, limit int, p PlayerData, cooldown int) ([]Mail, error) {
+	if id <= 0 {
+		return nil, ErrGone
 	}
+	return s.replaceListing(ctx, id, l, limit, p, cooldown)
+}
+
+func (s *SQLiteStore) replaceListing(ctx context.Context, id int64, l Listing, limit int, p PlayerData, cooldown int) ([]Mail, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
+	if id != 0 {
+		old, err := scanListing(tx.QueryRowContext(ctx, `DELETE FROM market WHERE id=? AND seller=? AND stall=? AND increment=0 AND expires>unixepoch() RETURNING `+listingColumns+`,0,0`, id, p.AccountID, l.Stall))
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrGone
+		}
+		if err != nil {
+			return nil, err
+		}
+		l.Item, l.Name, l.Category = old.Item, old.Name, old.Category
+	}
+	raw, err := json.Marshal(l.Item)
+	if err != nil {
+		return nil, err
+	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO market(seller,seller_name,name,category,item,price,expires,increment,buyout,bidder,extensions,stall)
  SELECT ?,?,?,?,?,?,?,?,?,nullif(?,0),?,? WHERE (SELECT count(*) FROM market WHERE seller=? AND stall=? AND expires>unixepoch())<?`, p.AccountID, p.Name, l.Name, l.Category, string(raw), l.Price, l.Expires, l.Increment, l.Buyout, l.Bidder, l.Extensions, l.Stall, p.AccountID, l.Stall, limit)
 	if err != nil {

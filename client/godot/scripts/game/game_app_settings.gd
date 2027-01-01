@@ -45,6 +45,7 @@ func load_pickup_settings() -> void:
 		app.sfx_volume = clampf(float(config.get_value("audio", "sfx", 1.0)), 0.0, 1.0)
 		var radius := int(config.get_value("auto", "radius", 8))
 		app.auto_radius = radius if radius in app.AUTO_RADIUS_CHOICES else 8
+		app.afk_loot = clampi(int(config.get_value("auto", "loot", 0)), 0, 2)
 		app.auto_hp_pct = clampf(float(config.get_value("auto", "hp_pct", 0.4)), 0.1, 0.9)
 		app.auto_mp_pct = clampf(float(config.get_value("auto", "mp_pct", 0.4)), 0.1, 0.9)
 		app.auto_use_skills = bool(config.get_value("auto", "use_skills", true))

@@ -56,6 +56,37 @@ func singleMail(t *testing.T, w *World, e *Entity) store.Mail {
 	return m[0]
 }
 
+func TestMarketRelist(t *testing.T) {
+	w, s, b, _, _ := marketFixture(t)
+	w.realm.market.Limit = 1
+	if out := w.market(s, offer(s)); !out.OK {
+		t.Fatal(out)
+	}
+	id := marketID(t, w, s)
+	q := marketRequest{Action: "relist", ID: id, Price: 301, Hours: 24, Item: store.MailAttachment{TplID: 999}}
+	if w.market(b, q).OK || b.Gold != 10000 {
+		t.Fatal("non-owner relist")
+	}
+	q.Scope = "stall"
+	if w.market(s, q).OK {
+		t.Fatal("venue switch")
+	}
+	q.Scope = ""
+	if out := w.market(s, q); !out.OK || s.Gold != 9994 || !slotEmpty(s.Inv[0]) {
+		t.Fatal(out, s.Gold)
+	}
+	if w.market(s, q).OK || s.Gold != 9994 || w.market(b, marketRequest{Action: "buy", ID: id}).OK {
+		t.Fatal("stale ID reused")
+	}
+	info := priceRequest{Action: "info", ID: 2}
+	if w.priceWatch(b, info)["floor"] != 301 || w.priceWatch(s, info)["floor"] != 0 {
+		t.Fatal("wrong competing price")
+	}
+	if !w.market(b, marketRequest{Action: "buy", ID: marketID(t, w, s)}).OK || b.Gold != 9699 || b.Inv[0].TplID != 2 || !b.Inv[0].Luck {
+		t.Fatal("escrow changed")
+	}
+}
+
 func TestMarketDoubleBuyRestart(t *testing.T) {
 	w, s, b, r, path := marketFixture(t)
 	ctx := context.Background()

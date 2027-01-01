@@ -34,6 +34,10 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()
 			check(img.get_size() == vp and img.save_png(out.path_join("offline_%dx%d.png" % [vp.x, vp.y])) == OK, "capture")
+		popup.resume.pressed.emit()
+		check(world._adventure.enabled and not popup.visible and not app.offline_rewards.is_empty(), "resume without claiming")
+		world._adventure.set_enabled(false)
+		hud._offline_entry.pressed.emit()
 		popup.close_button.pressed.emit()
 		check(not popup.visible and hud._offline_entry.visible, "dismiss keeps HUD entry")
 		hud._offline_entry.pressed.emit()

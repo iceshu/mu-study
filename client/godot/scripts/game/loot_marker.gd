@@ -10,6 +10,7 @@ static var seals: Dictionary = {}
 var label := Label3D.new()
 var text_width: float
 var seal_radius: float
+var plain_gear := false
 
 func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> void:
 	# 1019 has no rarity/legendary field. Special families use catalogue identity,
@@ -24,6 +25,7 @@ func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> voi
 		style = Style.JEWEL
 	elif luck or level > 0:
 		style = Style.MAGIC
+	plain_gear = style == Style.PLAIN and item.get("type") == "equip"
 	var height: float = HEIGHT[style]
 	if not shafts.has(style):
 		var shaft := QuadMesh.new()

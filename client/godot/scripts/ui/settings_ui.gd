@@ -119,6 +119,8 @@ func close() -> void:
 
 func show_tab(index: int) -> void:
 	current_tab = clampi(index, 0, TABS.size() - 1)
+	if current_tab == 3:
+		_refresh_spot()
 	for i in range(pages.size()):
 		pages[i].visible = (i == current_tab)
 		_style_option(tab_buttons[i], i == current_tab)
@@ -195,7 +197,47 @@ func _build_audio_page(page: VBoxContainer) -> void:
 	_slider(page, "sfx", "音效", GameApp.sfx_volume, GameApp.set_sfx_volume)
 	_hint(page, "将音量调至 0% 即可单独静音。")
 
+const POTIONS := [[30, 20], [50, 40], [75, 60]]
+var spot := {}
+var route := Button.new()
+var summary := Label.new()
+
+func _refresh_spot() -> void:
+	var world := get_tree().get_first_node_in_group("movement_authority")
+	var power := int(GameApp.latest_attrs.get("power", 0))
+	spot = world._adventure.recommended_spot(GameApp.level, power) if world and world.get("_adventure") else {}
+	route.disabled = spot.is_empty()
+	route.text = "本图暂无推荐点" if spot.is_empty() else "%s  %s %s   ·   前往挂机" % ["谨慎挑战" if spot.risk else "本图推荐", spot.monster, spot.tile]
+	summary.text = "Lv.%d   ·   战力 %s   ·   %s" % [GameApp.level, str(power) if power else "未知", "到达后自动挂机" if GameApp.auto_pickup_enabled else "操作页已关闭自动拾取"]
+
+func _go_hunt() -> void:
+	var world := get_tree().get_first_node_in_group("movement_authority")
+	if world and world._adventure.navigate_to(spot):
+		close()
+	else:
+		GameApp.toast.emit("当前无法前往挂机点")
+
+func _sync_potions() -> void:
+	var pair := [int(controls.auto_hp_pct.value), int(controls.auto_mp_pct.value)]
+	_select_choice(controls.potions, POTIONS.find(pair))
+
 func _build_auto_page(page: VBoxContainer) -> void:
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	page.add_child(summary)
+	PanelSkin.chip(route, true)
+	route.pressed.connect(_go_hunt)
+	page.add_child(route)
+	_choice(page, "potions", "红蓝药", ["节省", "均衡", "保命"], -1, func(i: int):
+		controls.auto_hp_pct.value = POTIONS[i][0]
+		controls.auto_mp_pct.value = POTIONS[i][1])
+	_choice(page, "afk_loot", "挂机拾取", ["全部", "跳过白装", "不拾取"], GameApp.afk_loot, GameApp.set_afk_loot)
+	_pct_slider(page, "auto_hp_pct", "红药 · HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
+	_pct_slider(page, "auto_mp_pct", "蓝药 · MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
+	for slider in [controls.auto_hp_pct, controls.auto_mp_pct]:
+		slider.value_changed.connect(func(_v): _sync_potions())
+	_sync_potions()
+	_hint(page, "每秒最多用药一次，红药优先。白装指未强化、无幸运的普通装备（翅膀除外）。")
 	var history := Button.new()
 	history.text = "查看挂机收益记录"
 	PanelSkin.chip(history, true)
@@ -205,9 +247,6 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
 	_value_slider(page, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")
 	_toggle(page, "auto_use_skills", "自动技能轮转", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
-	_section(page, "挂机自动用药 · 每秒最多一次，红药优先")
-	_pct_slider(page, "auto_hp_pct", "红药 · HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
-	_pct_slider(page, "auto_mp_pct", "蓝药 · MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
 
 # ---------------------------------------------------------------- actions
 func _set_camera_preset(index: int) -> void:

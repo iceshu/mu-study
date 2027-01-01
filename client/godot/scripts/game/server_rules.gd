@@ -38,6 +38,7 @@ static var QUESTS: Dictionary = {}
 static var NPC_LOCATIONS: Dictionary = {}
 ## 怪物 tplId -> 首个刷怪点 {map, x, y}（catalog.monsterSpawns）。
 static var MONSTER_SPAWNS: Dictionary = {}
+static var MONSTER_RATES: Dictionary = {}
 ## str(tplId) -> display name for previews without AOI template IDs.
 static var MONSTER_NAMES: Dictionary = {}
 static var EXP_COEFF := 12.0
@@ -168,6 +169,7 @@ static func apply(cat: Dictionary) -> bool:
 	NPC_GREETINGS = npc_greetings
 	NPC_LOCATIONS = npc_locations
 	MONSTER_SPAWNS = monster_spawns
+	MONSTER_RATES = cat.monsterRates if cat.get("monsterRates") is Dictionary else {}
 	MONSTER_NAMES = monster_names
 	QUESTS = quests
 	EXP_COEFF = float(ex.get("coeff", 12.0))

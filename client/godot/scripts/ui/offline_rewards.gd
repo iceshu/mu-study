@@ -3,6 +3,7 @@ extends Control
 const CARD := Vector2(452, 292)
 var close_button := Button.new()
 var claim := Button.new()
+var resume := Button.new()
 
 func _init() -> void:
 	name = "OfflineRewards"
@@ -21,6 +22,12 @@ func _ready() -> void:
 	MuTheme.apply_chrome_button(claim, "primary")
 	claim.pressed.connect(GameApp.claim_offline_rewards)
 	add_child(claim)
+	resume.text = "稍后领 · 原地挂机"
+	resume.size = Vector2(178, 50)
+	MuTheme.apply_chrome_button(resume, "secondary")
+	resume.pressed.connect(func():
+		if get_parent().resume_afk(): hide())
+	add_child(resume)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -28,7 +35,8 @@ func _layout() -> void:
 	size = get_viewport_rect().size
 	var origin := ((size - CARD) / 2).round() + Vector2(0, 9)
 	close_button.position = origin + Vector2(CARD.x - 52, 5)
-	claim.position = origin + Vector2(125, 217)
+	resume.position = origin + Vector2(30, 217)
+	claim.position = origin + Vector2(220, 217)
 	queue_redraw()
 
 func _line(font: Font, text: String, center: Vector2, px: int, tint: Color) -> void:
@@ -44,7 +52,7 @@ func _draw() -> void:
 	MuTheme.draw_panel(self, Rect2(origin, CARD))
 	var body := MuTheme.body_font()
 	var minutes := int(reward.minutes)
-	var duration := "累计离线  %d 小时 %02d 分" % [minutes / 60, minutes % 60]
+	var duration := "待领取   ·   累计计奖  %d 小时 %02d 分" % [minutes / 60, minutes % 60]
 	_line(MuTheme.title_font(), "离线收益", origin + Vector2(226, 36), 24, MuTheme.GOLD_HI)
 	_line(body, duration, origin + Vector2(226, 81), 18, MuTheme.TEXT_MAIN)
 	for i in 2:
@@ -56,5 +64,5 @@ func _draw() -> void:
 		MuTheme.draw_gold_corners(self, box, 8)
 		_line(body, "经验" if i == 0 else "金币", p + Vector2(0, 26), 16, MuTheme.TEXT_MAIN)
 		_line(body, "+%d" % int(reward.exp if i == 0 else reward.gold), p + Vector2(0, 60), 25, tint)
-	var note := "已触发单次 12 小时上限" if reward.capped else "每次离线最多结算 12 小时"
+	var note := "离线满 10 分钟计奖   ·   单次上限 12 小时" + ("（已触发）" if reward.capped else "")
 	_line(body, note, origin + Vector2(226, 202), 14, MuTheme.TEXT_GOLD)

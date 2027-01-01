@@ -6,6 +6,14 @@ func _init(owner_world: MapWorld) -> void:
 	world = owner_world
 
 
+func _allows_drop(node: Node3D) -> bool:
+	if not is_instance_valid(node): return false
+	if world._adventure != null and world._adventure.enabled:
+		match GameApp.afk_loot:
+			GameApp.AfkLoot.NONE: return false
+			GameApp.AfkLoot.SKIP_PLAIN_GEAR: return not node.get("plain_gear")
+	return true
+
 ## One auto request per scan, never catch up in bursts after a slow frame.
 func _scan_auto_pickup() -> void:
 	if not GameApp.auto_pickup_enabled or GameApp.offline or not GameApp.client.is_open():
@@ -21,7 +29,7 @@ func _scan_auto_pickup() -> void:
 		if world._pickup_attempted.has(drop_id):
 			continue
 		var node: Node3D = world._drops[drop_id]
-		if not is_instance_valid(node):
+		if not _allows_drop(node):
 			continue
 		var tile := Vector2i(roundi(node.position.x / GameConfig.TILE), roundi(node.position.z / GameConfig.TILE))
 		var dist := maxi(absi(tile.x - world._me.tile.x), absi(tile.y - world._me.tile.y))
@@ -48,7 +56,7 @@ func nearest_pickup_tile(max_tiles: int = 8) -> Vector2i:
 		if world._pickup_attempted.has(drop_id):
 			continue
 		var node: Node3D = world._drops[drop_id]
-		if not is_instance_valid(node):
+		if not _allows_drop(node):
 			continue
 		var tile := Vector2i(roundi(node.position.x / GameConfig.TILE), roundi(node.position.z / GameConfig.TILE))
 		var dist := maxi(absi(tile.x - world._me.tile.x), absi(tile.y - world._me.tile.y))

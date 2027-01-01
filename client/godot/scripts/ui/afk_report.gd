@@ -11,6 +11,7 @@ var panel: Rect2
 var newer: Button
 var older: Button
 var close: Button
+var resume: Button
 
 func _ready() -> void:
 	z_index = 40
@@ -18,6 +19,9 @@ func _ready() -> void:
 	newer = _button("较新", func(): _page(index - 1))
 	older = _button("较早", func(): _page(index + 1))
 	close = _button("关闭", queue_free)
+	resume = _button("原地继续挂机", func():
+		if get_parent().resume_afk(): queue_free())
+	resume.size.x = 136
 	resized.connect(_fit)
 	_fit()
 
@@ -26,7 +30,7 @@ func _button(text: String, action: Callable) -> Button:
 	b.text = text
 	b.size = Vector2(82, 44)
 	b.add_theme_font_override("font", MU.body_font())
-	PanelSkin.chip(b, text == "关闭")
+	PanelSkin.chip(b, text == "原地继续挂机")
 	b.pressed.connect(action)
 	add_child(b)
 	return b
@@ -36,6 +40,7 @@ func _fit() -> void:
 	panel = Rect2(floor((size.x - width) / 2), floor((size.y - 316) / 2), width, 316)
 	newer.position = panel.position + Vector2(20, 255)
 	older.position = panel.position + Vector2(110, 255)
+	resume.position = panel.end - Vector2(246, 61)
 	close.position = panel.end - Vector2(102, 61)
 	queue_redraw()
 
@@ -79,4 +84,4 @@ func _draw() -> void:
 	_metric("拾取物品", int(row.drops), 16, 173, inner / 3, MU.TEXT_MAIN)
 	_metric("击杀怪物", int(row.kills), 16 + inner / 3, 173, inner / 3, MU.TEXT_MAIN)
 	_metric("死亡次数", int(row.deaths), 16 + inner * 2 / 3, 173, inner / 3, Color("f09d89"))
-	_text("历史记录   %d / %d" % [index + 1, entries.size()], 194, 283, w - 300, 15, FAINT)
+	_text("%d / %d" % [index + 1, entries.size()], 194, 283, w - 440, 15, FAINT)

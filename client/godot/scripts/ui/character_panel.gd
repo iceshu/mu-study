@@ -9,6 +9,8 @@ const LINE := Color("534125")
 const SHEET := Vector2(508, 354)
 var hud: Control
 var plus: Array[Button] = []
+var growth := false
+var growth_entry: Button
 var ritual := false
 var quote := {}
 var merc_page := false
@@ -34,6 +36,13 @@ func _ready() -> void:
 		var b := _button(KEYS[i], "+", Vector2(197, 104 + 46 * i))
 		b.pressed.connect(_allocate.bind(KEYS[i]))
 		plus.append(b)
+	growth_entry = _button("Growth", "成长", Vector2(260, 8))
+	growth_entry.custom_minimum_size.x = 184
+	growth_entry.add_theme_font_size_override("font_size", 16)
+	PanelSkin.chip(growth_entry, true)
+	growth_entry.pressed.connect(func():
+		growth = true
+		_refresh())
 	entry = _button("Rebirth", "转生", Vector2(20, 292))
 	advance = _button("Advance", "转职进阶", Vector2(132, 292))
 	advance.pressed.connect(_show_trial)
@@ -77,6 +86,7 @@ func _button(id: String, caption: String, pos: Vector2) -> Button:
 func open() -> void:
 	if hud._panel != "" or hud._has_blocking_overlay(): return
 	move_to_front()
+	growth = false
 	merc_page = false
 	ritual = false
 	trial = false
@@ -118,7 +128,20 @@ func _refresh(_payload = null) -> void:
 	var state: Dictionary = GameApp.latest_attrs.get("merc", {})
 	if state.is_empty(): merc_page = false
 	for b in merc_buttons: b.hide()
-	merc_entry.visible = not state.is_empty() and not ritual and not trial and not merc_page
+	growth_entry.visible = not growth and not ritual and not trial and not merc_page
+	growth_entry.text = "战力 %s  ·  成长 ›" % _combat_value("power")
+	merc_entry.visible = not state.is_empty() and growth_entry.visible
+	if growth:
+		for b in plus: b.hide()
+		entry.hide()
+		advance.hide()
+		back.show()
+		back.text = "返回属性"
+		action.show()
+		action.disabled = GameApp.latest_attrs.get("rebirthOffer", {}).is_empty()
+		action.text = "转生预览"
+		queue_redraw()
+		return
 	if merc_page:
 		_refresh_merc(state)
 		return
@@ -156,7 +179,7 @@ func _refresh(_payload = null) -> void:
 		var capped := next > int(offer.max)
 		back.text = "返回属性" if quote.is_empty() else "取消"
 		action.text = "已达上限" if capped else ("开始转生" if quote.is_empty() else "确认转生")
-		action.disabled = capped or GameApp.level < int(offer.level) or GameApp.inventory.gold < int(offer.gold) or _gems(int(offer.gemId)) < int(offer.gems)
+		action.disabled = capped or not shortfalls(offer).is_empty()
 	elif ritual:
 		action.disabled = true
 	queue_redraw()
@@ -171,6 +194,7 @@ func _show_trial() -> void:
 	_refresh()
 
 func _back() -> void:
+	growth = false
 	merc_page = false
 	trial = false
 	_show_ritual(not quote.is_empty())
@@ -186,6 +210,10 @@ func _gems(tpl: int) -> int:
 
 func _proceed() -> void:
 	if action.disabled: return
+	if growth:
+		growth = false
+		_show_ritual(true)
+		return
 	if merc_page:
 		if confirming:
 			GameApp.request_merc("dismiss", int(GameApp.latest_attrs.merc.contract.tier), 0)
@@ -204,6 +232,90 @@ func _proceed() -> void:
 		quote.clear()
 	_refresh()
 
+# Shared map gates and real hunting coordinates from server/configs/{server,spawns,monsters}.yaml.
+# Empty unlocks are hunting upgrades within an already accessible region.
+const ROUTE := [
+	[1, "勇者大陆", "勇者大陆 · 蜘蛛  (50,68)"],
+	[10, "仙踪林", "仙踪林 · 哥布林  (24,26)"],
+	[20, "冰风谷", "冰风谷 · 雪虫  (32,35)"],
+	[30, "地下城", "地下城 · 幽灵  (30,10)"],
+	[45, "", "地下城 · 地下城守卫  (50,70)"],
+	[70, "罗兰峡谷", "罗兰峡谷 · 巨斧战士  (22,24)"],
+	[97, "狼魂要塞", "狼魂要塞 · 刺锤侦察兵  (16,24)"],
+	[100, "冰霜之城 / 亚特兰蒂斯", "冰霜之城 · 冰之魔犬  (22,24)"],
+	[110, "幻术园 / 幽暗森林", "幽暗森林 · 丛林树精灵  (18,24)"],
+	[120, "死亡沙漠", "死亡沙漠 · 污染蝴蝶  (25,32)"],
+	[135, "坎特鲁", "坎特鲁 · 分裂之狼  (16,24)"],
+	[140, "天空之城", "天空之城 · 图腾魔像  (36,60)"],
+	[150, "安宁池", "天空之城 · 图腾魔像  (36,60)"],
+	[170, "卡伦特", "卡伦特 · 剧毒勾尾蝎  (16,24)"],
+	[175, "卡利马", "卡利马 · 守护者  (16,24)"],
+	[195, "", "卡利马 · 死亡天使  (64,24)"],
+	[215, "", "卡利马 · 尖啸者  (64,40)"],
+]
+
+func roadmap(level: int, attrs: Dictionary) -> Dictionary:
+	var spot: String = ROUTE[0][2]
+	var gates := {}
+	for row in ROUTE:
+		if row[0] <= level: spot = row[2]
+		elif row[1] != "": gates[row[0]] = row[1]
+	var a: Dictionary = attrs.get("advance", {})
+	if not a.is_empty():
+		for i in range(int(a.tier), a.stages.size()):
+			var lv := int(a.stages[i].level)
+			if lv <= level: continue
+			var prefix := str(gates[lv]) + " · " if gates.has(lv) else ""
+			gates[lv] = prefix + "%d 阶试炼" % (i + 1)
+	var o: Dictionary = attrs.get("rebirthOffer", {})
+	if not o.is_empty() and int(attrs.get("rebirth", 0)) < int(o.max):
+		gates[int(o.level)] = "转生条件 · 查看费用与收益"
+	var levels := gates.keys()
+	levels.sort()
+	return {"spot": spot, "levels": levels, "gates": gates}
+
+func _draw_growth() -> void:
+	var lv := GameApp.level
+	var path := roadmap(lv, GameApp.latest_attrs)
+	_text(22, 38, 210, "成长路线    Lv.%d" % lv, GOLD, 21)
+	var hint := "已达全部等级门槛"
+	if not path.levels.is_empty():
+		var diff := int(path.levels[0]) - lv
+		hint = "距下一目标还差 %d 级" % diff if diff > 0 else "已达转生等级"
+	_text(219, 36, 216, hint, IVORY, 16, true)
+	draw_style_box(PanelSkin.face(false), Rect2(20, 57, 468, 42))
+	_text(32, 84, 88, "推荐练级", GOLD, 16)
+	_text(123, 84, 350, path.spot, IVORY, 17, true)
+	for i in mini(3, path.levels.size()):
+		var gate: int = path.levels[i]
+		var y := 123 + 25 * i
+		draw_circle(Vector2(30, y - 6), 4, GOLD if i == 0 else LINE)
+		_text(45, y, 78, "Lv.%d" % gate, GOLD if i == 0 else SUB, 16)
+		_text(124, y, 355, path.gates[gate], IVORY if i == 0 else SUB, 16)
+	_draw_power()
+
+func _draw_power() -> void:
+	var samples := GameApp.power_history
+	var count := samples.size()
+	draw_rect(Rect2(22, 187, 464, 1), LINE)
+	_text(24, 211, 230, "战力变化  ·  本次登录", GOLD, 16)
+	if count < 2:
+		_text(24, 249, 452, "当前战力 %s    ·    战力变化后显示趋势" % _combat_value("power"), SUB)
+		return
+	var delta: int = samples.back() - samples.front()
+	var tint := Color("83dfc6") if delta >= 0 else Color("ff937a")
+	_text(228, 211, 253, "最近 %d 次记录    %+d" % [count, delta], tint, 15, true)
+	var low: int = samples.min()
+	var span := maxi(1, samples.max() - low)
+	var points := PackedVector2Array()
+	for i in count:
+		var p := Vector2(34 + 438.0 * i / (count - 1), 253 - 29.0 * (samples[i] - low) / span)
+		points.append(p)
+		draw_circle(p, 3, tint)
+	draw_polyline(points, tint, 2, true)
+	_text(24, 276, 180, str(samples.front()), SUB, 14)
+	_text(264, 276, 218, "最新  %d" % samples.back(), IVORY, 14, true)
+
 func _draw_ritual() -> void:
 	var o: Dictionary = GameApp.latest_attrs.get("rebirthOffer", {})
 	if o.is_empty(): return
@@ -221,7 +333,8 @@ func _draw_ritual() -> void:
 		_text(24, 176, 455, "重发    累计转生属性点 %d 点，操作不可撤销" % ((n+1)*int(o.points)), GOLD, 17)
 	else:
 		var tier := n if capped else n + 1
-		_text(24, 102, 460, "已达转生上限" if capped else "转生%d    ·    解锁称号〈%s〉" % [tier, o.title], GOLD, 20)
+		_text(24, 102, 300, "已达转生上限" if capped else "转生%d  ·  称号〈%s〉" % [tier, o.title], GOLD, 18)
+		if not capped: _text(307, 102, 172, "回到 Lv.1 · 重置加点", red, 15, true)
 		_text(24, 140, 456, "永久属性点    +%d / 次" % int(o.points), IVORY, 16)
 		_text(282, 140, 197, "累计  +%d 点" % (tier*int(o.points)), GOLD, 16, true)
 		_text(24, 172, 456, "生命、魔力、双攻双防    +%d%% / 次" % int(o.percent), IVORY, 16)
@@ -231,7 +344,16 @@ func _draw_ritual() -> void:
 	_text(34, 226, 110, "等级  %d" % int(o.level), IVORY if GameApp.level >= int(o.level) else red, 16)
 	_text(150, 226, 177, "金币  %d" % int(o.gold), IVORY if GameApp.inventory.gold >= int(o.gold) else red, 16)
 	_text(328, 226, 142, "祝福宝石  × %d" % int(o.gems), IVORY if _gems(int(o.gemId)) >= int(o.gems) else red, 16, true)
-	_text(24, 271, 462, "请先满足红色条件" if action.disabled else "副本、战斗及交易期间无法转生", SUB, 14)
+	var needs := shortfalls(o)
+	_text(24, 271, 462, "还差   " + "   ·   ".join(needs) if not needs.is_empty() else "副本、战斗及交易期间无法转生", red if action.disabled else SUB, 14)
+
+func shortfalls(o: Dictionary) -> PackedStringArray:
+	var needs := PackedStringArray()
+	if GameApp.level < int(o.level): needs.append("%d 级" % (int(o.level) - GameApp.level))
+	if GameApp.inventory.gold < int(o.gold): needs.append("%d 金币" % (int(o.gold) - GameApp.inventory.gold))
+	var gems := int(o.gems) - _gems(int(o.gemId))
+	if gems > 0: needs.append("%d 颗祝福宝石" % gems)
+	return needs
 
 func _text(x: int, baseline: int, width: int, value: String, color := SUB, px := 15, right := false) -> void:
 	var font := MuTheme.body_font()
@@ -334,6 +456,9 @@ func _draw_merc(s: Dictionary) -> void:
 
 func _draw() -> void:
 	PanelSkin.draw_window(self, Rect2(Vector2.ZERO, size))
+	if growth:
+		_draw_growth()
+		return
 	if merc_page:
 		_draw_merc(GameApp.latest_attrs.merc)
 		return
@@ -344,8 +469,7 @@ func _draw() -> void:
 		_draw_ritual()
 		return
 	MuTheme.draw_title(self, Vector2(20, 37), "角色属性", 110, 22)
-	_text(140, 36, 208, "%s   Lv.%d" % [ServerRules.class_name_of(GameApp.my_class), GameApp.level], IVORY, 17)
-	_text(308, 36, 130, "战力  " + _combat_value("power"), GOLD, 17, true)
+	_text(120, 36, 138, "%s   Lv.%d" % [ServerRules.class_name_of(GameApp.my_class), GameApp.level], IVORY, 16)
 	draw_rect(Rect2(252, 70, 1, 264), LINE)
 	_text(22, 90, 88, "基础属性", GOLD, 17)
 	var points := GameApp.free_points

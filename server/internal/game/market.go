@@ -197,7 +197,11 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	case "bid":
 		sent, err = w.bid(ctx, &next, q, c)
 		out.Msg = "出价成功"
-	case "list":
+	case "list", "relist":
+		if q.Action == "relist" && q.Auction {
+			out.Msg = msgBadPayload
+			return out
+		}
 		hours := c.Hours
 		if q.Auction {
 			hours = c.AuctionHours
@@ -210,6 +214,18 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			out.Msg = "价格、时长或背包位置无效"
 			return out
 		}
+		fee := int((int64(q.Price)*int64(c.Fee) + 99) / 100)
+		if e.Gold < fee {
+			out.Msg = "上架费不足"
+			return out
+		}
+		next.Gold -= fee
+		l := store.Listing{Stall: stall, Price: q.Price, Expires: now + int64(q.Hours)*3600}
+		if q.Action == "relist" {
+			sent, err = db.Relist(ctx, q.ID, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60)
+			out.Msg = "重新上架成功"
+			break
+		}
 		it := e.Inv[q.Slot]
 		t, ok := w.itemTpl(it.TplID)
 		a := q.Item
@@ -217,17 +233,9 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			out.Msg = "物品已变动，请重新选择"
 			return out
 		}
-		fee := int((int64(q.Price)*int64(c.Fee) + 99) / 100)
-		if e.Gold < fee {
-			out.Msg = "上架费不足"
-			return out
-		}
-		next.Gold -= fee
 		next.Inv[q.Slot] = Item{}
-		l := store.Listing{
-			Stall: stall, Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600,
-			Item: store.MailAttachment{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc},
-		}
+		l.Name, l.Category = t.Name, marketCategory(t)
+		l.Item = store.MailAttachment{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc}
 		if q.Auction {
 			l.Increment = c.Increment
 			l.Buyout = q.Buyout

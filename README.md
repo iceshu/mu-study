@@ -416,7 +416,10 @@ G164 部署须同步 `server/configs/{classes,skills,items,advance}.yaml`、服�
 - [x] G181 技能树：按职业与已学技能推荐群攻、爆发、续航顺序，逐项预览单目标 DPS、耗蓝与符文选择。脱战后一键调整技能栏或恢复职业默认顺序，不覆盖三组预设、不改符文、不重置技能等级或退金。验收 `tests/skill_build_verify.gd`、`tests/skills_panel_verify.gd`、`tests/skillpreset_verify.gd`。
 - [x] G174 战斗音效与升级反馈：暴击、技能命中、死亡、拾取、升级分层音效及限幅；金星螺旋、细光柱、扩散地环、彩纸与 LEVEL UP 飘字取代罩身光效。验收 `tests/combat_audio_verify.gd`、`tests/level_up_verify.gd`。
 - [x] G176 装备成长：工坊同屏展示强化、洗练与套装进度，预览下一级消耗、成功率和穿戴战力变化，提供下一步建议与材料掉落、购买地点。验收 `tests/equip_growth_verify.gd`。
+- [x] G186 成长路线：角色属性 → 战力 · 成长，查看当前练级点与坐标、后续地图和试炼等级、登录期间最近 20 条战力变化；转生预览列出费用缺口、永久收益与重置范围。验收 `tests/rebirth_verify.gd`。
 - [x] G183 背包：评分排序、名称或编号搜索、分类与提升筛选；详情星标在本机按角色锁定同款，防止出售、回收、分解和丢弃。背包按当前筛选跨页回收，商店批量卖未强化白装；逐件预览收益并校验背包快照。满包提示回收、扩容及邮件，拾取显示与穿戴装备的评分差。验收 `tests/bag_verify.gd`。
+- [x] G184 挂机与离线：设置 → 挂机按等级与战力估算本图练级点，点击寻路、到达后挂机。红蓝药可选节省、均衡、保命或单独微调；挂机拾取可选全部、跳过白装、不拾取，仍受操作页总开关控制。挂机报告可原地续挂；离线收益区分累计计奖时间与单次上限，可稍后领取并原地挂机。验收 `tests/afk_verify.gd`、`tests/offline_rewards_verify.gd`。
+- [x] G185 交易行：一口价及摆摊点「行情提醒」查看同款近 20 笔成交单价走势，设置新挂单到价邮件。出售时对比他人在售最低单价（无挂单则参考最近成交），低价二次提示；预览上架费、成交税、邮件到账与净得金币。自己的在售一口价可「重挂」改价续期，重新扣费，旧单同步失效。验收 `tests/market_verify.gd`、`tests/pricewatch_verify.gd`。
 - [x] G172 loading/perf：移除暖切图固定等待，保留冷资源加载遮罩；完成 CC0 资产体积审计与 FPS/PING 开发开关复核（`tests/preload_entry_verify.gd`、`tests/hud_mobile_verify.gd`）
 
 ## 目录

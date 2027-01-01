@@ -61,6 +61,35 @@ const LOCAL_PACKS = {
 	'tarkan': preload('res://scripts/game/tarkan_region.gd').PACKS,
 }
 
+# Same-map only: never spend teleport fees or route through a portal.
+# monsters.yaml fits attackRate ≈ 4.62 × level. Power is a conservative
+# second budget, not a server requirement or a damage multiplier.
+func recommended_spot(level: int, power: int) -> Dictionary:
+	var budget := maxi(1, level)
+	if power > 0:
+		budget = mini(budget, maxi(1, power / 100))
+	var packs: Dictionary = LOCAL_PACKS.get(GameApp.map_id, {})
+	var candidates := {}
+	for id in ServerRules.MONSTER_SPAWNS:
+		var spawn: Dictionary = ServerRules.MONSTER_SPAWNS[id]
+		if spawn.map == GameApp.map_id:
+			candidates[id] = Vector2i(spawn.x, spawn.y)
+	for id in packs:
+		var point: Array = packs[id][0]
+		candidates[id] = Vector2i(point[0], point[1])
+	var best := {}
+	var score := INF
+	for id in candidates:
+		if id in [13, 18, 23, 38, 40, 50, 67, 78, 87, 95, 109]: continue
+		var rate := int(ServerRules.MONSTER_RATES.get(str(id), {}).get('attackRate', 0))
+		var difficulty := maxi(1, roundi(rate / 4.62))
+		var cost := absi(difficulty - budget) + (1000 if difficulty > budget else 0)
+		if cost < score:
+			score = cost
+			best = {'map': GameApp.map_id, 'tile': candidates[id], 'hunt': true,
+				'monster': ServerRules.MONSTER_NAMES.get(str(id), '怪物'), 'risk': difficulty > budget}
+	return best
+
 func _hunt_point() -> Vector2i:
 	var best := Vector2i(world._map_w / 2, world._map_h / 2)
 	var distance := INF
@@ -434,6 +463,9 @@ func _advance_navigation() -> void:
 	var target: Vector2i = navigation_goal.tile
 	var reach := _nav_reach()
 	if world._chebyshev(world._me.tile,target) <= reach:
+		if navigation_goal.get('hunt', false):
+			set_enabled(true)
+			return
 		if navigation_goal.get('portal',false): return # Keep intent until map_world enters portal.
 		if is_instance_valid(world._hud) and world._hud.has_method("show_nav_arrival"):
 			world._hud.show_nav_arrival()
@@ -443,7 +475,7 @@ func _advance_navigation() -> void:
 		return
 	if world._me._moving: return
 	if navigation_search == null:
-		var collision: Callable = _travel_blocked if navigation_goal.get('retreat', false) else world.is_blocked
+		var collision: Callable = _travel_blocked if navigation_goal.get('retreat', false) or navigation_goal.get('hunt', false) else world.is_blocked
 		navigation_search = GridPathfinder.Search.new(collision,world._me.tile,target,10000,reach)
 	if not navigation_search.advance(24,2000): return
 	var path := navigation_search.path
@@ -456,7 +488,7 @@ func _advance_navigation() -> void:
 		world._skill_tip('撤退失败：安全点不可达' if retreat else '任务寻路失败：目标不可达')
 		return
 	# Longer retreats and treasure routes resume at the next segment (server maxPathPoints).
-	if navigation_goal.get('retreat', false) or navigation_goal.get('treasure', false):
+	if navigation_goal.get('retreat', false) or navigation_goal.get('treasure', false) or navigation_goal.get('hunt', false):
 		path = path.slice(0, 64)
 	navigation_path = path.duplicate()
 	_notify_nav_draw()

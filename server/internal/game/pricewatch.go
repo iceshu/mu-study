@@ -82,7 +82,11 @@ func (w *World) priceWatch(e *Entity, q priceRequest) map[string]any {
 		}
 		return a.ID < b.ID
 	})
-	return map[string]any{"items": items, "id": q.ID, "history": history, "limit": c.Limit, "cooldown": c.CooldownMinutes, "msg": msg, "count": len(watches)}
+	floor, err := w.realm.marketDB.MarketFloor(context.Background(), e.AccountID, q.ID)
+	if err != nil {
+		w.log.Error("market floor", "err", err)
+	}
+	return map[string]any{"floor": floor, "items": items, "id": q.ID, "history": history, "limit": c.Limit, "cooldown": c.CooldownMinutes, "msg": msg, "count": len(watches)}
 }
 
 func (w *World) onPriceWatch(s *net.Session, f proto.Frame) {

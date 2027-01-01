@@ -22,6 +22,7 @@ func run() -> void:
 	app.my_pos = Vector2i(37, 12)
 	app.my_entity_id = 1
 	app.level = 32
+	app.latest_attrs = {"power": 3450}
 	app.my_class = 1
 	app.hp = 1800
 	app.max_hp = 2100
@@ -31,6 +32,12 @@ func run() -> void:
 	await process_frame
 	var hud = world._hud
 	hud._ensure_hud_phase2()
+	var auto = world._adventure
+	var easy = auto.recommended_spot(32, 1500)
+	check(easy.tile != auto.recommended_spot(32, 3450).tile and easy.tile == auto.recommended_spot(15, 3450).tile, "level and power both constrain recommendations")
+	var plain = load("res://scripts/game/loot_marker.gd").new(1, 1, 0, false, false)
+	var rare = load("res://scripts/game/loot_marker.gd").new(1, 1, 0, true, false)
+	var original = [app.auto_hp_pct, app.auto_mp_pct, app.afk_loot]
 	app.afk_report.emit({"action":"start"})
 	app.afk_report.emit({"action":"stop"})
 	check(not hud.has_node("AFKReport"), "no popup on start or duplicate stop")
@@ -40,6 +47,22 @@ func run() -> void:
 		root.size = dims
 		await process_frame
 		hud._layout_touch_ui()
+		var ui = hud.open_settings()
+		ui.show_tab(3)
+		ui.controls.potions.get_child(2).pressed.emit()
+		ui.controls.afk_loot.get_child(1).pressed.emit()
+		check(is_equal_approx(app.auto_hp_pct, 0.75) and is_equal_approx(app.auto_mp_pct, 0.60), "survival preset")
+		for i in 4: await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(out.path_join("rules_%dx%d.png" % [dims.x,dims.y])) == OK, "rules capture")
+		ui.route.pressed.emit()
+		check(auto.navigation_goal.get("hunt", false), "route to recommended pack")
+		auto.navigation_goal.tile = world._me.tile
+		auto._advance_navigation()
+		check(auto.enabled and not world._aoi._allows_drop(plain) and world._aoi._allows_drop(rare), "arrival starts filtered AFK")
+		auto.set_enabled(false)
+		check(world._aoi._allows_drop(plain), "manual play unaffected")
+		await process_frame
 		app.afk_report.emit({"action":"stop", "history":rows})
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -49,9 +72,16 @@ func run() -> void:
 		check(image.get_size() == dims and image.save_png(out.path_join("afk_%dx%d.png" % [dims.x,dims.y])) == OK, "capture %s" % dims)
 		report.older.pressed.emit()
 		check(report.index == 1 and report.older.disabled and not report.newer.disabled, "history paging")
-		report.close.pressed.emit()
+		report.resume.pressed.emit()
+		check(auto.enabled, "one tap resume")
+		auto.set_enabled(false)
 		await process_frame
 		check(not hud.has_node("AFKReport"), "dismiss")
+	plain.free()
+	rare.free()
+	app.set_auto_hp_pct(original[0])
+	app.set_auto_mp_pct(original[1])
+	app.set_afk_loot(original[2])
 	app.afk_report.emit({"action":"history"})
 	check(hud.get_node("AFKReport").entries.is_empty(), "empty history")
 	world.queue_free()

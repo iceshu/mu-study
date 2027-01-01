@@ -52,6 +52,12 @@ func handle_attr_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	var pa: Dictionary = payload if payload is Dictionary else {}
 	apply_vitals(pa)
 	app.latest_attrs = pa.duplicate(true)
+	if pa.has("power"):
+		var power := int(pa.power)
+		var history: Array = app.power_history
+		if history.is_empty() or history.back() != power:
+			history.append(power)
+			if history.size() > 20: history.pop_front()
 	app.attr_sync.emit(pa)
 	if pa.has("merc"):
 		app.merc_changed.emit({"id": app.my_entity_id, "tier": pa.merc.active})

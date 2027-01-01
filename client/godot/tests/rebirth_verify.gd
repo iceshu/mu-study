@@ -38,8 +38,31 @@ func run() -> void:
 	await process_frame
 	var panel = hud.get_node("CharacterPanel")
 	var attrs := {"level":399, "rebirth":3, "power":48270, "rebirthOffer":{"level":400,"max":10,"points":100,"percent":5,"gold":2000000,"gems":12,"gemId":201,"title":"苍穹守望"}}
-	app._dispatch_frame(1024, 0, attrs)
+	var advance := {"tier":1, "kills":0, "stages":[{"level":30}, {"level":100}, {"level":200}]}
+	for power in [41200, 42050, 41900, 45200, 45200, 46100, 48270]:
+		app._dispatch_frame(1024, 0, {"level":97, "power":power, "advance":advance, "rebirth":3, "rebirthOffer":attrs.rebirthOffer})
+	check(app.power_history.size() == 6 and app.power_history[2] == 41900, "history ignores repeats and preserves decreases")
 	panel.open()
+	await process_frame
+	var path: Dictionary = panel.roadmap(97, app.latest_attrs)
+	check(path.gates[100].contains("试炼") and path.gates[100].contains("冰霜之城"), "shared level keeps both milestones")
+	check(path.spot.contains("狼魂要塞") and path.levels[0] == 100, "current grind and next unlock")
+	check(panel.roadmap(399, attrs).levels == [400], "next rebirth milestone")
+	check(panel.roadmap(400, {"rebirth":10,"rebirthOffer":attrs.rebirthOffer}).levels.is_empty(), "no phantom goals at cap")
+	click(panel.growth_entry)
+	check(panel.growth and panel.action.visible, "growth opens from power")
+	for vp in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = vp
+		await process_frame
+		await process_frame
+		panel._layout()
+		await RenderingServer.frame_post_draw
+		var im := root.get_texture().get_image()
+		check(im.get_size() == vp and im.save_png(out.path_join("growth-%dx%d.png" % [vp.x,vp.y])) == OK, "capture growth")
+	click(panel.action)
+	check(panel.ritual and panel.quote.is_empty(), "preview only, no confirmation")
+	click(panel.back)
+	app._dispatch_frame(1024, 0, attrs)
 	await process_frame
 	check(panel.visible and panel.entry.text.contains("转生3"), "character entry reflects AttrSync")
 	click(panel.entry)
@@ -47,6 +70,8 @@ func run() -> void:
 	attrs.level = 400
 	app._dispatch_frame(1024, 0, attrs)
 	check(panel.action.disabled, "insufficient resources")
+	app.inventory.apply_sync({"gold":1900000,"slots":[{"slot":0,"tplId":201,"count":10}]})
+	check(panel.shortfalls(attrs.rebirthOffer) == PackedStringArray(["100000 金币", "2 颗祝福宝石"]), "exact missing gold and gems")
 	app.inventory.apply_sync({"gold":2200000,"slots":[{"slot":0,"tplId":201,"count":12}]})
 	check(not panel.action.disabled, "eligible")
 	for vp in [Vector2i(1280,720), Vector2i(844,390)]:
@@ -69,6 +94,9 @@ func run() -> void:
 	check(panel.action.disabled, "cap blocks confirmation")
 	app._dispatch_frame(1133, 1, {"ok":true,"msg":"转生成功"})
 	check(not panel.ritual, "success returns to character sheet")
+	for i in 23:
+		app._dispatch_frame(1024, 0, {"power":50000+i})
+	check(app.power_history.size() == 20 and app.power_history.front() == 50003, "history bounded to latest 20")
 	world.queue_free()
 	await process_frame
 	print("rebirth_verify: ", "FAIL" if failures else "PASS")

@@ -13,6 +13,14 @@ var status: Label
 var state := {}
 var selected := 0
 
+static func trend(history: Array) -> String:
+	if history.size() < 2:
+		return "样本不足"
+	var delta := int(history.back().unit) - int(history.front().unit)
+	if delta == 0:
+		return "持平"
+	return ("涨" if delta > 0 else "跌") + "%.1f%%" % (100.0 * absi(delta) / int(history.front().unit))
+
 func _ready() -> void:
 	name = "PriceWatchUI"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -39,7 +47,7 @@ func _ready() -> void:
 	_button("取消监控",626,270,150,func(): GameApp.request_pricewatch("remove",selected)).name = "remove"
 	status = _label("连接服务器后查看行情",252,320,528,14,SOFT)
 	GameApp.pricewatch_reply.connect(_reply)
-	GameApp.request_pricewatch()
+	GameApp.request_pricewatch("info",selected)
 
 func _fit() -> void:
 	var factor := minf(1.45,minf((size.x-16)/DESIGN.x,(size.y-16)/DESIGN.y))
@@ -86,11 +94,12 @@ func _list(query: String) -> void:
 	for child in items.get_children():
 		items.remove_child(child)
 		child.queue_free()
+	var term := query.strip_edges()
 	for item in state.get("items",[]):
-		if query.strip_edges() not in item.name: continue
+		if not term.is_empty() and term not in item.name: continue
 		var caption := str(item.name)
 		if item.price: caption += "   ≤ %d" % item.price
-		_button(caption,0,0,0,GameApp.request_pricewatch.bind("info",item.id),item.id == selected,items)
+		_button(caption,0,0,188,GameApp.request_pricewatch.bind("info",item.id),item.id == selected,items)
 
 func _reply(data: Dictionary) -> void:
 	status.text = data.msg
@@ -106,14 +115,19 @@ func _reply(data: Dictionary) -> void:
 			price.text = str(int(item.price)) if item.price else ""
 			panel.get_node("remove").disabled = not item.price
 			_label(item.name,268,74,218,20,GOLD).set_meta("dynamic",true)
-	_label("我的监控   %d / %d     ·     新增一口价上架时寄信" % [data.count,data.limit],166,20,460,15,SOFT).set_meta("dynamic",true)
+	_label("监控 %d / %d" % [data.count,data.limit],150,20,115,15,SOFT).set_meta("dynamic",true)
 	var h: Array = data.history
 	if h.is_empty():
 		_label("暂无成交记录",454,153,200,18,SOFT).set_meta("dynamic",true)
 	else:
 		_label("最近成交   %d 金 / 件" % h.back().unit,512,78,256,16,JADE).set_meta("dynamic",true)
-		_label("近 %d 笔成交单价     ·     从旧到新     ·     金币" % h.size(),268,225,490,14,SOFT).set_meta("dynamic",true)
-	status.text = (str(data.msg)+"   " if data.msg else "") + "单价向上取整，低于或等于上限提醒，同物品间隔 %d 分钟" % data.cooldown
+		_label("近 %d 笔单价（旧 → 新）   首尾%s" % [h.size(),trend(h)],268,225,490,14,SOFT).set_meta("dynamic",true)
+	var floor_price := int(data.get("floor",0))
+	if floor_price > 0:
+		var hit := not price.text.is_empty() and floor_price <= int(price.text)
+		var caption := ("已达提醒价" if hit else "在售最低") + "  %d 金 / 件" % floor_price
+		_label(caption,270,20,360,15,JADE if hit else GOLD).set_meta("dynamic",true)
+	status.text = (str(data.msg)+"   " if data.msg else "") + "新一口价单价（进位）≤ 上限时寄信，间隔 %d 分钟" % data.cooldown
 	panel.queue_redraw()
 
 func _board() -> void:

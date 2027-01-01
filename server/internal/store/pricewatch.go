@@ -54,6 +54,15 @@ func priceAlerts(ctx context.Context, tx *sql.Tx, l Listing, owner int64, cooldo
 
 var ErrWatchLimit = errors.New("监控数量已达上限")
 
+// Lowest competing fixed-price unit across both venues. Match the rounding
+// used by alerts and history; exclude our own offers when changing prices.
+func (s *SQLiteStore) MarketFloor(ctx context.Context, viewer int64, tpl int) (int, error) {
+	var floor int
+	err := s.db.QueryRowContext(ctx, `SELECT coalesce(min(1+(price-1)/max(1,json_extract(item,'$.count'))),0)
+ FROM market WHERE increment=0 AND expires>unixepoch() AND seller<>? AND json_extract(item,'$.tplId')=?`, viewer, tpl).Scan(&floor)
+	return floor, err
+}
+
 type PricePoint struct {
 	Unit int   `json:"unit"`
 	Sold int64 `json:"sold"`
