@@ -8,6 +8,7 @@ const ROSE := Color("e99486")
 var panel := Control.new()
 var state: Dictionary
 var picker := OptionButton.new()
+var friend_points := {}
 var primary: Button
 var secondary: Button
 signal trial_requested
@@ -47,6 +48,7 @@ func _ready() -> void:
 	picker.position = Vector2(264, 132)
 	picker.size = Vector2(438, 46)
 	picker.fit_to_longest_item = false
+	picker.item_selected.connect(func(_index: int) -> void: _refresh())
 	PanelSkin.chip(picker, false)
 	picker.add_theme_font_override("font", MU.body_font())
 	picker.add_theme_font_size_override("font_size", 17)
@@ -76,13 +78,31 @@ func _button(caption: String, x: int, y: int, width: int, callback: Callable, ac
 
 func _friends(data: Dictionary) -> void:
 	var selected := str(picker.get_selected_metadata()) if picker.selected > 0 else ""
+	friend_points.clear()
 	picker.clear()
 	picker.add_item("选择在线好友")
 	for row in data.get("rows", []):
 		if row.kind == "friend" and row.online:
 			picker.add_item("%s    ·    亲密度 %d" % [row.name, row.points])
+			friend_points[row.name] = row.points
 			picker.set_item_metadata(picker.item_count-1, row.name)
 			if row.name == selected: picker.select(picker.item_count-1)
+	if picker.visible: _refresh()
+
+func _proposal_gap() -> int:
+	var points := int(friend_points.get(picker.get_selected_metadata(),0))
+	return maxi(0, int(state.get("minIntimacy",0)) - points)
+
+func _bond_step() -> int:
+	return maxi(1, int(state.get("bondStep",10)))
+
+func _bond_remainder() -> int:
+	return int(state.get("bondProgress",0)) % _bond_step()
+
+func _trial_preview() -> String:
+	if not state.has_all(["trialSeconds", "trialGuards", "trialBoss"]):
+		return "双方在线通关 · 失败不扣次数"
+	return "%d 秒内击败 %d 名守卫和%s" % [state.trialSeconds,state.trialGuards,state.trialBoss]
 
 func _update(data: Dictionary) -> void:
 	state = data
@@ -117,9 +137,14 @@ func _refresh() -> void:
 	primary.size.x = 174 if paired else 204
 	secondary.position = Vector2(626,312) if paired else Vector2(480,274)
 	secondary.size.x = 150 if paired else 222
-	trial.position = Vector2(550,196)
+	bond.position = Vector2(610,101)
+	bond.size.x = 166
+	invite.position = Vector2(328,232)
+	trial.position = Vector2(550,232)
 	trial.size.x = 226
-	claim.position = Vector2(630,254)
+	claim.position = Vector2(328,314)
+	claim.size.x = 230
+	claim.text = "领取 %d 金币" % state.get("reward",0)
 	trial.visible = paired
 	bond.visible = paired
 	invite.visible = paired
@@ -136,9 +161,11 @@ func _refresh() -> void:
 		primary.disabled = not state.get("online", false) or not cd.is_empty() or not str(state.get("jumpBlock", "")).is_empty()
 		invite.disabled = not state.get("sameMap",false)
 		invite.text = "邀请伴侣组队" if not invite.disabled else "同图可邀请组队"
-		var count := int(float(state.get("bondProgress",0))/maxi(1,int(state.get("bondStep",1))))
+		var count := int(float(state.get("bondProgress",0)) / _bond_step())
 		bond.disabled = count == 0
-		bond.text = "领取 %d 金币" % (count*int(state.get("bondGold",0))) if count else "未达成"
+		bond.text = "领取 %d 金币" % (count*int(state.get("bondGold",5000))) if count else "还差 %d 点" % (_bond_step()-_bond_remainder())
+		trial.disabled = int(state.get("trialPoints",50)) <= 0
+		trial.text = "夫妻副本未开放" if trial.disabled else "夫妻副本 · 查看队伍"
 		var wait := _remaining("divorceAt")
 		secondary.text = "解除姻缘" if not wait else "解除  ·  "+wait
 		secondary.disabled = not wait.is_empty()
@@ -147,7 +174,7 @@ func _refresh() -> void:
 		secondary.text = "婉拒"
 	else:
 		primary.text = "发起求婚"
-		primary.disabled = not state.has("weddingGold") or not _remaining("remarryAt").is_empty()
+		primary.disabled = picker.selected <= 0 or _proposal_gap() > 0 or not state.has("weddingGold") or not _remaining("remarryAt").is_empty()
 		secondary.text = "返回好友录"
 	panel.queue_redraw()
 
@@ -175,7 +202,7 @@ func _paint_bond() -> void:
 	var line := Color("77562f")
 	panel.draw_line(Vector2(26,60),Vector2(780,60),line)
 	panel.draw_line(Vector2(306,76),Vector2(306,350),line)
-	panel.draw_line(Vector2(328,248),Vector2(776,248),line)
+	for y in [158,288]: panel.draw_line(Vector2(328,y),Vector2(776,y),line)
 	for i in 2:
 		var p := Vector2(144+26*i,98)
 		var hue := MU.GOLD_HI if i == 0 else ROSE
@@ -191,18 +218,22 @@ func _paint_bond() -> void:
 	var reason := str(state.get("jumpBlock","")) if online else "无法传送，请等待上线"
 	_text("Lv.%d  ·  %s" % [state.level,dest] if online else "伴侣离线",27,248,18,JADE if online else ROSE,260,true)
 	_text(reason if reason else "前往伴侣身边  ·  冷却 %d 秒" % state.get("jumpSeconds",600),27,277,16,ROSE if reason else SAND,260,true)
-	var step := maxi(1,int(state.get("bondStep",10)))
+	var step := _bond_step()
+	var rest := _bond_remainder()
 	var points := int(state.get("bondProgress",0))
-	_text("同心任务",328,95,22,MU.GOLD_HI,130)
-	_text("每 +%d 亲密度，双方各领 %d 金币" % [step,state.get("bondGold",5000)],449,94,16,SAND,330)
-	panel.draw_rect(Rect2(328,117,196,12),Color("382820"))
-	panel.draw_rect(Rect2(328,117,196*minf(1,float(points)/step),12),JADE)
-	_text("%d / %d" % [points,step],535,130,17,JADE,92)
-	_text("组队每 %d 秒 +%d    ·    夫妻副本每周通关 +%d" % [state.get("partySeconds",60),state.get("partyPoints",1),state.get("trialPoints",50)],328,175,17,SAND,450)
-	_text("纪念日礼金  ·  %d 金币" % state.reward,328,280,18,MU.GOLD_HI,300)
+	_text("同心任务",328,89,21,MU.GOLD_HI,105)
+	_text("婚后亲密度每 +%d，双方各领 %d 金币" % [step,state.get("bondGold",5000)],435,88,16,SAND,345)
+	_text("待领 %d 档  ·  下一档 %d / %d" % [int(float(points)/step),rest,step],328,119,17,JADE,275)
+	panel.draw_rect(Rect2(328,133,256,8),Color("382820"))
+	panel.draw_rect(Rect2(328,133,256*float(rest)/step,8),JADE)
+	_text("同图组队每 %d 秒 +%d" % [state.get("partySeconds",60),state.get("partyPoints",1)],328,185,17,JADE,215)
+	if not trial.disabled:
+		_text("每周通关 +%d  ·  周一重置" % state.get("trialPoints",50),550,185,17,MU.GOLD_HI,226)
+		_text("伴侣双人同图组队  ·  "+_trial_preview(),328,216,16,SAND,448)
+	_text("纪念日礼金  ·  每 %d 天" % state.get("days",365),328,310,16,MU.GOLD_HI,285)
 	var wait := _remaining("claimAt")
-	_text("下次领取："+wait if wait else "礼金已备好",328,309,16,JADE,285)
-	_text("每 %d 天可领一次" % state.get("days",365),328,340,16,SAND,280)
+	if wait:
+		_text("%d 金币  ·  %s 后可领" % [state.reward,wait],328,341,16,JADE,285)
 
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
@@ -233,4 +264,6 @@ func _paint() -> void:
 		_text("双方达到 50 级  ·  好友亲密度 ≥ %d" % state.get("minIntimacy",0),264,108,18,MU.GOLD_HI)
 		_text("婚礼费用  %d 金币，由接受方支付" % state.get("weddingGold",0),264,214)
 		var wait := _remaining("remarryAt")
-		_text("再婚冷却  "+wait if wait else "求婚有效期两分钟，结婚后全服公告。",264,246,16,ROSE if wait else SAND)
+		var gap := _proposal_gap() if picker.selected > 0 else 0
+		var hint := "亲密度还差 %d 点，同图组队可提升。" % gap if gap else "求婚有效期两分钟，结婚后全服公告。"
+		_text("再婚冷却  "+wait if wait else hint,264,246,16,ROSE if wait or gap else SAND)

@@ -150,7 +150,12 @@ func (b *friendBook) pushMarriage(id int64, seq uint32, msg string, now int64) {
 		data["bondStep"], data["bondGold"] = bondStep, bondGold
 		data["partySeconds"], data["partyPoints"] = b.cfg.Seconds, b.cfg.Points
 		if u.world != nil && u.world.content != nil {
-			data["trialPoints"] = u.world.content.Couple.Intimacy
+			trial := u.world.content.Couple
+			data["trialPoints"] = trial.Intimacy
+			if trial.Seconds > 0 {
+				data["trialSeconds"], data["trialGuards"] = trial.Seconds, trial.Count
+				data["trialBoss"] = u.world.content.Monsters[trial.Boss].Name
+			}
 		}
 		data["jumpAt"], data["jumpSeconds"] = m.NextJump, c.Jump
 		data["divorceAt"] = m.Since + c.Wait

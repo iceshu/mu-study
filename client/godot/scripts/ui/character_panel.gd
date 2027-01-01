@@ -195,10 +195,14 @@ func _refresh(_payload = null) -> void:
 		var next := int(GameApp.latest_attrs.rebirth) + 1
 		var current := {"next": next, "gold": int(offer.gold), "gems": int(offer.gems)}
 		var capped := next > int(offer.max)
-		action.disabled = capped or not shortfalls(offer).is_empty()
+		var missing := shortfalls(offer).size() if not capped else 0
+		action.disabled = capped or missing > 0
 		if quote != current or action.disabled: quote.clear()
 		back.text = "返回属性" if quote.is_empty() else "取消"
-		action.text = "已达上限" if capped else ("开始转生" if quote.is_empty() else "确认转生")
+		if capped: action.text = "已达上限"
+		elif missing: action.text = "尚缺 %d 项条件" % missing
+		elif quote.is_empty(): action.text = "核对转生费用 ›"
+		else: action.text = "确认扣费并转生"
 	elif ritual:
 		quote.clear()
 		back.text = "返回属性"
@@ -395,9 +399,12 @@ func _draw_ritual() -> void:
 	var confirm := not quote.is_empty()
 	var red := Color("ff937a")
 	_text(22, 38, 200, "确认转生" if confirm else "角色转生", GOLD, 22)
-	_text(170, 36, 264, "Lv.%d    ·    转生%d / %d" % [GameApp.level, n, int(o.max)], IVORY, 17, true)
+	var mint := Color("83dfc6")
+	var progress := "转生 %d / %d" % [n, o.max]
+	if not capped: progress += "   ·   下次 %d 转" % (n + 1)
+	_text(160, 36, 275, progress, IVORY, 17, true)
 	for i in int(o.max):
-		draw_rect(Rect2(23 + i * 46.5, 62, 42, 4), GOLD if i < n else LINE)
+		draw_rect(Rect2(23 + i * 46.5, 54, 42, 4), GOLD if i < n else (mint if i == n else LINE))
 	var pts := int(o.points)
 	var pct := int(o.percent)
 	if capped:
@@ -406,26 +413,35 @@ func _draw_ritual() -> void:
 		_text(24, 185, 450, "生命、魔力、双攻双防  +%d%%" % (n * pct), IVORY, 17)
 		return
 	if confirm:
-		_text(24, 94, 460, "保留    装备、技能、公会、背包及已解锁称号", IVORY, 16)
-		_text(24, 123, 460, "重置    Lv.1 · 经验、原加点及余点清零，不可撤销", red, 16)
-		_text(24, 152, 460, "重发    %d 点 · 返回角色属性，点击 +1 逐点分配" % ((n+1)*pts), GOLD, 16)
+		_text(24, 81, 460, "不可撤销   Lv.1 · 经验、原加点和未用点数清零", red, 16)
+		_text(24, 105, 460, "保留   装备、技能、公会、已有称号及扣费后背包物品", IVORY, 15)
+		_text(24, 129, 460, "解锁〈%s〉   ·   永久加成升至 +%d%%" % [o.title, (n+1)*pct], GOLD, 16)
+		_text(24, 153, 460, "重发 %d 点   ·   返回角色属性，点击 +1 重新分配" % ((n+1)*pts), mint, 16)
 	else:
-		_text(24, 94, 290, "转生%d  ·  称号〈%s〉" % [n+1, o.title], GOLD, 18)
-		_text(305, 94, 174, "回到 Lv.1 · 重置加点", red, 15, true)
-		_text(24, 123, 240, "累计转生点 · 重发后可分配", IVORY, 16)
-		_text(265, 123, 214, "%d → %d 点  (+%d)" % [n*pts, (n+1)*pts, pts], GOLD, 16, true)
-		_text(24, 152, 240, "永久加成 · 生命魔力、双攻双防", IVORY, 16)
-		_text(265, 152, 214, "+%d%% → +%d%%" % [n*pct, (n+1)*pct], GOLD, 16, true)
-	draw_style_box(PanelSkin.face(false), Rect2(21, 164, 466, 90))
+		_text(24, 81, 194, "解锁〈%s〉" % o.title, GOLD, 17)
+		_text(212, 81, 270, "累计转生点  %d → %d  (+%d)" % [n*pts, (n+1)*pts, pts], mint, 16, true)
+		_text(24, 105, 290, "永久加成 · 生命、魔力、双攻双防", IVORY, 15)
+		_text(310, 105, 172, "+%d%% → +%d%%" % [n*pct, (n+1)*pct], mint, 16, true)
+		_text(24, 129, 460, "重置至 Lv.1   ·   当前 → 重置后（未加点）", red, 15)
+		var base: Dictionary = o.get("base", {})
+		for i in KEYS.size():
+			var key: String = KEYS[i]
+			var after := str(int(base[key])) if base.has(key) else "—"
+			_text(24 + i*117, 153, 115, "%s %s→%s" % [["力", "敏", "体", "智"][i], _combat_value(key), after], IVORY, 15)
+	draw_style_box(PanelSkin.face(false), Rect2(21, 162, 466, 94))
 	var rows := _requirements(o)
 	for i in rows.size():
 		var row: Array = rows[i]
-		var y := 187 + i * 27
+		var y := 184 + i * 30
 		var diff := int(row[1]) - int(row[2])
 		var status := "达标" if i == 0 else "扣后剩 %d" % diff
-		_text(35, y, 85, row[0], SUB, 15)
-		_text(120, y, 215, "%d / %d" % [row[1], row[2]], IVORY, 16, true)
-		_text(340, y, 131, status if diff >= 0 else "还差 %d" % -diff, Color("83dfc6") if diff >= 0 else red, 15, true)
+		var tint := mint if diff >= 0 else red
+		_text(35, y, 86, row[0], IVORY, 15)
+		draw_rect(Rect2(35, y + 4, 65, 2), LINE)
+		draw_rect(Rect2(35, y + 4, 65 * clampf(float(row[1])/maxi(1, row[2]), 0, 1), 2), tint)
+		var label := "需" if i == 0 else "扣"
+		_text(106, y, 218, "%d  /  %s %d" % [row[1], label, row[2]], IVORY, 15, true)
+		_text(327, y, 146, status if diff >= 0 else "还差 %d" % -diff, tint, 15, true)
 	_text(24, 276, 462, "请在副本外存活，关闭 PK、结束交易并脱战至少 4 秒", SUB, 14)
 
 func _requirements(o: Dictionary) -> Array:

@@ -50,6 +50,8 @@ func (w *World) rebirthOffer(e *Entity) *proto.RebirthOffer {
 	r := w.content.Rebirth
 	o := &proto.RebirthOffer{Max: maxRebirth, Level: r.Level, Points: r.Points, Percent: r.Percent, GemID: tplBless}
 	if n := e.Rebirth + 1; n <= maxRebirth {
+		cl := classOf(w.content, e.Class)
+		o.Base = &proto.RebirthBase{Str: cl.Str, Agi: cl.Agi, Vit: cl.Vit, Ene: cl.Ene}
 		o.Gold = n * r.Gold
 		o.Gems = n * r.Gems
 		o.Title = r.Titles[n-1]
@@ -112,7 +114,8 @@ func (w *World) onRebirth(s *net.Session, f proto.Frame) {
 		msg := w.tryRebirth(e, q, time.Now())
 		ok := msg == ""
 		if ok {
-			msg = fmt.Sprintf("转生%d成功 · 称号已解锁", e.Rebirth)
+			r := w.content.Rebirth
+			msg = fmt.Sprintf("转生%d成功 · 解锁〈%s〉 · 重发%d点 · 永久加成+%d%%", e.Rebirth, r.Titles[e.Rebirth-1], e.FreePoints, e.Rebirth*r.Percent)
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 			w.sendAchievements(e, 0, []int{firstRebirthTitle + e.Rebirth - 1}, "")
 			w.broadcastTitle(e)

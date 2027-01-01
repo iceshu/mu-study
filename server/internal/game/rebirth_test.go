@@ -78,6 +78,9 @@ func TestRebirth(t *testing.T) {
 		if msg := w.tryRebirth(e, q, now); msg != "" {
 			t.Fatal(n, msg)
 		}
+		if o.Base == nil || *o.Base != (proto.RebirthBase{Str: e.Str, Agi: e.Agi, Vit: e.Vit, Ene: e.Ene}) || e.FreePoints != n*o.Points {
+			t.Fatal("preview differs from actual reset", n, o.Base)
+		}
 		row, err := db.LoadPlayer(context.Background(), 7)
 		if err != nil || row.Level != 1 || row.Exp != 0 || row.Rebirth != n || row.Gold != 0 || len(row.Inventory) != 0 || row.FreePoints != n*r.Points || row.Str != classOf(w.content, 1).Str || len(row.Equipment) != gearCount || row.SkillLevels[101] != 2 {
 			t.Fatal(n, row, err)
@@ -98,6 +101,9 @@ func TestRebirth(t *testing.T) {
 	e.Inv[0] = Item{TplID: tplBless, Count: 11 * r.Gems}
 	q = proto.RebirthRequest{Next: 11, Gold: e.Gold, Gems: e.Inv[0].Count}
 	reject("cap")
+	if w.rebirthOffer(e).Base != nil {
+		t.Fatal("unexpected reset preview at cap")
+	}
 	row, _ := db.LoadPlayer(context.Background(), 7)
 	loaded := &Entity{Class: 1, Kind: "player"}
 	w.applyPlayerData(loaded, row)

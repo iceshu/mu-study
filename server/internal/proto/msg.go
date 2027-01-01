@@ -535,15 +535,23 @@ type AdvanceStage struct {
 	Title   string `json:"title"`
 }
 
+type RebirthBase struct {
+	Str int `json:"str"`
+	Agi int `json:"agi"`
+	Vit int `json:"vit"`
+	Ene int `json:"ene"`
+}
+
 type RebirthOffer struct {
-	Max     int    `json:"max"`
-	Level   int    `json:"level"`
-	Points  int    `json:"points"`
-	Percent int    `json:"percent"`
-	Gold    int    `json:"gold"`
-	Gems    int    `json:"gems"`
-	GemID   int    `json:"gemId"`
-	Title   string `json:"title"`
+	Base    *RebirthBase `json:"base,omitempty"` // Lv.1 before spending reissued points
+	Max     int          `json:"max"`
+	Level   int          `json:"level"`
+	Points  int          `json:"points"`
+	Percent int          `json:"percent"`
+	Gold    int          `json:"gold"`
+	Gems    int          `json:"gems"`
+	GemID   int          `json:"gemId"`
+	Title   string       `json:"title"`
 }
 
 // AttrSync is S2C_AttrSync (1024). Combat stats include worn gear.

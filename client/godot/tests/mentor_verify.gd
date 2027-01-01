@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/mentor-g206/after"
+const OUT := "/home/hatch/workspace/mu-game-work/mentor2-g268/after"
 var bad := 0
 
 func _initialize() -> void:
@@ -47,7 +47,9 @@ func run() -> void:
 		var img := root.get_texture().get_image()
 		check(img.get_size()==dim and img.save_png(OUT+"/mentor_%dx%d.png" % [dim.x,dim.y])==OK,"screenshot")
 		check(ui.task_paid == 80 and ui.next_level == 100 and ui.task_level == 87, "first pupil milestones, not teacher paid")
+		check(ui.remaining_rewards == "每人还可得 20万 金币、祝福宝石 ×3", "only unpaid milestones counted")
 		ui.roster[1].pressed.emit()
+		check(ui.remaining_rewards == "每人还可得 30万 金币、祝福宝石 ×5", "remaining totals follow selection")
 		check(ui.task_paid == 50 and ui.next_level == 80 and ui.guidance.contains("离线"), "offline pupil tasks")
 		var refreshed := data.duplicate(true)
 		refreshed.rows.reverse()
@@ -67,7 +69,22 @@ func run() -> void:
 		for i in 4: await process_frame
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(OUT+"/pupil_%dx%d.png" % [dim.x,dim.y]) == OK,"pupil screenshot")
+		var shop := data.duplicate(true)
+		shop.points = 80
+		route.call(1137,0,shop)
+		ui.shop_tab.pressed.emit()
+		check(ui._balance_preview(50) == "兑换后剩 30 点" and ui._balance_preview(80) == "兑换后剩 0 点" and ui._balance_preview(120) == "还差 40 点", "shop surplus, exact and short")
+		ui.buy[2].pressed.emit()
+		check(ui.selected == -1 and ui.buy[2].disabled, "cannot confirm unaffordable gem")
+		ui.buy[1].pressed.emit()
+		check(ui.buy[2].text == "不足", "unaffordable item stays marked during confirmation")
+		check(ui.selected == 1 and ui.status.contains("灵魂宝石") and ui.status.contains("剩 0 点"), "exact balance confirmation")
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(OUT+"/shop_%dx%d.png" % [dim.x,dim.y]) == OK,"shop screenshot")
 		route.call(1137,0,data)
+		check(ui.selected == -1 and not ui.buy[2].disabled, "server refresh cancels confirmation")
+		ui.shop_tab.pressed.emit()
 		ui.remove[0].pressed.emit()
 		check(ui.confirm=="苍月剑心","dissolve confirmation")
 		var incoming := data.duplicate(true)

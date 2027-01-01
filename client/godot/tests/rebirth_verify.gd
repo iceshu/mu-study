@@ -38,6 +38,8 @@ func run() -> void:
 	await process_frame
 	var panel = hud.get_node("CharacterPanel")
 	var attrs := {"level":399, "rebirth":3, "power":48270, "rebirthOffer":{"level":400,"max":10,"points":100,"percent":5,"gold":2000000,"gems":12,"gemId":201,"title":"苍穹守望"}}
+	attrs.merge({"str":1228, "agi":520, "vit":425, "ene":210})
+	attrs.rebirthOffer.base = {"str":28, "agi":20, "vit":25, "ene":10}
 	var advance := {"tier":1, "kills":0, "stages":[{"level":30}, {"level":100}, {"level":200}]}
 	for power in [41200, 42050, 41900, 45200, 45200, 46100, 48270]:
 		app._dispatch_frame(1024, 0, {"level":97, "power":power, "advance":advance, "rebirth":3, "rebirthOffer":attrs.rebirthOffer})
@@ -62,13 +64,14 @@ func run() -> void:
 	check(panel.ritual and panel.action.disabled, "low level")
 	app.inventory.apply_sync({"gold":1900000,"slots":[{"slot":0,"tplId":201,"count":10}]})
 	check(panel.shortfalls(attrs.rebirthOffer).size() == 3, "all three deficits")
+	check(panel.action.text.contains("3 项"), "readiness reflects three missing requirements")
 	await capture(panel, out, "missing")
 	attrs.level = 400
 	app._dispatch_frame(1024, 0, attrs)
-	check(panel.action.disabled, "insufficient resources")
+	check(panel.action.disabled and panel.action.text.contains("2 项"), "level met, two resource gaps remain")
 	check(panel.shortfalls(attrs.rebirthOffer) == PackedStringArray(["100000 金币", "2 颗祝福宝石"]), "exact missing gold and gems")
 	app.inventory.apply_sync({"gold":2200000,"slots":[{"slot":0,"tplId":201,"count":12}]})
-	check(not panel.action.disabled, "eligible")
+	check(not panel.action.disabled and panel.action.text.contains("核对"), "eligible for review, no immediate charge")
 	for vp in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = vp
 		await process_frame
@@ -81,6 +84,7 @@ func run() -> void:
 			check(Rect2(Vector2.ZERO,Vector2(vp)).encloses(panel.get_global_rect()), "%s fits %s" % [step,vp])
 			var im := root.get_texture().get_image()
 			check(im.get_size() == vp and im.save_png(out.path_join("%s-%dx%d.png" % [step,vp.x,vp.y])) == OK, "capture " + step)
+		check(panel.action.text.contains("确认扣费"), "explicit charge only on confirmation")
 		check(panel.quote == {"next":4,"gold":2000000,"gems":12}, "confirmation pins tier and cost")
 		click(panel.back)
 		check(panel.ritual and panel.quote.is_empty(), "cancel without sending")
@@ -90,10 +94,7 @@ func run() -> void:
 	attrs.rebirth = 4
 	attrs.level = 1
 	attrs.freePoints = 400
-	attrs.str = 28
-	attrs.agi = 20
-	attrs.vit = 25
-	attrs.ene = 10
+	attrs.merge(attrs.rebirthOffer.base, true)
 	app._dispatch_frame(1024, 0, attrs)
 	app._dispatch_frame(1133, 1, {"ok":true,"msg":"转生成功"})
 	check(not panel.ritual and app.free_points == 400, "success returns to sheet with reissued points")
