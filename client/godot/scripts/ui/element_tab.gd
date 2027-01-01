@@ -9,6 +9,8 @@ var choices := HBoxContainer.new()
 var targets := Label.new()
 var zone := Label.new()
 var local_targets := {}
+var total_targets := {}
+var equipped := ""
 var shown_map := ""
 var cost := Label.new()
 var action := Button.new()
@@ -74,8 +76,9 @@ func update_chart(weakness: Dictionary) -> void:
 		for monster in weakness.get(key, []):
 			if local.has(monster): names.append(monster)
 		local_targets[key] = names
+		total_targets[key] = weakness.get(key, []).size()
 		matches += names.size()
-	zone.text = "本图弱点  /  %s     ·     按图鉴首个刷怪点统计，点选元素查看全部目标" % ("收录 %d 种" % matches if matches else "暂无匹配记录")
+	zone.text = "本图弱点  /  %s（按图鉴首个刷怪点）     ·     点选预览，不扣金币" % ("收录 %d 种" % matches if matches else "暂无匹配记录")
 	zone.visible = not weakness.is_empty()
 
 func draw_seal(b: Button, key: String) -> void:
@@ -101,8 +104,11 @@ func draw_seal(b: Button, key: String) -> void:
 	b.draw_set_transform(Vector2.ZERO)
 	var font := b.get_theme_font("font")
 	var names: PackedStringArray = local_targets.get(key, PackedStringArray())
-	var title := "%s  ·  %d 种" % [ItemAttrView.ELEMENTS[key], names.size()]
-	b.draw_string(font,Vector2(60,36),title,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-64,17,tint)
+	var state := "已装备" if key == equipped else ("预览" if key == selected else "")
+	b.draw_string(font,Vector2(60,23),ItemAttrView.ELEMENTS[key],HORIZONTAL_ALIGNMENT_LEFT,-1,18,tint)
+	b.draw_string(font,Vector2(112,22),state,HORIZONTAL_ALIGNMENT_LEFT,-1,14,MuTheme.TEXT_GOLD)
+	var counts := "本图%d  /  全部%d" % [names.size(), total_targets.get(key,0)]
+	b.draw_string(font,Vector2(60,46),counts,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-64,15,Color("eee2cc"))
 	var hint := "、".join(names.slice(0,2)) if names.size() else "本图暂无记录"
 	if font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x > b.size.x-28:
 		hint = names[0] + "…" if not names.is_empty() else "暂无"
@@ -118,7 +124,8 @@ func choose(key: String) -> void:
 func refresh() -> void:
 	var it: Dictionary = GameApp.inventory.equip.get("weapon", {})
 	var view: Dictionary = it.get("attune", {})
-	var current := ItemAttrView.affinity(it)
+	equipped = ItemAttrView.affinity(it)
+	var current := equipped
 	if selected.is_empty(): selected = current if ItemAttrView.ELEMENTS.has(current) else "fire"
 	var weakness: Dictionary = view.get("weakness", {})
 	update_chart(weakness)
@@ -135,24 +142,41 @@ func refresh() -> void:
 	weapon.text = "请先装备武器" if it.is_empty() else "主手  /  %s     ·     当前：%s" % [ItemAttrView.title_info(it).text, before]
 	if current != selected and not view.is_empty():
 		weapon.text += "   →   %s（替换原元素）" % after if current != "" else "   →   %s（首次附魔）" % after
+		if local_targets.has(current) and not local_targets[current].is_empty():
+			var lost: PackedStringArray = local_targets[current]
+			weapon.text += "   ·   不再克制：" + lost[0]
+			if lost.size() > 1: weapon.text += "等 %d 种" % lost.size()
 	targets.add_theme_color_override("font_color", ItemAttrView.TINT[selected])
-	targets.text = "等待服务器提供附魔规则"
+	targets.text = "先在背包装备主手武器，再选择元素。" if it.is_empty() else "等待服务器提供附魔规则"
 	if not view.is_empty():
 		var nearby: PackedStringArray = local_targets[selected]
 		var others := PackedStringArray()
 		for monster in weakness.get(selected, []):
 			if not nearby.has(monster): others.append(monster)
-		targets.text = "%s克制  /  减伤前伤害 +%d%%    ·    仅限下列怪物，PvP 无加成\n%s" % [after, view.bonus, "、".join(nearby + others)]
+		targets.text = "%s克制  /  减伤前伤害 +%d%%（例：100 → %d）   ·   未列出的怪物及 PvP 无加成" % [after, view.bonus, 100 + int(view.bonus)]
+		var groups := PackedStringArray()
+		if not nearby.is_empty():
+			groups.append("本图：" + "、".join(nearby))
+		if not others.is_empty():
+			groups.append(("全部：" if nearby.is_empty() else "其余：") + "、".join(others))
+		targets.text += "\n" + "    |    ".join(groups)
 	var price := int(view.get("gold",0))
 	var poor: bool = GameApp.inventory.gold < price
 	cost.text = "持有  %d 金币" % GameApp.inventory.gold
 	if not view.is_empty() and current != selected:
-		cost.text += "   ·   还差 %d 金币" % (price - GameApp.inventory.gold) if poor else "   →   附魔后 %d 金币" % (GameApp.inventory.gold - price)
+		cost.text += "   −   费用 %d   ·   " % price
+		cost.text += "还差 %d 金币" % (price - GameApp.inventory.gold) if poor else "附魔后 %d 金币" % (GameApp.inventory.gold - price)
+	elif not view.is_empty():
+		cost.text += "   ·   切换元素需 %d 金币" % price
 	if notice != "":
 		cost.text = notice
-	cost.add_theme_color_override("font_color",Color("ff9777") if poor else MuTheme.TEXT_GOLD)
+	cost.add_theme_color_override("font_color",Color("ff9777") if poor and current != selected else MuTheme.TEXT_GOLD)
 	action.disabled = busy or view.is_empty() or poor or current == selected
-	action.text = "无法附魔" if view.is_empty() else ("已附魔" if current == selected else "附魔 · %d 金币" % price)
+	action.text = "确认附魔 · " + after if current.is_empty() else "确认替换 · " + after
+	if view.is_empty(): action.text = "无法附魔"
+	elif busy: action.text = "同步中…"
+	elif current == selected: action.text = "已附魔 · " + after
+	elif poor: action.text = "金币不足"
 
 func submit() -> void:
 	if busy or action.disabled: return
@@ -169,6 +193,8 @@ func result(p: Dictionary) -> void:
 	refresh()
 
 func synced() -> void:
+	if not busy or awaiting_sync:
+		notice = ""
 	if awaiting_sync:
 		busy = false
 		awaiting_sync = false

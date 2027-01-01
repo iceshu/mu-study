@@ -7,6 +7,8 @@ var bonus := 0
 var remaining := 0.0
 var duration := 0.0
 var chrome := true
+var milestone := ""
+var preview := ""
 
 func _ready() -> void:
 	name = "ComboMeter"
@@ -17,7 +19,7 @@ func _ready() -> void:
 
 func fit(safe: Rect2) -> void:
 	var compact := safe.size.y < 520 or safe.size.x < 1000
-	size = Vector2(196, 50) if compact else Vector2(240, 60)
+	size = Vector2(244, 68) if compact else Vector2(300, 82)
 	position = Vector2(safe.get_center().x - size.x * 0.5, safe.end.y - size.y - 70).round()
 	queue_redraw()
 
@@ -30,6 +32,22 @@ func _damage(p: Dictionary) -> void:
 	hits = int(state.hits)
 	best = int(state.best)
 	bonus = int(state.bonus)
+	var target := int(state.get("nextHits", -1))
+	var next_bonus := int(state.get("nextBonus", 0))
+	milestone = "增伤 +%d%%" % bonus
+	if target > hits:
+		milestone += "   再%d击达%d连 +%d%%" % [target - hits, target, next_bonus]
+	elif target == 0:
+		milestone += "   已满档 · 命中续时"
+	# Compare the same hit before downstream modifiers, not final HP lost.
+	var base := int(state.get("baseDamage", 0))
+	preview = "普攻或技能命中续时"
+	if base > 0:
+		var current := base + floori(base * bonus / 100.0)
+		if target > hits:
+			preview = "减免前  %d → 下档 %d" % [current, base + floori(base * next_bonus / 100.0)]
+		else:
+			preview = "减免前  %d（连击 +%d）" % [current, current - base]
 	duration = float(state.windowMs) / 1000.0
 	remaining = duration
 	visible = chrome and remaining > 0
@@ -63,15 +81,17 @@ func _draw() -> void:
 	draw_colored_polygon(rim, Color("120f0cf5"))
 	draw_polyline(rim, Color("af8343"), 1.5, true)
 	var font := get_theme_default_font()
-	var small := 13 if w < 220 else 15
-	var number := str(hits)
-	var fs := 25 if w < 220 else 32
-	while fs > 10 and font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w * 0.34:
-		fs -= 1
-	draw_string(font, Vector2(10,h*0.42+fs*0.33), number, HORIZONTAL_ALIGNMENT_CENTER, w*0.34, fs, Color("ffdf8c"))
-	var x := w * 0.42
-	draw_line(Vector2(x-5,9), Vector2(x-5,h-13), Color("74532b"))
-	draw_string(font, Vector2(x,h*0.39), "连击  +%d%%" % bonus, HORIZONTAL_ALIGNMENT_CENTER, w-x-12, small+2, gold)
-	draw_string(font, Vector2(x,h*0.72), "最佳  %d" % best, HORIZONTAL_ALIGNMENT_CENTER, w-x-12, small, Color("f1dcc0"))
+	var small := 13 if w < 260 else 16
+	var timer := Color("ff7959") if remaining <= 1.0 else Color("8fe5d1")
+	_line(font, "%d 连击" % hits, 12, h*0.30, w*0.35, small+4, Color("ffdf8c"))
+	_line(font, "最佳 %d" % best, w*0.40, h*0.29, w*0.31, small, Color("dfcbae"))
+	_line(font, "%.1fs" % (ceilf(remaining*10)/10), w*0.71, h*0.30, w*0.24, small+2, timer)
+	_line(font, milestone, 10, h*0.56, w-20, small+1, gold)
+	_line(font, preview, 12, h*0.80, w-24, small, Color("f6e9d6"))
 	draw_rect(Rect2(14,h-8,w-28,3), Color("503823"))
-	draw_rect(Rect2(14,h-8,(w-28)*remaining/duration,3), gold)
+	draw_rect(Rect2(14,h-8,(w-28)*remaining/duration,3), timer)
+
+func _line(font: Font, text: String, x: float, y: float, width: float, fs: int, tint: Color) -> void:
+	while fs > 10 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		fs -= 1
+	draw_string(font, Vector2(x, roundf(y)), text, HORIZONTAL_ALIGNMENT_CENTER, width, fs, tint)

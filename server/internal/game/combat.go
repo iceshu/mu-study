@@ -553,6 +553,7 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 	if direct && w.content != nil {
 		combo = w.content.Combo.hit(attacker, now)
 		if combo != nil {
+			combo.BaseDamage = amount
 			amount += amount * combo.Bonus / 100
 		}
 	}

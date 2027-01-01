@@ -34,12 +34,14 @@ func run() -> void:
 		check(root.get_visible_rect().encloses(ui.element_tab.get_global_rect()),"tab reachable")
 		ui.element_tab.pressed.emit()
 		var tab = ui.element
-		check(tab.action.disabled,"same element blocked")
+		check(tab.action.disabled and tab.cost.text.contains("切换元素需 5000"),"same element blocked; switch fee visible")
 		tab.choices.get_child(0).pressed.emit()
 		for i in 6: await process_frame
 		check(tab.targets.text.contains("蜘蛛") and not tab.action.disabled,"weakness preview")
 		check(tab.local_targets.fire == PackedStringArray(["蜘蛛"]) and tab.local_targets.ice.has("幼龙兽") and tab.local_targets.lightning.has("巫师") and tab.local_targets.poison.has("巨人"),"four local counters")
 		check(tab.weapon.text.contains("寒冰   →   烈火") and tab.cost.text.contains("37000") and app.inventory.gold == 42000 and sent.is_empty(),"preview without spending")
+		check(tab.equipped == "ice" and tab.total_targets.fire == 18 and tab.weapon.text.contains("不再克制：幼龙兽"),"preview distinguishes equipped targets")
+		check(tab.targets.text.contains("100 → 125") and tab.targets.text.contains("本图：蜘蛛    |    其余") and tab.cost.text.contains("费用 5000"),"damage example, local split and price")
 		check(root.get_visible_rect().encloses(ui.panel.get_global_rect()),"panel fits")
 		check(tab.targets.size.y <= tab.targets.get_parent().size.y,"full fire chart visible")
 		for b in tab.find_children("*","Button",true,false):
@@ -62,6 +64,12 @@ func run() -> void:
 		tab.choose("poison")
 		sync("fire",100)
 		check(tab.action.disabled and tab.cost.text.contains("4900"),"insufficient funds")
+		var fresh: Dictionary = app.inventory.equip.weapon.duplicate(true)
+		fresh.exc = []
+		fresh.attune.bonus = 17
+		fresh.attune.gold = 7500
+		app.inventory.apply_sync({"gold":7500,"slots":[],"equip":[fresh]})
+		check(tab.weapon.text.contains("首次附魔") and tab.targets.text.contains("100 → 117") and tab.cost.text.contains("附魔后 0") and not tab.action.disabled,"first enchant uses live quote at exact balance")
 		ui.switch_element()
 		check(ui.confirm.visible and not tab.visible,"return to enhancement")
 		ui.queue_free()

@@ -22,6 +22,17 @@ func TestComboWindowAndReset(t *testing.T) {
 	}
 }
 
+func TestComboPreviewUsesConfiguredTiers(t *testing.T) {
+	r := ComboRules{WindowMS: 2000, Tiers: []struct{ Hits, Bonus int }{{2, 8}, {4, 17}}}
+	e := &Entity{Kind: "player"}
+	for i, want := range [][3]int{{0, 2, 8}, {8, 4, 17}, {8, 4, 17}, {17, 0, 0}} {
+		got := r.hit(e, time.Unix(100+int64(i), 0))
+		if [3]int{got.Bonus, got.NextHits, got.NextBonus} != want {
+			t.Fatalf("hit %d: %+v want %v", i+1, got, want)
+		}
+	}
+}
+
 func TestComboTierDamageAndSave(t *testing.T) {
 	w := newCombatWorld(t)
 	content := loadTestContent(t)

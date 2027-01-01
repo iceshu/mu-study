@@ -425,10 +425,13 @@ type Damage struct {
 }
 
 type Combo struct {
-	Hits     int `json:"hits"`
-	Best     int `json:"best"`
-	Bonus    int `json:"bonus"`
-	WindowMS int `json:"windowMs"`
+	Hits       int `json:"hits"`
+	Best       int `json:"best"`
+	Bonus      int `json:"bonus"`
+	WindowMS   int `json:"windowMs"`
+	NextHits   int `json:"nextHits"`
+	NextBonus  int `json:"nextBonus"`
+	BaseDamage int `json:"baseDamage"` // Before combo, elemental modifiers and mitigation.
 }
 
 // EntityDie is S2C_EntityDie (1017).

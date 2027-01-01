@@ -37,16 +37,27 @@ func run() -> void:
 	var state := {"hits": 12, "best": 37, "bonus": 20, "windowMs": 3000}
 	app.damage_event.emit({"attackerId": 2, "combo": state})
 	check(not meter.visible, "ignores nearby players")
+	app.damage_event.emit({"attackerId": 1, "combo": state})
+	check(not meter.milestone.contains("满档") and meter.milestone.contains("20%"), "legacy packet does not imply max tier")
+	state.merge({"baseDamage": 127, "nextHits": 0, "nextBonus": 0})
+	app.damage_event.emit({"attackerId": 1, "combo": state})
+	check(meter.milestone.contains("满档") and meter.preview.contains("152（连击 +25）"), "max tier and rounded bonus")
+	state = {"hits": 7, "best": 37, "bonus": 10, "windowMs": 3000, "baseDamage": 127, "nextHits": 10, "nextBonus": 20}
 	for dims in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.size = dims
 		await process_frame
 		await process_frame
 		hud._layout_touch_ui()
 		app.damage_event.emit({"attackerId": 1, "amount": 120, "combo": state})
+		check(meter.remaining == 3.0, "direct hit refreshes clock")
+		meter.set_process(false)
+		meter._process(2.25 if dims.x == 844 else 0.85)
+		var before_miss: float = meter.remaining
 		app.damage_event.emit({"attackerId": 1, "miss": true})
 		await process_frame
 		await RenderingServer.frame_post_draw
-		check(meter.visible and meter.hits == 12 and meter.best == 37 and meter.bonus == 20, "server state survives miss")
+		check(meter.visible and meter.hits == 7 and meter.best == 37 and meter.bonus == 10 and meter.remaining == before_miss, "server state survives miss")
+		check(meter.milestone.contains("再3击达10连 +20%") and meter.preview.contains("139 → 下档 152"), "gap and non-stacking damage preview")
 		var rect: Rect2 = meter.get_rect()
 		check(hud._safe_rect().encloses(rect) and not rect.intersects(hud._skill_cluster_rect(Vector2(dims))), "clear of skill pad: %s" % rect)
 		var image := root.get_texture().get_image()

@@ -62,6 +62,7 @@ func (r ComboRules) hit(e *Entity, now time.Time) *proto.Combo {
 	state := &proto.Combo{Hits: chain.hits, Best: e.comboBest, WindowMS: r.WindowMS}
 	for _, tier := range r.Tiers {
 		if state.Hits < tier.Hits {
+			state.NextHits, state.NextBonus = tier.Hits, tier.Bonus
 			break
 		}
 		state.Bonus = tier.Bonus
