@@ -30,13 +30,14 @@ func run() -> void:
 	var payload := {
 		"ok": true,
 		"unread": 1,
+		"preview": {"ready": 1, "gold": 3000, "items": 3, "skipped": 0},
 		"mails": [
 			{
 				"id": 7,
 				"sender": "系统",
 				"title": "恶魔广场奖励",
 				"body": "背包已满，奖励已转入邮件。",
-				"attachments": [{"tplId": 201, "count": 1}],
+				"attachments": [{"tplId": 1, "level": 7, "luck": true, "count": 1, "exc": ["add:2"]}, {"tplId": 201, "count": 2}, {"gold": 3000}],
 				"isRead": false,
 				"isClaimed": false,
 				"createdAt": "2026-11-08",
@@ -49,6 +50,7 @@ func run() -> void:
 				"attachments": [{"gold": 12800}],
 				"isRead": true,
 				"isClaimed": true,
+				"expiresIn": 7200,
 				"createdAt": "2026-11-07",
 			},
 		],
@@ -72,6 +74,15 @@ func run() -> void:
 			done_found = true
 	check(done_found, "claimed mail shows 已领取")
 	check(ui.badge.text == "未读 1", "server unread badge")
+	check(ui.preview.text.contains("金币 3000") and ui.preview.text.contains("物品 3 件"), "claim-all projection")
+	var names := false
+	var warning := false
+	for c in _all_descendants(ui.rows):
+		if c is Label and c.text.contains("小型斧 +7") and c.text.contains("幸运") and c.text.contains("追加+8"):
+			names = true
+		if c is Label and c.text == "2 小时后过期" and c.get_theme_color("font_color").r > 0.95:
+			warning = true
+	check(names and warning, "equipment attributes and expiry warning")
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	for vp in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = vp
@@ -88,7 +99,12 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			check(image.get_size() == vp and image.save_png(out + "/mail_%dx%d.png" % [vp.x,vp.y]) == OK, "capture " + str(vp))
+	payload.preview = {"ready": 0, "skipped": 1}
+	payload.mails[0].skipReason = "背包已满"
+	ui._on_mail_list(payload)
+	check(ui.all_btn.disabled and ui.preview.text.contains("保留 1 封"), "all skipped")
 	ui._on_mail_list({"ok": true, "mails": []})
+	check(not ui.preview.visible and not ui.all_btn.disabled, "legacy server still allows whole-inbox claim")
 	check(ui.rows.get_child_count() == 1 and ((ui.rows.get_child(0).get_node_or_null("Hint") is Label and ui.rows.get_child(0).get_node("Hint").text == "暂无邮件") or (ui.rows.get_child(0) is Label and ui.rows.get_child(0).text == "暂无邮件")), "empty inbox placeholder")
 	ui._on_mail_list({"ok": false, "msg": "test fail"})
 	check(ui.status.text == "test fail", "failure shows server message")

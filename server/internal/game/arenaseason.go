@@ -52,7 +52,10 @@ func (w *World) arenaSeasonBoard(id int64, now time.Time) map[string]any {
 			me = place
 		}
 	}
-	return map[string]any{"month": month, "gold": w.content.ArenaSeason, "top": top, "me": me}
+	local := now.In(shanghai)
+	end := time.Date(local.Year(), local.Month()+1, 1, 0, 0, 0, 0, shanghai)
+	return map[string]any{"month": month, "gold": w.content.ArenaSeason, "top": top, "me": me,
+		"serverNow": now.Unix(), "until": end.Unix()}
 }
 
 func (r *Realm) settleArenaSeason(now time.Time) {

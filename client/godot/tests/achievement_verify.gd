@@ -28,7 +28,7 @@ func run() -> void:
 		rows = JSON.parse_string(FileAccess.get_file_as_string(fixture))
 	else:
 		for i in 8:
-			rows.append({"id":i+1,"group":"成长" if i < 5 else "征战","metric":"level","goal":10+i*20,"count":48,"done": i<2,"name":"初踏大陆","gold":1000,"gems":0,"title":"远行者" if i%2==0 else "","defense":0})
+			rows.append({"id":i+1,"group":"成长" if i < 5 else "征战","metric":"level" if i < 5 else "kills","goal":[10,30,60,100,200,100,1000,10000][i],"count":48 if i < 5 else 97,"done": i<2,"name":["初踏大陆","崭露锋芒","独当一面","百级荣光","荣耀之巅","百战不殆","千军破","万夫莫敌"][i],"gold":[1000,3000,5000,8000,20000,1500,5000,15000][i],"gems":2 if i == 3 else 0,"title":["远行者","","破晓先锋","","星辰领主","猎魔人","","万人敌"][i],"defense":[0,0,2,0,5,1,0,4][i]})
 	var state := {"rows":rows,"equipped":1,"title":"远行者","pending":0,"unlocks":null}
 	app._on_frame(1124,0,state)
 	hud.open_menu()
@@ -38,7 +38,15 @@ func run() -> void:
 	var ui = hud.get_node("AchievementUI")
 	await create_timer(0.5).timeout
 	check(ui.list.get_child_count() >= 5 and ui.list.get_child(0).get_child(0).text == "卸下", "equipped title control")
-	check(ui.list.get_child(4).get_child_count() == 0, "locked row cannot equip")
+	for button in ui.list.get_child(4).get_children():
+		check(button.text == "预览", "locked row cannot equip")
+	state.pending = 2
+	app._on_frame(1124,0,state)
+	ui.near_button.pressed.emit()
+	check(ui.claim_button.visible and ui.claim_button.pressed.is_connected(app.claim_all_achievements), "claim all wired")
+	if not fixture:
+		check(ui.list.get_child_count() == 6 and ui.list.get_child(0).get_meta("achievement_id") == 6 and ui.list.get_child(1).get_meta("achievement_id") == 3, "unfinished across categories sorted by ratio")
+		check(ui._ratio({"metric":"rank","done":false,"goal":10,"count":20}) == 0.5, "inverse progress")
 	var out := OS.get_environment("ACHIEVEMENT_OUT")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
@@ -47,6 +55,17 @@ func run() -> void:
 		check(Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()), "panel fits %s" % dims)
 		if out:
 			check(root.get_texture().get_image().save_png(out.path_join("panel-%dx%d.png" % [dims.x,dims.y])) == OK,"panel screenshot")
+		if not fixture:
+			ui.list.get_child(1).get_child(0).pressed.emit()
+			await RenderingServer.frame_post_draw
+			check(ui.preview.visible and app.achievements.equipped == 1 and app.achievements.title == "远行者", "locked preview leaves equipment intact")
+			if out:
+				check(root.get_texture().get_image().save_png(out.path_join("preview-%dx%d.png" % [dims.x,dims.y])) == OK, "preview screenshot")
+			ui.preview.get_child(0).get_child(0).pressed.emit()
+			await process_frame
+	state.pending = 0
+	app._on_frame(1124,0,state)
+	check(ui.selected == "即将达成" and app.achievements.pending == 0, "claim refresh preserves sort")
 	ui.tabs[-1].pressed.emit()
 	await process_frame
 	check(ui.selected == "称号" and ui.list.get_child_count()>1,"titles filter")

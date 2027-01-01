@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
@@ -118,11 +119,23 @@ func (w *World) onMailList(sess *net.Session, f proto.Frame) {
 			_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{Msg: err.Error(), Mails: []proto.MailEntry{}})
 			return
 		}
+		pending, err := mdb.PendingMails(ctx, e.AccountID)
+		if err != nil {
+			_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{Msg: err.Error(), Mails: []proto.MailEntry{}})
+			return
+		}
+		plan := w.planMail(e, pending)
+		now := time.Now()
 		out := make([]proto.MailEntry, 0, len(rows))
 		for _, m := range rows {
-			out = append(out, protoMail(m))
+			row := protoMail(m)
+			row.SkipReason = plan.skips[m.ID]
+			if w.content != nil {
+				row.ExpiresIn = mailTTL(m, w.content.MailDays, now)
+			}
+			out = append(out, row)
 		}
-		_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{OK: true, Msg: msgOK, Mails: out, Unread: unread})
+		_ = sess.Send(proto.CmdS2CMailList, seq, proto.MailList{OK: true, Msg: msgOK, Mails: out, Unread: unread, Preview: &plan.preview})
 	})
 }
 
@@ -213,6 +226,18 @@ func claimErrMsg(err error) string {
 	default:
 		return err.Error()
 	}
+}
+
+func mailTTL(m store.Mail, days int, now time.Time) *int64 {
+	if days <= 0 || (!m.IsClaimed && len(m.Attachments) > 0) {
+		return nil
+	}
+	created, err := time.Parse(time.DateTime, m.CreatedAt)
+	if err != nil {
+		return nil
+	}
+	seconds := max(int64(0), created.AddDate(0, 0, days).Unix()-now.Unix())
+	return &seconds
 }
 
 func protoMail(m store.Mail) proto.MailEntry {

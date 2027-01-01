@@ -147,6 +147,11 @@ func (w *World) onAchievement(s *net.Session, f proto.Frame) {
 			return
 		}
 		msg := ""
+		if q.Action == "claim_all" {
+			fresh, result := w.settleAchievements(e)
+			w.sendAchievements(e, f.Seq, fresh, result)
+			return
+		}
 		if q.Action == "equip" && q.ID != nil {
 			msg = w.equipTitle(e, *q.ID)
 		} else if q.Action == "buy" && q.ID != nil {
@@ -199,6 +204,14 @@ func (w *World) tickAchievements(now time.Time) {
 }
 
 func (w *World) grantAchievements(e *Entity) {
+	fresh, _ := w.settleAchievements(e)
+	if fresh != nil {
+		w.sendAchievements(e, 0, fresh, "")
+	}
+}
+
+// A non-nil slice also reports successful delivery of deferred gems alone.
+func (w *World) settleAchievements(e *Entity) ([]int, string) {
 	var fresh []int
 	gold, gems := 0, 0
 	var bits uint64
@@ -220,12 +233,12 @@ func (w *World) grantAchievements(e *Entity) {
 		gems += a.Gems
 	}
 	if bits == 0 && e.ach.PendingGems == 0 {
-		return
+		return nil, "暂无待领取奖励，达标后自动发放"
 	}
 	next := *e
 	balance, ok := addGold(e.Gold, gold)
 	if !ok {
-		return
+		return nil, "金币已达上限，请先消费"
 	}
 	next.Gold = balance
 	next.ach.Unlocked |= bits
@@ -233,22 +246,29 @@ func (w *World) grantAchievements(e *Entity) {
 		w.recompute(&next, false)
 	}
 	next.ach.PendingGems += gems
-	delivered := false
+	delivered := 0
 	for next.ach.PendingGems > 0 && w.addItem(&next, Item{TplID: tplBless, Count: 1}) {
 		next.ach.PendingGems--
-		delivered = true
+		delivered++
 	}
-	if !delivered && bits == 0 {
-		return
+	if delivered == 0 && bits == 0 {
+		return nil, "背包已满，请腾出空间后领取宝石"
 	}
 	if err := w.persistBag(&next); err != nil {
 		w.log.Warn("achievement grant", "err", err)
-		return
+		return nil, "保存失败，请重试"
 	}
 	*e = next
-	if delivered || gold > 0 {
+	if delivered > 0 || gold > 0 {
 		w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	}
 	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
-	w.sendAchievements(e, 0, fresh, "")
+	if fresh == nil {
+		fresh = []int{}
+	}
+	msg := fmt.Sprintf("解锁 %d 项 · 金币 +%d · 宝石 +%d", len(fresh), gold, delivered)
+	if next.ach.PendingGems > 0 {
+		msg += fmt.Sprintf(" · 待领 %d 颗", next.ach.PendingGems)
+	}
+	return fresh, msg
 }

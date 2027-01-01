@@ -1,13 +1,14 @@
 extends Control
 class_name RankUI
 
-## Level-board overlay (G10): sends C2S_RankQuery 1080 and renders S2C_RankResult 1081.
+## Snapshot boards and Hall use 1081. Monthly net points use the separate arena season response.
 const MuTheme = preload("res://scripts/ui/mu_theme.gd")
 const PanelStyle = preload("res://scripts/ui/hud_panel_style.gd")
 const MEDALS := [Color("ffda74"), Color("d3e2ef"), Color("efa575")]
 const TINTS := [Color("3b2c14"), Color("222932"), Color("35221a")]
 const HEADINGS := ["名次", "角色", "等级", "经验", "职业", "战力"]
-const WIDTHS := [58, 0, 108, 98, 92, 88]
+const WIDTHS := [58, 0, 116, 98, 112, 88]
+enum Board { LEVEL, TOWER, ARENA, SEASON, HALL }
 
 var panel: Control
 var rows: VBoxContainer
@@ -25,6 +26,16 @@ var hall_tab: Button
 var hall := false
 var week := 0
 var scroll: ScrollContainer
+var season_tab: Button
+var season := false
+var monthly: Dictionary = {}
+var season_received := 0
+var season_timeout := 0
+var rank_received := 0
+var rule: Label
+var reward: Label
+var countdown: Label
+var last_second := -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -55,15 +66,16 @@ func _ready() -> void:
 	layout.offset_bottom = -14
 	layout.add_theme_constant_override("separation", 6)
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
+	header.add_theme_constant_override("separation", 8)
 	layout.add_child(header)
 	var crest_space := header.add_spacer(false)
 	crest_space.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	crest_space.custom_minimum_size.x = 34
-	level_tab = _button(header, "等级排行", _switch.bind(false))
-	tower_tab = _button(header, "万魔塔", _switch.bind(true))
-	arena_tab = _button(header, "竞技场", _switch.bind(false, true))
-	hall_tab = _button(header, "名人堂", _switch.bind(false, false, true))
+	level_tab = _button(header, "等级榜", _switch.bind(Board.LEVEL))
+	tower_tab = _button(header, "万魔塔", _switch.bind(Board.TOWER))
+	arena_tab = _button(header, "竞技积分", _switch.bind(Board.ARENA))
+	season_tab = _button(header, "竞技赛季", _switch.bind(Board.SEASON))
+	hall_tab = _button(header, "名人堂", _switch.bind(Board.HALL))
 	status = _label("加载中…", Color("c4af8a"), MuTheme.FS_SMALL)
 	status.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -72,9 +84,23 @@ func _ready() -> void:
 	refresh.custom_minimum_size.x = 76
 	PanelStyle.chip(refresh, true)
 	MuTheme.apply_close_button(_button(header, "✕", queue_free))
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", MuTheme._flat_box(Color("17130f"), Color("60482a"), 1, 4, 10, 4))
+	layout.add_child(strip)
+	var info := HBoxContainer.new()
+	strip.add_child(info)
+	rule = _label("", MuTheme.TEXT_MAIN, 15)
+	reward = _label("", MuTheme.GOLD_HI, 15)
+	countdown = _label("", Color("9de2d1"), 15)
+	for cell in [rule, reward, countdown]:
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
+		cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		info.add_child(cell)
+	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	headings = MarginContainer.new()
 	layout.add_child(headings)
-	_switch(false)
+	_switch(Board.LEVEL)
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -95,6 +121,7 @@ func _ready() -> void:
 	bar.visibility_changed.connect(align_bands)
 	align_bands.call()
 	GameApp.rank_result.connect(_on_rank_result)
+	GameApp.arena_season_changed.connect(_on_season)
 	resized.connect(_fit)
 	_fit()
 	_request()
@@ -125,13 +152,23 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	return button
 
 func _fit() -> void:
-	panel.size = Vector2(minf(size.x - 24, 744), minf(size.y - 24, 580))
+	panel.size = Vector2(minf(size.x - 24, 804), minf(size.y - 24, 580))
 	panel.position = (size - panel.size) / 2
 	panel.queue_redraw()
-	if hall and not snapshot.is_empty():
-		_render(snapshot)
+	if (hall or season) and scroll:
+		_render(monthly if season else snapshot)
 
 func _request() -> void:
+	if season:
+		if GameApp.offline or not GameApp.client.is_open():
+			status.text = "未连接服务器"
+			return
+		status.text = "加载中…"
+		if season_timeout > Time.get_ticks_msec():
+			return
+		season_timeout = Time.get_ticks_msec() + 8000
+		GameApp.arena_action("season")
+		return
 	if pending:
 		return
 	pending = true
@@ -140,16 +177,18 @@ func _request() -> void:
 		pending = false
 		status.text = "未连接服务器"
 
-func _switch(show_tower: bool, show_arena := false, show_hall := false) -> void:
-	hall = show_hall
+func _switch(board: Board) -> void:
+	season = board == Board.SEASON
+	arena = board == Board.ARENA
+	tower = board == Board.TOWER
+	hall = board == Board.HALL
+	PanelStyle.chip(season_tab, season)
 	week = 0
 	if scroll:
 		scroll.scroll_vertical = 0
 	PanelStyle.chip(hall_tab, hall)
-	arena = show_arena
-	tower = show_tower
 	PanelStyle.chip(arena_tab, arena)
-	PanelStyle.chip(level_tab, not tower and not arena and not hall)
+	PanelStyle.chip(level_tab, board == Board.LEVEL)
 	PanelStyle.chip(tower_tab, tower)
 	for child in headings.get_children():
 		headings.remove_child(child)
@@ -159,16 +198,78 @@ func _switch(show_tower: bool, show_arena := false, show_hall := false) -> void:
 		names[3] = "最高层"
 	if arena:
 		names[3] = "积分"
-	if not hall:
+	if not hall and not season:
 		headings.add_child(_card(names))
-	if not snapshot.is_empty():
-		_render(snapshot)
+	elif season:
+		headings.add_child(_season_card(["名次", "挑战者", "本月净积分", "奖励预览 · 金币"]))
+	if scroll:
+		_render(monthly if season else snapshot)
+		if season:
+			_request()
+	else:
+		_update_info()
 
 func _on_rank_result(payload: Dictionary) -> void:
 	pending = false
-	week = 0
 	snapshot = payload
-	_render(payload)
+	rank_received = Time.get_ticks_msec()
+	if not season:
+		week = 0
+		_render(payload)
+
+func _on_season(data: Dictionary) -> void:
+	monthly = data
+	season_timeout = 0
+	season_received = Time.get_ticks_msec()
+	if season:
+		_render(data)
+
+func _process(_delta: float) -> void:
+	var second := int(Time.get_ticks_msec() / 1000)
+	if second != last_second:
+		last_second = second
+		if season_timeout > 0 and Time.get_ticks_msec() >= season_timeout:
+			season_timeout = 0
+			if season:
+				status.text = "查询超时 · 请刷新"
+		_update_clock()
+
+func _update_info() -> void:
+	rule.text = "转生优先 › 等级 › 经验"
+	if tower:
+		rule.text = "最高通关层数 · 同层并列"
+	elif arena:
+		rule.text = "竞技总积分 · 非赛季净分"
+	elif hall:
+		rule.text = "周一 00:00 结算 · 北京时间"
+	var gold := int(snapshot.get("hallGold", 0))
+	reward.text = "周冠军 · 7 天称号 + %d 金币" % gold if gold > 0 else "周冠军奖励见名人堂"
+	if season:
+		rule.text = "主动挑战净分 > 0 上榜"
+		reward.text = "每月 1 日零点 · 前三邮件领奖"
+	_update_clock()
+
+func _update_clock() -> void:
+	var data := monthly if season else snapshot
+	var history: Array = snapshot.get("hall", [])
+	var until := int(monthly.get("until", 0)) if season else 0
+	if not season and not history.is_empty():
+		until = int(history[0].get("until", 0))
+	if until <= 0:
+		countdown.text = "北京时间" if season else "周一零点 · 北京时间"
+		return
+	var received := season_received if season else rank_received
+	var now := int(data.get("serverNow", 0))
+	if now > 0:
+		now += int((Time.get_ticks_msec() - received) / 1000)
+	else:
+		now = int(Time.get_unix_time_from_system())
+	var left := until - now
+	if left <= 0:
+		countdown.text = "已到结算时间 · 请刷新"
+		return
+	var title := "赛季剩余" if season else "距周结算"
+	countdown.text = "%s  %d天 %02d:%02d:%02d" % [title, left / 86400, left / 3600 % 24, left / 60 % 60, left % 60]
 
 func _render(payload: Dictionary) -> void:
 	for band in [rows, footer]:
@@ -180,6 +281,13 @@ func _render(payload: Dictionary) -> void:
 		for child in headings.get_children():
 			headings.remove_child(child)
 			child.queue_free()
+	_update_info()
+	if payload.is_empty():
+		status.text = "未连接服务器" if GameApp.offline else "加载中…"
+		return
+	if season:
+		_render_season(payload)
+		return
 	if not bool(payload.get("ok", false)):
 		status.text = str(payload.get("msg", "查询失败"))
 		return
@@ -189,8 +297,8 @@ func _render(payload: Dictionary) -> void:
 	var entries: Array = payload.get("arena" if arena else ("tower" if tower else "entries"), [])
 	var updated := int(payload.get("updated", 0))
 	if updated > 0:
-		var secs := int(updated / 1000)
-		status.text = "快照更新：%s · 共 %d 名" % [Time.get_datetime_string_from_unix_time(secs, true), entries.size()]
+		var secs := int(updated / 1000) + 8 * 3600
+		status.text = "共 %d 名 · %s 更新" % [entries.size(), Time.get_time_string_from_unix_time(secs).left(5)]
 	else:
 		status.text = "共 %d 名" % entries.size()
 	if entries.is_empty():
@@ -221,13 +329,61 @@ func _render(payload: Dictionary) -> void:
 		footer.add_child(_label("我的排名   ·   本次榜单未收录", MuTheme.TEXT_SUB, MuTheme.FS_SMALL))
 		footer.show()
 
+func _render_season(data: Dictionary) -> void:
+	if not data.has("month"):
+		status.text = "竞技赛季"
+		rows.add_child(_label(str(data.get("msg", "暂无赛季数据"))))
+		return
+	status.text = "%s 月榜" % data.month
+	var top: Array = data.get("top", [])
+	var prizes: Array = data.get("gold", [])
+	for i in 3:
+		var entry: Dictionary = top[i] if i < top.size() else {}
+		var points := "%+d" % int(entry.points) if entry else "—"
+		var prize := "%d" % int(prizes[i]) if i < prizes.size() else "—"
+		rows.add_child(_season_card([str(i + 1), entry.get("name", "虚位以待"), points, prize], i + 1))
+	var me: Dictionary = data.get("me", {})
+	var rank := int(me.get("rank", 0))
+	var pos := "第 %d 名" % rank if rank > 0 else "未上榜"
+	var preview := "—"
+	if rank > 0 and rank <= prizes.size():
+		preview = str(int(prizes[rank - 1]))
+	elif top.size() >= 3:
+		preview = "超第三还需 %d 分" % maxi(1, int(top[2].points) - int(me.get("points", 0)) + 1)
+	footer.add_child(_season_card([pos, "本人 · " + GameApp.my_name, "%+d" % int(me.get("points", 0)), preview], 4))
+	footer.show()
+
+func _season_card(values: Array, place := 0) -> PanelContainer:
+	var card := PanelContainer.new()
+	var accent: Color = MuTheme.TEXT_SUB if place == 0 else MuTheme.GOLD_HI
+	var fill := Color("100f0d") if place == 0 else Color("473315")
+	if place in [1, 2, 3]:
+		accent = MEDALS[place - 1]
+		fill = TINTS[place - 1]
+	var face := MuTheme._flat_box(fill, accent.darkened(0.45), 1, 4, 10, 1)
+	face.border_width_left = 4
+	card.add_theme_stylebox_override("panel", face)
+	var line := HBoxContainer.new()
+	card.add_child(line)
+	line.custom_minimum_size.y = 26 if not place else (42 if place == 4 else clampf((panel.size.y - 230) / 3, 38, 88))
+	for i in values.size():
+		var cell := _label(values[i], accent if i in [0, 3] or not place else MuTheme.TEXT_MAIN, 15 if not place else 18)
+		cell.custom_minimum_size.x = [100, 0, 145, 208][i]
+		cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if i == 1:
+			cell.size_flags_horizontal = SIZE_EXPAND_FILL
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.add_child(cell)
+	return card
+
 func _change_week(delta: int) -> void:
 	week += delta
 	scroll.scroll_vertical = 0
 	_render(snapshot)
 
 func _render_hall(history: Array) -> void:
-	status.text = "每周一 00:00 · 北京时间"
+	status.text = "战盟奖归盟主"
 	if history.is_empty():
 		rows.add_child(_label("暂无名人堂记录"))
 		return
@@ -238,7 +394,7 @@ func _render_hall(history: Array) -> void:
 	var older := _button(nav, "‹ 往期", _change_week.bind(1))
 	PanelStyle.chip(older)
 	older.disabled = week == history.size() - 1
-	var period := "本周冠军" if week == 0 else "历届冠军"
+	var period := "最近冠军" if week == 0 else "历届冠军"
 	if record.get("baseline", false):
 		period = "基准快照 · 无奖励"
 	var date := _label("%s     /     %s" % [period, record.week], MuTheme.GOLD_HI, 19)
@@ -253,7 +409,7 @@ func _render_hall(history: Array) -> void:
 		card.add_theme_stylebox_override("panel", MuTheme._flat_box(Color("211b12"), Color("68502b"), 1, 4, 14, 1))
 		rows.add_child(card)
 		var line := HBoxContainer.new()
-		line.custom_minimum_size.y = clampf((panel.size.y - 162) / 5, 36, 68)
+		line.custom_minimum_size.y = clampf((panel.size.y - 190) / 5, 30, 68)
 		card.add_child(line)
 		var values := [winner.board, winner.name, winner.score, "—" if record.baseline else winner.title]
 		for i in values.size():

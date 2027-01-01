@@ -46,8 +46,13 @@ func TestAchievementLifecycle(t *testing.T) {
 		t.Fatal(e.ach)
 	}
 	gold := e.Gold
+	if fresh, msg := w.settleAchievements(e); len(fresh) != 2 || msg == "" {
+		t.Fatal("claim all", fresh, msg)
+	}
 	w.grantAchievements(e)
-	w.grantAchievements(e)
+	if fresh, _ := w.settleAchievements(e); fresh != nil {
+		t.Fatal("duplicate claim", fresh)
+	}
 	if e.Gold != gold+2000 {
 		t.Fatal("duplicate or missing reward", gold, e.Gold)
 	}
@@ -97,7 +102,13 @@ func TestAchievementDeferredGemAndRank(t *testing.T) {
 	if e.ach.PendingGems != 1 || e.Gold != 4000 {
 		t.Fatal(e.ach, e.Gold)
 	}
+	if fresh, msg := w.settleAchievements(e); fresh != nil || msg == "" || e.ach.PendingGems != 1 {
+		t.Fatal("full inventory claim", fresh, msg)
+	}
 	e.Inv[0] = Item{}
+	if fresh, msg := w.settleAchievements(e); fresh == nil || len(fresh) != 0 || msg == "" || e.ach.PendingGems != 0 {
+		t.Fatal("deferred-only claim", fresh, msg)
+	}
 	e.ach.Rank = 5
 	w.grantAchievements(e)
 	w.grantAchievements(e)

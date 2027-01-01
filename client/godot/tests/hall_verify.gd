@@ -23,7 +23,7 @@ func run() -> void:
 	var champs := []
 	for data in [["等级", "星辰剑圣", "3 转 · Lv.380", "巅峰王者"], ["战力", "雪域风暴", "187650 战力", "无双战神"], ["竞技场", "暗夜行者", "2310 分", "竞技之王"], ["万魔塔", "月光精灵", "第 96 层", "通天霸主"], ["战盟", "永恒之翼", "28600 盟经验", "荣耀盟主"]]:
 		champs.append({"board": data[0], "name": data[1], "score": data[2], "title": data[3]})
-	app.rank_result.emit({"ok": true, "hall": [{"week":"2026-12-28", "baseline":false, "champions":champs}, {"week":"2026-12-21", "baseline":true, "champions":champs.slice(0, 2)}]})
+	app.rank_result.emit({"ok": true, "serverNow":1798761600, "hallGold":100000, "hall": [{"week":"2026-12-28", "until":1798992000, "baseline":false, "champions":champs}, {"week":"2026-12-21", "baseline":true, "champions":champs.slice(0, 2)}]})
 	check(ui.rows.get_child_count() == 5, "five champions")
 	ui.headings.get_child(0).get_child(0).pressed.emit()
 	check(ui.week == 1 and ui.rows.get_child_count() == 2 and ui.rows.get_child(0).get_child(0).get_child(3).text == "—", "history baseline without titles")

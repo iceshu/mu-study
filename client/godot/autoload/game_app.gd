@@ -1059,6 +1059,12 @@ func buy_achievement(id: int) -> void:
 		return
 	client.send_cmd(Proto.C2S_ACHIEVEMENT, {"action":"buy", "id":id})
 
+func claim_all_achievements() -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_ACHIEVEMENT, {"action":"claim_all"})
+
 func achievement_action(id := -1) -> void:
 	if offline or not client.is_open():
 		if id >= 0: toast.emit("请连接服务器")

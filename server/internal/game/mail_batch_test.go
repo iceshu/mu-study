@@ -5,10 +5,27 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"mirserver/internal/proto"
 	"mirserver/internal/store"
 )
+
+func TestMailTTL(t *testing.T) {
+	now := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
+	m := store.Mail{CreatedAt: "2026-01-01 01:00:00"}
+	if ttl := mailTTL(m, 30, now); ttl == nil || *ttl != 3600 || mailTTL(m, 0, now) != nil {
+		t.Fatal("plain mail expiry")
+	}
+	m.Attachments = []store.MailAttachment{{Gold: 1}}
+	if mailTTL(m, 30, now) != nil {
+		t.Fatal("pending mail must be protected")
+	}
+	m.IsClaimed = true
+	if ttl := mailTTL(m, 30, now); ttl == nil || *ttl != 3600 {
+		t.Fatal("claimed mail expiry")
+	}
+}
 
 func TestClaimAllPartial(t *testing.T) {
 	ctx := context.Background()
@@ -41,6 +58,14 @@ func TestClaimAllPartial(t *testing.T) {
 		e := &Entity{AccountID: a.ID, Name: "allmail", Kind: "player"}
 		fillBag(e, 1)
 		e.Inv[0] = Item{}
+		pending, err := db.PendingMails(ctx, a.ID)
+		if err != nil {
+			return err
+		}
+		plan := w.planMail(e, pending)
+		if plan.preview != (proto.MailPreview{Ready: 2, Skipped: 1, Gold: 20, Items: 1}) || plan.skips[large] != msgBagFull || e.Gold != 0 || e.Inv[0].TplID != 0 || e.codex.Items[1] {
+			return fmt.Errorf("bad preview %+v", plan.preview)
+		}
 		req := proto.MailClaimReq{Action: "claimAll"}
 		res := w.mailAction(e, req)
 		if !res.OK || res.Claimed != 2 || res.Skipped != 1 || e.Gold != 20 || e.Inv[0].TplID != 1 {

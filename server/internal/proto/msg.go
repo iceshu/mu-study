@@ -1293,13 +1293,15 @@ type HallWeek struct {
 
 // RankResult is S2C_RankResult (1081). Updated is the snapshot unix ms.
 type RankResult struct {
-	Hall    []HallWeek  `json:"hall,omitempty"`
-	OK      bool        `json:"ok"`
-	Msg     string      `json:"msg,omitempty"`
-	Updated int64       `json:"updated"`
-	Entries []RankEntry `json:"entries"`
-	Arena   []RankEntry `json:"arena,omitempty"`
-	Tower   []RankEntry `json:"tower,omitempty"`
+	ServerNow int64       `json:"serverNow,omitempty"` // Unix seconds, not the cached snapshot time
+	HallGold  int         `json:"hallGold,omitempty"`
+	Hall      []HallWeek  `json:"hall,omitempty"`
+	OK        bool        `json:"ok"`
+	Msg       string      `json:"msg,omitempty"`
+	Updated   int64       `json:"updated"`
+	Entries   []RankEntry `json:"entries"`
+	Arena     []RankEntry `json:"arena,omitempty"`
+	Tower     []RankEntry `json:"tower,omitempty"`
 }
 
 // MailAttachment is one attached item on a system mail.
@@ -1312,8 +1314,18 @@ type MailAttachment struct {
 	Luck  bool     `json:"luck,omitempty"`
 }
 
+// MailPreview projects the entire inbox, not just the latest 50 rows.
+type MailPreview struct {
+	Ready   int `json:"ready"`
+	Skipped int `json:"skipped"`
+	Gold    int `json:"gold"`
+	Items   int `json:"items"`
+}
+
 // MailEntry is one inbox row in S2C_MailList (1083).
 type MailEntry struct {
+	ExpiresIn   *int64           `json:"expiresIn,omitempty"` // seconds; omitted when protected or disabled
+	SkipReason  string           `json:"skipReason,omitempty"`
 	ID          int64            `json:"id"`
 	Sender      string           `json:"sender"`
 	Title       string           `json:"title"`
@@ -1326,10 +1338,11 @@ type MailEntry struct {
 
 // MailList is S2C_MailList (1083).
 type MailList struct {
-	OK     bool        `json:"ok"`
-	Msg    string      `json:"msg,omitempty"`
-	Mails  []MailEntry `json:"mails"`
-	Unread int         `json:"unread"`
+	Preview *MailPreview `json:"preview,omitempty"`
+	OK      bool         `json:"ok"`
+	Msg     string       `json:"msg,omitempty"`
+	Mails   []MailEntry  `json:"mails"`
+	Unread  int          `json:"unread"`
 }
 
 // MailClaimReq is C2S_MailClaim (1084).

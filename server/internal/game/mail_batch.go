@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 func (c *Content) loadMail(path string) error {
@@ -33,6 +34,41 @@ func (w *World) mailUnread(ctx context.Context, id int64) (int, error) {
 		}
 	}
 	return db.UnreadMail(ctx, id)
+}
+
+// Stage whole letters in newest-first order for both preview and commit.
+type mailPlan struct {
+	next      Entity
+	ids       []int64
+	skips     map[int64]string
+	lastError string
+	preview   proto.MailPreview
+}
+
+func (w *World) planMail(e *Entity, mails []store.Mail) *mailPlan {
+	p := &mailPlan{next: *e, skips: make(map[int64]string), lastError: msgMailNoAttach}
+	for _, m := range mails {
+		candidate := p.next
+		msg := msgDead
+		if !e.Dead {
+			msg = w.applyMail(&candidate, m)
+		}
+		if msg != msgOK {
+			p.skips[m.ID] = msg
+			p.lastError = msg
+			continue
+		}
+		p.next = candidate
+		p.ids = append(p.ids, m.ID)
+		for _, a := range m.Attachments {
+			if a.TplID > 0 && a.Count > 0 {
+				p.preview.Items += a.Count
+			}
+		}
+	}
+	p.preview.Ready, p.preview.Skipped = len(p.ids), len(p.skips)
+	p.preview.Gold = p.next.Gold - e.Gold
+	return p
 }
 
 func (w *World) mailAction(e *Entity, req proto.MailClaimReq) proto.MailClaimResult {
@@ -65,27 +101,16 @@ func (w *World) mailAction(e *Entity, req proto.MailClaimReq) proto.MailClaimRes
 			res.Msg = err.Error()
 			break
 		}
-		next := *e
-		ids := make([]int64, 0, len(mails))
-		res.Msg = msgMailNoAttach
-		for _, m := range mails {
-			candidate := next
-			if msg := w.applyMail(&candidate, m); msg != msgOK {
-				res.Skipped++
-				res.Msg = msg
-				continue
-			}
-			next = candidate
-			ids = append(ids, m.ID)
-		}
-		if len(ids) == 0 {
+		plan := w.planMail(e, mails)
+		res.Msg, res.Skipped = plan.lastError, plan.preview.Skipped
+		if len(plan.ids) == 0 {
 			break
 		}
-		if ok, msg := w.commitMail(e, &next, ids); !ok {
+		if ok, msg := w.commitMail(e, &plan.next, plan.ids); !ok {
 			res.Msg = msg
 			break
 		}
-		res.OK, res.Claimed = true, len(ids)
+		res.OK, res.Claimed = true, plan.preview.Ready
 		summary := fmt.Sprintf("已领取 %d 封", res.Claimed)
 		if res.Skipped > 0 {
 			summary += fmt.Sprintf(" · %s，保留 %d 封", res.Msg, res.Skipped)

@@ -47,6 +47,9 @@ func TestArenaSeason(t *testing.T) {
 		play(i, d, now)
 	}
 	b := w.arenaSeasonBoard(ids[3], now)
+	if b["serverNow"] != now.Unix() || b["until"] != next.Unix() {
+		t.Fatal("season countdown must expire at Shanghai month boundary", b)
+	}
 	top := b["top"].([]arenaPlace)
 	if b["month"] != "2027-01" || len(top) != 3 || top[0].Name != "Bravo" || top[1].Name != "Alpha" || top[2].Points != 12 || b["me"].(arenaPlace).Rank != 4 {
 		t.Fatal(b)

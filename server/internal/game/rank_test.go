@@ -8,6 +8,13 @@ import (
 	"mirserver/internal/store"
 )
 
+func TestRankRewardPreview(t *testing.T) {
+	r := &Realm{ranks: newRankBoard(), content: &Content{Hall: HallConfig{History: 2, Gold: 43210}}}
+	if got := r.rankResult(); got.HallGold != 43210 || got.ServerNow <= 0 || got.Updated != 0 {
+		t.Fatalf("expected configured reward and live clock even on cold snapshot: %+v", got)
+	}
+}
+
 func TestBuildLevelBoardSortAndTies(t *testing.T) {
 	cands := []rankCandidate{
 		{AccountID: 1, Name: "zeta", Level: 10, Exp: 50, Class: 1},

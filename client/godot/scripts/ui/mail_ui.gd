@@ -11,6 +11,8 @@ var status: Label
 var pending: bool = false
 var feedback := ""
 var badge: Label
+var preview: Label
+var all_btn: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -70,10 +72,14 @@ func _ready() -> void:
 	rows.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(rows)
 	rows.add_theme_constant_override("separation", 6)
+	preview = _label("")
+	preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview.add_theme_color_override("font_color", MuTheme.TEXT_OK)
+	layout.add_child(preview)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 10)
 	layout.add_child(footer)
-	var hint := _label("未领附件不会被清理")
+	var hint := _label("未领附件不过期，放不下整封保留")
 	hint.size_flags_horizontal = SIZE_EXPAND_FILL
 	hint.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	hint.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
@@ -81,7 +87,7 @@ func _ready() -> void:
 	var clear_btn := _button(footer, "删除已读", _claim.bind(0, "deleteRead"))
 	clear_btn.custom_minimum_size.x = 124
 	MuTheme.apply_chrome_button(clear_btn, "secondary")
-	var all_btn := _button(footer, "一键领取", _claim.bind(0, "claimAll"))
+	all_btn = _button(footer, "一键领取", _claim.bind(0, "claimAll"))
 	all_btn.custom_minimum_size.x = 144
 	MuTheme.apply_chrome_button(all_btn, "primary")
 	GameApp.mail_list.connect(_on_mail_list)
@@ -114,19 +120,63 @@ func _request() -> void:
 	if pending:
 		return
 	pending = true
+	all_btn.disabled = true
+	preview.hide()
 	status.text = "加载中…"
 	if not GameApp.send_mail_list():
 		pending = false
 		status.text = "未连接服务器"
 
+func _show_preview(plan: Dictionary) -> void:
+	# Old servers omit the projection; never infer whole-inbox totals from one page.
+	preview.visible = not plan.is_empty()
+	all_btn.disabled = not plan.is_empty() and int(plan.get("ready", 0)) == 0
+	if plan.is_empty():
+		return
+	var ready := int(plan.get("ready", 0))
+	var skipped := int(plan.get("skipped", 0))
+	preview.text = "全箱预览   可领 %d 封   ·   金币 %d   ·   物品 %d 件" % [ready, int(plan.get("gold", 0)), int(plan.get("items", 0))]
+	if skipped > 0:
+		preview.text += "   ·   保留 %d 封" % skipped
+	elif ready == 0:
+		preview.text = "暂无待领附件"
+	preview.add_theme_color_override("font_color", MuTheme.TEXT_OK if ready > 0 else MuTheme.TEXT_MUTED)
+
+func _expiry(seconds: int) -> String:
+	if seconds < 3600:
+		return "不足 1 小时过期"
+	if seconds < 86400:
+		return "%d 小时后过期" % floori(seconds / 3600.0)
+	return "%d 天后过期" % floori(seconds / 86400.0)
+
+func _attachment_text(atts: Array) -> String:
+	var bits := PackedStringArray()
+	for a in atts:
+		if not a is Dictionary:
+			continue
+		if int(a.get("gold", 0)) > 0:
+			bits.append("金币 ×%d" % int(a.gold))
+		if int(a.get("tplId", 0)) > 0:
+			var item: Dictionary = a.duplicate()
+			item.lvl = a.get("level", 0)
+			var text := ItemAttrView.bag_line(item)
+			if a.get("luck", false):
+				text += " · 幸运"
+			bits.append(text)
+	return "     /     ".join(bits)
+
 func _on_mail_list(payload: Dictionary) -> void:
 	pending = false
+	all_btn.disabled = true
+	preview.hide()
+	badge.text = ""
 	for child in rows.get_children():
 		rows.remove_child(child)
 		child.queue_free()
 	if not bool(payload.get("ok", false)):
 		status.text = str(payload.get("msg", "查询失败"))
 		return
+	_show_preview(payload.get("preview", {}))
 	var mails: Array = payload.get("mails", [])
 	var unread := 0
 	for row in mails:
@@ -162,7 +212,15 @@ func _on_mail_list(payload: Dictionary) -> void:
 		var title_l := _label(("●  " if unread_row else "") + "%s · %s" % [sender, title])
 		title_l.size_flags_horizontal = SIZE_EXPAND_FILL
 		title_l.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+		head.add_theme_constant_override("separation", 12)
 		head.add_child(title_l)
+		if entry.has("expiresIn") and (claimed or atts.is_empty()):
+			var seconds := int(entry.expiresIn)
+			var expiry := _label(_expiry(seconds))
+			expiry.autowrap_mode = TextServer.AUTOWRAP_OFF
+			expiry.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+			expiry.add_theme_color_override("font_color", MuTheme.TEXT_WARN if seconds < 259200 else MuTheme.TEXT_MUTED)
+			head.add_child(expiry)
 		if not atts.is_empty() and not claimed:
 			var claim_btn := _button(head, "领取", _claim.bind(mail_id))
 			claim_btn.custom_minimum_size.x = 76
@@ -182,16 +240,14 @@ func _on_mail_list(payload: Dictionary) -> void:
 			body_l.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 			block.add_child(body_l)
 		if not atts.is_empty():
-			var bits: PackedStringArray = PackedStringArray()
-			for a in atts:
-				if a is Dictionary:
-					if int(a.get("gold", 0)) > 0:
-						bits.append("金币 ×%d" % int(a.gold))
-					else:
-						bits.append("物品#%d x%d" % [int(a.get("tplId", 0)), int(a.get("count", 0))])
-			var att_l := _label("附件：" + ", ".join(bits))
+			var att_l := _label("附件   " + _attachment_text(atts))
+			att_l.add_theme_color_override("font_color", MuTheme.TEXT_MUTED if claimed else MuTheme.TEXT_OK)
 			att_l.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 			block.add_child(att_l)
+			if not str(entry.get("skipReason", "")).is_empty():
+				var reason := _label("一键领取将保留此信：" + str(entry.skipReason))
+				reason.add_theme_color_override("font_color", MuTheme.TEXT_WARN)
+				block.add_child(reason)
 
 func _claim(mail_id: int, action: String = "") -> void:
 	if pending:

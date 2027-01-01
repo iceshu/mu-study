@@ -11,6 +11,10 @@ var list: VBoxContainer
 var tabs: Array[Button] = []
 const SHOP := "点数商店"
 var shop_button: Button
+const NEAR := "即将达成"
+var near_button: Button
+var claim_button: Button
+var preview: Control
 var selected := ""
 var total := 0
 var completed := 0
@@ -39,6 +43,10 @@ func _ready() -> void:
 	var codex := _button(panel, "收集图鉴", Vector2(574,6), 101)
 	codex.name = "CodexButton"
 	codex.pressed.connect(_open_codex)
+	near_button = _button(panel, NEAR, Vector2(147,62), 118)
+	near_button.pressed.connect(_select.bind(NEAR))
+	claim_button = _button(panel, "一键领取", Vector2(608,62), 118)
+	claim_button.pressed.connect(GameApp.claim_all_achievements)
 	scroll = ScrollContainer.new()
 	panel.add_child(scroll)
 	scroll.position = Vector2(147, 67)
@@ -96,7 +104,7 @@ func _update(state: Dictionary) -> void:
 		if row.done: completed += 1
 		if not groups.has(row.group): groups.append(row.group)
 	groups.append("称号")
-	if not groups.has(selected) and not (selected == SHOP and shop_button.visible): selected = groups[0] if total else ""
+	if selected != NEAR and not groups.has(selected) and not (selected == SHOP and shop_button.visible): selected = groups[0] if total else ""
 	for tab in tabs: tab.queue_free()
 	tabs.clear()
 	for group in groups:
@@ -110,8 +118,13 @@ func _select(group: String, reset := true) -> void:
 	selected = group
 	var wall := selected == "称号" and GameApp.achievements.has("wall")
 	PanelSkin.chip(shop_button, selected == SHOP)
-	scroll.position.y = 142 if wall or selected == SHOP else 67
-	scroll.size.y = 211 if wall or selected == SHOP else 286
+	var normal := selected not in [SHOP, "称号"]
+	near_button.visible = normal
+	claim_button.visible = normal
+	PanelSkin.chip(near_button, selected == NEAR)
+	PanelSkin.chip(claim_button, int(GameApp.achievements.get("pending",0)) > 0)
+	scroll.position.y = 114 if normal else (142 if wall or selected == SHOP else 67)
+	scroll.size.y = 353 - scroll.position.y
 	panel.queue_redraw()
 	for tab in tabs: PanelSkin.chip(tab, tab.text == ("称号墙" if selected == "称号" else selected))
 	for c in list.get_children():
@@ -121,18 +134,60 @@ func _select(group: String, reset := true) -> void:
 	if selected == SHOP:
 		_shop_cards(GameApp.achievements.shop)
 		return
-	for row in GameApp.achievements.get("rows", []):
-		if row.group != selected and not (selected == "称号" and row.title != ""): continue
+	var rows: Array = GameApp.achievements.get("rows", [])
+	if selected == NEAR:
+		rows = rows.filter(func(r): return not r.done and r.metric != "shop")
+		rows.sort_custom(_closer)
+	for row in rows:
+		if selected != NEAR and row.group != selected and not (selected == "称号" and row.title != ""): continue
 		var card := Control.new()
-		card.custom_minimum_size.y = 66
+		card.set_meta("achievement_id", int(row.id))
+		card.custom_minimum_size.y = 74 if normal else 66
 		card.mouse_filter = MOUSE_FILTER_PASS
 		list.add_child(card)
 		card.draw.connect(_paint_row.bind(card, row))
 		if row.done and row.title != "":
 			var worn := int(GameApp.achievements.equipped) == int(row.id)
-			var equip := _button(card, "卸下" if worn else "佩戴", Vector2(474,11), 76)
+			var equip := _button(card, "卸下" if worn else "佩戴", Vector2(486,14 if normal else 11), 70)
 			PanelSkin.chip(equip, not worn)
 			equip.pressed.connect(GameApp.achievement_action.bind(0 if worn else int(row.id)))
+
+		if row.title != "":
+			var show_title := _button(card, "预览", Vector2(409 if row.done else 486,14 if normal else 11), 70)
+			show_title.pressed.connect(_preview_title.bind(row))
+
+func _ratio(r: Dictionary) -> float:
+	if r.done: return 1.0
+	if r.metric == "rank": return minf(1.0, float(r.goal)/r.count) if r.count else 0.0
+	return clampf(float(r.count)/maxi(1,int(r.goal)), 0.0, 1.0)
+
+func _closer(a: Dictionary, b: Dictionary) -> bool:
+	var delta := _ratio(a) - _ratio(b)
+	return a.id < b.id if delta == 0 else delta > 0
+
+func _preview_title(row: Dictionary) -> void:
+	if is_instance_valid(preview): return
+	preview = ColorRect.new()
+	preview.color = Color(0.02,0.015,0.01,0.86)
+	preview.size = panel.size
+	panel.add_child(preview)
+	var plaque := Control.new()
+	preview.add_child(plaque)
+	plaque.position = Vector2(151,51)
+	plaque.size = Vector2(440,266)
+	plaque.draw.connect(_paint_preview.bind(plaque,row))
+	_button(plaque,"返回",Vector2(158,204),124).pressed.connect(preview.queue_free)
+
+func _paint_preview(c: Control, r: Dictionary) -> void:
+	PanelSkin.draw_window(c, Rect2(Vector2.ZERO,c.size))
+	MuTheme.draw_gold_corners(c, Rect2(Vector2(5,5), c.size - Vector2(10,10)))
+	c.draw_rect(Rect2(24,47,392,86), Color("101722"))
+	for x in [44,342]: c.draw_line(Vector2(x,79),Vector2(x+54,79),GOLD)
+	var source := "%s  ·  %s  /  %s" % ["已收藏" if r.done else "未收藏",r.group,r.name]
+	var bonus: String = "佩戴防御 +%d" % r.defense if r.defense else "装饰称号"
+	var lines := ["称号预览", "【%s】" % r.title, GameApp.my_name, source, bonus + "   ·   仅预览，不改变佩戴"]
+	for i in lines.size():
+		c.draw_string(MuTheme.body_font(),Vector2(24,[34,86,116,160,186][i]),lines[i],HORIZONTAL_ALIGNMENT_CENTER,392,[17,24,18,16,14][i],[DIM,GOLD,PAPER,PAPER,DIM][i])
 
 func _text(c: Control, x: int, y: int, s: String, ink: Color, px := 15) -> void:
 	c.draw_string(MuTheme.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
@@ -145,8 +200,10 @@ func _paint() -> void:
 	panel.draw_rect(Rect2(274,26,66,6), Color("443729"))
 	panel.draw_rect(Rect2(274,26,66.0 * completed / maxi(1,total),6), GOLD)
 	var pending := int(GameApp.achievements.get("pending", 0))
-	if not shop_button.visible:
-		_text(panel, 350, 35, "待发宝石 ×%d" % pending if pending else str(GameApp.achievements.get("title", "")), GOLD, 13)
+	if near_button.visible:
+		var hint := "全类按进度排序" if selected == NEAR else "全类达标自动发奖"
+		_text(panel, 282, 90, hint + ("   ·   待领宝石 ×%d" % pending if pending else "   ·   可手动补领"), GOLD if pending else DIM, 15)
+		if selected == NEAR and total and completed == total: _text(panel, 360, 228, "全部成就已解锁", GOLD, 18)
 	if selected == SHOP: _paint_shop(GameApp.achievements.shop)
 	if not total: _text(panel, 326, 207, "等待服务器同步", DIM, 18)
 	if selected == "称号" and GameApp.achievements.has("wall"):
@@ -240,24 +297,23 @@ func _paint_row(c: Control, r: Dictionary) -> void:
 		elif r.metric == "rank": source += " 前%d" % r.goal
 		elif r.metric not in ["pass","sevenday"]: source += "  %d / %d" % [mini(int(r.count),int(r.goal)),r.goal]
 		_text(c, 220, 49, source, DIM, 14)
-		if not done: _text(c, 490, 39, "未收藏", DIM)
+		if not done: _text(c, 419, 39, "未收藏", DIM)
 		return
-	_text(c, 63, 24, r.name, GOLD if done else PAPER, 17)
+	_text(c, 63, 25, r.name, GOLD if done else PAPER, 17)
+	if selected == NEAR: _text(c, 167, 25, "%d%%" % floori(100*_ratio(r)), Color("76dfca"), 16)
 	var goal := int(r.goal)
 	var count := int(r.count)
 	var progress := "%d / %d" % [mini(count, goal),goal]
 	if r.metric == "rank": progress = (str(count) if count else "—") + " · 前%d" % goal
 	_text(c, 63, 45, str(METRICS.get(r.metric, r.metric)) + "   " + progress, DIM, 13)
-	var ratio := minf(1.0, float(count) / goal)
-	if r.metric == "rank": ratio = minf(1.0, float(goal)/count) if count else 0.0
-	c.draw_rect(Rect2(63,53,195,4), Color("504537"))
-	c.draw_rect(Rect2(63,53,195*ratio,4), GOLD if done else Color("c38b42"))
+	c.draw_rect(Rect2(63,56,175,5), Color("504537"))
+	c.draw_rect(Rect2(63,56,175*_ratio(r),5), GOLD if done else Color("76dfca"))
 	var reward := "转生专属称号" if r.metric == "rebirth" else "金币 +%d" % int(r.gold)
 	if r.metric == "codex": reward = "图鉴里程碑"
 	if r.metric == "pass": reward = "赛季专属称号"
 	if r.metric == "sevenday": reward = "七日专属称号"
 	if r.gems: reward += "   祝福宝石 ×%d" % int(r.gems)
-	_text(c, 278, 26 if r.title else 38, reward, PAPER, 14)
+	_text(c, 255, 29 if r.title else 42, reward, PAPER, 14)
 	if r.title:
-		_text(c, 278, 49, "【%s】" % r.title + (" 防御 +%d" % int(r.defense) if r.defense else ""), GOLD, 14)
-	if not done or not r.title: _text(c, 491, 38, "已解锁" if done else "未解锁", ink)
+		_text(c, 249, 53, "【%s】" % r.title + (" 防御 +%d" % int(r.defense) if r.defense else ""), GOLD, 14)
+	if not done or not r.title: _text(c, 419 if r.title else 491, 42, "已解锁" if done else "未解锁", ink)

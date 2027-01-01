@@ -29,7 +29,20 @@ func _row_texts(ui, index: int) -> Array:
 		out.append(c.text)
 	return out
 
+func capture(ui, board: String) -> void:
+	for size in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = size
+		for i in 6:
+			await process_frame
+		check(root.get_visible_rect().encloses(ui.panel.get_global_rect()) and ui.panel.get_global_rect().encloses(ui.footer.get_global_rect()), "%s pinned inside %s" % [board, size])
+		check(ui.scroll.size.y >= 120 and ui.footer.position.y >= ui.scroll.position.y + ui.scroll.size.y, "scroll has room above pinned rank")
+		var dir := OS.get_environment("RANK_SHOTS")
+		if dir != "" and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			check(root.get_texture().get_image().save_png(dir + "/%s_%dx%d.png" % [board,size.x,size.y]) == OK, "screenshot")
+
 func run() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var app := root.get_node("GameApp")
 	app.offline = true
 	app.my_name = "Bob"
@@ -74,6 +87,35 @@ func run() -> void:
 	# Failure keeps message.
 	ui._on_rank_result({"ok": false, "msg": "test fail"})
 	check(ui.status.text == "test fail", "failure shows server message")
+	app.my_name = "月光精灵"
+	var names := ["星辰剑圣", "冰雪风暴", "暗夜行者", "风之旅人", "晴空", "燃烧的远征", "飞羽", "苍穹", "暮色之城", "龙骑士", "雪落无声", "永恒之翼", "天际", "月光精灵"]
+	var entries := []
+	for i in names.size():
+		entries.append({"rank": i+1, "name": names[i], "class": 1+i%3, "level": 385-i*3, "rebirth": 3, "exp": 982340-i*234, "power": 90654-i*1200})
+	payload.merge({"entries": entries, "arena": [{"rank":1, "name":"星辰剑圣", "points":2112}], "tower": [{"rank":1, "name":"冰雪风暴", "best":99}], "serverNow": 1800000000, "hallGold":100000, "hall":[{"until":1800216000}]}, true)
+	app.rank_result.emit(payload)
+	check(ui.reward.text.contains("100000") and ui.countdown.text.contains("2天"), "weekly prize and server deadline")
+	await capture(ui, "rank")
+	ui.scroll.scroll_vertical = 500
+	await process_frame
+	check(ui.scroll.scroll_vertical > 0 and ui.footer.get_child(0).get_child(0).get_child(0).text == "14", "rank remains pinned while scrolling")
+	ui.tower_tab.pressed.emit()
+	check(_row_texts(ui, 0)[3] == "99 层" and ui.footer.get_child(0) is Label, "tower resets pinned rank")
+	ui.arena_tab.pressed.emit()
+	check(_row_texts(ui, 0)[3] == "2112" and ui.rule.text.contains("总积分"), "arena total distinct from month")
+	ui.season_tab.pressed.emit()
+	var season := {"month":"2027-01", "serverNow":1800000000, "until":1800400000, "gold":[300000,200000,100000], "top":[{"name":"星辰剑圣","points":458},{"name":"冰雪风暴","points":401},{"name":"暗夜行者","points":355}], "me":{"rank":14,"points":250}}
+	app.arena_season_changed.emit(season)
+	app.rank_result.emit(payload)
+	check(ui.countdown.text.contains("4天") and _row_texts(ui, 2)[3] == "100000", "month deadline and award survive late snapshot")
+	check(ui.footer.get_child(0).get_child(0).get_child(3).text.contains("106"), "personal gap to beat third")
+	await capture(ui, "season")
+	ui.season_received -= 400001000
+	ui._update_clock()
+	check(ui.countdown.text.contains("刷新"), "expired season prompts refresh")
+	ui.level_tab.pressed.emit()
+	app.arena_season_changed.emit(season)
+	check(_row_texts(ui, 0)[3] == "982340", "late arena reply cannot overwrite level board")
 	ui.queue_free()
 	# Menu wiring: open_rank adds the panel to the HUD.
 	var hud = load("res://scripts/ui/mu_hud.gd").new()

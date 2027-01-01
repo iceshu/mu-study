@@ -382,6 +382,10 @@ func (r *Realm) rankResult() proto.RankResult {
 	if r == nil || r.ranks == nil {
 		return proto.RankResult{OK: true, Entries: []proto.RankEntry{}}
 	}
+	var gold int
+	if c := r.currentContent(); c != nil && c.Hall.History > 0 {
+		gold = c.Hall.Gold
+	}
 	r.ranks.mu.RLock()
 	defer r.ranks.mu.RUnlock()
 	entries := slices.Clone(r.ranks.entries)
@@ -392,7 +396,7 @@ func (r *Realm) rankResult() proto.RankResult {
 	if !r.ranks.updated.IsZero() {
 		updated = r.ranks.updated.UnixMilli()
 	}
-	return proto.RankResult{OK: true, Msg: msgOK, Updated: updated, Hall: r.ranks.hall, Entries: entries, Arena: slices.Clone(r.ranks.arena), Tower: slices.Clone(r.ranks.tower)}
+	return proto.RankResult{OK: true, Msg: msgOK, ServerNow: time.Now().Unix(), HallGold: gold, Updated: updated, Hall: r.ranks.hall, Entries: entries, Arena: slices.Clone(r.ranks.arena), Tower: slices.Clone(r.ranks.tower)}
 }
 
 func (w *World) onRankQuery(sess *net.Session, f proto.Frame) {
