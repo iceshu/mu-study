@@ -189,9 +189,13 @@ func _refresh() -> void:
 			var owned := int(row.level)>0
 			var blocked := owned and int(row.quality)>=int(data.grade)
 			_action(356,219,150,"品质不升" if blocked else ("提升品质" if owned else "收养"),"adopt",baby,0,brood,blocked)
-			_action(516,219,164,"放生  +%d 精华" % int(data["yield"]),"release",baby,0,brood)
+			var overflow := _release_overflow()
+			_action(516,219,164,"请先兑换精华" if overflow else "放生  +%d 精华" % int(data["yield"]),"release",baby,0,brood,overflow)
 		elif data.incubating:
-			_action(385,219,260,"立即孵化   %d 金币" % int(data.instant) if remaining else "免费破壳","hatch",0,int(data.instant) if remaining else 0,brood)
+			var fee := int(data.instant) if remaining else 0
+			var shortfall := fee - int(data.get("gold",fee))
+			var label := "立即孵化   %d 金币" % fee if remaining else "免费破壳"
+			_action(385,219,260,"还差 %d 金币" % shortfall if shortfall>0 else label,"hatch",0,fee,brood,shortfall>0)
 		else:
 			_action(385,219,260,"放入精灵蛋 ×1" if int(data.eggs) else "暂无精灵蛋","start",0,0,brood,not int(data.eggs))
 		return
@@ -201,8 +205,10 @@ func _refresh() -> void:
 				var gate: Dictionary = data.stages[int(row.stage)]
 				var missing := int(gate.level)-int(row.level)
 				var label := "先解锁" if not row.level else ("还差 %d 级" % missing if missing>0 else "进化")
-				_button(row,592,124,label,"evolve",int(gate.gems),missing>0)
-				PanelSkin.chip(buttons.back(),missing<=0)
+				var deficit := int(gate.gems)-int(data.get("bless",gate.gems))
+				if missing<=0 and deficit>0: label = "缺 %d 颗祝福" % deficit
+				_button(row,592,124,label,"evolve",int(gate.gems),missing>0 or deficit>0)
+				PanelSkin.chip(buttons.back(),not buttons.back().disabled)
 			continue
 		if int(row.level) == 0:
 			_button(row,616,100,"解锁" if row.ready else "未达成","unlock",int(row.goal),not row.ready)
@@ -282,7 +288,7 @@ func _paint() -> void:
 		if state.has("arena"): _arena(state.arena)
 		else: _text(282,188,"竞技场暂未开放",DIM)
 		return
-	_text(25,345,["喂养提升 1 级   ·   仅陪伴中的精灵提供加成", "预览仅计进阶加成   ·   在陪伴页解锁或喂养升级", "首领和万魔塔掉落精灵蛋   ·   同类收养保留等级与阶位", "放生新孵化的精灵可获得精华"][tab],DIM,15)
+	_text(25,345,["喂养提升 1 级   ·   仅陪伴中的精灵提供加成", "按当前等级预览   ·   陪伴页升级，商店兑换祝福宝石", "首领和万魔塔掉落精灵蛋   ·   同类收养保留等级与阶位", "放生新孵化的精灵可获得精华"][tab],DIM,15)
 	_text(470,345,str(state.get("msg","")),GOLD,15)
 	if tab>=2:
 		_nursery()
@@ -310,10 +316,15 @@ func _paint() -> void:
 			_text(274,y-4,"%d 阶" % stage if full else "%d → %d 阶" % [stage,stage+1],GOLD)
 			_text(386,y-4,_evolution_preview(r,full),ink,17)
 			if full:
-				_text(274,y+18,"已达最高阶",DIM,15)
+				_text(619,y+6,"已满阶",GOLD,18)
 			else:
 				var gate: Dictionary = state.stages[stage]
-				_text(274,y+18,"需 Lv.%02d     祝福宝石 ×%d" % [gate.level,gate.gems],DIM,15)
+				var cost := int(gate.gems)
+				var balance := int(state.get("bless",cost))-cost
+				_text(274,y+18,"需 Lv.%02d" % gate.level,GOLD if int(r.level)>=int(gate.level) else DIM,15)
+				var info := "祝福 ×%d" % cost
+				if state.has("bless"): info += "   ·   缺 %d" % -balance if balance<0 else "   ·   余 %d" % balance
+				_text(386,y+18,info,Color("ffa581") if balance<0 else DIM,15)
 			continue
 		if not r.level: _text(380,y+6,r.requirement,DIM)
 		elif int(r.level) == int(state.cap): _text(451,y+6,"已满级",GOLD)
@@ -398,8 +409,8 @@ func _paint_pets(data: Dictionary) -> void:
 			var preview := "Lv.%d   防御 +%d" % [lv,q.defense]
 			if lv < int(q.target): preview = "Lv.%d→%d  防 %d→%d" % [lv,q.target,q.defense,q.defense+q.gain]
 			_pet_line(x,183,preview,DIM)
-			var hint: String = "已达等级上限" if lv >= int(rules.cap) else "%d 级满级" % rules.cap
-			if q.hp: hint = "%d 级 · 生命 +%d" % [q.gate,q.hp]
+			var hint: String = "已达等级上限" if lv >= int(rules.cap) else "%d 级 · %s · 生命 +%d" % [q.gate,q.passive,q.hp]
+			if q.hp == 0 and lv < int(rules.cap): hint = "%d 级 · %s" % [q.gate,q.passive]
 			_pet_line(x,201,hint,Growth.MINT if q.evolves else GOLD)
 		else:
 			_pet_line(x,190,"孵化 · 防御 +%d" % rules.defense,DIM)
@@ -410,6 +421,7 @@ func _paint_pets(data: Dictionary) -> void:
 	_text(281,326,"收藏加成永久叠加，不必跟随。批量按逐级总价一次扣款。",DIM,15)
 	var msg := str(state.get("msg",""))
 	_text(281,347,Growth.roadmap(track,"级") if msg.is_empty() else msg,GOLD,15)
+	_text(281,365,"来源 · 塔外首领掉落宠物蛋（%d%%）  ·  孵化后喂养金币成长" % rules.get("chance",25),DIM,14)
 
 func _agent_name(id: int) -> String:
 	return "佣兵" if id == 5 else str(state.pets.rules.names[id-1])
@@ -473,6 +485,10 @@ func _challenge_block(a: Dictionary) -> String:
 	if not int(a.rival.id): return "暂无对手"
 	return ""
 
+# spriteMirror.power before round variance, guard and counter (spritearena.go).
+func _arena_power(row: Dictionary) -> int:
+	return 12 + 2*int(row.level) + 4*int(row.stage) + 3*(int(row.quality)-1)
+
 func _arena(a: Dictionary) -> void:
 	for rect in [Rect2(18,58,326,264),Rect2(354,58,374,264)]:
 		panel.draw_rect(rect,Color("191617"))
@@ -503,22 +519,44 @@ func _arena(a: Dictionary) -> void:
 		_text(387,191,"下一轮天梯更新后，点击刷新再试",DIM)
 	else:
 		var ink: Color = COLORS[int(rival.id)-1]
-		var center := Vector2(425,153)
+		var center := Vector2(425,129)
 		for r in [44,50]: panel.draw_arc(center,r,0,TAU,64,Color(ink,0.5),1.5,true)
 		for i in 8:
 			var v := Vector2.UP.rotated(i*TAU/8)
 			panel.draw_colored_polygon(PackedVector2Array([center+v*38,center+v.rotated(0.65)*16,center+v*9]),ink if i%2==0 else ink.darkened(0.55))
-		_text(494,105,"镜像   ·   "+str(rival.name).left(8),DIM)
-		_text(494,147,"%s    Lv.%d" % [state.rows[int(rival.id)-1].name,int(rival.level)],ink,25)
-		_text(494,184,"%s   /   %d 阶   /   %d 分" % [GRADES[int(rival.quality)-1],int(rival.stage),int(rival.points)],DIM)
+		_text(494,95,"镜像   ·   "+str(rival.name).left(8),DIM)
+		_text(494,130,"%s    Lv.%d" % [state.rows[int(rival.id)-1].name,int(rival.level)],ink,25)
+		_text(494,161,"%s   /   %d 阶   /   %d 分" % [GRADES[int(rival.quality)-1],int(rival.stage),int(rival.points)],DIM)
 		var me: Dictionary = state.rows[int(state.active)-1]
-		_text(380,226,"出战   %s   Lv.%d   /   %s   /   %d 阶" % [me.name,me.level,GRADES[int(me.quality)-1],me.stage],ink.lightened(0.55))
+		var mine := _arena_power(me)
+		var enemy := _arena_power(rival)
+		var mint := Color("89e6c4")
+		_text(380,197,"出战  %s  Lv.%d  /  %s  /  %d 阶" % [me.name,me.level,GRADES[int(me.quality)-1],me.stage],mint)
+		_text(380,220,"基础战力   我方 %d   :   镜像 %d" % [mine,enemy],DIM)
+		_text(640,220,"%+d" % (mine-enemy),mint if mine>=enemy else Color("ffa581"),18)
+		panel.draw_rect(Rect2(380,227,322,4),Color("dd8263"))
+		panel.draw_rect(Rect2(380,227,322.0*mine/(mine+enemy),4),mint)
 	if not replay:
-		_text(380,251,"五回合总伤害决胜，平局守方胜" if int(a.left) else "次数已用完，北京时间零点重置",GOLD)
+		_text(380,251,"五轮总伤害决胜，有波动，平局镜像胜" if int(a.left) else "次数已用完，北京时间零点重置",GOLD)
 	_text(24,346,"胜  +%d 分 / %d 金币     负  -%d 分 / %d 金币" % [int(a.gain),int(a.gold),int(a.loss),int(a.consolation)],DIM,15)
 	_text(486,346,str(state.get("msg","")),GOLD,15)
 
 const GRADES := ["普通","稀有","史诗"]
+
+func _release_overflow() -> bool:
+	return state.has("essenceCap") and int(state.essence)+int(state["yield"])>int(state.essenceCap)
+
+# Sprite.power halves the combined stage and quality bonus for pickup.
+func _hatch_preview(row: Dictionary, grade: int) -> String:
+	var i := int(row.id)-1
+	var divisor := 2 if i==3 else 1
+	var unit := " 格" if i==3 else "%"
+	var current := int(row.bonus)
+	var gain := (grade-1)/divisor - (int(row.quality)-1)/divisor
+	if not row.level: return "收养后   %s +%d%s" % [TYPES[i],current+gain,unit]
+	var text := "%s +%d%s" % [TYPES[i],current,unit]
+	if grade<=int(row.quality): return text + "   ·   保持不变"
+	return text + " → +%d%s" % [current+gain,unit]
 
 func _nursery() -> void:
 	var shop := tab == 3
@@ -548,11 +586,21 @@ func _nursery() -> void:
 	elif baby:
 		title = "%s   ·   %s" % [state.rows[baby-1].name,GRADES[int(state.grade)-1]]
 		detail = _adoption_hint(state.rows[baby-1],int(state.grade))
-		_text(356,201,"放生仅消耗幼体   ·   当前精华 %d" % state.essence,DIM,15)
+		_text(356,201,_hatch_preview(state.rows[baby-1],int(state.grade)),ink,17)
+		var total := int(state.essence)+int(state["yield"])
+		var release := "仅放生幼体   ·   精华 %d → %d" % [state.essence,total]
+		if _release_overflow(): release = "精华将超上限 %d，请先去商店兑换" % (total-int(state.essenceCap))
+		_text(356,291,release,GOLD,15)
 	elif state.incubating:
 		title = "孵化中   %02d:%02d" % [remaining/60,remaining%60] if remaining else "孵化完成"
 		detail = "等待可免费破壳，提前破壳消耗金币" if remaining else "点击免费破壳，查看种类与品质"
 		panel.draw_arc(center,104,-PI/2,TAU*(1.0-float(remaining)/state.seconds)-PI/2,96,ink,4,true)
+	if not shop and not baby:
+		_text(356,201,"四种精灵   ·   普通 / 稀有 / 史诗",GOLD,16)
+		var hint := "放生可得 4 / 8 / 12 精华   ·   可兑换祝福"
+		if state.incubating and remaining and state.has("gold"):
+			hint = "持有 %d 金币   ·   等待结束后免费" % state.gold
+		_text(356,291,hint,DIM,15)
 	_text(356,130,title,ink,26)
 	_text(356,174,detail,DIM,17)
 

@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/sprite-g213/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/sprite2-g264/after/"
 var failed := 0
 
 func _initialize() -> void:
@@ -35,7 +35,7 @@ func run() -> void:
 	var data := {"active":2,"cap":20,"radius":2,"rows":[],"stage":1,
 		"stages":[{"level":5,"gems":1},{"level":10,"gems":2},{"level":20,"gems":4}],
 		"eggs":3,"essence":32,"price":8,"brood":1,"baby":0,"grade":0,"yield":0,
-		"seconds":900,"left":365,"instant":5000,"incubating":true}
+		"bless":5,"gold":4200,"essenceCap":9999,"seconds":900,"left":365,"instant":5000,"incubating":true}
 	for i in 4:
 		data.rows.append({"id":i+1,"name":["烬羽","霜盾","星语","流金"][i],"goal":[3000,5,20,3][i],"requirement":["3000 金币","万魔塔通关 5 层","竞技场胜后前 20 名","成就 · 独当一面"][i],"level":[20,8,0,0][i],"gold":4800,"gems":1,"quality":[3,2,1,1][i],"stage":[2,1,0,0][i],"bonus":[28,14,6,1][i],"ready":i<3})
 	handler.handle_sprites(1130,0,data)
@@ -66,7 +66,20 @@ func run() -> void:
 			if i == 1:
 				check(ui._evolution_preview(data.rows[0],false)=="攻击 +28% → +30%" and ui._evolution_preview(data.rows[3],false)=="自动拾取 +1 格 → +2 格","stage bonuses and units")
 				check(not ui.buttons[0].disabled and ui.buttons[1].text=="还差 2 级" and ui.buttons[2].disabled,"level and unlock gates")
+			if i == 2:
+				check(ui.buttons[0].disabled and ui.buttons[0].text=="还差 800 金币","instant fee shortfall")
 			await capture(["","evolution","nursery","shop"][i])
+		ui.tabs[1].pressed.emit()
+		var scarce := data.duplicate(true)
+		scarce.bless = 1
+		scarce.rows[1].stage = 3
+		ui._update(scarce)
+		check(ui.buttons.size()==3 and ui.buttons[0].disabled and ui.buttons[0].text=="缺 3 颗祝福","gem gate and max stage")
+		await frame()
+		await capture("shortfall")
+		scarce.erase("bless")
+		ui._update(scarce)
+		check(not ui.buttons[0].disabled,"legacy snapshot defers inventory check")
 		ui.tabs[2].pressed.emit()
 		var egg := data.duplicate(true)
 		egg.left = 0
@@ -81,6 +94,14 @@ func run() -> void:
 			await frame()
 			check(ui.buttons[0].disabled == (grade==2) and not ui.buttons[1].disabled,"only adopt higher quality")
 			await capture("upgrade" if grade==3 else "duplicate")
+		check(ui._hatch_preview(egg.rows[1],3)=="防御 +14% → +15%","upgrade holds level and stage")
+		check(ui._hatch_preview(egg.rows[3],2)=="收养后   自动拾取 +1 格" and ui._hatch_preview(egg.rows[3],3)=="收养后   自动拾取 +2 格","pickup rounds down")
+		egg.essence = 9992
+		ui._update(egg.duplicate(true))
+		check(ui.buttons[1].disabled,"release would overflow")
+		egg.essence = 9991
+		ui._update(egg.duplicate(true))
+		check(not ui.buttons[1].disabled,"release fits exactly")
 		egg.baby = 0
 		egg.eggs = 0
 		ui._update(egg)

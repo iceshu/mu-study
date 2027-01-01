@@ -423,9 +423,10 @@ func _scan_wild() -> void:
 		_wild_id = ev.entity_id
 		_capture_button.disabled = distance > 3 or ev.hp * 10 > ev.max_hp * 3
 		if distance > 3:
-			_capture_button.text = "距野生坐骑 %d 格 · 靠近至 3 格" % distance
+			_capture_button.text = "距野生坐骑 %d 格 · 还需靠近 %d 格" % [distance, distance - 3]
 		elif _capture_button.disabled:
-			_capture_button.text = "生命 %d%% · 削弱至 30%% 后捕捉" % ceili(100.0 * ev.hp / ev.max_hp)
+			var health_percent := ceili(100.0 * ev.hp / ev.max_hp)
+			_capture_button.text = "生命 %d%% · 再削弱 %d%% 后可捕捉" % [health_percent, max(0, health_percent - 30)]
 		else:
 			# Preview server tameChance; inventory and daily limits still checked on request.
 			var percent := floori(100.0 * ev.hp / ev.max_hp)

@@ -446,8 +446,11 @@ G60 部署时须随服务端同步 `server/configs/merc.yaml` 并重启；缺失
 ### 进行中 / 待做
 
 - [x] G211 宠物成长：精灵 → 宠物，可选喂养 1 级或批量到下一生命被动（不超过满级），预览等级、防御、生命与金币费用或缺口。批量按逐级总价一次结算。收藏加成不需跟随，集齐四只另加 20 生命。验收 `tests/pet_verify.gd`。
+- [x] G262 宠物可玩性：成长预览明确下一阶被动与生命加成，进化/喂养费用可读，宠物蛋掉落来源在面板内说明。避免与 G263 坐骑、G264 精灵图改动。
 - [x] G212 坐骑：常规坐骑与马厩均按当前装备比较移速和防御；马厩显示空位、今日剩余捕获数和材料消耗。靠近野生坐骑提示距离、削弱门槛和捕捉概率。验收 `tests/mount_verify.gd`。
 - [x] G214 日常 → 钓鱼：显示同图最近钓点的距离与抛竿范围，异图提示换图，可刷新位置。渔获手册按历史纪录统计收集进度，列出各鱼种重量范围；出售、烹饪不影响收集。大赛与月榜说明计分、同重排序和领奖方式。验收 `tests/fishing_verify.gd`、`tests/fishcontest_verify.gd`、`tests/fishseason_verify.gd`。
+- [x] G263 坐骑体验：进阶按钮提示材料、金币与失败保留规则；染色页加入坐骑皮肤预览和收藏防御说明；野生坐骑捕捉提示明确还需靠近距离与削弱缺口。验收 `tests/mount_verify.gd`、`tests/skin_verify.gd`。
+- [x] G264 精灵体验：进化显示祝福宝石缺口或扣除后余量；孵化预览收养加成、提前破壳金币缺口及放生后精华，溢出时提示兑换。竞技对比双方基础战力与差值，提示伤害波动。1130 增加可选 `bless`、`gold`、`essenceCap`。验收 `tests/sprite_verify.gd`、`tests/spritearena_verify.gd`。
 - [x] G213 精灵陪伴：进化预览当前等级下的下一阶加成、等级缺口和宝石消耗；孵化区分免费破壳、同类提质和放生换精华；竞技显示出战精灵、匹配与次数重置提示，可手动刷新。验收 `tests/sprite_verify.gd`、`tests/spritearena_verify.gd`。
 - [x] G216 家园种植：按服务器时间本地逐秒倒计时，成熟即更新操作；自家一键收获按地块逐次确认，失败停止。好友地块标示可帮浇、已帮浇和今日剩余次数。验收 `tests/farm_verify.gd`、`tests/farmhelp_verify.gd`、`tests/farmseason_verify.gd`。
 - [x] G210 组队可玩性：招募大厅明确空位/等级状态，普通组队入口固定到组队副本；就绪检查显示出发规则与倒计时，副本大厅展示战利品模式预览。验收 `tests/lfg_verify.gd`、`tests/party_dungeon_verify.gd`。

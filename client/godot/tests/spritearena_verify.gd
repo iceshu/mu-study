@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/sprite-g213/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/sprite2-g264/after/"
 var failed := 0
 
 func _initialize() -> void:
@@ -45,6 +45,7 @@ func run() -> void:
 	ui.tabs[4].pressed.emit()
 	await frame()
 	check(ui.buttons[0].disabled and not ui.buttons[1].disabled,"first challenge")
+	check(ui._arena_power(data.rows[0])==60 and ui._arena_power(a.rival)==56,"base power before guard, counter and variance")
 	var empty := data.duplicate(true)
 	empty.active = 0
 	empty.arena.rival.id = 0

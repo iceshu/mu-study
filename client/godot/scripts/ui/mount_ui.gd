@@ -129,6 +129,7 @@ func _update(data: Dictionary) -> void:
 		if advancing:
 			var q: Dictionary = row.get("recipe", {})
 			b.text = "未解锁" if not row.owned else ("满星" if q.is_empty() else "进阶")
+			b.tooltip_text = "先装备坐骑" if not row.owned else ("已达最高星" if q.is_empty() else "需要 %s %d/%d · %d 金币" % [str(q.name), int(q.have), int(q.count), int(q.gold)])
 			b.disabled = not row.owned or q.is_empty() or int(q.have) < int(q.count) or int(data.gold) < int(q.gold)
 			if not b.disabled:
 				b.pressed.connect(func() -> void:
@@ -170,11 +171,26 @@ func _skin_buttons() -> void:
 		b.add_theme_font_size_override("font_size", 17)
 		b.disabled = not s.owned and int(state.gold) < int(s.gold)
 		b.text = ("恢复原色" if active else "装扮") if s.owned else ("金币不足" if b.disabled else "购买")
+		b.tooltip_text = "使用 %s · 防御 +%d · 收藏后永久生效" % [str(s.name), int(s.defense)] if s.owned else "购买 %s · %d 金币 · 防御 +%d" % [str(s.name), int(s.gold), int(s.defense)]
 		b.pressed.connect(GameApp.mount_action.bind("skin_equip" if s.owned else "skin_unlock", 0 if active else int(s.id), int(s.gold)))
 
 func _paint_skins() -> void:
 	_text(24,38,"坐骑染色",GOLD,23)
 	_text(132,36,"防御 +%d" % int(state.skinDefense),INK,15)
+	var equipped := int(state.dye)
+	var preview: Dictionary = {}
+	for candidate in state.skins:
+		if int(candidate.id) == equipped:
+			preview = candidate
+			break
+	if preview.is_empty() and not state.skins.is_empty(): preview = state.skins[0]
+	if not preview.is_empty():
+		var preview_color := Color(str(preview.tint))
+		var center := Vector2(345,30)
+		panel.draw_circle(center + Vector2(0,10), 15, Color("171310"))
+		panel.draw_colored_polygon(PackedVector2Array([center+Vector2(-30,8),center+Vector2(-12,-5),center+Vector2(15,-5),center+Vector2(31,8),center+Vector2(18,16),center+Vector2(-21,16)]), preview_color)
+		panel.draw_circle(center + Vector2(-15,-4), 7, preview_color.lightened(0.3))
+		_text(387,36,"预览 · %s" % str(preview.name),preview_color,15)
 	for i in state.skins.size():
 		var s: Dictionary = state.skins[i]
 		var active := int(state.dye) == int(s.id)

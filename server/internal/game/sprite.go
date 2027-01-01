@@ -261,6 +261,7 @@ func (w *World) sendSprites(e *Entity, seq uint32, msg string) {
 		"stage":      w.spriteStage(e), "stages": c.Stages, "eggs": p.Eggs, "essence": p.Essence,
 		"seconds": c.Seconds, "instant": c.Instant, "price": c.Price, "brood": p.Brood,
 		"incubating": p.ReadyAt != 0, "left": max(0, p.ReadyAt-time.Now().Unix()),
+		"bless": bagCount(e, tplBless), "gold": e.Gold, "essenceCap": essenceCap,
 		"baby": p.Baby, "grade": p.Grade, "yield": p.Grade * 4,
 		"rows": rows, "active": w.activeSprite(e), "radius": pickupRange + w.spriteBonus(e, 4), "msg": msg, "cap": spriteCap})
 }
