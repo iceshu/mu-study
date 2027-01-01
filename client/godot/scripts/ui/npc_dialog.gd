@@ -147,6 +147,8 @@ func _apply_tracker_card_style() -> void:
 		hud._tracker_toggle_btn.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 		hud._tracker_toggle_btn.text = "▶" if hud._tracker_collapsed else "▼"
 
+var _shown_quest := 0
+
 func _quest_changed() -> void:
 	if hud.quest_tracker:
 		if _tracker_progress:
@@ -173,10 +175,11 @@ func _quest_changed() -> void:
 			hud.quest_tracker.text = "◆ 暂无任务 · 点击接取任务"
 			var state: QuestState = GameApp.quest_state
 			var id := state.tracked_id()
+			_shown_quest = id
 			if id:
 				hud.quest_tracker.text = ""
 				_tracker_progress = QuestProgress.new(hud.quest_tracker, state, id, true)
-				update_route(hud._top_bar.guide.route_text)
+				_tracker_progress.route.text = hud._top_bar.guide.route_text
 		var show_chrome: bool = (hud._panel == "") and not (hud.has_method("_has_blocking_overlay") and hud._has_blocking_overlay())
 		_apply_tracker_card_style()
 		hud.quest_tracker.size.y = hud.quest_tracker.get_combined_minimum_size().y
@@ -184,7 +187,12 @@ func _quest_changed() -> void:
 	_rebuild_dialog_actions()
 
 func update_route(text: String) -> void:
-	if _tracker_progress and hud._tracker_tab != "story":
+	if hud._tracker_tab != "quest": return
+	# Movement can change the nearest task without a quest sync.
+	var id := GameApp.quest_state.tracked_id()
+	if id != _shown_quest:
+		_quest_changed()
+	if _tracker_progress:
 		_tracker_progress.route.text = text
 
 func _open_quest_panel(id: int) -> void:

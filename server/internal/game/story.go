@@ -143,8 +143,22 @@ func (w *World) claimStory(e *Entity, id int) string {
 	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	return fmt.Sprintf("第 %d 章完成 · +%d 金币", id, ch.Gold)
 }
+func (w *World) storyState(e *Entity, msg string) map[string]any {
+	chapters, done := w.content.Story, e.story.Completed
+	state := map[string]any{"chapter": w.chapter(e), "completed": done, "total": len(chapters), "count": e.story.Count, "msg": msg}
+	if done > 0 && done <= len(chapters) {
+		state["previous"] = chapters[done-1]
+	}
+	// Preview only the destination and task, not future dialogue.
+	if done >= 0 && done < len(chapters)-1 {
+		next := chapters[done+1]
+		state["next"] = map[string]any{"title": next.Title, "region": next.Region, "objective": next.Objective, "goal": next.Goal}
+	}
+	return state
+}
+
 func (w *World) sendStory(e *Entity, seq uint32, msg string) {
-	w.send(e, proto.CmdS2CStory, seq, map[string]any{"chapter": w.chapter(e), "completed": e.story.Completed, "total": len(w.content.Story), "count": e.story.Count, "msg": msg})
+	w.send(e, proto.CmdS2CStory, seq, w.storyState(e, msg))
 }
 func (w *World) onStory(s *net.Session, f proto.Frame) {
 	var req struct {

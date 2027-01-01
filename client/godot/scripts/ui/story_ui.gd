@@ -9,6 +9,10 @@ var speech := Label.new()
 var skip: Button
 var advance: Button
 var claim: Button
+var recap: Button
+var replay: Button
+var reviewing := false
+var recap_page := 0
 var chapter := {}
 var page := 0
 var art: Texture2D
@@ -31,11 +35,24 @@ func _ready() -> void:
 	speech.add_theme_font_override("font", MuTheme.body_font())
 	speech.add_theme_font_size_override("font_size", 19)
 	speech.add_theme_color_override("font_color", IVORY)
-	skip = _button("跳过对话", 517, 183, 110)
+	recap = _button("上章回顾", 428, 6, 132)
+	recap.pressed.connect(func():
+		reviewing = not reviewing
+		recap_page = 0
+		_show_page(page))
+	replay = _button("重读对话", 636, 183, 120)
+	replay.pressed.connect(func(): _show_page(0))
+	skip = _button("仅跳过对话", 500, 183, 127)
 	advance = _button("下一句", 636, 183, 120)
 	claim = _button("领取奖励", 616, 298, 140)
 	skip.pressed.connect(func(): _show_page(chapter.lines.size()))
-	advance.pressed.connect(func(): _show_page(page + 1))
+	advance.pressed.connect(func():
+		if reviewing:
+			recap_page += 1
+			reviewing = recap_page < GameApp.story.previous.lines.size()
+			_show_page(page)
+		else:
+			_show_page(page + 1))
 	claim.pressed.connect(func(): GameApp.request_story(chapter.id))
 	GameApp.story_changed.connect(_sync)
 	_sync()
@@ -66,18 +83,28 @@ func _sync() -> void:
 		return
 	var previous := int(chapter.get("id", 0))
 	chapter = GameApp.story.chapter if GameApp.story.chapter != null else {}
-	var region := str(chapter.get("map", "lorencia"))
-	var image := "login_backdrop" if region == "lorencia" else "loading_" + region
-	art = load("res://assets/ui/backdrops/%s.jpg" % image)
-	_show_page(page if previous == int(chapter.get("id", 0)) else 0)
+	recap.visible = GameApp.story.has("previous")
+	var changed := previous != int(chapter.get("id", 0))
+	if changed or not recap.visible:
+		reviewing = false
+	_show_page(0 if changed else page)
 
 func _show_page(index: int) -> void:
 	page = index
+	var shown: Dictionary = GameApp.story.previous if reviewing else chapter
+	var region := str(shown.get("map", "lorencia"))
+	var image := "login_backdrop" if region == "lorencia" else "loading_" + region
+	art = load("res://assets/ui/backdrops/%s.jpg" % image)
+	recap.text = "返回当前" if reviewing else "上章回顾"
 	var reading: bool = not chapter.is_empty() and page < chapter.lines.size()
-	skip.visible = reading
-	advance.visible = reading
-	claim.visible = not chapter.is_empty()
-	if chapter.is_empty():
+	skip.visible = reading and not reviewing
+	advance.visible = reading or reviewing
+	claim.visible = not reviewing and not chapter.is_empty()
+	replay.visible = claim.visible and not reading
+	if reviewing:
+		speech.text = shown.lines[recap_page]
+		advance.text = "下一句" if recap_page + 1 < shown.lines.size() else "结束回顾"
+	elif chapter.is_empty():
 		speech.text = "酒馆门前的铃又响了。\n这一次，推门的人是伊芙。"
 	elif reading:
 		speech.text = chapter.lines[page]
@@ -104,14 +131,32 @@ func _paint() -> void:
 	panel.draw_texture_rect_region(art, rect, Rect2((art.get_size()-crop)/2, crop))
 	panel.draw_rect(Rect2(22, 245, 234, 97), Color("120d08d9"))
 	panel.draw_rect(rect, Color("b99552"), false, 1)
-	_text(38, 274, "终章  /  尾声" if chapter.is_empty() else "第 %02d 章  /  %s" % [chapter.id, chapter.region], 16, GOLD)
-	_text(38, 315, chapter.get("title", "归来的人"), 24, IVORY)
+	var shown: Dictionary = state.previous if reviewing else chapter
+	_text(38, 274, "终章  /  尾声" if shown.is_empty() else "第 %02d 章  /  %s" % [shown.id, shown.region], 16, GOLD)
+	_text(38, 315, shown.get("title", "归来的人"), 24, IVORY)
 	for i in int(state.total):
 		panel.draw_rect(Rect2(280 + i*24, 241, 20, 4), GOLD if i < state.completed else Color("55462d"))
+	if reviewing:
+		_text(280, 96, "回顾  /  " + shown.speaker, 20, GOLD)
+		_text(280, 212, "对话   %02d / %02d" % [recap_page+1, shown.lines.size()], 16, MUTED)
+		_text(280, 280, "已完成    " + shown.objective, 18, IVORY)
+		_text(280, 325, "奖励已领取    +%d 金币" % shown.gold, 17, GOLD)
+		return
 	if chapter.is_empty():
 		_text(280, 96, "全篇完成", 21, GOLD)
 		return
 	_text(280, 96, chapter.speaker if advance.visible else "章节目标", 20, GOLD)
-	if advance.visible: _text(280, 212, "对话   %02d / %02d" % [page+1, chapter.lines.size()], 16, MUTED)
-	_text(280, 280, "%s    %d / %d" % [chapter.objective, state.count, chapter.goal], 18, IVORY)
-	_text(280, 329, "章节奖励    +%d 金币" % chapter.gold, 18, GOLD)
+	if advance.visible:
+		_text(280, 201, "对话   %02d / %02d" % [page+1, chapter.lines.size()], 16, MUTED)
+		_text(280, 224, "跳过不影响目标进度，可重读", 15, MUTED)
+	elif state.has("next"):
+		_text(280, 212, "领奖解锁  /  " + state.next.title, 17, GOLD)
+	_text(280, 275, "%s    %d / %d" % [chapter.objective, state.count, chapter.goal], 18, IVORY)
+	_text(280, 303, "章节奖励    +%d 金币" % chapter.gold, 17, GOLD)
+	if state.has("next"):
+		var hint: Dictionary = state.next
+		var task := str(hint.objective)
+		if hint.goal > 1: task += " ×%d" % hint.goal
+		_text(280, 333, "下章  %s · %s" % [hint.region, task], 15, MUTED)
+	elif chapter.id == state.total:
+		_text(280, 333, "终章 · 领奖后阅读尾声", 15, MUTED)

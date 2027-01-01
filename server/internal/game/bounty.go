@@ -68,9 +68,10 @@ type bountyRequest struct {
 }
 type bountyRow struct {
 	BountyOffer
-	Count    int  `json:"count"`
-	Accepted bool `json:"accepted"`
-	Claimed  bool `json:"claimed"`
+	Count    int          `json:"count"`
+	Accepted bool         `json:"accepted"`
+	Claimed  bool         `json:"claimed"`
+	Next     *BountyOffer `json:"next,omitempty"`
 }
 
 func (b *BountyConfig) rotate(p *store.BountyProgress, now time.Time) {
@@ -100,10 +101,23 @@ func (b *BountyConfig) tier(points int) int {
 
 func (b *BountyConfig) state(p store.BountyProgress, msg string) map[string]any {
 	rows := make([]bountyRow, 0, 3)
-	for _, s := range p.Slots {
-		rows = append(rows, bountyRow{b.byID[s.ID], s.Count, s.Accepted, s.Claimed})
+	accepted := acceptedBounties(p)
+	for i, s := range p.Slots {
+		row := bountyRow{BountyOffer: b.byID[s.ID], Count: s.Count, Accepted: s.Accepted, Claimed: s.Claimed}
+		if !s.Accepted && accepted < b.Limit && p.Refresh < b.Refreshes {
+			// One refresh advances each open slot by one in its own daily pool.
+			pool := b.pools[i]
+			for j, id := range pool {
+				if id == s.ID {
+					next := b.byID[pool[(j+1)%len(pool)]]
+					row.Next = &next
+					break
+				}
+			}
+		}
+		rows = append(rows, row)
 	}
-	return map[string]any{"date": p.Date, "refresh": p.Refresh, "remaining": b.Refreshes - p.Refresh, "limit": b.Limit, "accepted": acceptedBounties(p), "rank": b.Ranks[b.tier(p.Points)], "points": p.Points, "rows": rows, "msg": msg}
+	return map[string]any{"date": p.Date, "refresh": p.Refresh, "remaining": b.Refreshes - p.Refresh, "limit": b.Limit, "accepted": accepted, "rank": b.Ranks[b.tier(p.Points)], "points": p.Points, "rows": rows, "msg": msg}
 }
 func (w *World) bountyEvent(e *Entity, kind string, target, count int, now time.Time) {
 	if w.content == nil || w.content.Bounty.Limit == 0 || e.bounty.Date != dailyDate(now) {

@@ -10,15 +10,31 @@ var npc_quest_ids: Array = []
 # Local focus only. An unaccepted offer routes to its giver, never the spawn.
 var guide_offer := 0
 
+const Adventure = preload("res://scripts/game/auto_adventure.gd")
+
+func destination(id: int) -> Dictionary:
+	return Adventure.resolve_quest(self, id)
+
+# Local straight-line distance, then other maps, then unknown destinations.
+func distance_rank(id: int) -> float:
+	var dest := destination(id)
+	if dest.is_empty(): return INF
+	if dest.map != GameApp.map_id: return 1e12
+	return Vector2(GameApp.my_pos - dest.tile).length_squared()
+
 func tracked_id() -> int:
 	if guide_offer and not is_finished(guide_offer):
 		return guide_offer
 	if focused_id: return focused_id
+	var best := 0
+	var distance := INF
 	for id in quests:
-		if complete_reason(id).is_empty(): return id
-	for id in quests:
-		if not is_finished(id): return id
-	return 0
+		if is_finished(id): continue
+		var rank := distance_rank(id)
+		if not best or rank < distance or (rank == distance and id < best):
+			best = id
+			distance = rank
+	return best
 
 const GUIDE_VERBS := {
 	"move": "移动",

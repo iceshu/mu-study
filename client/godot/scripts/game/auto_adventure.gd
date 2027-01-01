@@ -279,7 +279,7 @@ func rotation_slot(distance: int) -> int:
 	return best
 
 # X7: quest tiles come from catalog (monsterSpawns / npcLocations) or quest.target.
-func _nav_point(row: Dictionary, extra: Dictionary = {}) -> Dictionary:
+static func _nav_point(row: Dictionary, extra: Dictionary = {}) -> Dictionary:
 	if row.is_empty() or str(row.get('map', '')) == '':
 		return {}
 	var dest := {"map": str(row.map), "tile": Vector2i(int(row.x), int(row.y))}
@@ -287,15 +287,15 @@ func _nav_point(row: Dictionary, extra: Dictionary = {}) -> Dictionary:
 		dest[key] = extra[key]
 	return dest
 
-func _monster_destination(tpl_id: int) -> Dictionary:
+static func _monster_destination(tpl_id: int) -> Dictionary:
 	return _nav_point(ServerRules.MONSTER_SPAWNS.get(tpl_id, {}))
 
-func _npc_destination(npc_id: int) -> Dictionary:
+static func _npc_destination(npc_id: int) -> Dictionary:
 	if npc_id <= 0:
 		return {}
 	return _nav_point(ServerRules.NPC_LOCATIONS.get(npc_id, {}), {"npc": npc_id})
 
-func _explicit_target(definition: Dictionary) -> Dictionary:
+static func _explicit_target(definition: Dictionary) -> Dictionary:
 	var raw: Variant = definition.get('target', null)
 	if raw == null or not (raw is Dictionary):
 		return {}
@@ -311,14 +311,17 @@ func _explicit_target(definition: Dictionary) -> Dictionary:
 
 func quest_destination(id := 0) -> Dictionary:
 	if not id: id = GameApp.quest_state.tracked_id()
-	if id and not GameApp.quest_state.is_finished(id):
-		var definition: Dictionary = GameApp.quest_state.definition(id)
-		if not GameApp.quest_state.quests.has(id):
+	return resolve_quest(GameApp.quest_state, id)
+
+static func resolve_quest(state: QuestState, id: int) -> Dictionary:
+	if id and not state.is_finished(id):
+		var definition: Dictionary = state.definition(id)
+		if not state.quests.has(id):
 			return _npc_destination(int(definition.get('npcId', 0)))
 		# Unfinished kill → first spawn of that monster tpl.
 		for objective in definition.get('objectives', []):
 			if str(objective.get('type', 'kill')) != 'kill': continue
-			if GameApp.quest_state.progress(id, int(objective.tplId)) < int(objective.count):
+			if state.progress(id, int(objective.tplId)) < int(objective.count):
 				var giver: Dictionary = ServerRules.NPC_LOCATIONS.get(int(definition.get('npcId', 0)), {})
 				if LOCAL_PACKS.has(giver.get('map')):
 					var packs: Array = LOCAL_PACKS[giver.map].get(int(objective.tplId), [])
@@ -328,7 +331,7 @@ func quest_destination(id := 0) -> Dictionary:
 				if not monster.is_empty():
 					return monster
 		# Unfinished guide / missing spawn → quest.target from catalog.
-		var totals: Vector2i = GameApp.quest_state.total(id)
+		var totals: Vector2i = state.total(id)
 		if totals.x < totals.y:
 			var target := _explicit_target(definition)
 			if not target.is_empty():
@@ -358,7 +361,9 @@ func navigate_quest(id := 0) -> bool:
 	if not id: id = GameApp.quest_state.tracked_id()
 	var goal := quest_destination(id)
 	if goal.is_empty(): return false
-	return _start_navigation(goal, id)
+	if not _start_navigation(goal, id): return false
+	GameApp.quest_state.focus(id)
+	return true
 
 func navigate_boss(goal: Dictionary) -> bool:
 	if goal.map == GameApp.map_id or not first_portal(goal.map).is_empty():

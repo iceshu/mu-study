@@ -106,7 +106,19 @@ func sample(world, safe: Array) -> void:
 					break
 		symbol = "?" if action == "交付" else ("!" if action == "接取" else "")
 		pins[quest] = symbol
-		route_text = action + " · " + direction(quest - world._me.tile)
+		var running: bool = adventure.navigation_id == id and goal == quest
+		var cue := "寻路中" if running else "点寻路"
+		var delta: Vector2i = quest - world._me.tile
+		# Match the navigation stopping radius, including adjacent NPC tiles.
+		var reach := 0 if dest.map != _map else (3 if dest.has("npc") else 1)
+		if maxi(absi(delta.x), absi(delta.y)) <= reach: cue = "已到达"
+		route_text = cue + " · " + action
+		if delta != Vector2i.ZERO:
+			route_text += " · " + direction(delta).replace(" · ", "")
+	elif not dest.is_empty():
+		route_text = "无直达路线 · 请先换图"
+	elif GameApp.quest_state.tracked_id():
+		route_text = "暂无坐标 · 点击查看日志"
 	var target := quest if quest != NONE else goal
 	if target == NONE and is_instance_valid(world._selected_target):
 		target = world._selected_target.tile

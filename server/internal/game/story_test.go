@@ -16,6 +16,15 @@ func TestStoryChain(t *testing.T) {
 		if w.chapter(e).ID != ch.ID || e.story.Count != 0 {
 			t.Fatal(ch, e.story)
 		}
+		state := w.storyState(e, "")
+		prev, hasPrev := state["previous"].(Chapter)
+		if hasPrev != (ch.ID > 1) || hasPrev && prev.ID != ch.ID-1 {
+			t.Fatal("wrong recap", state)
+		}
+		next, hasNext := state["next"].(map[string]any)
+		if hasNext != (ch.ID < len(w.content.Story)) || hasNext && (next["title"] != w.content.Story[ch.ID].Title || next["lines"] != nil) {
+			t.Fatal("wrong preview", state)
+		}
 		w.claimStory(e, ch.ID+1)
 		w.mapID = "elsewhere"
 		w.storyEvent(e, ch.Kind, ch.Target)
@@ -58,6 +67,10 @@ func TestStoryChain(t *testing.T) {
 		if e.Gold != total || e.story.Completed != ch.ID {
 			t.Fatal("reward", ch, e.story, e.Gold)
 		}
+	}
+	ending := w.storyState(e, "")
+	if ending["previous"].(Chapter).ID != 20 || ending["next"] != nil {
+		t.Fatal("wrong epilogue", ending)
 	}
 	if w.chapter(e) != nil {
 		t.Fatal("not finished")

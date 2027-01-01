@@ -9,8 +9,17 @@ func check(ok: bool, what: String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
+func tracker_has(tracker: Button, text: String) -> bool:
+	for label in tracker.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text.contains(text):
+			return true
+	return false
+
 func snapshot(count: int) -> Dictionary:
-	return {"completed":10, "total":20, "count":count, "msg":"", "chapter":{
+	return {"completed":10, "total":20, "count":count, "msg":"",
+		"previous":{"id":10,"title":"雪线以北","region":"冰风谷","map":"devias","speaker":"旅人",
+			"lines":["铜环合拢，霜花从指尖一路爬上了手腕。北方传来我的声音。","二十级后前往冰风谷。我要先找到那声音的主人。"],"objective":"抵达冰风谷","gold":1800},
+		"next":{"title":"白色路标","region":"冰风谷","objective":"击败雪人","goal":5}, "chapter":{
 		"id":11, "title":"冰下有火", "map":"devias", "region":"冰风谷", "speaker":"伊芙的回声",
 		"lines":["别回答它！靠近冰面的那些蓝火，是被夺去名字的人。", "击碎寒冰魔的外壳，火就能回到他们身边。"],
 		"objective":"击败寒冰魔", "goal":4, "gold":2100}}
@@ -49,22 +58,47 @@ func run() -> void:
 		check(ui.speech.text == snapshot(2).chapter.lines[0], "first line")
 		ui.advance.pressed.emit()
 		check(ui.speech.text == snapshot(2).chapter.lines[1], "advance")
+		ui.recap.pressed.emit()
+		check(ui.speech.text == snapshot(2).previous.lines[0] and not ui.claim.visible and not ui.skip.visible, "read-only recap")
+		await shot("recap")
+		ui.advance.pressed.emit()
+		ui.advance.pressed.emit()
+		check(ui.speech.text == snapshot(2).chapter.lines[1], "resume current page")
+		ui.skip.pressed.emit()
+		check(ui.replay.visible and ui.skip.text == "仅跳过对话", "skip is reversible")
+		ui.replay.pressed.emit()
+		check(ui.speech.text == snapshot(2).chapter.lines[0], "reread from start")
 		ui.skip.pressed.emit()
 		check(ui.claim.disabled and not ui.advance.visible, "skip cannot bypass progress")
 		ui.queue_free()
 		await process_frame
 		await shot("tracker")
-		check(hud.quest_tracker.visible and hud.quest_tracker.text.contains("2/4"), "tracker progress")
+		check(tracker_has(hud.quest_tracker, "2/4"), "tracker progress")
 		check(not hud._story_tab.get_global_rect().intersects(hud._tracker_party_btn.get_global_rect()), "separate tabs")
 		hud.quest_tracker.pressed.emit()
 		ui = hud.get_node("StoryUI")
 		ui.skip.pressed.emit()
 		app._on_frame(1183,0,snapshot(4))
-		check(not ui.claim.disabled and hud.quest_tracker.text.contains("可领奖"), "server ready")
+		check(not ui.claim.disabled, "server ready")
 		await shot("reward")
-		app._on_frame(1183,0,{"chapter":null,"count":0,"total":20,"completed":20})
+		ui.queue_free()
+		for i in 4: await process_frame
+		check(tracker_has(hud.quest_tracker, "点击领奖"), "ready tracker after overlay closes")
+		hud.quest_tracker.pressed.emit()
+		ui = hud.get_node("StoryUI")
+		ui.recap.pressed.emit()
+		var last := snapshot(1).chapter as Dictionary
+		last.id = 20
+		last.title = "暮钟之誓"
+		app._on_frame(1183,0,{"chapter":last,"count":0,"total":20,"completed":19})
+		check(not ui.reviewing and not ui.recap.visible and ui.page == 0, "chapter change resets recap; optional fields absent")
+		app._on_frame(1183,0,{"chapter":null,"previous":last,"count":0,"total":20,"completed":20})
 		await process_frame
 		check(not ui.claim.visible and not ui.skip.visible, "ending")
+		ui.recap.pressed.emit()
+		check(ui.reviewing and not ui.claim.visible, "final chapter recap")
+		ui.recap.pressed.emit()
+		check(ui.speech.text.contains("酒馆"), "back to epilogue")
 		ui.queue_free()
 		await process_frame
 	print("story_verify: ", "PASS" if failures == 0 else "FAIL")

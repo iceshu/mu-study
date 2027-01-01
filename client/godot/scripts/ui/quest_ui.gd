@@ -18,6 +18,8 @@ var nav_btn: Button
 var message: Label
 var selected: int = 0
 var state: QuestState
+var _rows_origin: Vector2i
+var _rows_map: String
 var _rows_level: int = -1
 var _rows_catalog_version: String = ""
 
@@ -101,7 +103,7 @@ func _ready() -> void:
 	_location.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	_location.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(_location)
-	_reward_title = _label("任务奖励")
+	_reward_title = _label("交付奖励预览")
 	_reward_title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	right.add_child(_reward_title)
 	_reward = QuestRewards.new()
@@ -146,11 +148,11 @@ func _fit() -> void:
 	panel.queue_redraw()
 
 func open_quest(id: int = 0) -> void:
-	selected = id
+	selected = state.tracked_id() if id == 0 else id
 	_detail_scroll.scroll_vertical = 0
 	# Prefetch already built the rows, and state.changed keeps them current.
 	# Level/catalog changes can alter offers without a quest-state signal.
-	if _rows_level != GameApp.level or _rows_catalog_version != ServerRules.version:
+	if _rows_origin != GameApp.my_pos or _rows_map != GameApp.map_id or _rows_level != GameApp.level or _rows_catalog_version != ServerRules.version:
 		_refresh()
 	else:
 		_update_detail()
@@ -166,28 +168,46 @@ func _available_catalog_quest_ids() -> Array[int]:
 func _refresh() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or rows == null:
 		return
+	_rows_origin = GameApp.my_pos
+	_rows_map = GameApp.map_id
 	_rows_level = GameApp.level
 	_rows_catalog_version = ServerRules.version
 	for child in rows.get_children():
 		rows.remove_child(child)
 		child.queue_free()
 	var offer_ids: Array = state.npc_quest_ids if not state.npc_quest_ids.is_empty() else _available_catalog_quest_ids()
+	var accepted := []
+	var ranks := {}
+	for id in state.quests:
+		if not state.is_finished(id):
+			accepted.append(id)
+			ranks[id] = state.distance_rank(id)
+	accepted.sort_custom(func(a, b): return a < b if ranks[a] == ranks[b] else ranks[a] < ranks[b])
 	for category in ["已接受", "可接任务", "已完成"]:
 		var heading := _label(category)
 		heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 		rows.add_child(heading)
 		var ids: Array = offer_ids if category == "可接任务" else state.quests.keys()
+		if category == "已接受": ids = accepted
 		var count := 0
 		for raw_id in ids:
 			var id := int(raw_id)
 			if category == "可接任务" and state.quests.has(id): continue
-			if category == "已接受" and state.is_finished(id): continue
 			if category == "已完成" and not state.is_finished(id): continue
 			count += 1
 			var button := _button(rows, "", func() -> void: open_quest(id))
-			QuestProgress.new(button, state, id)
+			var progress := QuestProgress.new(button, state, id)
+			if category != "已完成":
+				var preview := _label(state.rewards_text(id).replace("\n", " · "))
+				preview.clip_text = true
+				preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				preview.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+				preview.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+				progress.add_child(preview)
+				button.custom_minimum_size.y = 62
 			button.set_meta("quest_id", id)
 		heading.text = "%s  ·  %d" % [category, count]
+		if category == "已接受" and count > 1: heading.text += "    同图最近优先"
 		if count == 0:
 				var empty_hint := "暂无任务" if category == "可接任务" else ("暂无进行中" if category == "已接受" else "暂无已完成")
 				var empty := _label(empty_hint)
@@ -244,6 +264,7 @@ func _update_detail() -> void:
 	_name_label.text = "%s · %s" % [data.name, state.status_text(selected)]
 	detail.text = state.objectives_text(selected)
 	_location.text = "等级要求：%d%s" % [int(data.minLevel), loc_line]
+	_reward_title.text = "任务奖励" if state.is_finished(selected) else "交付奖励预览"
 	_reward.display(data.get("rewards", {}))
 	_reward_title.visible = _reward.visible
 	action.show()
@@ -254,7 +275,15 @@ func _update_detail() -> void:
 		action.disabled = not reason.is_empty()
 		message.text = reason
 		if nav_btn:
-			nav_btn.text = "寻路 · 前往交付" if reason.is_empty() else "追踪并寻路"
+			var dest := state.destination(selected)
+			nav_btn.disabled = dest.is_empty()
+			nav_btn.text = "自动寻路 · 交付" if reason.is_empty() else "自动寻路 · 目标"
+			if not state.is_finished(selected):
+				if dest.is_empty():
+					_location.text += "\n暂无寻路坐标"
+				else:
+					var distance := "%d 格" % roundi(Vector2(GameApp.my_pos - dest.tile).length()) if dest.map == GameApp.map_id else "需换图"
+					_location.text += "\n%s：%s (%d, %d) · %s" % ["交付" if reason.is_empty() else "目标", _map_cn_name(dest.map), dest.tile.x, dest.tile.y, distance]
 			PanelSkin.chip(nav_btn, not reason.is_empty())
 			nav_btn.visible = not state.is_finished(selected)
 	elif state.npc_quest_ids.has(selected):
@@ -278,7 +307,6 @@ func _navigate_accepted() -> void:
 		message.text = "当前无法自动寻路"
 		return
 	if world._adventure.navigate_quest(selected):
-		state.focus(selected)
 		queue_free()
 		return
 	message.text = "当前地图没有可用寻路目标"

@@ -19,8 +19,18 @@ func TestBountyRotationAndCap(t *testing.T) {
 	act("accept", initial.Slots[0].ID)
 	w.bountyEvent(e, "elite", 0, 1, now)
 	pinned := e.bounty.Slots[0]
+	b := &w.content.Bounty
+	preview := b.state(e.bounty, "")["rows"].([]bountyRow)
+	if preview[0].Next != nil {
+		t.Fatal("accepted slot must stay pinned")
+	}
 	act("refresh", 0)
 	refreshed := e.bounty
+	for i, row := range b.state(refreshed, "")["rows"].([]bountyRow) {
+		if row.Next != nil || (i > 0 && (preview[i].Next == nil || *preview[i].Next != row.BountyOffer)) {
+			t.Fatalf("slot %d preview mismatch or refresh exhausted", i)
+		}
+	}
 	if refreshed.Slots[0] != pinned || pinned.Count != 1 || refreshed.Slots[1] == initial.Slots[1] || refreshed.Refresh != 1 {
 		t.Fatal(refreshed)
 	}

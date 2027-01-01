@@ -64,6 +64,15 @@ func run() -> void:
 	var kill_reward: String = app.quest_state.rewards_text(1)
 	check(kill_reward.contains("经验 2") and kill_reward.contains("金币 50"), "kill rewards keep non-zero exp+gold")
 	check(not kill_reward.contains("经验 0"), "kill rewards never show 经验 0")
+	app.map_id = "lorencia"
+	app.my_pos = Vector2i(50, 59)
+	app.quest_state.apply_sync({"quests":[{"id":1}, {"id":100}, {"id":9999}]})
+	ui.open_quest()
+	check(app.quest_state.tracked_id() == 100 and ui.selected == 100 and ui.rows.get_child(1).get_meta("quest_id") == 100, "nearest guide before distant kill and missing target")
+	app.my_pos = Vector2i(50, 67)
+	ui.open_quest()
+	check(app.quest_state.tracked_id() == 1 and ui.selected == 1 and ui._location.text.contains("(50, 68) · 1 格"), "movement reranks prefetched rows and updates destination")
+	check(ui._reward.get_child_count() == 3 and ui._reward_title.text.contains("预览"), "exp, gold and item preview")
 	ui.queue_free()
 	await process_frame
 	var turns := []
@@ -159,6 +168,7 @@ func capture_x7_nav_screenshots() -> void:
 		var guide = hud._top_bar.guide
 		guide.sample(world, world.PVP_SAFE.lorencia)
 		check(guide.quest == Vector2i(50, 68) and guide.goal == guide.quest, "radar uses the catalog target and live destination")
+		check(guide.route_text.contains("寻路中"), "tracker identifies active quest path")
 		check(guide.terrain != null and not guide.path.is_empty(), "radar relief and route available")
 		check(is_equal_approx(guide.bearing.length(), 1.0), "off-screen quest has a normalized screen direction")
 		var terrain = guide.terrain
@@ -198,7 +208,20 @@ func capture_x7_nav_screenshots() -> void:
 			check(guide.pins.get(Vector2i(50,53)) == "!" and guide.trail.size() >= 2, "giver and projected route")
 			hud.queue_redraw()
 			await capture(out.path_join("guide_%d.png" % dims.x))
-		app.quest_state.apply_sync({"quests":[{"id":101,"done":true}]})
+		app.my_pos = Vector2i(50, 55)
+		app.quest_state.apply_sync({"quests":[{"id":1,"kills":[{"tplId":1,"count":3}]}, {"id":100}]})
+		var journal = load("res://scripts/ui/quest_ui.gd").new()
+		hud.add_child(journal)
+		journal.open_quest(1)
+		for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+			root.size = dims
+			root.content_scale_size = dims
+			hud._test_vp = Vector2(dims)
+			hud._layout_touch_ui()
+			await capture(out.path_join("journal_%d.png" % dims.x))
+		journal.queue_free()
+		await process_frame
+		app.quest_state.apply_sync({"quests":[{"id":1,"done":true}]})
 		await create_timer(0.35).timeout
 		await capture(out.path_join("reward_844.png"))
 	world.queue_free()
