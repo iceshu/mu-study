@@ -183,6 +183,7 @@ func _refresh_inventory() -> void:
 			enhance.visible = tex != null and lvl > 0
 			if tex:
 				b.text = "" if i < 80 else ""
+		_quality_badge(b, item)
 		_score_badge(b, item)
 		if item.is_empty():
 			for child in b.get_children():
@@ -192,6 +193,29 @@ func _refresh_inventory() -> void:
 				slot_art.show()
 	_refresh_controls(rect)
 	hud.queue_redraw()
+
+func _quality_badge(button: Button, item: Dictionary) -> void:
+	var badge := button.get_node_or_null("Quality") as Label
+	if not GameApp.rarity_markers or item.is_empty():
+		if badge:
+			badge.hide()
+		return
+	if not badge:
+		badge = Label.new()
+		badge.name = "Quality"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		MuTheme.apply_tiny_outlined(badge, 5)
+		badge.add_theme_color_override("font_color", Color.WHITE)
+		button.add_child(badge)
+	badge.text = {"common": "普", "enhanced": "强", "excellent": "卓"}[MuTheme.item_quality_kind(item)]
+	# Favorites and set membership already occupy the upper right corner.
+	var y := 2.0
+	for key in ["Favorite", "SetBadge"]:
+		var other := button.get_node_or_null(key) as Label
+		if other and other.visible:
+			y = other.get_minimum_size().y
+	badge.position = Vector2(button.size.x - badge.get_minimum_size().x - 3, y)
+	badge.show()
 
 func _score_badge(button: Button, item: Dictionary) -> void:
 	var badge := button.get_node_or_null("Score") as Label

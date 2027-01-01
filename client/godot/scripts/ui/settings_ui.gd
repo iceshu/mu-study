@@ -106,6 +106,7 @@ func _ready() -> void:
 	_build_graphics_page(pages[1])
 	_build_audio_page(pages[2])
 	_build_auto_page(pages[3])
+	_apply_font()
 	show_tab(0)
 	resized.connect(_fit)
 	GameApp.skill_pad_layout_changed.connect(_fit)
@@ -178,18 +179,38 @@ func _build_control_page(page: VBoxContainer) -> void:
 		func(i: int) -> void: GameApp.set_touch_button_scale(float(button_scales[i])))
 
 func _build_graphics_page(page: VBoxContainer) -> void:
-	_section(page, "性能监测")
-	_toggle(page, "show_fps", "FPS / PING", GameApp.show_fps, _set_show_fps)
+	_choice(page, "font_percent", "阅读字号", ["标准", "大", "特大"], GameApp.FONT_CHOICES.find(GameApp.font_percent),
+		func(i: int):
+			GameApp.set_font_percent(GameApp.FONT_CHOICES[i])
+			_apply_font())
+	_toggle(page, "rarity_markers", "色弱辅助 · 品质文字", GameApp.rarity_markers, GameApp.set_rarity_markers)
+	_toggle(page, "battery_saver", "省电 · 低画质 / 30 FPS", GameApp.battery_saver, _set_saver)
 	var fps_choices: Array = GameApp.MAX_FPS_CHOICES
 	_choice(page, "max_fps", "帧率上限", fps_choices.map(func(v: int) -> String: return str(v)),
 		maxi(0, fps_choices.find(GameApp.max_fps)),
 		func(i: int) -> void: GameApp.set_max_fps(int(fps_choices[i])))
-	_section(page, "画面效果")
 	var levels: Array = GameApp.QUALITY_LEVELS
 	_choice(page, "quality", "画质", levels.map(func(q: String) -> String: return str(QUALITY_LABELS[q])),
 		maxi(0, levels.find(GameApp.graphics_quality)),
 		func(i: int) -> void: GameApp.set_graphics_quality(str(levels[i])))
-	_hint(page, "低：关闭阴影、辉光与环境光遮蔽。中：开启阴影与辉光。\n高：额外开启环境光遮蔽。实际效果取决于设备支持。")
+	_toggle(page, "show_fps", "FPS / PING", GameApp.show_fps, _set_show_fps)
+	_hint(page, "字号适用于设置、对话、头顶名称和掉落。\n品质标记：普 · 普通　强 · 强化　卓 · 卓越。")
+	_hint(page, "低：关闭阴影与特效。中：阴影与辉光。高：增加环境光遮蔽。关闭省电后恢复原画质与帧率。")
+	_sync_performance()
+
+func _apply_font() -> void:
+	var px := GameApp.reading_size(MuTheme.FS_BODY)
+	theme.default_font_size = px
+	for kind in ["Label", "CheckButton", "Button"]:
+		theme.set_font_size("font_size", kind, px)
+
+func _set_saver(enabled: bool) -> void:
+	GameApp.set_battery_saver(enabled)
+	_sync_performance()
+
+func _sync_performance() -> void:
+	for key in ["max_fps", "quality"]:
+		controls[key].get_parent().visible = not GameApp.battery_saver
 
 func _build_audio_page(page: VBoxContainer) -> void:
 	_section(page, "音量")
@@ -293,7 +314,6 @@ func _section(page: VBoxContainer, text: String) -> void:
 func _hint(page: VBoxContainer, text: String) -> void:
 	var hint := Label.new()
 	hint.text = text
-	hint.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	hint.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(hint)

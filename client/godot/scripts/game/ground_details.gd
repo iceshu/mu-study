@@ -13,14 +13,14 @@ const BUILD_BUDGET_USEC := 2000
 
 static func visibility_end(preset_index: int = 1, quality: String = "") -> float:
 	if quality.is_empty():
-		quality = GameApp.graphics_quality
+		quality = GameApp.effective_quality()
 	if quality == "low":
 		return VIS_LOW
 	return VIS_BY_PRESET[clampi(preset_index, 0, VIS_BY_PRESET.size() - 1)]
 
 static func apply_batch_visibility(batch: MultiMeshInstance3D, preset_index: int, quality: String = "") -> void:
 	if quality.is_empty():
-		quality = GameApp.graphics_quality
+		quality = GameApp.effective_quality()
 	batch.visibility_range_end = visibility_end(preset_index, quality)
 	if quality == "low":
 		# Low: keep the old hard cut — fade uses the transparent path and costs fill rate.
@@ -38,7 +38,7 @@ static func apply_visibility(world: Node3D, preset_index: int = -1, quality: Str
 		var rig = world.get("camera_rig")
 		preset_index = int(rig.height_preset_index) if rig != null else 1
 	if quality.is_empty():
-		quality = GameApp.graphics_quality
+		quality = GameApp.effective_quality()
 	for batch in details.get_children():
 		if batch is MultiMeshInstance3D:
 			apply_batch_visibility(batch, preset_index, quality)

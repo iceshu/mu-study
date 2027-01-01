@@ -17,6 +17,30 @@ func lfgWorld(t *testing.T) (*World, *Entity, *Entity) {
 	}
 	return w, w.entities[1], w.entities[2]
 }
+func TestDungeonFinder(t *testing.T) {
+	w, a, b := lfgWorld(t)
+	now := time.Now()
+	a.Class = 4
+	s := w.handleLFG(a, proto.LFGReq{Action: "post", Activity: "团队副本", MinLevel: 25}, now)
+	if !s.OK || len(s.Rows) != 1 || s.Rows[0].Class != a.Class {
+		t.Fatal(s)
+	}
+	q := proto.LFGReq{Action: "queue", Activity: "组队副本"}
+	if w.handleLFG(b, q, now).Queue != q.Activity {
+		t.Fatal("normal matched raid")
+	}
+	q.Activity = "团队副本"
+	if w.handleLFG(b, q, now).Queue != "" || w.partyReply(b, a.ID, true, now) != msgOK {
+		t.Fatal("raid match failed")
+	}
+	p := w.realm.parties.byAccount[a.AccountID]
+	p.check = &dungeonCheck{id: 3, until: now.Add(time.Minute), fees: map[int64]int{b.AccountID: 0}}
+	lobby := p.lobby(DungeonConfig{}, *p.members[0], now.Add(12500*time.Millisecond), proto.Affix{})
+	if lobby.CheckLeft != 48 || lobby.Members[0].Class != 4 || !lobby.Members[1].Ready {
+		t.Fatal(lobby)
+	}
+}
+
 func TestLFGExpiry(t *testing.T) {
 	w, a, b := lfgWorld(t)
 	now := time.Now()

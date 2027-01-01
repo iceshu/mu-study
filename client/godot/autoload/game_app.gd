@@ -150,6 +150,12 @@ const SFX_BUS := "SFX"
 var haptics_enabled := true
 var max_fps: int = 60
 var graphics_quality: String = "high"
+var battery_saver := false
+var rarity_markers := false
+const FONT_CHOICES := [100, 115, 130]
+var font_percent := 100
+signal accessibility_changed
+
 var music_volume: float = 1.0 ## linear 0..1, applied to the Music bus
 var sfx_volume: float = 1.0   ## linear 0..1, applied to the SFX bus
 ## X11 auto-battle params in settings.cfg [auto]. Defaults match pre-X11 hardcodes.
@@ -351,6 +357,31 @@ func apply_runtime_settings() -> void:
 
 func set_haptics_enabled(enabled: bool) -> void:
 	_settings.set_haptics_enabled(enabled)
+
+# Saver overrides rendering only; manual preferences survive toggles and restarts.
+func effective_quality() -> String:
+	return "low" if battery_saver else graphics_quality
+
+func reading_size(base: int) -> int:
+	return roundi(base * font_percent / 100.0)
+
+func set_battery_saver(enabled: bool) -> void:
+	battery_saver = enabled
+	_settings.save_setting("graphics", "battery_saver", enabled)
+	_settings.apply_frame_cap()
+	graphics_quality_changed.emit(effective_quality())
+
+func set_font_percent(percent: int) -> void:
+	if percent not in FONT_CHOICES:
+		return
+	font_percent = percent
+	_settings.save_setting("accessibility", "font_percent", percent)
+	accessibility_changed.emit()
+
+func set_rarity_markers(enabled: bool) -> void:
+	rarity_markers = enabled
+	_settings.save_setting("accessibility", "rarity_markers", enabled)
+	accessibility_changed.emit()
 
 func set_max_fps(fps: int) -> void:
 	_settings.set_max_fps(fps)

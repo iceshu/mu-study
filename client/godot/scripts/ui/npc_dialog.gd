@@ -420,6 +420,9 @@ func _layout_quest_ui() -> void:
 			var text_w := maxf(80.0, rect.size.x - text_x - 28.0)
 			ts.size = Vector2(text_w, text_h)
 			if tl != null:
+				var px := GameApp.reading_size(MuTheme.FS_SMALL)
+				if tl.get_theme_font_size("font_size") != px:
+					tl.add_theme_font_size_override("font_size", px)
 				if tl.text != str(hud._npc_body):
 					tl.text = str(hud._npc_body)
 					ts.scroll_vertical = 0

@@ -26,9 +26,9 @@ func run() -> void:
 	roster.find_child("PartyDungeonButton", true, false).pressed.emit()
 	check(not roster.visible, "party entry")
 	var ui = app.dungeon_ui
-	var data := {"phase":"check", "check":9, "free":1, "fee":0, "leader":true, "waves":4, "seconds":300, "members":[]}
+	var data := {"phase":"check", "check":9, "checkLeft":43, "affix":{"name":"坚壁","hp":15,"attack":0,"reward":10}, "free":1, "fee":0, "leader":true, "waves":4, "seconds":300, "members":[]}
 	for i in 5:
-		data.members.append({"name":["苍穹", "寒霜之刃", "星夜", "流火", "银月"][i], "level":87-i*3, "leader":i==0, "ready":i in [1,3,4]})
+		data.members.append({"class":[1,2,3,7,6][i], "name":["苍穹", "寒霜之刃", "星夜", "流火", "银月"][i], "level":87-i*3, "leader":i==0, "ready":i in [1,3,4]})
 	app._on_frame(1122, 0, data)
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
@@ -39,6 +39,7 @@ func run() -> void:
 		check(ui.primary.size.y >= 44 and not ui.primary.disabled and ui.action == "start", "leader start")
 		if not out.is_empty():
 			check(root.get_texture().get_image().save_png(out.path_join("panel-%dx%d.png" % [dims.x,dims.y])) == OK, "screenshot")
+	check(ui.check_left > 0 and ui.check_left <= 43, "server check countdown")
 	data.leader = false
 	data.fee = 5000
 	app._on_frame(1122, 0, data)
@@ -51,6 +52,18 @@ func run() -> void:
 	check(ui.visible and not ui.primary.visible and ui.close.visible, "result")
 	ui.close.pressed.emit()
 	check(not ui.visible, "dismiss")
+	app._on_frame(1122, 0, {"phase":"result", "raid":true, "msg":"队伍覆灭", "regroup":true})
+	check(ui.action == "regroup" and ui.primary.visible and ui.result_timer.is_stopped(), "wipe recovery persists")
+	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		await process_frame
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(ui.panel.get_global_rect().encloses(ui.primary.get_global_rect()), "regroup fits %s" % dims)
+		if not out.is_empty():
+			check(root.get_texture().get_image().save_png(out.path_join("wipe-%dx%d.png" % [dims.x,dims.y])) == OK, "wipe screenshot")
+	ui.primary.pressed.emit()
+	check(app.lfg_ui.visible and app.lfg_ui.activity == "团队副本", "disbanded raid returns to matching tab")
 	world.queue_free()
 	await process_frame
 	print("party_dungeon_verify: ", "PASS" if failures == 0 else "FAIL")

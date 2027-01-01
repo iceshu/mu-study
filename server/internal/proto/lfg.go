@@ -13,6 +13,7 @@ type LFGReq struct {
 	ID       int64  `json:"id"`
 }
 type LFGRow struct {
+	Class    int    `json:"class"`
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
 	Level    int    `json:"level"`

@@ -5,6 +5,11 @@ const MU = preload("res://scripts/ui/mu_theme.gd")
 const Affix = preload("res://scripts/ui/weekly_affix.gd")
 var panel := Control.new()
 var shade := ColorRect.new()
+const Badge = preload("res://scripts/ui/party_badge.gd")
+var finder := Button.new()
+var roster_ids: Array = []
+var check_left := 0
+var deadline := 0
 var primary := Button.new()
 var mode := Button.new()
 const SeasonBoard = preload("res://scripts/ui/countseason_ui.gd")
@@ -27,7 +32,7 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.draw.connect(_paint)
-	for b in [primary, mode, speed, season, close]:
+	for b in [primary, mode, speed, season, finder, close]:
 		panel.add_child(b)
 		PanelSkin.chip(b, b == primary)
 		b.add_theme_font_override("font", MU.body_font())
@@ -41,7 +46,10 @@ func _ready() -> void:
 	speed.pressed.connect(_open_speed)
 	GameApp.dungeonspeed_changed.connect(_show_speed)
 	mode.pressed.connect(func() -> void: GameApp.dungeon_action("info", not state.get("raid", false)))
-	primary.pressed.connect(func() -> void: GameApp.dungeon_action(action))
+	finder.text = "找队伍"
+	finder.size = Vector2(82, 44)
+	finder.pressed.connect(_find_party)
+	primary.pressed.connect(_act)
 	close.text = "✕"
 	MU.apply_close_button(close)
 	close.pressed.connect(_dismiss)
@@ -50,7 +58,37 @@ func _ready() -> void:
 	result_timer.timeout.connect(_dismiss)
 	resized.connect(_fit)
 	GameApp.dungeon_changed.connect(_update)
+	GameApp.party_changed.connect(_roster_changed)
 	hide()
+
+func _find_party() -> void:
+	hide()
+	GameApp.lfg_ui.activity = "团队副本" if state.get("raid", false) else "组队副本"
+	GameApp.lfg_ui.reopen()
+
+func _act() -> void:
+	if action == "regroup":
+		dismissed = -1
+		if GameApp.party_members.is_empty() and not state.get("couple", false):
+			_find_party()
+			GameApp.set_dungeon_state({})
+			return
+		if GameApp.my_account_id > 0 and GameApp.party_leader_id == GameApp.my_account_id:
+			GameApp.dungeon_action("open")
+		else:
+			GameApp.dungeon_action("info", state.get("raid", false), state.get("couple", false))
+		return
+	GameApp.dungeon_action(action)
+
+func _process(_delta: float) -> void:
+	if not visible or check_left <= 0: return
+	var left := maxi(0, ceili((deadline - Time.get_ticks_msec()) / 1000.0))
+	if left == check_left: return
+	check_left = left
+	panel.queue_redraw()
+	if not left:
+		primary.disabled = true
+		GameApp.dungeon_action("info", state.get("raid", false), state.get("couple", false))
 
 func _open_season() -> void:
 	var ui := SeasonBoard.new()
@@ -61,6 +99,7 @@ func _open_season() -> void:
 
 func _open_speed() -> void:
 	speed_open = true
+	finder.hide()
 	mode.hide()
 	primary.hide()
 	speed.text = "刷新榜单"
@@ -84,9 +123,17 @@ func _dismiss() -> void:
 		GameApp.set_dungeon_state({})
 	hide()
 
-func reopen() -> void:
+func _roster_changed() -> void:
+	# HP updates also emit party_changed. Refresh only on membership changes.
+	var ids := GameApp.party_members.map(func(m): return m.get("accountId", 0))
+	if ids == roster_ids: return
+	roster_ids = ids
+	if visible and state.get("phase") == "lobby" and not speed_open and panel.visible:
+		GameApp.dungeon_action("info", state.get("raid", false), state.get("couple", false))
+
+func reopen(raid := false) -> void:
 	dismissed = -1
-	GameApp.dungeon_action("info")
+	GameApp.dungeon_action("info", raid)
 
 func _fit() -> void:
 	panel.position = ((size - panel.size) / 2).round()
@@ -102,6 +149,8 @@ func _update(data: Dictionary) -> void:
 	state = data
 	var phase := str(data.get("phase", ""))
 	result_timer.stop()
+	check_left = int(data.get("checkLeft", 60)) if phase == "check" else 0
+	deadline = Time.get_ticks_msec() + check_left * 1000
 	visible = phase in ["lobby", "check", "run", "result"] and not (phase == "check" and int(data.check) == dismissed)
 	if not visible: return
 	shade.visible = phase in ["lobby", "check"]
@@ -110,6 +159,8 @@ func _update(data: Dictionary) -> void:
 	primary.disabled = false
 	var raid := bool(data.get("raid", false))
 	mode.visible = phase == "lobby" and not data.get("couple", false)
+	finder.visible = mode.visible
+	finder.position = Vector2(486 if raid else 296, 8)
 	season.visible = mode.visible and raid
 	speed.visible = mode.visible and not raid
 	speed.text = "副本竞速"
@@ -124,7 +175,14 @@ func _update(data: Dictionary) -> void:
 		action = "leave"
 	elif phase == "result":
 		panel.size = Vector2(492, 62)
-		result_timer.start(7)
+		if data.get("regroup", false):
+			action = "regroup"
+			primary.show()
+			primary.position = Vector2(292, 9)
+			primary.size = Vector2(136, 44)
+			primary.text = "一键重组"
+		else:
+			result_timer.start(7)
 	else:
 		panel.size = Vector2(644 if raid else 560, 352)
 		primary.position = Vector2(panel.size.x - 248, 288)
@@ -163,7 +221,11 @@ func _paint() -> void:
 	if not shade.visible:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		if state.get("phase") == "result":
-			_text(20, 38, str(state.msg), 18, MU.GOLD_HI, 410, true)
+			if state.get("regroup", false):
+				_text(20, 27, str(state.msg) + "   ·   回城重整", 18, MU.GOLD_HI, 264, true)
+				_text(20, 48, "重新集结，确认出发前不扣费", 15, MU.TEXT_SUB)
+			else:
+				_text(20, 38, str(state.msg), 18, MU.GOLD_HI, 410, true)
 		elif state.get("couple", false):
 			_text(15, 25, "同心试炼   ·   %d / %d 波   剩余 %d" % [state.wave, state.waves, state.remaining], 17, MU.GOLD_HI)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
@@ -182,6 +244,13 @@ func _paint() -> void:
 	if speed_open:
 		_draw_speed()
 		return
+	if state.phase == "check":
+		var team: Array = state.get("members", [])
+		var count := team.filter(func(m): return m.leader or m.ready).size()
+		var tint := MU.TEXT_WARN if check_left <= 10 else MU.GOLD_HI
+		_text(25, 316, "就绪 %d/%d   ·   %02d 秒" % [count, team.size(), check_left], 16, tint)
+		panel.draw_rect(Rect2(25, 325, 148, 3), Color("453929"))
+		panel.draw_rect(Rect2(25, 325, 148 * check_left / 60.0, 3), tint)
 	if state.get("couple", false):
 		_couple_lobby(clock)
 		return
@@ -189,7 +258,7 @@ func _paint() -> void:
 		_raid_lobby(clock)
 		return
 	_text(24, 39, "组队副本", 26, MU.GOLD_HI, -1, true)
-	_text(168, 37, "恶魔广场  /  %d 波  /  %s" % [state.waves, clock], 16, MU.TEXT_SUB)
+	_text(153, 37, "%d 波   /   %s" % [state.waves, clock], 16, MU.TEXT_SUB)
 	Affix.draw_strip(panel, state, 57)
 	var members: Array = state.get("members", [])
 	var compact := members.size() > 5
@@ -205,16 +274,18 @@ func _paint() -> void:
 		var m: Dictionary = members[i]
 		var leader: bool = m.leader
 		var ink := MU.GOLD_HI if leader else MU.TEXT_MAIN
-		_text(42, y+23, "队长" if leader else "队员", 15, ink)
-		_text(109, y+23, str(m.name), 17, ink, 181)
+		var job := int(m.get("class", 0))
+		Badge.draw(panel, Vector2(43, y+15), job)
+		_text(65, y+21, ServerRules.class_name_of(job), 15, ink, 68)
+		_text(142, y+22, str(m.name), 17, ink, 151)
 		_text(302, y+23, "Lv. %d" % m.level, 15, MU.TEXT_SUB)
-		var status := "已确认" if m.ready else ("指挥中" if leader else "待确认")
+		var status := "已确认" if m.ready else ("队长" if leader else ("待确认" if state.phase == "check" else "队员"))
 		var tint := Color("9dd6ad") if m.ready else (MU.GOLD_HI if leader else MU.TEXT_SUB)
 		panel.draw_circle(Vector2(439, y+17), 4, tint)
 		_text(455, y+23, status, 15, tint)
 	var hint := str(state.get("msg", ""))
-	_text(25, 271, hint if hint else "至少 2 人出发，清波复活。击败首领后每人领取奖励。", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 510)
-	_text(212 if mode.visible else 25, 316, "免费 %d 次" % state.free, 15, MU.GOLD_HI)
+	_text(25, 271, hint if hint else "2–5 人出发 · 清波复活 · 通关经验、金币和物品每人一份", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 510)
+	_text(212, 316, "免费 %d 次" % state.free, 15, MU.GOLD_HI)
 
 func _speed_time(ms: int) -> String:
 	return "%02d:%02d.%03d" % [ms / 60000, ms / 1000 % 60, ms % 1000]
@@ -255,13 +326,14 @@ func _slot(members: Array, i: int, x: int, y: int, w: int) -> void:
 	var row := Rect2(x, y, w, 35)
 	panel.draw_rect(row, Color("392a16") if lead else Color("211f1b"))
 	panel.draw_rect(Rect2(x, y+6, 2, 23), ink if not m.is_empty() else Color("4a4033"))
-	_text(x+10, y+23, "%02d" % (i+1), 14, MU.TEXT_MUTED)
 	if m.is_empty():
+		_text(x+10, y+23, "%02d" % (i+1), 14, MU.TEXT_MUTED)
 		_text(x+41, y+23, "空位", 15, MU.TEXT_MUTED)
 		return
+	Badge.draw(panel, Vector2(x+20, y+17), int(m.get("class", 0)))
 	_text(x+41, y+23, str(m.name), 16, MU.GOLD_HI if lead else MU.TEXT_MAIN, w-175)
 	_text(x+w-128, y+23, "Lv. %d" % m.level, 14, MU.TEXT_SUB)
-	_text(x+w-62, y+23, "队长" if lead else ("已确认" if ready else "待确认"), 15, ink)
+	_text(x+w-62, y+23, "队长" if lead else ("已确认" if ready else ("待确认" if state.phase == "check" else "队员")), 15, ink)
 
 func _couple_lobby(clock: String) -> void:
 	var members: Array = state.get("members", [])
@@ -276,21 +348,22 @@ func _couple_lobby(clock: String) -> void:
 		_slot(members, i, 24, 125 + i*42, 512)
 	_text(25, 233, "首领   ·   " + str(state.boss), 17, MU.GOLD_HI, 500)
 	var hint := str(state.get("msg", ""))
-	_text(25, 268, hint if hint else "双方在线通关可获奖励。每周一次，失败不扣次数。", 16, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
-	_text(25, 316, "仅限伴侣  ·  双人同图组队", 16, MU.TEXT_SUB)
+	_text(25, 268, hint if hint else "双方在线通关共享亲密度。每周一次，失败不扣次数。", 16, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
+	if state.phase == "lobby":
+		_text(25, 316, "仅限伴侣  ·  双人同图组队", 16, MU.TEXT_SUB)
 
 func _raid_lobby(clock: String) -> void:
 	var members: Array = state.get("members", [])
 	_text(24, 39, "团队副本", 26, MU.GOLD_HI, -1, true)
 	_text(160, 37, "%s   /   三阶段   /   %s" % [state.boss, clock], 17, MU.TEXT_MAIN)
-	_text(480, 37, "队伍   %d / 8" % members.size(), 16, MU.GOLD_HI)
+	if not finder.visible:
+		_text(480, 37, "队伍   %d / 8" % members.size(), 16, MU.GOLD_HI)
 	panel.draw_rect(Rect2(24, 55, 596, 1), Color("806336"))
-	_text(25, 79, "邮件奖励   ·   " + str(state.loot), 16, MU.GOLD_HI)
+	_text(25, 79, "每人邮件   ·   " + str(state.loot), 16, MU.GOLD_HI)
 	_text(440, 79, "每周一 00:00 重置", 15, MU.TEXT_SUB)
 	for i in 8:
 		_slot(members, i, 24 + (i / 4) * 302, 91 + (i % 4) * 40, 294)
 	var hint := str(state.get("msg", ""))
 	_text(25, 270, hint if hint else "4–8 人同图集结，转阶段复活。每周可通关一次，失败不扣次数。", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 590)
 	if not mode.visible:
-		var count := members.filter(func(m): return m.get("ready", false)).size() + 1
-		_text(25, 318, "出发人数    %d / 8    ·    至少 4 人" % count, 17, MU.GOLD_HI)
+		_text(220, 316, "至少 4 人出发", 16, MU.TEXT_SUB)

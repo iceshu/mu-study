@@ -55,7 +55,7 @@ func _ready() -> void:
 	_field(message, 600, "输入私聊消息…")
 	message.text_submitted.connect(func(_s): _send())
 	add = _button(panel,"添加好友",502,301,134,_act.bind("request"),true)
-	block = _button(panel,"屏蔽",644,301,122,_act.bind("block"))
+	block = _button(panel,"屏蔽 / 举报",644,301,122,_act.bind("block"))
 	send = _button(panel,"发送",632,301,134,_send,true)
 	GameApp.friends_changed.connect(_update)
 	_update(GameApp.friend_state)
@@ -128,7 +128,39 @@ func _label(parent: Control,s: String,x: int,y: int,w: int,color: Color,px := 16
 	return l
 
 func _act(action: String,who := "") -> void:
-	GameApp.friend_action(action,target.text if who.is_empty() else who)
+	var player := target.text.strip_edges() if who.is_empty() else who
+	if action != "block":
+		GameApp.friend_action(action, player)
+		return
+	if player.is_empty() or player == GameApp.my_name:
+		GameApp.toast.emit("请输入其他玩家的角色名")
+		return
+	if panel.has_node("Safety"): return
+	target.release_focus()
+	var shade := ColorRect.new()
+	shade.name = "Safety"
+	shade.color = Color("060810e8")
+	panel.add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var card := Panel.new()
+	shade.add_child(card)
+	card.position = Vector2(106, 59)
+	card.size = Vector2(576, 248)
+	card.add_theme_stylebox_override("panel", PanelSkin.strip())
+	_label(card, "屏蔽 / 举报  ·  " + player, 26, 18, 524, MU.GOLD_HI, 20)
+	_label(card, "屏蔽将解除好友关系、清空亲密度，并阻止私聊和邀请。", 26, 58, 524, MU.TEXT_MAIN)
+	_label(card, "可在黑名单解除屏蔽，但不会恢复好友关系或亲密度。", 26, 85, 524, SAND)
+	_label(card, "举报请将角色名、时间和聊天截图交给管理员。", 26, 124, 524, MU.TEXT_MAIN)
+	var status := _label(card, "复制资料不会自动提交举报，也不会屏蔽对方。", 26, 150, 524, SAND)
+	_button(card, "取消", 26, 188, 112, shade.queue_free)
+	_button(card, "复制举报资料", 152, 188, 194, func():
+		var info := "被举报角色：%s\n记录时间（本地）：%s" % [player, Time.get_datetime_string_from_system(false, true)]
+		DisplayServer.clipboard_set(info)
+		status.text = "已复制，请附截图交给管理员（未提交）" if DisplayServer.clipboard_get() == info else "复制失败，请手动记录角色名和时间。")
+	var confirm := _button(card, "确认屏蔽", 360, 188, 190, func():
+		GameApp.friend_action("block", player)
+		shade.queue_free())
+	PanelSkin.chip(confirm, true, true)
 
 func _send() -> void:
 	if peer.is_empty() or message.text.strip_edges().is_empty(): return
@@ -214,7 +246,7 @@ func _row(r: Dictionary) -> void:
 		_label(box,"已屏蔽私聊和邀请",174,14,300,SAND)
 		_button(box,"解除屏蔽",587,4,134,_act.bind("unblock",r.name))
 		return
-	_button(box,"屏蔽",647,4,74,_act.bind("block",r.name))
+	_button(box,"屏蔽…",647,4,74,_act.bind("block",r.name))
 
 func _bottom() -> void:
 	if not peer.is_empty(): scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)

@@ -191,7 +191,7 @@ func (w *World) lfgState(e *Entity, now time.Time, msg string) proto.LFGState {
 			continue
 		}
 		p := w.entities[l.owner]
-		s.Rows = append(s.Rows, proto.LFGRow{ID: l.id, Name: p.Name, Level: p.Level, Activity: l.activity, MinLevel: l.minLevel, Count: max(1, len(w.realm.parties.members(p.AccountID))), Seconds: seconds, Mine: mine})
+		s.Rows = append(s.Rows, proto.LFGRow{Class: p.Class, ID: l.id, Name: p.Name, Level: p.Level, Activity: l.activity, MinLevel: l.minLevel, Count: max(1, len(w.realm.parties.members(p.AccountID))), Seconds: seconds, Mine: mine})
 	}
 	return s
 }

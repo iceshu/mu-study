@@ -41,6 +41,9 @@ func run() -> void:
 	app.set_target_lowest_hp_first(false)
 	app.set_show_fps(false)
 	app.set_haptics_enabled(true)
+	app.set_battery_saver(false)
+	app.set_rarity_markers(false)
+	app.set_font_percent(100)
 	app.set_max_fps(60)
 	app.set_graphics_quality("high")
 	app.set_music_volume(1.0)
@@ -131,6 +134,25 @@ func run() -> void:
 	check(world.sun.shadow_enabled and env.ssao_enabled == (renderer == "forward_plus") and env.glow_enabled == supports_glow, "画质 高: all supported effects on")
 	ui.press_choice("quality", 1)
 
+	ui.press_choice("max_fps", 1)
+	ui.controls.battery_saver.button_pressed = true
+	check(not world.sun.shadow_enabled and Engine.max_fps == 30 and _cfg("graphics", "battery_saver") == true, "saver overrides shadows and frame cap")
+	check(app.graphics_quality == "medium" and app.max_fps == 60, "saver preserves manual choices")
+	ui.controls.battery_saver.button_pressed = false
+	check(world.sun.shadow_enabled and Engine.max_fps == 60, "manual performance restored")
+	ui.press_choice("max_fps", 0)
+	ui.press_choice("font_percent", 2)
+	check(ui.theme.default_font_size == 21 and app.reading_size(14) == 18, "large reading text applies immediately")
+	var cell := Button.new()
+	var drop = load("res://scripts/game/loot_marker.gd").new(0, 1, 7, false, false)
+	var normal_width: float = drop.text_width
+	ui.controls.rarity_markers.button_pressed = true
+	check(drop.text_width > normal_width and drop.label.text.begins_with("[魔]"), "live loot caption remeasured")
+	for sample in [[{"lvl": 0}, "普"], [{"lvl": 7}, "强"], [{"exc": [1]}, "卓"]]:
+		hud._bag_panel._quality_badge(cell, sample[0])
+		check(cell.get_node("Quality").text == sample[1], "quality glyph " + sample[1])
+	cell.free()
+	drop.free()
 	# 声音 page.
 	ui.show_tab(2)
 	ui.controls["music"].value = 40
@@ -227,6 +249,20 @@ func run() -> void:
 	hud._auto_battle_button.pressed.emit()
 	check(hud._auto_battle_button.text == "挂机 OFF", "AFK OFF")
 
+	app.inventory.apply_sync({"slots": [
+		{"slot": 0, "tplId": 1, "count": 1},
+		{"slot": 1, "tplId": 2, "count": 1, "lvl": 7},
+		{"slot": 2, "tplId": 14, "count": 1, "exc": [1]},
+	]})
+	hud.open_bag()
+	for res in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = res
+		await process_frame
+		hud._refresh_inventory()
+		await _wait(0.25)
+		await RenderingServer.frame_post_draw
+		var file_name := OUT.path_join("rarity_%dx%d.png" % [res.x, res.y])
+		check(root.get_texture().get_image().save_png(file_name) == OK, "screenshot " + file_name)
 	world.queue_free()
 	await process_frame
 	root.size = Vector2i(1280, 720)
@@ -236,6 +272,7 @@ func run() -> void:
 	var fresh = load("res://autoload/game_app.gd").new()
 	fresh.load_pickup_settings()
 	fresh.apply_runtime_settings()
+	check(fresh.font_percent == 130 and fresh.rarity_markers, "restart: reading size and quality markers")
 	check(not fresh.auto_pickup_enabled, "restart: auto_pickup OFF")
 	check(fresh.recycle_include_blue, "restart: recycle blue opt-in")
 	check(fresh.attack_players_first, "restart: 玩家优先")
@@ -260,6 +297,12 @@ func run() -> void:
 	var env2: Environment = (world2.get_node("WorldEnvironment") as WorldEnvironment).environment
 	check(not env2.ssao_enabled and env2.glow_enabled == supports_glow and world2.sun.shadow_enabled, "restart: map applies saved quality 中")
 	check(not world2._feel().haptics_enabled, "restart: GameFeel haptics OFF")
+	app.set_max_fps(60)
+	app.set_battery_saver(true)
+	app.battery_saver = false
+	app.load_pickup_settings()
+	app.apply_runtime_settings()
+	check(app.effective_quality() == "low" and Engine.max_fps == 30 and app.max_fps == 60, "restart: saver retains manual cap")
 	world2.queue_free()
 	await process_frame
 

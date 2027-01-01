@@ -14,6 +14,7 @@ type DungeonRequest struct {
 }
 
 type DungeonMember struct {
+	Class  int    `json:"class"`
 	Name   string `json:"name"`
 	Level  int    `json:"level"`
 	Leader bool   `json:"leader"`
@@ -21,6 +22,8 @@ type DungeonMember struct {
 }
 
 type DungeonState struct {
+	CheckLeft int             `json:"checkLeft,omitempty"`
+	Regroup   bool            `json:"regroup,omitempty"`
 	Couple    bool            `json:"couple,omitempty"`
 	Raid      bool            `json:"raid,omitempty"`
 	Locked    bool            `json:"locked,omitempty"`

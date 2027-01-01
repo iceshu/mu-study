@@ -2,6 +2,10 @@ extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
+const Badge = preload("res://scripts/ui/party_badge.gd")
+var filter: Button
+var filter_mode := 0
+var dungeon: Button
 var panel := Control.new()
 var tabs := HBoxContainer.new()
 var rows := VBoxContainer.new()
@@ -59,6 +63,9 @@ func _ready() -> void:
 	var title := _label(head, "组队招募大厅", 164, MU.TEXT_GOLD)
 	title.add_theme_font_size_override("font_size", 22)
 	_label(head, "当前地图   /   Lv.%d" % GameApp.level, 0, MU.TEXT_MUTED).name = "MapLevel"
+	filter = _button(head, "全部等级", _cycle_filter)
+	filter.custom_minimum_size.x = 126
+	dungeon = _button(head, "副本集结", _open_dungeon, true)
 	_button(head, "刷新", _request.bind("view")).name = "Refresh"
 	_button(head, "✕", hide).name = "Close"
 	col.add_child(tabs)
@@ -81,6 +88,8 @@ func _ready() -> void:
 	cancel = _button(foot, "撤销", _request.bind("cancel"))
 	for b in [post, queue, cancel]: b.size_flags_horizontal = SIZE_EXPAND_FILL
 	resized.connect(_fit)
+	GameApp.dungeon_changed.connect(func(data: Dictionary):
+		if data.get("phase") in ["check", "run"]: hide())
 	GameApp.party_invite_changed.connect(func():
 		if not GameApp.party_incoming.is_empty(): hide())
 
@@ -108,6 +117,16 @@ func _process(delta: float) -> void:
 		refresh_in -= delta
 		if refresh_in <= 0: _request("view")
 
+func _open_dungeon() -> void:
+	hide()
+	GameApp.dungeon_ui.reopen(activity == "团队副本")
+
+func _cycle_filter() -> void:
+	filter_mode = (filter_mode + 1) % 3
+	filter.text = ["全部等级", "等级达标", "队长 ±10 级"][filter_mode]
+	PanelSkin.chip(filter, filter_mode != 0)
+	apply_state(state)
+
 func _select(a: String) -> void:
 	activity = a
 	apply_state(state)
@@ -120,6 +139,7 @@ func apply_state(data: Dictionary) -> void:
 			child.queue_free()
 	var options: Array = data.activities if data.get("activities") is Array else []
 	if not options.is_empty() and not options.has(activity): activity = options[0]
+	dungeon.visible = activity in ["组队副本", "团队副本"]
 	for a in options:
 		var tab := _button(tabs, a, _select.bind(a), a == activity)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -129,12 +149,20 @@ func apply_state(data: Dictionary) -> void:
 	for r in listings:
 		if r.mine: mine = r.activity
 		if r.activity != activity: continue
+		if not r.mine and filter_mode != 0:
+			if GameApp.level < r.minLevel or (filter_mode == 2 and absi(int(r.level) - GameApp.level) > 10): continue
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", PanelSkin.face(false))
 		rows.add_child(card)
 		var line := HBoxContainer.new()
 		card.add_child(line)
-		_label(line, "Lv.%d" % r.level, 78, MU.TEXT_SUB)
+		var icon := Control.new()
+		icon.custom_minimum_size.x = 32
+		var job := int(r.get("class", 0))
+		icon.tooltip_text = ServerRules.class_name_of(job)
+		icon.draw.connect(func(): Badge.draw(icon, icon.size / 2, job))
+		line.add_child(icon)
+		_label(line, "Lv.%d" % r.level, 74, MU.TEXT_SUB)
 		_label(line, r.name, 0)
 		var allowed: bool = GameApp.level >= r.minLevel and r.count < data.capacity and r.seconds > 0
 		_label(line, "要求 Lv.%d" % r.minLevel, 128, MU.TEXT_MUTED if allowed else MU.TEXT_WARN)
@@ -143,13 +171,15 @@ func apply_state(data: Dictionary) -> void:
 		var join := _button(line, "我的招募" if r.mine else "一键入队", _request.bind("join", int(r.id)), allowed and not r.mine)
 		join.disabled = r.mine or not allowed or not GameApp.party_members.is_empty()
 	if rows.get_child_count() == 0:
-		var empty := _label(rows, "暂无招募，发布队伍或自动匹配同伴", 0, MU.TEXT_MUTED)
+		var empty := _label(rows, "暂无符合等级的队伍，试试全部等级" if filter_mode else "暂无招募，发布队伍或自动匹配同伴", 0, MU.TEXT_MUTED)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.custom_minimum_size.y = 84
 	post.disabled = options.is_empty()
 	queue.disabled = post.disabled or not GameApp.party_members.is_empty()
 	cancel.disabled = mine.is_empty() and waiting.is_empty()
 	status.text = "点击队伍直接加入  ·  自动匹配需确认邀请  ·  发布或匹配将替换原招募"
+	if dungeon.visible:
+		status.text = ("普通出发 2–5 人" if activity == "组队副本" else "团队出发 4–8 人") + "  ·  一键入队直接加入，自动匹配需确认"
 	if not mine.is_empty(): status.text = "正在招募  ·  " + mine
 	if not waiting.is_empty(): status.text = "匹配中  ·  %s   剩余 %d 秒" % [waiting, data.seconds]
 	if not str(data.get("msg", "")).is_empty(): status.text = data.msg

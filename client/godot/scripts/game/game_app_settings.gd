@@ -37,6 +37,10 @@ func load_pickup_settings() -> void:
 		app.tip_dialog_seen = bool(config.get_value("gameplay", "tip_dialog_seen", false))
 		app.show_fps = bool(config.get_value("gameplay", "show_fps", false))
 		app.haptics_enabled = bool(config.get_value("audio", "haptics", true))
+		app.battery_saver = config.get_value("graphics", "battery_saver", false) == true
+		app.rarity_markers = config.get_value("accessibility", "rarity_markers", false) == true
+		var percent = config.get_value("accessibility", "font_percent", 100)
+		app.font_percent = percent if percent in app.FONT_CHOICES else 100
 		var fps := int(config.get_value("graphics", "max_fps", 60))
 		app.max_fps = fps if fps in app.MAX_FPS_CHOICES else 60
 		var quality := str(config.get_value("graphics", "quality", "high"))
@@ -70,8 +74,11 @@ func save_setting(section: String, key: String, value: Variant) -> bool:
 	return true
 
 ## Push loaded values into the engine (frame cap, bus volumes). Quality is applied by map_world.
+func apply_frame_cap() -> void:
+	Engine.max_fps = 30 if app.battery_saver else app.max_fps
+
 func apply_runtime_settings() -> void:
-	Engine.max_fps = app.max_fps
+	apply_frame_cap()
 	_ensure_audio_buses()
 	_apply_bus_volume(app.MUSIC_BUS, app.music_volume)
 	_apply_bus_volume(app.SFX_BUS, app.sfx_volume)
@@ -106,14 +113,14 @@ func set_max_fps(fps: int) -> void:
 	if not (fps in app.MAX_FPS_CHOICES):
 		return
 	app.max_fps = fps
-	Engine.max_fps = fps
+	apply_frame_cap()
 	save_setting("graphics", "max_fps", fps)
 
 func set_graphics_quality(quality: String) -> void:
 	if not (quality in app.QUALITY_LEVELS):
 		return
 	app.graphics_quality = quality
-	app.graphics_quality_changed.emit(quality)
+	app.graphics_quality_changed.emit(app.effective_quality())
 	save_setting("graphics", "quality", quality)
 
 func set_music_volume(linear: float) -> void:

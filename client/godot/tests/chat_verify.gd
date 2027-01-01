@@ -288,6 +288,21 @@ func run() -> void:
 		check(sent[0]["payload"] == {"channel": "world", "text": "点发送测"}, "send payload text")
 	check(input.text == "", "send clears input")
 
+	app.my_name = "星夜"
+	app.apply_chat_msg({"fromName":"月影", "channel":"party", "text":"@星夜，集合！"})
+	check(party_tab.get_node("Alert").text == "@", "mention marked on inactive channel")
+	input.text = "世界草稿"
+	chat.set_channel("party")
+	var mention := list_node.get_child(-1) as RichTextLabel
+	check(mention.get_theme_stylebox("normal").border_width_left == 3 and party_tab.get_node("Alert").text == "", "open clears alert but keeps mention highlight")
+	check(not chat._mentions_me({"channel":"party", "text":"@星夜雨"}), "longer player name does not match")
+	check(input.text.is_empty(), "draft does not leak across channels")
+	chat._quick.pressed.emit()
+	var phrase := chat._phrases.get_child(0) as Button
+	phrase.pressed.emit()
+	check(input.text == phrase.text and sent.size() == 1, "quick phrase prepares editable draft without sending")
+	chat.set_channel("world")
+	check(input.text == "世界草稿", "return restores draft")
 	# 折叠 → 未读角标 → 展开清除
 	_find_button(chat, "ChatCollapseBtn").pressed.emit()
 	await process_frame

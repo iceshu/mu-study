@@ -49,6 +49,12 @@ func run() -> void:
 		check(ui.list.get_child_count()==1 and ui.tab=="block","blocks")
 		ui.tabs[0].pressed.emit()
 		await capture(ui,dim,"friends")
+		ui.list.get_child(0).get_child(-1).pressed.emit()
+		var safety = ui.panel.get_node("Safety")
+		check(safety.visible and safety.get_child(0).get_child(-1).text == "确认屏蔽", "block requires confirmation")
+		safety.get_child(0).get_child(-3).pressed.emit()
+		await process_frame
+		check(not ui.panel.has_node("Safety"), "cancel returns to friends")
 		ui._chat("苍月剑心")
 		var history := []
 		for s in ["冰霜之城的队伍还缺人吗？","还差一位魔法师，你来吗？","好，我去仓库取点药水。","北门见，等你一起出发！"]:

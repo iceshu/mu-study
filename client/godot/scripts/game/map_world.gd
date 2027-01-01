@@ -219,7 +219,7 @@ func _ready() -> void:
 	_hud.add_child(war_ui)
 	_entry_step("hud")
 	_start_ui_prefetch()
-	apply_graphics_quality(GameApp.graphics_quality)
+	apply_graphics_quality(GameApp.effective_quality())
 	GameApp.graphics_quality_changed.connect(apply_graphics_quality)
 	_setup_tip_intro()
 	if GameApp.has_meta("quest_navigation"):
@@ -376,7 +376,7 @@ func _layout_plates() -> void:
 	if _plate_rects.is_empty():
 		_plate_rects.resize(PLATE_CAP + LOOT_LABEL_CAP)
 	var px := get_viewport().get_final_transform().get_scale().y
-	var font_px := clampf(18.0 * px, 15.0, 22.0)
+	var font_px := clampf(18.0 * px, 15.0, 22.0) * GameApp.font_percent / 100.0
 	var count := 0
 	for pass_id in 3:
 		for id in _entities:

@@ -24,7 +24,7 @@ func run() -> void:
 	check(ui.mode.visible and ui.mode.text.contains("团队"), "raid entry")
 	var data := {"phase":"lobby", "raid":true, "boss":"哥布林王", "loot":"祝福宝石 ×1  ·  18000 金币", "check":9, "leader":true, "waves":3, "seconds":480, "members":[]}
 	for i in 8:
-		data.members.append({"name":["苍穹", "寒霜之刃", "星夜", "流火", "银月", "暮色游侠", "风之歌", "凛冬"][i], "level":97-i*3, "leader":i==0, "ready":i in [1,3,4,6]})
+		data.members.append({"class":i+1, "name":["苍穹", "寒霜之刃", "星夜", "流火", "银月", "暮色游侠", "风之歌", "凛冬"][i], "level":97-i*3, "leader":i==0, "ready":i in [1,3,4,6]})
 		app._on_frame(1122, 0, data)
 		check(ui.primary.disabled == (i < 3), "roster %d" % (i+1))
 	data.locked = true

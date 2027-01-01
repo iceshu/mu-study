@@ -83,6 +83,7 @@ func (p *party) lobby(c DungeonConfig, m partyMember, now time.Time, affix proto
 	if p.check != nil {
 		s.Phase = "check"
 		s.Check = p.check.id
+		s.CheckLeft = int((p.check.until.Sub(now) + time.Second - 1) / time.Second)
 		_, s.Ready = p.check.fees[m.accountID]
 		if m.mapID != p.check.origin {
 			s.Msg = "请先前往队长所在地图：" + p.check.origin
@@ -93,7 +94,7 @@ func (p *party) lobby(c DungeonConfig, m partyMember, now time.Time, affix proto
 		if p.check != nil {
 			_, ready = p.check.fees[v.accountID]
 		}
-		s.Members = append(s.Members, proto.DungeonMember{Name: v.name, Level: v.level, Leader: v.accountID == p.leader, Ready: ready})
+		s.Members = append(s.Members, proto.DungeonMember{Class: v.class, Name: v.name, Level: v.level, Leader: v.accountID == p.leader, Ready: ready})
 	}
 	return s
 }
@@ -545,10 +546,11 @@ func (w *World) endDungeon(reason string) {
 	if d.isCouple() && reason == "" {
 		msg = w.coupleReward(now)
 	}
+	regroup := reason == "队伍覆灭" || reason == "挑战超时"
 	settle := func(e *Entity) {
 		if d.isCouple() {
 			w.savePlayer(e)
-			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Couple: true, Msg: msg})
+			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Couple: true, Msg: msg})
 			return
 		}
 		if d.raid != nil {
@@ -557,7 +559,7 @@ func (w *World) endDungeon(reason string) {
 				text = w.raidReward(e, now)
 			}
 			w.savePlayer(e)
-			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Raid: true, Msg: text})
+			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Raid: true, Msg: text})
 			return
 		}
 		if reason == "" || reason == "挑战超时" || reason == "队伍覆灭" {
@@ -571,7 +573,7 @@ func (w *World) endDungeon(reason string) {
 		if reason == "" || e.dirty {
 			w.savePlayer(e)
 		}
-		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Affix: d.affix, Msg: msg})
+		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Affix: d.affix, Msg: msg})
 	}
 	for _, e := range w.playerEntities() {
 		settle(e)

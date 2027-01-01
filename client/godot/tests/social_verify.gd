@@ -73,7 +73,13 @@ func run() -> void:
 		app._dispatch_frame(1141,0,{"rows":[],"onlineFriend":"星河","msg":"星河 上线了"})
 		await capture("friend",hud._online_toast)
 		check("邀请组队" in hud._online_toast.text,"actionable presence")
+		check(chat.visible,"presence does not hide HUD chat")
 		hud._online_toast.pressed.emit()
 		await process_frame
+		app._dispatch_frame(1141,0,{"rows":[{"kind":"friend","name":"月影","map":"devias","online":true}],"onlineFriend":"月影"})
+		check("查看好友" in hud._online_toast.text,"remote friend does not offer same-map invite")
+		hud._online_toast.get_child(0).pressed.emit()
+		await process_frame
+		check(not is_instance_valid(hud._online_toast),"presence can be dismissed")
 	print("social_verify: ","PASS" if not failures else "FAIL")
 	quit(1 if failures else 0)

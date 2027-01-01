@@ -995,24 +995,40 @@ func _on_tower_changed(_data: Dictionary) -> void:
 var _online_toast: Button
 
 func _show_online_friend(who: String) -> void:
+	if who.is_empty(): return
 	if is_instance_valid(_online_toast): _online_toast.queue_free()
+	var same_map := true
+	for row in GameApp.friend_state.get("rows", []):
+		if row.name == who:
+			same_map = row.get("map", GameApp.map_id) == GameApp.map_id
+			break
 	var invite := Button.new()
 	_online_toast = invite
 	invite.name = "OnlineFriend"
-	invite.text = "好友 %s 上线了   ·   邀请组队" % who
+	invite.text = "好友 %s 上线了   ·   %s" % [who.left(10), "邀请组队" if same_map else "查看好友"]
 	invite.clip_text = true
-	invite.z_index = 26
+	# Presence is HUD chrome, not a modal (z >= 20 hides chat and controls).
+	invite.z_index = 18
 	PanelSkin.chip(invite, true, false)
 	add_child(invite)
-	invite.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	invite.offset_left = -176
-	invite.offset_right = 176
-	invite.offset_top = 74
-	invite.offset_bottom = 122
+	invite.size = Vector2(344, 44)
+	invite.add_theme_font_size_override("font_size", 15)
+	var dismiss := Button.new()
+	dismiss.text = "✕"
+	PanelSkin.chip(dismiss)
+	dismiss.position.x = 348
+	invite.add_child(dismiss)
+	dismiss.pressed.connect(invite.queue_free)
+	_place_online_toast(_safe_rect())
 	invite.pressed.connect(func():
-		GameApp.friend_action("invite", who)
+		if same_map: GameApp.friend_action("invite", who)
+		else: open_friends()
 		invite.queue_free())
 	invite.create_tween().tween_interval(7).finished.connect(invite.queue_free)
+
+func _place_online_toast(safe: Rect2) -> void:
+	if is_instance_valid(_online_toast):
+		_online_toast.position = Vector2(safe.get_center().x - 196, safe.position.y + 74)
 
 func _friend_alert(data: Dictionary) -> void:
 	if data.has("onlineFriend"): _show_online_friend(data.onlineFriend)
@@ -2001,6 +2017,7 @@ func _layout_touch_ui() -> void:
 	_last_vp = vp
 	var safe := _safe_rect()
 	_combo.fit(safe)
+	_place_online_toast(safe)
 	if _offline_entry:
 		_offline_entry.position = Vector2(safe.get_center().x - 51, safe.position.y + 68)
 	# On short-width screens keep the row below the centered target frame.
@@ -2132,7 +2149,7 @@ func safe_quick_bar_fits() -> bool:
 
 ## Pause the ticker while another HUD prompt occupies its lane.
 func announcement_lane_free(rect: Rect2) -> bool:
-	for prompt in [_invasion, _contest, _kill_banner, _offline_entry, _level_banner, get_node_or_null("TargetFrame")]:
+	for prompt in [_invasion, _contest, _kill_banner, _offline_entry, _level_banner, _online_toast, get_node_or_null("TargetFrame")]:
 		if is_instance_valid(prompt) and prompt.visible and rect.intersects(prompt.get_global_rect()):
 			return false
 	return true
@@ -2155,6 +2172,7 @@ func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	var show_chrome := (_panel == "") and not _has_blocking_overlay()
+	if is_instance_valid(_online_toast): _online_toast.visible = show_chrome
 	_combo.chrome = show_chrome
 	_combo.visible = show_chrome and _combo.remaining > 0
 	_contest.chrome = show_chrome

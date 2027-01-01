@@ -11,6 +11,8 @@ var label := Label3D.new()
 var text_width: float
 var seal_radius: float
 var plain_gear := false
+var caption: String
+var marker: String
 
 func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> void:
 	# 1019 has no rarity/legendary field. Special families use catalogue identity,
@@ -42,7 +44,8 @@ func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> voi
 	var prefix := "[卓越] " if excellent else ""
 	var plus := "+%d" % level if level > 0 else ""
 	var stack := " ×%d" % count if count > 1 else ""
-	label.text = prefix + ServerRules.item_name(tpl) + plus + stack
+	caption = prefix + ServerRules.item_name(tpl) + plus + stack
+	marker = ["[普] ", "[魔] ", "", "[宝石] ", "[翅膀] "][style]
 	label.font_size = 36
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 10
@@ -52,8 +55,13 @@ func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> voi
 	label.render_priority = 4
 	label.outline_render_priority = 3
 	label.visible = false
-	text_width = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
 	add_child(label)
+	GameApp.accessibility_changed.connect(_refresh_caption)
+	_refresh_caption()
+
+func _refresh_caption() -> void:
+	label.text = (marker if GameApp.rarity_markers else "") + caption
+	text_width = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
 
 static func light_material(style: Style, floor_seal: bool) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()

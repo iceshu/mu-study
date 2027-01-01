@@ -15,6 +15,11 @@ signal private_requested
 var _expanded := false
 var _channel := "world"
 var _unread := 0
+var _alerts := {}
+var _drafts := {}
+var _quick := Button.new()
+var _phrases := VBoxContainer.new()
+var _announcements := Button.new()
 # Local receipt times parallel the capped history. Never stamp older rows on open.
 var _times: Array[String] = []
 
@@ -160,13 +165,20 @@ func _build() -> void:
 	_input.mouse_filter = Control.MOUSE_FILTER_STOP
 	_input.focus_mode = Control.FOCUS_CLICK
 	_input.text_submitted.connect(func(_t: String) -> void: _try_send())
-	var history_btn := Button.new()
-	history_btn.name = "Announcements"
-	history_btn.text = "公告"
-	PanelSkin.chip(history_btn)
-	history_btn.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
-	history_btn.pressed.connect(func(): _show_history(true))
-	row.add_child(history_btn)
+	_quick.text = "快捷"
+	PanelSkin.chip(_quick)
+	_quick.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_quick.pressed.connect(func(): _toggle_phrases(not _phrases.visible))
+	row.add_child(_quick)
+	_phrases.hide()
+	_body.add_child(_phrases)
+	_body.move_child(_phrases, row.get_index())
+	_announcements.name = "Announcements"
+	_announcements.text = "公告"
+	PanelSkin.chip(_announcements)
+	_announcements.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_announcements.pressed.connect(func(): _show_history(true))
+	row.add_child(_announcements)
 	_gift.text = "红包"
 	PanelSkin.chip(_gift, true)
 	_gift.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
@@ -280,11 +292,54 @@ func _make_tab(node_name: String, label: String, channel: String) -> Button:
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", accent)
 	b.add_theme_color_override("font_hover_pressed_color", accent)
+	var dot := Label.new()
+	dot.name = "Alert"
+	dot.mouse_filter = MOUSE_FILTER_IGNORE
+	dot.add_theme_color_override("font_color", Color("ff9876"))
+	dot.add_theme_font_size_override("font_size", 13)
+	b.add_child(dot)
+	dot.set_anchors_preset(PRESET_TOP_RIGHT)
+	dot.position = Vector2(b.size.x - 15, 0)
 	b.pressed.connect(func() -> void: set_channel(channel))
 	return b
 
+func _toggle_phrases(on: bool) -> void:
+	_phrases.visible = on
+	_scroll.visible = not on
+	if not on: _refresh_tabs()
+	_quick.text = "返回" if on else "快捷"
+	_announcements.visible = on or not _input.editable
+	_horn.visible = not on and _channel == "world"
+	_gift.visible = not on and _input.editable and _channel in ["world", "guild"]
+	if not on: return
+	for child in _phrases.get_children():
+		_phrases.remove_child(child)
+		child.queue_free()
+	var choices := ["有人一起练级吗？", "谢谢帮忙！", "勇者大陆集合！"]
+	if _channel != "world":
+		choices = wheel.GUILD_DEFAULTS.duplicate() if _channel == "guild" else wheel.DEFAULTS.duplicate()
+		for i in 3:
+			if GameApp.quick_phrases[i]: choices[i] = GameApp.quick_phrases[i]
+	for phrase in choices:
+		var b := Button.new()
+		PanelSkin.chip(b)
+		b.text = phrase
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", 14)
+		b.pressed.connect(_insert_phrase.bind(phrase))
+		_phrases.add_child(b)
+
+func _insert_phrase(phrase: String) -> void:
+	if _input.text.length() + phrase.length() > _input.max_length:
+		GameApp.toast.emit("草稿过长，请先精简")
+		return
+	_input.text += phrase
+	_input.caret_column = _input.text.length()
+	_toggle_phrases(false)
+
 func _show_history(on: bool) -> void:
 	_history.visible = on
+	_toggle_phrases(false)
 	_body.get_node("ChatTabs").visible = not on
 	_body.get_node("ChatInputRow").visible = not on
 	_rebuild_list()
@@ -296,7 +351,10 @@ func set_expanded(on: bool) -> void:
 	_expanded = on
 	if on:
 		_unread = 0
+		_refresh_tabs()
 		_refresh_badge()
+	else:
+		_toggle_phrases(false)
 	_apply_expanded()
 	_layout()
 
@@ -316,14 +374,14 @@ func is_expanded() -> bool:
 func set_channel(channel: String) -> void:
 	if channel != "world" and channel != "party" and channel != "guild" and channel != "system":
 		return
+	_drafts[_channel] = _input.text
 	_channel = channel
+	_input.text = _drafts.get(channel, "")
 	_refresh_tabs()
 	_rebuild_list()
 	_refresh_send_state()
 
 func _refresh_send_state() -> void:
-	_gift.visible = _channel in ["world", "guild"]
-	_horn.visible = _channel == "world"
 	var can_send: bool = false
 	if _channel == "world" or _channel == "party":
 		can_send = true
@@ -331,7 +389,9 @@ func _refresh_send_state() -> void:
 		can_send = GameApp.guild_id > 0
 	if _input:
 		_input.editable = can_send
-		_input.placeholder_text = "输入消息…" if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
+		_input.placeholder_text = {"world":"世界发言", "party":"队内发言", "guild":"盟内发言"}[_channel] if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
+		_quick.visible = can_send
+		_toggle_phrases(false)
 	if _send:
 		_send.disabled = not can_send
 
@@ -353,12 +413,16 @@ func _apply_expanded() -> void:
 		_collapsed_btn.visible = not _expanded
 
 func _refresh_tabs() -> void:
+	if _expanded and not _history.visible and not _phrases.visible:
+		_alerts.erase(_channel)
+		if _channel == "world": _alerts.erase("system")
 	for pair in [[_tab_world, "world"], [_tab_party, "party"], [_tab_guild, "guild"], [_tab_system, "system"]]:
 		var btn: Button = pair[0]
 		if btn == null:
 			continue
 		var active: bool = (_channel == str(pair[1]))
 		btn.button_pressed = active
+		btn.get_node("Alert").text = _alerts.get(pair[1], "")
 
 func _refresh_badge() -> void:
 	if _badge == null:
@@ -366,7 +430,7 @@ func _refresh_badge() -> void:
 	var show_badge: bool = (not _expanded) and _unread > 0
 	_badge.visible = show_badge
 	if show_badge:
-		_badge.text = str(mini(_unread, 99))
+		_badge.text = "@" if _alerts.values().has("@") else str(mini(_unread, 99))
 		_badge.position = Vector2(_collapsed_btn.size.x - 18, 0)
 		_badge.size = Vector2(22, 18)
 
@@ -384,6 +448,9 @@ func _layout() -> void:
 		# 108px chrome + three/six 23px rows, so the oldest visible line isn't clipped.
 		size = Vector2(316, 177) if short_screen else Vector2(384, 246)
 		position = safe.position + Vector2(260, 174) if short_screen else Vector2(safe.position.x + 272, safe.end.y - size.y - bottom_gap)
+		if _phrases.visible:
+			size.y = 252
+			position.y = safe.position.y + 99 if short_screen else safe.end.y - size.y - bottom_gap
 		if _history.visible:
 			size = Vector2(346, 211) if short_screen else Vector2(490, 320)
 			position = safe.get_center() - size * 0.5 + Vector2(0, 28)
@@ -406,7 +473,18 @@ func _layout() -> void:
 
 func _on_chat_changed() -> void:
 	# Size may stay at CHAT_MAX_MESSAGES after overflow; each signal is one new row.
-	if not _expanded:
+	if GameApp.chat_messages.is_empty():
+		_alerts.clear()
+		_drafts.clear()
+		_input.clear()
+		_unread = 0
+		_refresh_badge()
+	else:
+		var latest: Dictionary = GameApp.chat_messages.back()
+		var ch := str(latest.channel)
+		_alerts[ch] = "@" if _mentions_me(latest) else _alerts.get(ch, "•")
+	_refresh_tabs()
+	if not _expanded and not GameApp.chat_messages.is_empty():
 		_unread = mini(_unread + 1, 99)
 		_refresh_badge()
 	if GameApp.chat_messages.is_empty():
@@ -470,6 +548,18 @@ func _rebuild_list() -> void:
 			_list.add_child(_message_line(entry, _times[index]))
 	call_deferred("_scroll_to_bottom")
 
+func _mentions_me(msg: Dictionary) -> bool:
+	if GameApp.my_name.is_empty() or msg.channel == "system" or msg.get("fromName", "") == GameApp.my_name:
+		return false
+	var text := str(msg.text)
+	var tag := "@" + GameApp.my_name
+	var at := text.find(tag)
+	while at >= 0:
+		var end := at + tag.length()
+		if end == text.length() or text[end] in " \t，。！？、：；,.!?:;": return true
+		at = text.find(tag, end)
+	return false
+
 func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:
 	var line := RichTextLabel.new()
 	line.fit_content = true
@@ -486,6 +576,11 @@ func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:
 	if banner:
 		style.bg_color = Color("3b2d19")
 		style.border_width_left = 2
+	var mentioned := _mentions_me(msg)
+	if mentioned:
+		style.bg_color = Color("492831")
+		style.border_color = Color("ff9876")
+		style.border_width_left = 3
 	line.add_theme_stylebox_override("normal", style)
 	if not stamp.is_empty():
 		line.push_font_size(MuTheme.FS_TINY)
@@ -501,7 +596,9 @@ func _message_line(msg: Dictionary, stamp: String) -> RichTextLabel:
 		line.add_text(("喇叭  " if kind == "horn" else "") + str(msg.get("fromName", "?")) + "：")
 	line.pop()
 	line.push_color(_system_color(kind) if channel == "system" else MuTheme.TEXT_MAIN)
+	if mentioned: line.push_color(Color("ffcab1"))
 	line.add_text(str(msg.get("text", "")))
+	if mentioned: line.pop()
 	line.pop()
 	return line
 
