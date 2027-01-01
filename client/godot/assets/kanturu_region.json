@@ -49,9 +49,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_hound.glb",
-      "scale": 2.4,
-      "yOffset": 1.129024,
+      "model": "res://assets/models/monsters/cat_597.glb",
+      "scale": 1.65,
+      "yOffset": 0.0,
       "previewId": 7901,
       "tplId": 79,
       "respawnSec": 30,
@@ -68,8 +68,7 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack"
     },
     {
       "key": "satyros",
@@ -81,9 +80,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_minion.glb",
-      "scale": 2.4525227,
-      "yOffset": 0.0757443,
+      "model": "res://assets/models/monsters/donkey_1081.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 7902,
       "tplId": 80,
       "respawnSec": 30,
@@ -100,7 +99,6 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
       "attackClip": "Attack"
     },
     {
@@ -113,8 +111,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_blue_spearman.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/horse_1074.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 7903,
       "tplId": 81,
@@ -132,8 +130,7 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack"
     },
     {
       "key": "blade_hunter",
@@ -145,8 +142,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_assassin.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/dragon_599.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 7904,
       "tplId": 82,
@@ -164,8 +161,7 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
-      "attackClip": "slash"
+      "attackClip": "Attack"
     },
     {
       "key": "kentauros",
@@ -177,9 +173,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_swordspirit.glb",
-      "scale": 2.4,
-      "yOffset": 0.044016,
+      "model": "res://assets/models/monsters/stag_1076.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 7905,
       "tplId": 83,
       "respawnSec": 30,
@@ -196,8 +192,7 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
-      "attackClip": "slash"
+      "attackClip": "Attack"
     },
     {
       "key": "berserk",
@@ -209,9 +204,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
-      "scale": 2.4562686,
-      "yOffset": 0.0269003,
+      "model": "res://assets/models/monsters/monkroose_567.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 7906,
       "tplId": 84,
       "respawnSec": 30,
@@ -228,7 +223,6 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
       "attackClip": "Attack"
     },
     {
@@ -241,9 +235,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_lightning_giant.glb",
-      "scale": 2.4590282,
-      "yOffset": 0.0750342,
+      "model": "res://assets/models/monsters/alien_573.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 7907,
       "tplId": 85,
       "respawnSec": 30,
@@ -260,7 +254,6 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
       "attackClip": "Attack"
     },
     {
@@ -273,8 +266,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_demon.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/dino_566.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 7908,
       "tplId": 86,
@@ -292,8 +285,7 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack"
     },
     {
       "key": "curse_lord",
@@ -305,9 +297,9 @@
       "y": 62,
       "count": 1,
       "boss": true,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_frost_giant.glb",
-      "scale": 2.3,
-      "yOffset": 0.0724,
+      "model": "res://assets/models/monsters/dragon_evolved_584.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
       "previewId": 7909,
       "tplId": 87,
       "respawnSec": 600,
@@ -320,8 +312,8 @@
           62
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kanturu models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "83ffed"
     }
   ]
 }

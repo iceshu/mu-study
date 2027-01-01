@@ -179,10 +179,11 @@ const FALLBACK_TEXTURES := {
 func monster_spec() -> Dictionary:
 	return _icewind_spec()
 
+const MonsterModels := preload("res://scripts/game/monster_models.gd")
+
 func _icewind_spec() -> Dictionary:
-	# Both goblins share a compact version of the existing troll rig.
-	if kind == 1 and display_name in ["哥布林", "黄金哥布林"]:
-		return {"model": MU_CHAR_DIR + "mu_raklion_troll.glb", "scale": 2.2 if display_name == "黄金哥布林" else 1.8, "yOffset": 0.07}
+	if kind != 1:
+		return {}
 	var data: Dictionary = {}
 	if GameApp.map_id == "devias":
 		data = preload("res://scripts/game/icewind_region.gd").read_data()
@@ -206,11 +207,10 @@ func _icewind_spec() -> Dictionary:
 		data = preload("res://scripts/game/loren_region.gd").read_data()
 	elif GameApp.map_id == "karutan":
 		data = preload("res://scripts/game/karutan_region.gd").read_data()
-	if kind == 1:
-		for spec in data.get("monsters", []):
-			if str(spec.name) == display_name:
-				return spec
-	return {}
+	for spec in data.get("monsters", []):
+		if str(spec.name) == display_name:
+			return MonsterModels.local(GameApp.map_id, spec)
+	return MonsterModels.field(display_name)
 
 static var _animation_templates: Dictionary = {}
 static var _material_templates: Dictionary = {}
@@ -455,17 +455,6 @@ func _glb_path(class_id: int) -> String:
 		return str(spec.model)
 	var lower := display_name.to_lower()
 	match kind:
-		1:
-			if "蜘蛛" in display_name or "spider" in lower or "蟹" in display_name:
-				return _preferred_character("spider.glb")
-			if "巨人" in display_name or "giant" in lower or "bull" in lower or "蛮牛" in display_name:
-				return _preferred_character("giant.glb")
-			if has_meta("wild") or "猎犬" in display_name or "hound" in lower or "狗" in display_name:
-				return _preferred_character("hound.glb")
-			if "骷髅" in display_name or "skeleton" in lower:
-				return _preferred_character("skeleton.glb")
-			var picks: Array[String] = ["spider.glb", "skeleton.glb", "giant.glb", "hound.glb"]
-			return _preferred_character(picks[abs(entity_id) % picks.size()])
 		2:
 			# 广场上的铠甲展示体与城门皇家卫兵走友方 NPC 通道，使用皇家重甲模型。
 			if "铠甲" in display_name or "armor" in lower or "卫兵" in display_name or "士兵" in display_name or "guard" in lower:
@@ -601,7 +590,7 @@ func _play_idle() -> void:
 		return
 	# Godot 4.2 has no play_section; seek past the still head and re-seek on wrap.
 	var from_t := 0.0
-	var cfg := ClassVisuals.idle(_class_id)
+	var cfg := ClassVisuals.idle(_class_id) if kind != 1 else {}
 	if not cfg.is_empty():
 		from_t = float(cfg.get("from", 0.0))
 		if from_t > 0.0:
@@ -626,7 +615,7 @@ func _play_walk() -> void:
 	# Match cycle rate to MOVE_SPEED so feet don't skate; clamp keeps extreme strides usable.
 	if clip == "" or _anim == null:
 		return
-	var stride := ClassVisuals.walk_stride(_class_id)
+	var stride := ClassVisuals.walk_stride(_class_id) if kind != 1 else 0.0
 	if stride > 0.0:
 		var length := _anim.current_animation_length
 		if length > 0.0:
@@ -666,7 +655,7 @@ func look_at_pos(world_target: Vector3) -> void:
 
 func play_attack_towards(world_target: Vector3) -> void:
 	look_at_pos(world_target)
-	if _try_play_attack_section():
+	if kind != 1 and _try_play_attack_section():
 		return
 	var spec := _icewind_spec()
 	if spec.has("attackClip"):
@@ -717,9 +706,6 @@ func _scale_for(path: String) -> float:
 	if path.get_file().begins_with("mu_"):
 		match path.get_file():
 			"mu_cart_wood.glb": return 2.5
-			"mu_giant.glb": return 3.5
-			"mu_spider.glb": return 2.4
-			"mu_skeleton.glb": return 2.4
 			"mu_warrior.glb": return 2.4
 			"mu_mage.glb": return 2.9
 			"mu_merchant.glb": return 3.1
@@ -942,7 +928,8 @@ func _enhance_mesh_instance(mi: MeshInstance3D, fallback_tex: Texture2D) -> void
 func _enhance_mesh_surface(mi: MeshInstance3D, i: int, fallback_tex: Texture2D) -> void:
 	var orig_mat := mi.get_active_material(i)
 	var golden := kind == 1 and display_name == "黄金哥布林"
-	var cache_key := [orig_mat, fallback_tex, kind, _class_id, enhance_level, _model.has_meta("mu_generated"), golden]
+	var tint := Color(str(_icewind_spec().get("tint", "ffffff"))) if kind == 1 else Color.WHITE
+	var cache_key := [orig_mat, fallback_tex, kind, _class_id, enhance_level, _model.has_meta("mu_generated"), golden, tint]
 	if _material_templates.has(cache_key):
 		mi.set_surface_override_material(i, _material_templates[cache_key])
 		return
@@ -955,7 +942,7 @@ func _enhance_mesh_surface(mi: MeshInstance3D, i: int, fallback_tex: Texture2D) 
 		mat.albedo_texture = fallback_tex
 		mat.albedo_color = Color.WHITE
 	# 2. 修复 elf.glb 等导出时颜色接近纯黑 [0.013, 0.013, 0.013] 的问题
-	elif mat.albedo_texture == null and mat.albedo_color.v < 0.18 and not _model.has_meta("mu_generated"):
+	elif kind != 1 and mat.albedo_texture == null and mat.albedo_color.v < 0.18 and not _model.has_meta("mu_generated"):
 		if "Skin" in mat.resource_name:
 			mat.albedo_color = Color(0.92, 0.76, 0.65) # 还原精灵肤色
 		else:
@@ -997,6 +984,7 @@ func _enhance_mesh_surface(mi: MeshInstance3D, i: int, fallback_tex: Texture2D) 
 	mat.rim_enabled = true
 	mat.rim = 0.45
 	mat.rim_tint = 0.3
+	mat.albedo_color *= tint
 	if golden:
 		mat.albedo_color *= Color(1.8, 1.15, 0.18)
 		mat.emission = Color("ffae22")

@@ -49,9 +49,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
-      "scale": 2.4562686,
-      "yOffset": 0.0269003,
+      "model": "res://assets/models/monsters/skeleton_warrior.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 8801,
       "tplId": 88,
       "respawnSec": 30,
@@ -59,8 +59,8 @@
       "defense": 132,
       "radius": 2,
       "previewPositions": [[16, 24], [14, 24]],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kalima models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "lord_centurion",
@@ -72,8 +72,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_blue_spearman.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/white_horse_1075.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 8802,
       "tplId": 89,
@@ -82,8 +82,8 @@
       "defense": 138,
       "radius": 2,
       "previewPositions": [[32, 24], [30, 24]],
-      "modelNote": "placeholder from existing Tripo library; GlobalMu Rogue Centurion naming TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "blood_soldier",
@@ -95,9 +95,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_warrior.glb",
-      "scale": 2.3,
-      "yOffset": 0.0698,
+      "model": "res://assets/models/monsters/skeleton_minion.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 8803,
       "tplId": 90,
       "respawnSec": 30,
@@ -105,8 +105,8 @@
       "defense": 142,
       "radius": 2,
       "previewPositions": [[48, 24], [46, 24]],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kalima models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "death_angel",
@@ -118,8 +118,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_queen.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/ghost_skull_580.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 8804,
       "tplId": 91,
@@ -128,8 +128,8 @@
       "defense": 147,
       "radius": 2,
       "previewPositions": [[64, 24], [62, 24]],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kalima models TBD",
-      "attackClip": "fire"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "necron",
@@ -141,8 +141,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_skeleton.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/skeleton_mage.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 8805,
       "tplId": 92,
@@ -151,8 +151,8 @@
       "defense": 153,
       "radius": 2,
       "previewPositions": [[16, 40], [14, 40]],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kalima models TBD",
-      "attackClip": "SwordSlash"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "death_centurion",
@@ -164,8 +164,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_demon.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/skeleton_rogue.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 8806,
       "tplId": 93,
@@ -174,8 +174,8 @@
       "defense": 157,
       "radius": 2,
       "previewPositions": [[40, 40], [38, 40]],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kalima models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "schriker",
@@ -187,9 +187,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_hound.glb",
-      "scale": 2.4,
-      "yOffset": 1.129024,
+      "model": "res://assets/models/monsters/squidle_586.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 8807,
       "tplId": 94,
       "respawnSec": 30,
@@ -197,8 +197,8 @@
       "defense": 162,
       "radius": 2,
       "previewPositions": [[64, 40], [62, 40]],
-      "modelNote": "placeholder from existing Tripo library; dedicated Kalima models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack",
+      "tint": "db86ff"
     },
     {
       "key": "illusion_kundun",
@@ -210,9 +210,9 @@
       "y": 62,
       "count": 1,
       "boss": true,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_frost_giant.glb",
-      "scale": 2.3,
-      "yOffset": 0.0724,
+      "model": "res://assets/models/monsters/blue_demon_565.glb",
+      "scale": 3.95,
+      "yOffset": 0.0,
       "previewId": 8808,
       "tplId": 95,
       "respawnSec": 600,
@@ -220,8 +220,8 @@
       "defense": 181,
       "radius": 0,
       "previewPositions": [[40, 62]],
-      "modelNote": "placeholder frost_giant scale 2.3 — top ~2.33 below nameplate y=2.45; dedicated Kalima models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ff629e"
     }
   ]
 }

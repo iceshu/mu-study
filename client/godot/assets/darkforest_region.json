@@ -35,9 +35,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_tree_spirit.glb",
-      "scale": 2.4537449,
-      "yOffset": 0.1001486,
+      "model": "res://assets/models/monsters/deer_1083.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 6101,
       "tplId": 61,
       "respawnSec": 20,
@@ -54,7 +54,6 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
       "attackClip": "Attack"
     },
     {
@@ -66,9 +65,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_cruel_tree_spirit.glb",
-      "scale": 2.4572644,
-      "yOffset": 0.1855618,
+      "model": "res://assets/models/monsters/frog_563.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 6102,
       "tplId": 62,
       "respawnSec": 20,
@@ -85,7 +84,6 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
       "attackClip": "Attack"
     },
     {
@@ -97,8 +95,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_assassin.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/fox_1084.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 6103,
       "tplId": 63,
@@ -116,8 +114,7 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
-      "attackClip": "slash"
+      "attackClip": "Attack"
     },
     {
       "key": "lifeform",
@@ -128,9 +125,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_poison_tree_spirit.glb",
-      "scale": 2.4525991,
-      "yOffset": 0.180115,
+      "model": "res://assets/models/monsters/green_blob_601.glb",
+      "scale": 1.65,
+      "yOffset": 0.0,
       "previewId": 6104,
       "tplId": 64,
       "respawnSec": 25,
@@ -147,7 +144,6 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
       "attackClip": "Attack"
     },
     {
@@ -159,8 +155,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_mage.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/alpaking_592.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 6105,
       "tplId": 65,
@@ -178,8 +174,7 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
-      "attackClip": "Shoot_OneHanded"
+      "attackClip": "Attack"
     },
     {
       "key": "summoner",
@@ -190,9 +185,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
-      "scale": 2.4562686,
-      "yOffset": 0.0269003,
+      "model": "res://assets/models/monsters/mushroom_king_569.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 6106,
       "tplId": 66,
       "respawnSec": 30,
@@ -209,7 +204,6 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
       "attackClip": "Attack"
     },
     {
@@ -221,9 +215,9 @@
       "y": 62,
       "count": 1,
       "boss": true,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_medusa.glb",
-      "scale": 3.8876373,
-      "yOffset": 0.6839758,
+      "model": "res://assets/models/monsters/alpaking_evolved_591.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
       "previewId": 6107,
       "tplId": 67,
       "respawnSec": 600,
@@ -236,8 +230,8 @@
           62
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Dark Forest models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ff86ef"
     }
   ],
   "statsSource": "定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。HP = round(9375×Lv/150)；攻防/经验/金币 = 地下城守卫 Lv45 × (Lv/45)，atk = damageMax；Boss tpl 67 照冰霜女王档。",

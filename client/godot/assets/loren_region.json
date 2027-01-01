@@ -296,9 +296,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
-      "scale": 2.4562686,
-      "yOffset": 0.0269003,
+      "model": "res://assets/models/monsters/orc_571.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 10401,
       "tplId": 104,
       "respawnSec": 30,
@@ -315,7 +315,6 @@
           24
         ]
       ],
-      "modelNote": "Existing mu_gen rig reused; no new model generation.",
       "attackClip": "Attack",
       "attackRate": 347,
       "defenseRate": 80,
@@ -323,7 +322,8 @@
       "damageMax": 183,
       "exp": 450,
       "goldMin": 100,
-      "goldMax": 200
+      "goldMax": 200,
+      "tint": "ff805a"
     },
     {
       "key": "lizard_warrior",
@@ -335,9 +335,9 @@
       "y": 28,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_warrior.glb",
-      "scale": 2.45,
-      "yOffset": 0,
+      "model": "res://assets/models/monsters/pink_slime_587.glb",
+      "scale": 1.65,
+      "yOffset": 0.0,
       "previewId": 10402,
       "tplId": 105,
       "respawnSec": 30,
@@ -354,7 +354,6 @@
           28
         ]
       ],
-      "modelNote": "Existing mu_gen rig reused; no new model generation.",
       "attackClip": "Attack",
       "attackRate": 360,
       "defenseRate": 83,
@@ -362,7 +361,8 @@
       "damageMax": 191,
       "exp": 468,
       "goldMin": 104,
-      "goldMax": 208
+      "goldMax": 208,
+      "tint": "ff805a"
     },
     {
       "key": "poison_golem",
@@ -374,9 +374,9 @@
       "y": 38,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_ghost_giant.glb",
-      "scale": 2.4557324,
-      "yOffset": 0.0596073,
+      "model": "res://assets/models/monsters/cactoro_574.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 10403,
       "tplId": 106,
       "respawnSec": 30,
@@ -393,7 +393,6 @@
           38
         ]
       ],
-      "modelNote": "Existing mu_gen rig reused; no new model generation.",
       "attackClip": "Attack",
       "attackRate": 388,
       "defenseRate": 89,
@@ -401,7 +400,8 @@
       "damageMax": 205,
       "exp": 504,
       "goldMin": 112,
-      "goldMax": 224
+      "goldMax": 224,
+      "tint": "ff805a"
     },
     {
       "key": "queen_bee",
@@ -413,9 +413,9 @@
       "y": 44,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_queen.glb",
-      "scale": 2.3,
-      "yOffset": 0.162267,
+      "model": "res://assets/models/monsters/armabee_evolved_593.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 10404,
       "tplId": 107,
       "respawnSec": 30,
@@ -432,7 +432,6 @@
           44
         ]
       ],
-      "modelNote": "Existing mu_gen rig reused; no new model generation.",
       "attackClip": "Attack",
       "attackRate": 425,
       "defenseRate": 98,
@@ -440,7 +439,8 @@
       "damageMax": 225,
       "exp": 552,
       "goldMin": 123,
-      "goldMax": 245
+      "goldMax": 245,
+      "tint": "ff805a"
     },
     {
       "key": "fire_golem",
@@ -452,9 +452,9 @@
       "y": 54,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_lightning_giant.glb",
-      "scale": 2.45,
-      "yOffset": 0,
+      "model": "res://assets/models/monsters/dino_566.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 10405,
       "tplId": 108,
       "respawnSec": 30,
@@ -471,7 +471,6 @@
           54
         ]
       ],
-      "modelNote": "Existing mu_gen rig reused; no new model generation.",
       "attackClip": "Attack",
       "attackRate": 471,
       "defenseRate": 108,
@@ -479,7 +478,8 @@
       "damageMax": 249,
       "exp": 612,
       "goldMin": 136,
-      "goldMax": 272
+      "goldMax": 272,
+      "tint": "ff805a"
     },
     {
       "key": "erohim",
@@ -491,9 +491,9 @@
       "y": 66,
       "count": 1,
       "boss": true,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_medusa.glb",
-      "scale": 3.2,
-      "yOffset": 0,
+      "model": "res://assets/models/monsters/demon_572.glb",
+      "scale": 3.95,
+      "yOffset": 0.0,
       "previewId": 10406,
       "tplId": 109,
       "respawnSec": 600,
@@ -506,7 +506,6 @@
           66
         ]
       ],
-      "modelNote": "Existing mu_gen rig reused; no new model generation.",
       "attackClip": "Attack",
       "attackRate": 591,
       "defenseRate": 136,
@@ -514,7 +513,8 @@
       "damageMax": 372,
       "exp": 10240,
       "goldMin": 2560,
-      "goldMax": 5120
+      "goldMax": 5120,
+      "tint": "ffad56"
     }
   ],
   "props": [

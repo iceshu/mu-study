@@ -50,8 +50,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_assassin.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/chicken_598.glb",
+      "scale": 1.65,
       "yOffset": 0.0,
       "previewId": 6801,
       "tplId": 68,
@@ -69,8 +69,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "slash"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "lance_scout",
@@ -82,8 +82,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_blue_spearman.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/birb_595.glb",
+      "scale": 1.65,
       "yOffset": 0.0,
       "previewId": 6802,
       "tplId": 69,
@@ -101,8 +101,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "bow_scout",
@@ -114,8 +114,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_mage.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/pigeon_589.glb",
+      "scale": 1.65,
       "yOffset": 0.0,
       "previewId": 6803,
       "tplId": 70,
@@ -133,8 +133,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "Shoot_OneHanded"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "dark_werewolf",
@@ -146,9 +146,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_hound.glb",
-      "scale": 2.4,
-      "yOffset": 1.129024,
+      "model": "res://assets/models/monsters/wolf_1078.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 6804,
       "tplId": 71,
       "respawnSec": 25,
@@ -165,8 +165,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "dark_defender",
@@ -178,9 +178,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
-      "scale": 2.4562686,
-      "yOffset": 0.0269003,
+      "model": "res://assets/models/monsters/bull_1082.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 6805,
       "tplId": 72,
       "respawnSec": 30,
@@ -197,8 +197,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "dark_sweeper",
@@ -210,9 +210,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_swordspirit.glb",
-      "scale": 2.4,
-      "yOffset": 0.044016,
+      "model": "res://assets/models/monsters/stag_1076.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 6806,
       "tplId": 73,
       "respawnSec": 30,
@@ -229,8 +229,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "slash"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "hero_scout",
@@ -242,9 +242,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_minion.glb",
-      "scale": 2.4525227,
-      "yOffset": 0.0757443,
+      "model": "res://assets/models/monsters/alpaking_evolved_591.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
       "previewId": 6807,
       "tplId": 74,
       "respawnSec": 25,
@@ -261,8 +261,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     },
     {
       "key": "hero_werewolf",
@@ -274,8 +274,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_yeti.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/husky_1077.glb",
+      "scale": 3.45,
       "yOffset": 0.0,
       "previewId": 6808,
       "tplId": 75,
@@ -293,8 +293,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "box_01"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     },
     {
       "key": "dark_sorcerer",
@@ -306,8 +306,8 @@
       "y": 56,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_queen.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/wizard_577.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 6809,
       "tplId": 76,
@@ -325,8 +325,8 @@
           56
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "fire"
+      "attackClip": "Attack",
+      "tint": "ff917b"
     },
     {
       "key": "dark_commander",
@@ -338,8 +338,8 @@
       "y": 56,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_demon.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/orc_571.glb",
+      "scale": 3.45,
       "yOffset": 0.0,
       "previewId": 6810,
       "tplId": 77,
@@ -357,8 +357,8 @@
           56
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     },
     {
       "key": "balgass",
@@ -370,9 +370,9 @@
       "y": 66,
       "count": 1,
       "boss": true,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_warrior.glb",
-      "scale": 2.3,
-      "yOffset": 0.0698,
+      "model": "res://assets/models/monsters/demon_572.glb",
+      "scale": 3.95,
+      "yOffset": 0.0,
       "previewId": 6811,
       "tplId": 78,
       "respawnSec": 600,
@@ -385,8 +385,8 @@
           66
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Crywolf models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     }
   ]
 }

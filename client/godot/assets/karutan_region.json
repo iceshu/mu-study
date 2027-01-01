@@ -49,8 +49,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_spider.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/green_spiky_blob_602.glb",
+      "scale": 1.65,
       "yOffset": 0.0,
       "previewId": 9601,
       "tplId": 96,
@@ -68,8 +68,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "Bite_Front"
+      "attackClip": "Attack",
+      "tint": "ffa76e"
     },
     {
       "key": "bone_scorpion",
@@ -81,8 +81,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_skeleton.glb",
-      "scale": 2.3,
+      "model": "res://assets/models/monsters/fish_600.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 9602,
       "tplId": 97,
@@ -100,8 +100,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "SwordSlash"
+      "attackClip": "Attack",
+      "tint": "ffa76e"
     },
     {
       "key": "orkus",
@@ -113,8 +113,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_yeti.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/monkroose_567.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 9603,
       "tplId": 98,
@@ -132,8 +132,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "box_01"
+      "attackClip": "Attack",
+      "tint": "ffa76e"
     },
     {
       "key": "golog",
@@ -145,9 +145,9 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_minion.glb",
-      "scale": 2.4525227,
-      "yOffset": 0.0757443,
+      "model": "res://assets/models/monsters/yeti_570.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 9604,
       "tplId": 99,
       "respawnSec": 30,
@@ -164,8 +164,8 @@
           24
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ffa76e"
     },
     {
       "key": "crypta",
@@ -177,9 +177,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_shadow_knight.glb",
-      "scale": 2.4562686,
-      "yOffset": 0.0269003,
+      "model": "res://assets/models/monsters/fish_564.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 9605,
       "tplId": 100,
       "respawnSec": 30,
@@ -196,8 +196,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ffa76e"
     },
     {
       "key": "crypos",
@@ -209,8 +209,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_ice_queen.glb",
-      "scale": 2.4,
+      "model": "res://assets/models/monsters/armabee_evolved_593.glb",
+      "scale": 3.45,
       "yOffset": 0.0,
       "previewId": 9606,
       "tplId": 101,
@@ -228,8 +228,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "fire"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     },
     {
       "key": "condra",
@@ -241,9 +241,9 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_ghost_giant.glb",
-      "scale": 2.4557324,
-      "yOffset": 0.0596073,
+      "model": "res://assets/models/monsters/goleling_576.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
       "previewId": 9607,
       "tplId": 102,
       "respawnSec": 30,
@@ -260,8 +260,8 @@
           40
         ]
       ],
-      "modelNote": "placeholder from existing Tripo library; dedicated Karutan models TBD",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ffa76e"
     },
     {
       "key": "nacondra",
@@ -273,9 +273,9 @@
       "y": 62,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_frost_giant.glb",
-      "scale": 2.3,
-      "yOffset": 0.0724,
+      "model": "res://assets/models/monsters/goleling_evolved_578.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
       "previewId": 9608,
       "tplId": 103,
       "respawnSec": 30,
@@ -292,8 +292,8 @@
           62
         ]
       ],
-      "modelNote": "placeholder frost_giant scale 2.3 — top ~2.33 below nameplate y=2.45; dedicated Karutan models TBD; not a boss",
-      "attackClip": "Attack"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     }
   ],
   "props": [

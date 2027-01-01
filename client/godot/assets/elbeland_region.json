@@ -33,8 +33,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_spider.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/armabee_594.glb",
+      "scale": 1.65,
       "yOffset": 0.0,
       "previewId": 5101,
       "tplId": 51,
@@ -52,8 +52,7 @@
           24
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "Bite_Front"
+      "attackClip": "Attack"
     },
     {
       "key": "strange_rabbit",
@@ -64,8 +63,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_hound.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/bunny_562.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 5102,
       "tplId": 52,
@@ -83,8 +82,7 @@
           24
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "attack"
+      "attackClip": "Attack"
     },
     {
       "key": "polluted_butterfly",
@@ -95,8 +93,8 @@
       "y": 24,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_calmness_ghost_giant.glb",
-      "scale": 0.85,
+      "model": "res://assets/models/monsters/hywirl_583.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 5103,
       "tplId": 53,
@@ -114,7 +112,6 @@
           24
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
       "attackClip": "Attack"
     },
     {
@@ -126,8 +123,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_snow_worm.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/alpaca_1080.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 5104,
       "tplId": 54,
@@ -145,8 +142,7 @@
           40
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "box_01"
+      "attackClip": "Attack"
     },
     {
       "key": "werewolf",
@@ -157,8 +153,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_yeti.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/shiba_inu_1079.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 5105,
       "tplId": 55,
@@ -176,8 +172,7 @@
           40
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "box_01"
+      "attackClip": "Attack"
     },
     {
       "key": "cursed_lich",
@@ -188,8 +183,8 @@
       "y": 40,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_skeleton.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/skeleton_mage.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 5106,
       "tplId": 56,
@@ -207,8 +202,7 @@
           40
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "SwordSlash"
+      "attackClip": "Attack"
     },
     {
       "key": "totem_golem",
@@ -219,8 +213,8 @@
       "y": 56,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_giant.glb",
-      "scale": 1.15,
+      "model": "res://assets/models/monsters/goleling_576.glb",
+      "scale": 2.15,
       "yOffset": 0.0,
       "previewId": 5107,
       "tplId": 57,
@@ -238,8 +232,7 @@
           56
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "SwordSlash"
+      "attackClip": "Attack"
     },
     {
       "key": "grizzly",
@@ -250,8 +243,8 @@
       "y": 56,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_raklion_mammoth.glb",
-      "scale": 1.0,
+      "model": "res://assets/models/monsters/yeti_579.glb",
+      "scale": 1.65,
       "yOffset": 0.0,
       "previewId": 5108,
       "tplId": 58,
@@ -269,8 +262,7 @@
           56
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "charges forward"
+      "attackClip": "Attack"
     },
     {
       "key": "grizzly_captain",
@@ -281,8 +273,8 @@
       "y": 56,
       "count": 2,
       "boss": false,
-      "model": "res://assets/models/characters/mu_gen/mu_icewind_yeti_king.glb",
-      "scale": 1.1,
+      "model": "res://assets/models/monsters/yeti_570.glb",
+      "scale": 3.45,
       "yOffset": 0.0,
       "previewId": 5109,
       "tplId": 59,
@@ -300,8 +292,8 @@
           56
         ]
       ],
-      "modelNote": "placeholder Tripo; dedicated Elbeland models TBD",
-      "attackClip": "box_01"
+      "attackClip": "Attack",
+      "tint": "ffad56"
     }
   ],
   "statsSource": "定稿 2026-11-13。HP：PC 表按比例放大 HP_new = round(HP_old × Lv_new / Lv_old)（见 elbeland-report.md）；攻防/经验/金币 = 地下城守卫 Lv45（atk/dmgMax 110、dmgMin 92、def 34、exp 270、gold 60–120）× (Lv/45)，四舍五入，atk = damageMax。无 Boss。",
