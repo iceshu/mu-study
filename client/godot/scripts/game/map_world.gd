@@ -408,7 +408,9 @@ func _scan_wild() -> void:
 	_wild_id = 0
 	if is_instance_valid(_capture_button): _capture_button.hide()
 	for ev: EntityView in _entities.values():
-		if not is_instance_valid(ev) or not ev.has_meta("wild") or ev.hp <= 0 or _chebyshev(_me.tile, ev.tile) > 3: continue
+		if not is_instance_valid(ev) or not ev.has_meta("wild") or ev.hp <= 0 or ev.max_hp <= 0: continue
+		var distance := _chebyshev(_me.tile, ev.tile)
+		if distance > 6: continue
 		if not is_instance_valid(_capture_button):
 			_capture_button = Button.new()
 			_capture_button.name = "Capture"
@@ -419,11 +421,19 @@ func _scan_wild() -> void:
 				_capture_button.disabled = true
 				GameApp.mount_action("capture", _wild_id))
 		_wild_id = ev.entity_id
-		_capture_button.disabled = ev.hp * 10 > ev.max_hp * 3
-		var item := str(GameApp.mounts.get("stable", {}).get("item", "祝福宝石"))
-		_capture_button.text = "削弱至 30% 后捕捉" if _capture_button.disabled else "捕捉  ·  %s × 1" % item
-		_capture_button.size = Vector2(208,44)
-		_capture_button.position = Vector2((_hud.size.x - 208) / 2, _hud.size.y * 0.59)
+		_capture_button.disabled = distance > 3 or ev.hp * 10 > ev.max_hp * 3
+		if distance > 3:
+			_capture_button.text = "距野生坐骑 %d 格 · 靠近至 3 格" % distance
+		elif _capture_button.disabled:
+			_capture_button.text = "生命 %d%% · 削弱至 30%% 后捕捉" % ceili(100.0 * ev.hp / ev.max_hp)
+		else:
+			# Preview server tameChance; inventory and daily limits still checked on request.
+			var percent := floori(100.0 * ev.hp / ev.max_hp)
+			var chance := clampi(100 - 2 * percent - 10 * (int(ev.get_meta("wild")) - 1), 5, 95)
+			var item := str(GameApp.mounts.get("stable", {}).get("item", "祝福宝石"))
+			_capture_button.text = "捕捉 %d%%  ·  %s × 1" % [chance,item]
+		_capture_button.size = Vector2(256,44)
+		_capture_button.position = Vector2((_hud.size.x - _capture_button.size.x) / 2, _hud.size.y * 0.59)
 		_capture_button.visible = _hud.get_node_or_null("MountUI") == null
 		return
 

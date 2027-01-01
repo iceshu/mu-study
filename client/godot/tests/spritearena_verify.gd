@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/spritearena-g49/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/sprite-g213/after/"
 var failed := 0
 
 func _initialize() -> void:
@@ -45,6 +45,14 @@ func run() -> void:
 	ui.tabs[4].pressed.emit()
 	await frame()
 	check(ui.buttons[0].disabled and not ui.buttons[1].disabled,"first challenge")
+	var empty := data.duplicate(true)
+	empty.active = 0
+	empty.arena.rival.id = 0
+	ui._update(empty.duplicate(true))
+	check(ui.buttons[1].disabled and ui.buttons[1].text=="请先激活","activation before matchmaking")
+	empty.active = 1
+	ui._update(empty)
+	check(ui.buttons[1].disabled and ui.buttons[1].text=="暂无对手" and ui.buttons[3].text=="刷新","wait for ladder refresh")
 	a.serial += 1
 	a.left -= 1
 	a.points += 20

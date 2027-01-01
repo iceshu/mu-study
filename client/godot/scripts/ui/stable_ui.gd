@@ -1,5 +1,6 @@
 extends Control
 
+const Compare = preload("res://scripts/ui/mount_compare.gd")
 const PanelSkin =  preload("res://scripts/ui/hud_panel_style.gd")
 const COLORS := [Color("d4c5ae"), Color("79ceff"), Color("d59eff"), Color("ffbf50")]
 const QUALITY := ["普通", "稀有", "史诗", "传说"]
@@ -69,12 +70,15 @@ func _text(x: int, y: int, label: String, ink: Color, px := 16) -> void:
 func _draw() -> void:
 	if data.is_empty(): return
 	var s: Dictionary = data.stable
+	var base := Compare.baseline(data)
 	for i in int(s.capacity):
 		var y: int = i * 65 + 2
 		var rect := Rect2(0,y,712,59)
 		if i >= s.list.size():
 			draw_rect(rect,Color("54402c"),false)
-			_text(20,y+36,"◇   空栏位     /     等待驯服",DIM)
+			_text(20,y+36,"◇   空栏位  %02d" % (i+1),DIM)
+			if i == s.list.size():
+				_text(173,y+36,"留意世界公告中的野生坐骑坐标 · 生命越低越容易捕捉",GOLD,15)
 			continue
 		var r: Dictionary = s.list[i]
 		var active := int(s.active) == int(r.id)
@@ -97,6 +101,9 @@ func _draw() -> void:
 		if releasing == int(r.id):
 			_text(261,y+35,"放生后无法找回",Color("ff9880"))
 		else:
-			_text(260,y+35,"移速 +%d%%   防御 +%d" % [int(r.speed),int(r.defense)],Color("f3e5ca"))
-	_text(6,285,"野生战狼生命 ≤ 30% 时，靠近至 3 格内捕捉",DIM,15)
-	_text(434,285,"每次 %s × 1    /    持有 %d" % [s.item,int(s.have)],GOLD,15)
+			Compare.draw_stats(self, Vector2(250,y+29), r, base, active)
+	var hint := "野生坐骑生命 ≤ 30% · 3 格内捕捉 · 失败也消耗材料"
+	if s.list.size() >= int(s.capacity): hint = "马厩已满 · 放生可腾出空位，已装备的需先卸下"
+	elif int(s.used) >= int(s.daily): hint = "今日捕获已达上限 · 明日再来"
+	_text(6,285,hint,DIM,15)
+	_text(434,285,"每次 %s × 1    /    持有 %d" % [s.item,int(s.have)],GOLD if int(s.have) else Color("ff9980"),15)

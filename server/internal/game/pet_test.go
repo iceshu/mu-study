@@ -65,4 +65,23 @@ func TestPetCollection(t *testing.T) {
 	if e.Def != base+11 || e.sprites.Pets.Active != 0 {
 		t.Fatal("collection must stay active without follower")
 	}
+
+	const batch = "pet_feed_gate"
+	act(batch, 1, 0, 10, false)
+	act(batch, 2, 800, 1, false)
+	e.Gold = 4799
+	act(batch, 2, 4800, 1, false)
+	e.Gold = 16800
+	act(batch, 2, 4800, 1, true)
+	act(batch, 2, 4800, 1, false)
+	act(batch, 2, 12000, 4, true)
+	if e.Gold != 0 || e.sprites.Pets.Levels[1] != 7 || e.MaxHP != hp+65 || e.Def != base+13 {
+		t.Fatal("batch cost or passive bonuses")
+	}
+	w.content.Pets.Cap = 9
+	e.Gold = 12000
+	act(batch, 2, 12000, 7, true)
+	if e.Gold != 0 || e.sprites.Pets.Levels[1] != 9 || e.MaxHP != hp+65 {
+		t.Fatal("batch must stop at configured cap")
+	}
 }

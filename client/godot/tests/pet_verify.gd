@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/pet-g179/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/pet-g211/after/"
 var failures := 0
 
 func _initialize() -> void:
@@ -30,7 +30,7 @@ func run() -> void:
 	var handler = load("res://scripts/net/handlers/world.gd").new(app)
 	var pets := {"collection":{"active":2,"levels":[10,5,0,3],"eggs":2},"bonus":10,"gold":28000,
 		"growth":{"gates":[4,7,10],"gains":[5,10,15],"complete":20,"hp":35},
-		"rules":{"names":["焰羽","霜翎","暮星","曦光"],"cap":10,"defense":2,"step":3,"feed":800}}
+		"rules":{"names":["焰羽","霜翎","暮星","曦光"],"cap":10,"chance":25,"defense":2,"step":3,"feed":800}}
 	var data := {"active":1,"stages":[],"rows":[],"pets":pets}
 	handler.handle_sprites(1130,0,data)
 	await frame()
@@ -62,12 +62,27 @@ func run() -> void:
 		ui.tabs[5].pressed.emit()
 		await frame()
 		check(Rect2(Vector2.ZERO,Vector2(size)).encloses(ui.panel.get_global_rect()),"panel fits")
-		check(ui.buttons.size()==7 and ui.buttons[0].disabled and ui.buttons[2].text.contains("4000") and ui.buttons[3].text=="收回" and not ui.buttons[4].disabled,"cap, fee, follow and hatch")
+		check(ui.buttons.size()==9 and ui.buttons[0].disabled and ui.buttons[2].text.contains("4000") and ui.buttons[3].text=="收回" and not ui.buttons[4].disabled,"cap, fee, follow and hatch")
 		check(ui.buttons[5].text.contains("进化") and not hud._quick_pet.visible,"evolution preview and overlay")
 		for b in ui.buttons:
 			check(ui.panel.get_global_rect().encloses(b.get_global_rect()),"button inside")
 		var image := root.get_texture().get_image()
 		check(image.get_size()==size and image.save_png(OUT+"pet-%dx%d.png" % [size.x,size.y])==OK,"capture")
+		ui.buttons[8].pressed.emit()
+		await frame()
+		check(ui.pet_batch and ui.buttons[2].text.contains("8800") and not ui.buttons[2].disabled,"batch 5→7, exact quote")
+		check(root.get_texture().get_image().save_png(OUT+"batch-%dx%d.png" % [size.x,size.y])==OK,"batch capture")
+		pets.gold = 8799
+		pets.collection.eggs = 0
+		data.expedition = {"trips":[{"agent":4}]}
+		ui._update(data)
+		await frame()
+		check(ui.buttons[2].disabled and ui.buttons[2].text.contains("差 1 ") and ui.buttons[4].disabled and ui.buttons[6].disabled,"shortfall, no egg, away")
+		ui.buttons[7].pressed.emit()
+		check(not ui.pet_batch and not ui.buttons[2].disabled,"single feed still affordable")
+		pets.gold = 28000
+		pets.collection.eggs = 2
+		data.erase("expedition")
 		ui.queue_free()
 		await frame()
 		hud._mount_button.pressed.emit()

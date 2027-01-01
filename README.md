@@ -403,6 +403,9 @@ G60 部署时须随服务端同步 `server/configs/merc.yaml` 并重启；缺失
 
 ### 进行中 / 待做
 
+- [x] G211 宠物成长：精灵 → 宠物，可选喂养 1 级或批量到下一生命被动（不超过满级），预览等级、防御、生命与金币费用或缺口。批量按逐级总价一次结算。收藏加成不需跟随，集齐四只另加 20 生命。验收 `tests/pet_verify.gd`。
+- [x] G212 坐骑：常规坐骑与马厩均按当前装备比较移速和防御；马厩显示空位、今日剩余捕获数和材料消耗。靠近野生坐骑提示距离、削弱门槛和捕捉概率。验收 `tests/mount_verify.gd`。
+- [x] G213 精灵陪伴：进化预览当前等级下的下一阶加成、等级缺口和宝石消耗；孵化区分免费破壳、同类提质和放生换精华；竞技显示出战精灵、匹配与次数重置提示，可手动刷新。验收 `tests/sprite_verify.gd`、`tests/spritearena_verify.gd`。
 - [x] G210 组队可玩性：招募大厅明确空位/等级状态，普通组队入口固定到组队副本；就绪检查显示出发规则与倒计时，副本大厅展示战利品模式预览。验收 `tests/lfg_verify.gd`、`tests/party_dungeon_verify.gd`。
 
 - [x] G173 Trade disconnect hotfix: pre-login connection failures silently reset trade state; active trades still show the disconnect result. Regression coverage in `client/godot/tests/trade_verify.gd`.

@@ -73,16 +73,29 @@ func (w *World) petAction(e *Entity, q spriteRequest) string {
 		}
 		p.Eggs--
 		*lv = 1
-	case "pet_feed":
+	case "pet_feed", "pet_feed_gate":
 		if *lv < 1 || *lv >= c.Cap || *lv != q.Level {
 			return "不可喂养或等级已更新"
 		}
-		cost := c.Feed * (*lv)
+		target := *lv + 1
+		if q.Action == "pet_feed_gate" {
+			target = c.Cap
+			for _, gate := range e.petGrowth().Gates {
+				if gate > *lv {
+					target = min(gate, c.Cap)
+					break
+				}
+			}
+		}
+		cost := 0
+		for level := *lv; level < target; level++ {
+			cost += c.Feed * level
+		}
 		if q.Fee != cost || e.Gold < cost {
 			return "金币不足或价格已更新"
 		}
 		e.Gold -= cost
-		*lv++
+		*lv = target
 	case "pet_follow":
 		if e.away(q.ID) {
 			return "请先领取宠物远征奖励"

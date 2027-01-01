@@ -1,6 +1,7 @@
 extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const Compare = preload("res://scripts/ui/mount_compare.gd")
 const Growth = preload("res://scripts/ui/companion_growth.gd")
 const GOLD := Color("ffd387")
 const INK := Color("f3e5ca")
@@ -207,7 +208,10 @@ func _paint() -> void:
 	if stable.visible:
 		var s: Dictionary = state.stable
 		_text(24,38,"战狼马厩",GOLD,23)
-		_text(147,36,"收容  %d / %d       今日捕捉  %d / %d" % [s.list.size(),int(s.capacity),int(s.used),int(s.daily)],INK)
+		var spaces: int = int(s.capacity) - s.list.size()
+		var remaining := int(s.daily) - int(s.used)
+		_text(143,26,"空位 %d/%d   今日可再捕获 %d 只" % [spaces,s.capacity,remaining],INK if spaces and remaining else Color("ff9980"),15)
+		_text(143,47,Compare.label(Compare.baseline(state)),DIM,14)
 		return
 	_text(24,38,"坐骑进阶" if advancing else "战狼坐骑",GOLD,23)
 	var track: Dictionary = state.get("growth",{})
@@ -216,7 +220,8 @@ func _paint() -> void:
 		for row in state.get("rows",[]):
 			if row.owned: count += 1
 		_text(140,36,Growth.summary(track,count),Growth.MINT if count == 4 else DIM,15)
-	elif not dye_tab.visible: _text(149,36,"召唤提升移速",DIM)
+	else: _text(132,36,"骑乘中" if int(state.get("mount",0)) else "步行中",GOLD,15)
+	var base := Compare.baseline(state)
 	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
 	for r in state.get("rows", []):
 		var i := int(r.id)-1
@@ -248,8 +253,7 @@ func _paint() -> void:
 				_text(267,y+6,"已达上限",GOLD)
 			continue
 		_text(85,y+7,r.name,ink,20)
-		_text(204,y+6,"移速 +%d%%" % int(r.speed),INK)
-		_text(307,y+6,"防御 +%d" % int(r.defense),INK)
+		Compare.draw_stats(panel, Vector2(204,y), r, base, equipped)
 		var status := str(r.requirement)
 		if r.owned: status = "已拥有"
 		if equipped: status = "已装备"
@@ -265,5 +269,7 @@ func _paint() -> void:
 					break
 			_text(454,345,tip,DIM,14)
 	else:
-		_text(24,345,"战斗、PK 或进入副本时自动下骑",DIM,15)
+		_text(24,345,Compare.label(base),GOLD,15)
+		if str(state.get("msg", "")).is_empty():
+			_text(398,345,"召唤后加速 · 战斗或进入副本自动下骑",DIM,15)
 	_text(425,345,str(state.get("msg", "")),GOLD,15)

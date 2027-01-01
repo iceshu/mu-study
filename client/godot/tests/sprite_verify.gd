@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/spriteevo-g40/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/sprite-g213/after/"
 var failed := 0
 
 func _initialize() -> void:
@@ -63,7 +63,28 @@ func run() -> void:
 			ui.tabs[i].pressed.emit()
 			await frame()
 			for b in ui.buttons: check(ui.panel.get_global_rect().encloses(b.get_global_rect()),"action fits")
+			if i == 1:
+				check(ui._evolution_preview(data.rows[0],false)=="攻击 +28% → +30%" and ui._evolution_preview(data.rows[3],false)=="自动拾取 +1 格 → +2 格","stage bonuses and units")
+				check(not ui.buttons[0].disabled and ui.buttons[1].text=="还差 2 级" and ui.buttons[2].disabled,"level and unlock gates")
 			await capture(["","evolution","nursery","shop"][i])
+		ui.tabs[2].pressed.emit()
+		var egg := data.duplicate(true)
+		egg.left = 0
+		ui._update(egg.duplicate(true))
+		check(ui.buttons[0].text=="免费破壳","free after timer")
+		egg.incubating = false
+		egg.baby = 2
+		for grade in [3,2]:
+			egg.grade = grade
+			egg["yield"] = grade*4
+			ui._update(egg.duplicate(true))
+			await frame()
+			check(ui.buttons[0].disabled == (grade==2) and not ui.buttons[1].disabled,"only adopt higher quality")
+			await capture("upgrade" if grade==3 else "duplicate")
+		egg.baby = 0
+		egg.eggs = 0
+		ui._update(egg)
+		check(ui.buttons[0].disabled,"no eggs")
 		ui.queue_free()
 		await frame()
 	world._on_aoi_spawn([{"id":70123,"kind":"player","sprite":3,"name":"访客","class":1,"x":52,"y":55}])
