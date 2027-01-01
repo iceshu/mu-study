@@ -56,6 +56,31 @@ func TestDailyHooksAndClaims(t *testing.T) {
 	}
 }
 
+func TestDailyClaimAll(t *testing.T) {
+	w := newWorld("newbie", loadNewbie(t), nil, discardLog(), new(atomic.Int64))
+	w.content = loadTestContent(t)
+	w.rnd = alwaysLow
+	e := &Entity{ID: 1, Kind: "player", Level: 20, HP: 100}
+	now := time.Now()
+	req := proto.DailyClaim{Kind: "all", Date: dailyDate(now)}
+	w.dailyState(e, now)
+	e.daily.Counts[0], e.daily.Counts[1] = 20, 1
+	for i := range e.Inv {
+		e.Inv[i] = Item{TplID: 3, Count: 1}
+	}
+	e.Inv[0] = Item{} // treasure fits; chest does not
+	if w.claimDaily(e, req, now).OK || e.daily.Points != 0 || e.Gold != 0 || e.Exp != 0 || bagCount(e, tplTreasure) != 0 {
+		t.Fatal("partial settlement")
+	}
+	e.Inv[1], e.Inv[2] = Item{}, Item{}
+	if !w.claimDaily(e, req, now).OK || e.daily.Points != 60 || e.Gold != 13000 || bagCount(e, tplBless) != 2 || w.dailyState(e, now).Signed {
+		t.Fatal(e.daily, e.Gold)
+	}
+	if w.claimDaily(e, req, now).OK || e.Gold != 13000 {
+		t.Fatal("replayed daily rewards")
+	}
+}
+
 func TestDailyShanghaiCycle(t *testing.T) {
 	w := &World{content: loadTestContent(t)}
 	e := &Entity{Kind: "player"}

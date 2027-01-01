@@ -45,4 +45,11 @@ func TestPowerSwapPreview(t *testing.T) {
 	if e.Gear.ExcellentCount != 1 || e.Gear.EnhanceSum != 2 || w.attrSyncOf(e).Power != base+*s[2].PowerDelta {
 		t.Fatal("preview disagrees with equipped stats")
 	}
+	item := e.Equip["weapon"]
+	item.Level++
+	e.Equip["weapon"] = item
+	w.recompute(e, false)
+	if s[2].EnhanceGain == nil || *s[2].EnhanceGain <= 0 || w.combatPower(e) != base+*s[2].PowerDelta+*s[2].EnhanceGain {
+		t.Fatal("next level preview disagrees with equipped stats")
+	}
 }

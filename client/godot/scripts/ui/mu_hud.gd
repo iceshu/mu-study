@@ -577,6 +577,12 @@ func _build_hud_phase2() -> void:
 	add_child(onboarding)
 	add_child(errands)
 	GameApp.quest_state.changed.connect(_quest_changed)
+	GameApp.quest_state.turned_in.connect(func(id: int):
+		var old := get_node_or_null("QuestFanfare")
+		if old: old.free()
+		var banner := preload("res://scripts/ui/quest_fanfare.gd").new(id)
+		banner.name = "QuestFanfare"
+		add_child(banner))
 	_quest_changed()
 	_map_title = Label.new()
 	_map_title.name = "MinimapTitle"

@@ -1,1 +1,0 @@
-User MU concept sheet was attached in chat (hash 405625f6...). Binary not persisted to agent FS for copy; modeling followed that turnaround: crimson DK front/side/back, horned helm, spiked pauldrons, broadsword. Preview: mu_warrior_preview.png

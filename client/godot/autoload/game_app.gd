@@ -495,6 +495,8 @@ func _process(delta: float) -> void:
 	_social_handler.tick_trade(delta)
 	client.poll()
 	var open := client.is_open()
+	if guild_id > 0 and open:
+		_social_handler.guild_clock.tick(Time.get_ticks_msec(), _social_handler.guild_notice, send_guild_query)
 	if open and not _was_open:
 		_was_open = true
 		client.notify_connected()

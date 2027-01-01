@@ -4,6 +4,12 @@ var pity_label: Label
 var charm_btn: Button
 var use_charm := false
 var summary_scroll: ScrollContainer
+var growth: VBoxContainer
+var source_btn: Button
+var sources_open := false
+var list_scroll: ScrollContainer
+var upgrades_version := ""
+var upgrades: Array = []
 var element: Control
 var element_tab: Button
 var inheritance: Control
@@ -20,29 +26,46 @@ var unsocket_btn: Button
 var mode := "enhance" # enhance | unsocket
 
 func _ready() -> void:
-	build("装备强化 / 追加 / 镶嵌 · +15")
+	build("装备成长")
 	unsocket_btn = button(confirm.get_parent(), "卸下镶嵌 · 清最高孔", submit_unsocket)
 	unsocket_btn.move_to_front()
 	confirm.move_to_front()
 	var box := confirm.get_parent()
-	# Socketed gear can add nine summary lines. Keep the header and actions
-	# reachable even when the full summary is taller than a phone screen.
+	# Independently scroll inventory and details, keeping actions pinned.
+	list_scroll = rows.get_parent()
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", 12)
+	box.add_child(columns)
+	box.move_child(columns, 1)
+	list_scroll.reparent(columns)
+	list_scroll.custom_minimum_size.x = 234
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", MuTheme.card_style())
+	columns.add_child(card)
 	summary_scroll = ScrollContainer.new()
 	summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(summary_scroll)
-	box.move_child(summary_scroll, summary.get_index())
+	card.add_child(summary_scroll)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = SIZE_EXPAND_FILL
+	summary_scroll.add_child(details)
+	growth = VBoxContainer.new()
+	growth.add_theme_constant_override("separation", 0)
+	details.add_child(growth)
+	var header := box.get_child(0)
+	source_btn = button(header, "材料来源", toggle_sources)
+	header.move_child(source_btn, 1)
+	summary.reparent(details)
 	pity_row = HBoxContainer.new()
 	box.add_child(pity_row)
-	box.move_child(pity_row, summary_scroll.get_index())
+	box.move_child(pity_row, 2)
 	pity_label = label("")
 	pity_label.size_flags_horizontal = SIZE_EXPAND_FILL
 	pity_label.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	pity_row.add_child(pity_label)
 	charm_btn = button(pity_row, "", toggle_charm)
-	summary.reparent(summary_scroll)
 	summary.size_flags_horizontal = SIZE_EXPAND_FILL
-	summary.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
-	var header := box.get_child(0)
 	forge_tab = button(header, "  卓越洗练  ", switch_tab)
 	header.move_child(forge_tab, 1)
 	wing_tab = button(header, "  翅膀合成  ", switch_wings)
@@ -71,9 +94,9 @@ func _ready() -> void:
 	rebuild()
 
 func fit() -> void:
-	if summary_scroll:
-		summary_scroll.custom_minimum_size.y = minf(summary.get_combined_minimum_size().y, maxf(54, size.y - 320))
 	super.fit()
+	panel.size.x = minf(size.x - 24, 870)
+	panel.position = (size-panel.size)/2
 	if wings or (element and element.visible) or (reforge and reforge.visible) or (inheritance and inheritance.visible):
 		panel.size.y = minf(size.y-16,440)
 		panel.position = (size-panel.size)/2
@@ -91,7 +114,7 @@ func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
 	use_charm = false
 	if pending or waiting_sync or tab.busy: return
 	var opening := not tab.visible
-	for b in [wing_tab, forge_tab, inherit_tab, element_tab]:
+	for b in [wing_tab, forge_tab, inherit_tab, element_tab, source_btn]:
 		b.visible = not opening or b == toggle
 	if opening:
 		tab.slot = item_slot
@@ -104,7 +127,7 @@ func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
 	toggle.text = "  返回强化  " if opening else "  %s  " % title
 	message.text = ""
 	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
-	heading.text = title + "  /  装备工坊" if opening else "装备强化 / 追加 / 镶嵌 · +15"
+	heading.text = title + "  /  装备工坊" if opening else "装备成长"
 	heading.add_theme_color_override("font_color",MuTheme.TEXT_GOLD)
 	rebuild()
 	fit.call_deferred()
@@ -118,7 +141,7 @@ func switch_wings() -> void:
 	element_tab.visible = not wings
 	wing_tab.text = "  返回强化  " if wings else "  翅膀合成  "
 	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
-	heading.text = "翅膀合成  /  装备工坊" if wings else "装备强化 / 追加 / 镶嵌 · +15"
+	heading.text = "翅膀合成  /  装备工坊" if wings else "装备成长"
 	heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	message.text = ""
 	wing_slot = item_slot
@@ -160,18 +183,25 @@ func synced() -> void:
 	super.synced()
 
 func open_item(slot: int) -> void:
+	sources_open = false
+	summary_scroll.scroll_vertical = 0
 	use_charm = false
 	item_slot = slot
 	displayed_level = int(GameApp.inventory.bag.get(slot,{}).get("lvl",0))
 	rebuild()
 
 func catalog_upgrades() -> Array:
+	# Selection, cost, pity and validation all consult the same catalog.
+	if not upgrades.is_empty() and upgrades_version == ServerRules.version:
+		return upgrades
 	var cat := ServerRules.read_catalog_file(ServerRules.CACHE_PATH)
 	if str(cat.get("version","")) != ServerRules.version:
 		cat = ServerRules.read_catalog_file(ServerRules.BUNDLED_PATH)
 	if str(cat.get("version","")) != ServerRules.version:
 		return []
-	return cat.get("upgrades", [])
+	upgrades_version = ServerRules.version
+	upgrades = cat.get("upgrades", [])
+	return upgrades
 
 func reason() -> String:
 	var it: Dictionary = GameApp.inventory.bag.get(item_slot,{})
@@ -248,6 +278,92 @@ func show_pity(it: Dictionary, rule: Dictionary) -> int:
 	pity_label.text = "强化保底  %d / %d    %s    成功率 %d%%" % [n, cap, detail, rate]
 	return rate
 
+func choice(it: Dictionary, selected: bool, callback: Callable) -> void:
+	var b := button(rows, ("◆  " if selected else "") + item_text(it), callback, "pressed" if selected else "secondary")
+	b.clip_text = true
+	b.tooltip_text = item_text(it)
+	if selected: b.add_theme_color_override("font_color", Color("90f2cc"))
+
+func toggle_sources() -> void:
+	sources_open = not sources_open
+	summary_scroll.scroll_vertical = 0
+	rebuild()
+
+func line(text: String, color := MuTheme.TEXT_MAIN) -> void:
+	var entry := label(text)
+	entry.add_theme_color_override("font_color", color)
+	growth.add_child(entry)
+
+func set_progress(data: Dictionary) -> String:
+	var id := int(data.get("setId", 0))
+	var rule: Dictionary = ServerRules.SETS.get(id, {})
+	if rule.is_empty(): return "套装  ·  非套装部件"
+	var worn := int(ItemAttrView.set_counts().get(id, 0))
+	var title := "%s  ·  已穿 %d 件" % [rule.name, worn]
+	for tier in rule.get("bonuses", []):
+		if int(tier.count) > worn:
+			return title + "  /  再穿 %d 件激活 %d 件效果" % [int(tier.count)-worn, int(tier.count)]
+	return title + "  /  全部激活"
+
+func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
+	for child in growth.get_children():
+		growth.remove_child(child)
+		child.queue_free()
+	source_btn.text = "返回预览" if sources_open else "材料来源"
+	if sources_open:
+		# monsters.yaml / events.yaml / shops.yaml: shop 2 stocks all four.
+		line("祝福、灵魂、生命、种子宝石", MuTheme.TEXT_GOLD)
+		line("掉落  ·  勇者大陆 (50, 35)  世界首领 暗黑魔王")
+		line("购买  ·  勇者大陆 (44, 62)  仓库管理员")
+		line("购买  ·  冰风谷 (57, 46)  老板娘莉娜")
+		return
+	if it.is_empty():
+		line("装备成长  /  从左侧选择背包装备", MuTheme.TEXT_GOLD)
+		line("已穿戴的装备请先卸下。祝福、灵魂用于强化，生命用于追加，种子用于镶嵌或卸孔。")
+		return
+	var data := ServerRules.item_data(int(it.tplId))
+	var level := int(it.get("lvl", 0))
+	var view: Dictionary = it.get("reforge", {})
+	var refine := "洗练未开放" if view.is_empty() else "洗练幸运 %d / %d" % [view.pity, view.pityCap]
+	if not view.get("pending", []).is_empty(): refine = "洗练待确认"
+	line("%s  +%d    /    %s" % [ServerRules.item_name(int(it.tplId)), level, refine], MuTheme.TEXT_GOLD)
+	line(set_progress(data))
+	if selected.get("kind") in ["socket", "add"]:
+		var action := "镶嵌" if selected.kind == "socket" else "追加"
+		line("本次%s → %d  ·  金币 %d  ·  %d%%  ·  失败保留属性" % [action, int(selected.target), int(selected.get("gold",0)), rate], Color("90f2cc"))
+	var next := {}
+	for rule in catalog_upgrades():
+		if rule.kind == "enhance" and int(rule.target) == level+1:
+			next = rule
+			break
+	if not next.is_empty():
+		var id := int(next.jewel)
+		var have := 0
+		for cell in GameApp.inventory.bag.values():
+			if int(cell.tplId) == id: have += int(cell.count)
+		var success := int(next.rate)
+		if selected.get("kind") == "enhance":
+			success = rate
+		elif not GameApp.inventory.pity_rules.is_empty():
+			var p: Dictionary = GameApp.inventory.pity_rules
+			var n := int(it.get("pity",0))
+			success = 100 if n >= int(p.cap) else mini(100, success+n*int(p.step))
+		line("强化 +%d  ·  %s ×1（有%d）  金币 %d  ·  %d%%" % [level+1, ServerRules.item_name(id), have, int(next.get("gold",0)), success])
+		if it.has("enhanceGain") and it.has("powerDelta") and GameApp.latest_attrs.has("power"):
+			var before := int(GameApp.latest_attrs.power) + int(it.powerDelta)
+			line("穿戴战力  %d → %d   (%+d)  ·  强化成功" % [before,before+int(it.enhanceGain),int(it.enhanceGain)], Color("90f2cc"))
+		var tip := "选择" + ServerRules.item_name(id)
+		if have == 0: tip = "查看材料来源，补充" + ServerRules.item_name(id)
+		elif GameApp.inventory.gold < int(next.get("gold",0)): tip = "还差 %d 金币" % (int(next.gold)-GameApp.inventory.gold)
+		elif selected.get("kind") == "enhance": tip = "强化至 +%d" % (level+1)
+		if success < 100: tip += "  ·  失败后 +%d" % int(next.get("failLevel",0))
+		line("建议  ›  " + tip, MuTheme.TEXT_GOLD)
+	else:
+		var advice := "建议查看卓越洗练" if not view.is_empty() else "建议检查套装搭配"
+		line("强化已满级  ·  " + advice if level >= 15 else "等待强化规则同步", MuTheme.TEXT_GOLD)
+	if not view.is_empty():
+		line("洗练  ›  处理待确认属性" if view.has("pending") and not view.pending.is_empty() else "洗练基础消耗  ·  %s ×%d  /  金币 %d" % [ServerRules.item_name(int(view.jewel)),int(view.count),int(view.gold)])
+
 func rebuild() -> void:
 	pity_row.hide()
 	if element and element.visible:
@@ -260,44 +376,37 @@ func rebuild() -> void:
 		reforge.refresh()
 		return
 	clear_rows()
+	growth.visible = not wings
+	source_btn.visible = not wings
+	summary.visible = wings or not sources_open
+	list_scroll.custom_minimum_size.x = 350 if wings else 234
 	if wings:
 		wing_rows()
 		return
 	summary.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
-	rows.add_child(label("祝福/灵魂强化；生命宝石追加；种子宝石镶嵌。\n每次消耗一颗宝石及规则金币；追加/镶嵌失败保留原属性。\n卸孔：对已镶嵌装备消耗种子宝石清最高孔。"))
+	rows.add_child(label("背包  /  选择装备与宝石"))
 	for slot in GameApp.inventory.bag:
 		var it: Dictionary = GameApp.inventory.bag[slot]
 		var tpl := int(it.tplId)
 		if ServerRules.item_data(tpl).get("type","") == "equip":
-			button(rows, ("✓ " if slot == item_slot else "") + item_text(it), select_item.bind(int(slot)))
+			choice(it, slot == item_slot, select_item.bind(int(slot)))
 		elif ServerRules.item_data(tpl).get("type","") == "jewel":
-			button(rows, ("✓ " if slot == jewel_slot else "") + item_text(it), select_jewel.bind(int(slot)))
+			choice(it, slot == jewel_slot, select_jewel.bind(int(slot)))
 	for it in GameApp.inventory.equip.values():
-		button(rows,"已穿戴 · " + item_text(it) + "（先在装备详情卸下）",func() -> void: message.text = "服务端只接受背包索引，请先卸下再强化")
+		var worn := button(rows,"已穿 · " + item_text(it),func() -> void: message.text = "请先在装备详情卸下，再选择背包装备")
+		worn.clip_text = true
 	var it: Dictionary = GameApp.inventory.bag.get(item_slot,{})
 	var jewel: Dictionary = GameApp.inventory.bag.get(jewel_slot,{})
 	var rule := selected_rule(it,jewel)
 	var rate := show_pity(it, rule)
+	show_growth(it, rule, rate)
 	var u_rule := selected_unsocket_rule(it,jewel)
 	var sockets := int(ItemAttrView.parse_exc(it).socket) if not it.is_empty() else 0
-	# B4: full config — 强化 / 追加 / 镶嵌孔 / 卓越短名; next-tier rate/gold kept.
+	# Preserve detailed modifiers below the compact growth preview.
 	if it.is_empty():
 		summary.text = "选择装备与宝石"
 	else:
 		summary.text = ItemAttrView.config_summary(it)
-	if not rule.is_empty():
-		var kind := str(rule.get("kind", ""))
-		var kind_cn := kind
-		match kind:
-			"enhance":
-				kind_cn = "强化"
-			"add":
-				kind_cn = "追加"
-			"socket":
-				kind_cn = "镶嵌"
-		summary.text += "\n下一档 · %s → %d · 成功率 %d%% · 金币 %d" % [kind_cn, int(rule.get("target", 0)), rate, int(rule.get("gold", 0))]
-		if kind == "enhance" and rate < 100:
-			summary.text += "\n失败后强化等级 +%d" % int(rule.get("failLevel", 0))
 	if sockets > 0:
 		if not u_rule.is_empty():
 			summary.text += "\n卸孔 · 清最高孔 %d · 成功率 %d%% · 金币 %d" % [sockets, int(u_rule.get("rate", 0)), int(u_rule.get("gold", 0))]
@@ -305,7 +414,8 @@ func rebuild() -> void:
 			summary.text += "\n卸孔 · 已镶嵌 %d 孔（需种子宝石）" % sockets
 	if not jewel.is_empty():
 		summary.text += "\n宝石：" + item_text(jewel)
-	confirm.text = "确认强化 · 消耗 1 颗宝石" + (" + 1 张幸运符" if use_charm else "")
+	var action: String = {"add":"追加", "socket":"镶嵌"}.get(rule.get("kind", ""), "强化")
+	confirm.text = "确认%s · 消耗 1 颗宝石" % action + (" + 1 张幸运符" if use_charm else "")
 	confirm.disabled = pending or waiting_sync or not reason().is_empty()
 	if unsocket_btn:
 		unsocket_btn.visible = sockets > 0
@@ -318,15 +428,14 @@ func rebuild() -> void:
 
 func select_item(slot: int) -> void:
 	if pending or waiting_sync: return
-	use_charm = false
-	item_slot = slot
-	displayed_level = int(GameApp.inventory.bag[slot].get("lvl",0))
-	rebuild()
+	open_item(slot)
 
 func select_jewel(slot: int) -> void:
 	if pending or waiting_sync: return
 	use_charm = false
 	jewel_slot = slot
+	sources_open = false
+	summary_scroll.scroll_vertical = 0
 	rebuild()
 
 func submit() -> void:

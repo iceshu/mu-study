@@ -227,8 +227,11 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 	level, into, next := guildLevel(g.Exp, cfg)
 	now := time.Now()
 	today := dailyDate(now)
+	year, month, day := now.In(shanghai).Date()
+	tomorrow := time.Date(year, month, day+1, 0, 0, 0, 0, shanghai)
 	out := proto.GuildSync{
-		Level: level, Exp: into, ExpNext: next, MemberCap: memberCap(cfg, level), ExpBonusPct: expBonusPct(cfg, level),
+		DailyResetIn: tomorrow.Unix() - now.Unix(),
+		Level:        level, Exp: into, ExpNext: next, MemberCap: memberCap(cfg, level), ExpBonusPct: expBonusPct(cfg, level),
 		DonateOptions: cfg.DonateOptions, DonateDailyMax: cfg.DonateDailyMax, DonateExpPerGold: cfg.DonateExpPerGold,
 		GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderAccountID,
 		Members: make([]proto.GuildMemberRow, 0, len(members)),
@@ -262,6 +265,7 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 			out.Supply = cfg.supplySnapshot(g.Exp, s, &bonus)
 		}
 		if cfg.Raid != nil {
+			out.RaidResetIn = hallMonday(now).AddDate(0, 0, 7).Unix() - now.Unix()
 			out.Raid = cfg.Raid.snapshot(&s.Raid, now)
 			damage = s.Raid.Members
 			if cfg.Raid.Auction != nil {

@@ -66,6 +66,13 @@ func run() -> void:
 	check(not kill_reward.contains("经验 0"), "kill rewards never show 经验 0")
 	ui.queue_free()
 	await process_frame
+	var turns := []
+	app.quest_state.turned_in.connect(func(id): turns.append(id))
+	app.quest_state.apply_sync({"quests": [{"id":1}, {"id":2}]})
+	app.quest_state.focus(2)
+	check(app.quest_state.tracked_id() == 2, "journal focus overrides list order")
+	for i in 2: app.quest_state.apply_sync({"quests": [{"id":1}, {"id":2,"done":true}]})
+	check(turns == [2] and app.quest_state.tracked_id() == 1, "one celebration and focus clears on turn-in")
 	await verify_x7_quest_navigation()
 	if OS.get_cmdline_user_args().has("--screenshots"):
 		await screenshots()
@@ -120,6 +127,7 @@ func capture_x7_nav_screenshots() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	app.map_id = "lorencia"
 	app.my_entity_id = 1
+	app.level = 5
 	app.my_pos = Vector2i(50, 55)
 	app.hp = 100
 	app.max_hp = 100
@@ -156,7 +164,6 @@ func capture_x7_nav_screenshots() -> void:
 		var terrain = guide.terrain
 		guide.sample(world, world.PVP_SAFE.lorencia)
 		check(terrain == guide.terrain, "radar reuses baked terrain")
-		hud.open_map()
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	for dimensions in [Vector2i(1280, 720), Vector2i(844, 390)]:
@@ -166,7 +173,7 @@ func capture_x7_nav_screenshots() -> void:
 			hud._test_vp = Vector2(dimensions)
 		if hud:
 			hud._layout_touch_ui()
-			hud.open_map()
+			if hud._panel != "map": hud.open_map()
 			hud._panel_layer.queue_redraw()
 			hud.queue_redraw()
 		await process_frame
@@ -174,6 +181,26 @@ func capture_x7_nav_screenshots() -> void:
 		await RenderingServer.frame_post_draw
 		var path := directory + "quest_nav_route_%dx%d.png" % [dimensions.x, dimensions.y]
 		check(root.get_texture().get_image().save_png(path) == OK, path)
+	var out := OS.get_environment("QUEST_OUT")
+	if hud and not out.is_empty():
+		hud.close_panel()
+		world.set_process(false)
+		world.set_physics_process(false)
+		world._me.set_tile_instant(50, 55)
+		for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+			root.size = dims
+			root.content_scale_size = dims
+			hud._test_vp = Vector2(dims)
+			hud._layout_touch_ui()
+			await process_frame
+			var guide = hud._top_bar.guide
+			guide.sample(world, world.PVP_SAFE.lorencia)
+			check(guide.pins.get(Vector2i(50,53)) == "!" and guide.trail.size() >= 2, "giver and projected route")
+			hud.queue_redraw()
+			await capture(out.path_join("guide_%d.png" % dims.x))
+		app.quest_state.apply_sync({"quests":[{"id":101,"done":true}]})
+		await create_timer(0.35).timeout
+		await capture(out.path_join("reward_844.png"))
 	world.queue_free()
 	await process_frame
 

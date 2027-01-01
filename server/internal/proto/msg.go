@@ -598,18 +598,19 @@ type AddStatResult struct {
 // enhancement level (+0..+9) and Exc the excellent option codes of equipment.
 // Luck marks whether the item carries the lucky flag.
 type InvSlot struct {
-	Score      int          `json:"score,omitempty"`
-	ScoreDelta *int         `json:"scoreDelta,omitempty"`
-	Pity       int          `json:"pity,omitempty"`
-	Reforge    *ReforgeView `json:"reforge,omitempty"`
-	GemSlots   *int         `json:"gemSlots,omitempty"`
-	PowerDelta *int         `json:"powerDelta,omitempty"` // signed swap preview; zero is distinct from absent
-	Slot       int          `json:"slot"`
-	TplID      int          `json:"tplId"`
-	Count      int          `json:"count"`
-	Lvl        int          `json:"lvl,omitempty"`
-	Exc        []string     `json:"exc,omitempty"`
-	Luck       bool         `json:"luck,omitempty"`
+	Score       int          `json:"score,omitempty"`
+	ScoreDelta  *int         `json:"scoreDelta,omitempty"`
+	Pity        int          `json:"pity,omitempty"`
+	Reforge     *ReforgeView `json:"reforge,omitempty"`
+	GemSlots    *int         `json:"gemSlots,omitempty"`
+	PowerDelta  *int         `json:"powerDelta,omitempty"`  // signed swap preview; zero is distinct from absent
+	EnhanceGain *int         `json:"enhanceGain,omitempty"` // next successful +level vs wearing this item as-is
+	Slot        int          `json:"slot"`
+	TplID       int          `json:"tplId"`
+	Count       int          `json:"count"`
+	Lvl         int          `json:"lvl,omitempty"`
+	Exc         []string     `json:"exc,omitempty"`
+	Luck        bool         `json:"luck,omitempty"`
 }
 
 // WornSlot is one equipped item inside an inventory sync.
@@ -1435,6 +1436,8 @@ type GuildRecruit struct {
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	DailyResetIn     int64            `json:"dailyResetIn,omitempty"`
+	RaidResetIn      int64            `json:"raidResetIn,omitempty"`
 	Recruits         []GuildRecruit   `json:"recruits,omitempty"`
 	Recruiting       *bool            `json:"recruiting,omitempty"`
 	Season           *GuildSeason     `json:"season,omitempty"`

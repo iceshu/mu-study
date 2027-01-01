@@ -2,6 +2,8 @@ extends RefCounted
 class_name QuestState
 
 signal changed
+signal turned_in(id: int)
+var focused_id := 0
 ## Quest definitions come from the runtime catalog (ServerRules.QUESTS).
 var quests: Dictionary = {}
 var npc_quest_ids: Array = []
@@ -11,6 +13,9 @@ var guide_offer := 0
 func tracked_id() -> int:
 	if guide_offer and not is_finished(guide_offer):
 		return guide_offer
+	if focused_id: return focused_id
+	for id in quests:
+		if complete_reason(id).is_empty(): return id
 	for id in quests:
 		if not is_finished(id): return id
 	return 0
@@ -29,15 +34,32 @@ const GUIDE_VERBS := {
 
 func reset() -> void:
 	guide_offer = 0
+	focused_id = 0
 	quests.clear()
 	npc_quest_ids.clear()
 	changed.emit()
 
 func apply_sync(payload: Dictionary) -> void:
-	quests.clear() # Full authoritative list, not a delta. done means turned in.
+	var previous := quests
+	quests = {}
 	for entry in payload.get("quests", []):
-		quests[int(entry.get("id", 0))] = entry.duplicate(true)
+		var id := int(entry.get("id", 0))
+		quests[id] = entry.duplicate(true)
+	if not quests.has(focused_id) or is_finished(focused_id): focused_id = 0
 	changed.emit()
+	# No celebration for login history, failed requests or replayed snapshots.
+	for id in previous:
+		if not previous[id].get("done", false) and is_finished(id): turned_in.emit(id)
+
+func focus(id: int) -> void:
+	if quests.has(id) and not is_finished(id) and focused_id != id:
+		focused_id = id
+		changed.emit()
+
+func available(id: int, level: int) -> bool:
+	var data := definition(id)
+	var req := int(data.get("requires", 0))
+	return id > 0 and not data.is_empty() and not quests.has(id) and level >= int(data.get("minLevel", 1)) and (req == 0 or is_finished(req))
 
 func set_npc_quests(ids: Array) -> void:
 	npc_quest_ids.clear()

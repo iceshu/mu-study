@@ -55,7 +55,7 @@ func run() -> void:
 	app.inventory_command_requested.connect(func(cmd, payload): sent.append([cmd,payload]))
 	for key in ["task_1", "task_2", "chest_30", "chest_100", "signin_2", "signin_4"]:
 		check(ui.panel.get_node(key).disabled, key + " disabled")
-	for key in ["task_3", "chest_60", "signin_3"]:
+	for key in ["task_3", "chest_60", "signin_3", "all_0"]:
 		var button = ui.panel.get_node(key)
 		check(not button.disabled, key + " ready")
 		button.pressed.emit()
@@ -65,6 +65,7 @@ func run() -> void:
 	state.tasks[2].claimed = true
 	state.chests[1].claimed = true
 	app._dispatch_frame(1110, 0, state)
+	check(ui.panel.get_node("all_0").disabled, "nothing left to batch claim")
 	check(not hud._red_dots.is_pending("daily") and ui.panel.get_node("signin_3").disabled, "state clears claimable")
 	world.queue_free()
 	await process_frame

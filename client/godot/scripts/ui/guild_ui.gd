@@ -15,7 +15,11 @@ var body: Control
 var create_box: VBoxContainer
 var members_box: VBoxContainer
 var chat_box: VBoxContainer
+var compact_chat: Button
 var donate_box: HBoxContainer
+var daily := preload("res://scripts/ui/guild_daily.gd").new()
+var activity := Label.new()
+var donating := false
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
 var auction := preload("res://scripts/ui/guild_auction.gd").new()
 var season := preload("res://scripts/ui/guild_season.gd").new()
@@ -83,6 +87,8 @@ func _ready() -> void:
 	status.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	header.add_child(status)
+	compact_chat = _button(header, "聊天", _show_tab.bind("chat"))
+	compact_chat.hide()
 	_button(header, "攻城战", func():
 		queue_free()
 		GameApp.open_war.emit()
@@ -93,8 +99,14 @@ func _ready() -> void:
 	MuTheme.apply_close_button(close_btn)
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 3)
-	layout.add_child(tabs)
-	for pair in [["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"], ["战图", "map"], ["拍卖", "auction"], ["宴会", "feast"], ["赛季", "season"]]:
+	var strip := ScrollContainer.new()
+	strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	strip.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	strip.custom_minimum_size.y = 44
+	layout.add_child(strip)
+	tabs.size_flags_horizontal = SIZE_EXPAND_FILL
+	strip.add_child(tabs)
+	for pair in [["日常", "daily"], ["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"], ["战图", "map"], ["拍卖", "auction"], ["宴会", "feast"], ["赛季", "season"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
 		tb.custom_minimum_size.x = 44
 		tb.add_theme_font_size_override("font_size", 15)
@@ -103,6 +115,10 @@ func _ready() -> void:
 	body = Control.new()
 	body.size_flags_vertical = SIZE_EXPAND_FILL
 	layout.add_child(body)
+	body.add_child(daily)
+	daily.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	daily.navigate.connect(_daily_action)
+	daily.donate.connect(_donate)
 	_build_create()
 	_build_members()
 	_build_chat()
@@ -183,6 +199,9 @@ func _fit() -> void:
 		available -= 252
 	panel.size = Vector2(minf(available - 24, 720), minf(size.y - 24, 560))
 	tabs.add_theme_constant_override("separation", 0 if panel.size.x < 620 else 3)
+	compact_chat.visible = guild_id > 0 and panel.size.x < 620 and tabs.get_node("season").visible
+	tabs.get_node("chat").visible = guild_id > 0 and not compact_chat.visible
+	PanelSkin.chip(compact_chat, _tab == "chat")
 	panel.position = (Vector2(available, size.y) - panel.size) / 2
 	panel.queue_redraw()
 
@@ -214,6 +233,9 @@ func _build_members() -> void:
 	_button(actions, "邀请", _invite).custom_minimum_size.x = 72
 	_button(actions, "退出", _leave).custom_minimum_size.x = 72
 	_button(actions, "解散", _disband).custom_minimum_size.x = 72
+	activity.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	activity.add_theme_font_size_override("font_size", 15)
+	members_box.add_child(activity)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -260,8 +282,23 @@ func _gold_text(gold: int) -> String:
 		digits = digits.insert(i, ",")
 	return digits
 
+func _daily_action(tab: String) -> void:
+	if tab == "chat":
+		GameApp._social_handler.guild_clock.welcome = false
+		if chat_input.text.is_empty():
+			chat_input.text = "大家好，我刚加入战盟，请多关照！"
+		daily.render(snapshot, false)
+	_show_tab(tab)
+
 func _donate(gold: int) -> void:
-	if not GameApp.send_guild_donate(gold):
+	if donating:
+		return
+	donating = GameApp.send_guild_donate(gold)
+	if donating:
+		status.text = "正在捐献…"
+		if daily.quick:
+			daily.quick.disabled = true
+	else:
 		status.text = "未连接服务器"
 
 func _render_donate(data: Dictionary) -> void:
@@ -328,6 +365,8 @@ func _render_donate(data: Dictionary) -> void:
 
 func _show_tab(name_: String) -> void:
 	_tab = name_
+	daily.visible = name_ == "daily"
+	tabs.get_parent().call_deferred("ensure_control_visible", tabs.get_node(name_))
 	pin.visible = name_ == "pin"
 	for tab in tabs.get_children():
 		PanelSkin.chip(tab, tab.name == name_)
@@ -398,6 +437,7 @@ func _send_chat() -> void:
 
 func _on_guild_sync(payload: Dictionary) -> void:
 	pending = false
+	var previous := guild_id
 	guild_id = int(payload.get("guildId", 0))
 	guild_name = str(payload.get("name", ""))
 	leader_id = int(payload.get("leaderId", 0))
@@ -411,8 +451,10 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	tabs.get_node("create").visible = guild_id <= 0
 	tabs.get_node("feast").visible = guild_id > 0
 	tabs.get_node("season").visible = guild_id > 0 and payload.get("season") is Dictionary
-	if not tabs.get_node(_tab).visible:
-		_show_tab("members")
+	_fit()
+	daily.render(payload, guild_id > 0 and GameApp._social_handler.guild_clock.welcome)
+	if guild_id > 0 and previous != guild_id:
+		_show_tab("daily")
 	_render_members()
 	pin.render(payload)
 	supplies.render(_tab, snapshot)
@@ -422,8 +464,11 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	season.render(_tab, snapshot)
 	auction.update_snapshot(_tab, snapshot)
 	_render_donate(payload)
+	# Render the empty snapshot before hiding the old tab: discard stale actions on leave.
+	if not tabs.get_node(_tab).visible and not (_tab == "chat" and compact_chat.visible):
+		_show_tab("members")
 	if guild_id <= 0:
-		status.text = "本地图 · 战盟招募"
+		status.text = "未加入战盟"
 	else:
 		status.text = "%s · Lv.%d · %d 人" % [guild_name, payload.get("level", 1), members.size()]
 
@@ -431,6 +476,7 @@ func _render_members() -> void:
 	for child in member_rows.get_children():
 		member_rows.remove_child(child)
 		child.queue_free()
+	activity.visible = guild_id > 0
 	invite_edit.get_parent().visible = guild_id > 0
 	recruit_button.visible = guild_id > 0 and leader_id == GameApp.my_account_id
 	recruit_button.text = "停止招募" if snapshot.get("recruiting", false) else "招募5分"
@@ -447,7 +493,21 @@ func _render_members() -> void:
 			Row.cell(line, "%d / %d" % [ad.count, ad.capacity], MuTheme.TEXT_SUB, 74)
 			_button(line, "加入战盟", _request.bind("join", int(ad.id))).disabled = ad.count >= ad.capacity
 		return
-	for raw in members:
+	var ordered := members.duplicate()
+	var scores := {}
+	var online_count := 0
+	var total := 0
+	for member in ordered:
+		var counts := daily.progress_of(snapshot, member)
+		total = counts.size()
+		scores[member.accountId] = daily.completed(counts)
+		online_count += int(member.get("online", false))
+	activity.text = "在线 %d / %d    ·    今日活跃按参与项目数排序，在线优先" % [online_count, members.size()]
+	ordered.sort_custom(func(a, b):
+		if a.get("online", false) != b.get("online", false):
+			return a.get("online", false)
+		return scores[a.accountId] > scores[b.accountId])
+	for raw in ordered:
 		if not (raw is Dictionary):
 			continue
 		var entry: Dictionary = raw
@@ -470,9 +530,10 @@ func _render_members() -> void:
 		Row.cell(rank, "盟主" if leader else ("副盟主" if role == "officer" else "成员"), MuTheme.TEXT_GOLD if leader else MuTheme.TEXT_SUB)
 		var ink := MuTheme.TEXT_MAIN if online else MuTheme.TEXT_MUTED
 		Row.cell(line, name, ink)
-		Row.cell(line, "Lv%d" % level, ink, 64)
-		Row.cell(line, ServerRules.class_name_of(int(entry.get("class", 0))), ink, 76)
-		Row.cell(line, "在线" if online else "离线", MuTheme.TEXT_OK if online else ink, 58)
+		Row.cell(line, "Lv%d" % level, ink, 54)
+		Row.cell(line, ServerRules.class_name_of(int(entry.get("class", 0))), ink, 60)
+		Row.cell(line, "在线" if online else "离线", MuTheme.TEXT_OK if online else ink, 40)
+		Row.cell(line, "活跃 %d/%d" % [scores[account_id], total] if total else "—", ink, 74)
 		if leader:
 			var spacer := Control.new()
 			spacer.custom_minimum_size.x = 72
@@ -485,6 +546,9 @@ func _render_members() -> void:
 
 func _on_guild_result(payload: Dictionary) -> void:
 	pending = false
+	if donating:
+		donating = false
+		daily.render(snapshot, GameApp._social_handler.guild_clock.welcome)
 	if bool(payload.get("ok", false)):
 		if _tab in ["raid", "auction", "map", "feast"]:
 			status.text = str(payload.get("msg", ""))

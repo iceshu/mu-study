@@ -38,7 +38,19 @@ func (w *World) previewPower(e *Entity, slots []proto.InvSlot) {
 		}
 		delta := 0
 		if ok, _, slot := w.tryEquip(trial, i); ok {
-			delta = w.combatPower(trial) - base
+			worn := w.combatPower(trial)
+			delta = worn - base
+			item := trial.Equip[slot]
+			for _, rule := range w.upgradeRules() {
+				if rule.Kind == "enhance" && rule.Target == item.Level+1 {
+					item.Level++
+					trial.Equip[slot] = item
+					w.recompute(trial, false)
+					gain := w.combatPower(trial) - worn
+					slots[i].EnhanceGain = &gain
+					break
+				}
+			}
 			trial.Inv[i] = e.Inv[i]
 			if old, worn := e.Equip[slot]; worn {
 				trial.Equip[slot] = old

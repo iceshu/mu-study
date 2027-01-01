@@ -159,15 +159,7 @@ func _available_catalog_quest_ids() -> Array[int]:
 	var out: Array[int] = []
 	for raw_key in ServerRules.QUESTS.keys():
 		var id := int(raw_key)
-		if id <= 0 or state.quests.has(id) or state.is_finished(id):
-			continue
-		var def: Dictionary = state.definition(id)
-		if GameApp.level < int(def.get("minLevel", 1)):
-			continue
-		var req := int(def.get("requires", 0))
-		if req > 0 and not state.is_finished(req):
-			continue
-		out.append(id)
+		if state.available(id, GameApp.level): out.append(id)
 	out.sort()
 	return out
 
@@ -262,7 +254,7 @@ func _update_detail() -> void:
 		action.disabled = not reason.is_empty()
 		message.text = reason
 		if nav_btn:
-			nav_btn.text = "寻路 · 前往交付" if reason.is_empty() else "寻路 · 前往讨伐"
+			nav_btn.text = "寻路 · 前往交付" if reason.is_empty() else "追踪并寻路"
 			PanelSkin.chip(nav_btn, not reason.is_empty())
 			nav_btn.visible = not state.is_finished(selected)
 	elif state.npc_quest_ids.has(selected):
@@ -285,17 +277,8 @@ func _navigate_accepted() -> void:
 	if world == null or world.get("_adventure") == null:
 		message.text = "当前无法自动寻路"
 		return
-	var reason := state.complete_reason(selected)
-	if reason.is_empty():
-		var data := state.definition(selected)
-		var npc_id := int(data.get("npcId", 0))
-		var loc := _npc_loc(npc_id)
-		if not loc.is_empty():
-			var dest := {"map": str(loc.get("map", "")), "tile": Vector2i(int(loc.get("x", 0)), int(loc.get("y", 0))), "npc": npc_id}
-			if world._adventure.navigate_to(dest):
-				queue_free()
-				return
 	if world._adventure.navigate_quest(selected):
+		state.focus(selected)
 		queue_free()
 		return
 	message.text = "当前地图没有可用寻路目标"

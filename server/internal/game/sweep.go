@@ -142,34 +142,19 @@ func (w *World) claimReady(e *Entity, now time.Time) (bool, string) {
 	}
 	if w.dailyEnabled() {
 		s := w.dailyState(&next, now)
-		claim := func(kind string, id int) string {
-			res := w.stageDaily(&next, proto.DailyClaim{Kind: kind, ID: id, Date: s.Date}, now)
+		if !s.Signed {
+			res := w.stageDaily(&next, proto.DailyClaim{Kind: "signin", ID: s.Day, Date: s.Date}, now)
 			if !res.OK {
-				return res.Msg
+				return false, res.Msg
 			}
 			count++
-			return ""
 		}
-		if !s.Signed {
-			if msg := claim("signin", s.Day); msg != "" {
-				return false, msg
-			}
+		n, xp, msg := w.stageDailyTasks(&next, s, now)
+		if msg != "" {
+			return false, msg
 		}
-		for _, t := range s.Tasks {
-			if !t.Claimed && t.Count >= t.Target {
-				if msg := claim("task", t.ID); msg != "" {
-					return false, msg
-				}
-				exp += t.Exp
-			}
-		}
-		for _, ch := range s.Chests {
-			if !ch.Claimed && next.daily.Points >= ch.Points {
-				if msg := claim("chest", ch.Points); msg != "" {
-					return false, msg
-				}
-			}
-		}
+		count += n
+		exp += xp
 	}
 	if w.passEnabled() {
 		n, msg := w.stagePass(&next, passRequest{Action: "all"})

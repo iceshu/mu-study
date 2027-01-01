@@ -10,13 +10,45 @@ var terrain: Texture2D
 var quest := NONE
 var goal := NONE
 var path: Array = []
+var next_step := 0
 var bearing := Vector2.ZERO
 var _portal_map := ""
 var _portal := NONE
 var _map := ""
 var arrived_until := 0
 var route_text := ""
-var marker := Vector2.INF
+const MINT := Color("73ffd2")
+var pins := {}
+var projected := {}
+var trail := PackedVector2Array()
+var symbol := ""
+
+func _quest_pins() -> void:
+	var state: QuestState = GameApp.quest_state
+	for key in ServerRules.QUESTS:
+		var id := int(key)
+		var npc: Dictionary = ServerRules.NPC_LOCATIONS.get(int(state.definition(id).get("npcId", 0)), {})
+		if npc.get("map") != _map: continue
+		var tile := Vector2i(npc.x, npc.y)
+		if state.complete_reason(id).is_empty(): pins[tile] = "?"
+		elif not pins.has(tile) and state.available(id, GameApp.level): pins[tile] = "!"
+
+func _project(world, cam: Camera3D) -> void:
+	var bounds := cam.get_viewport().get_visible_rect()
+	for tile in pins:
+		var lift := 0.65 if pins[tile] == "" else 2.8
+		var p := Vector3(tile.x * GameConfig.TILE, world.height_at(tile.x, tile.y) + lift, tile.y * GameConfig.TILE)
+		if cam.is_position_behind(p): continue
+		var screen := cam.unproject_position(p)
+		if bounds.has_point(screen): projected[tile] = screen
+	if path.is_empty(): return
+	for i in range(next_step, mini(next_step + 22, path.size())):
+		var step = path[i]
+		var p := Vector3(step.x * GameConfig.TILE, world.height_at(step.x, step.y) + 0.12, step.y * GameConfig.TILE)
+		if cam.is_position_behind(p): break
+		var screen := cam.unproject_position(p)
+		if not bounds.grow(12).has_point(screen): break
+		trail.append(screen)
 
 static func direction(delta: Vector2i) -> String:
 	if delta == Vector2i.ZERO: return "已到达"
@@ -26,10 +58,14 @@ static func direction(delta: Vector2i) -> String:
 
 func sample(world, safe: Array) -> void:
 	route_text = ""
-	marker = Vector2.INF
+	pins.clear()
+	projected.clear()
+	trail.clear()
+	symbol = ""
 	quest = NONE
 	goal = NONE
 	path = []
+	next_step = 0
 	bearing = Vector2.ZERO
 	if not is_instance_valid(world) or not is_instance_valid(world._me):
 		return
@@ -37,10 +73,15 @@ func sample(world, safe: Array) -> void:
 		_map = GameApp.map_id
 		_portal_map = ""
 		terrain = Terrain.bake(world, safe)
+	_quest_pins()
 	var adventure = world._adventure
 	if not adventure.navigation_goal.is_empty():
 		goal = adventure.navigation_goal.tile
 		path = adventure.navigation_path
+		for i in path.size():
+			if Vector2i(path[i].x, path[i].y) == world._me.tile:
+				next_step = i+1
+				break
 	var dest: Dictionary = adventure.quest_destination()
 	if not dest.is_empty():
 		if dest.map == _map:
@@ -52,27 +93,47 @@ func sample(world, safe: Array) -> void:
 				_portal = NONE if p.is_empty() else Vector2i(p.x, p.y)
 			quest = _portal
 	if quest != NONE:
-		route_text = ("传送口 · " if dest.map != _map else "点击寻路 · ") + direction(quest - world._me.tile)
+		var state: QuestState = GameApp.quest_state
+		var id := state.tracked_id()
+		var action := "前往目标"
+		if dest.map != _map: action = "传送口"
+		elif not state.quests.has(id): action = "接取"
+		elif state.complete_reason(id).is_empty(): action = "交付"
+		else:
+			for obj in state.definition(id).get("objectives", []):
+				if obj.get("type", "kill") == "kill" and state.progress(id, obj.tplId) < obj.count:
+					action = "击杀" + str(obj.get("name", "目标")).left(5)
+					break
+		symbol = "?" if action == "交付" else ("!" if action == "接取" else "")
+		pins[quest] = symbol
+		route_text = action + " · " + direction(quest - world._me.tile)
 	var target := quest if quest != NONE else goal
 	if target == NONE and is_instance_valid(world._selected_target):
 		target = world._selected_target.tile
 	var cam: Camera3D = world.get_viewport().get_camera_3d()
-	if target == NONE or not cam or target == world._me.tile:
+	if not cam: return
+	_project(world, cam)
+	if target == NONE or target == world._me.tile:
 		return
 	var point := Vector3(target.x * GameConfig.TILE, world.height_at(target.x, target.y), target.y * GameConfig.TILE)
 	if not cam.is_position_behind(point) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(point)):
-		if quest != NONE and GameApp.quest_state.guide_offer:
-			marker = cam.unproject_position(point + Vector3.UP * 2.2)
 		return
 	# Camera-space XY stays oriented even for targets behind the eye.
 	var local := cam.to_local(point)
 	bearing = Vector2(local.x, -local.y).normalized()
 
 func draw_edge(canvas: Control, safe: Rect2) -> void:
-	if safe.grow(-18).has_point(marker):
-		var chevron := PackedVector2Array([marker + Vector2(-10,-9), marker, marker + Vector2(10,-9)])
-		canvas.draw_polyline(chevron, INK, 9, true)
-		canvas.draw_polyline(chevron, GOLD, 5, true)
+	if trail.size() >= 2:
+		canvas.draw_polyline(trail, Color(INK, 0.68), 6, true)
+		canvas.draw_polyline(trail, ROUTE, 2.5, true)
+		for i in range(1, trail.size(), 2):
+			var p := trail[i]
+			var d := trail[i-1].direction_to(p)
+			var wing := d.orthogonal() * 5
+			canvas.draw_polyline(PackedVector2Array([p-d*6+wing,p,p-d*6-wing]), ROUTE, 3, true)
+	for tile in projected:
+		var pos: Vector2 = projected[tile]
+		if safe.grow(-18).has_point(pos): _pin(canvas, pos, pins[tile], 13, tile == quest)
 	if bearing == Vector2.ZERO:
 		return
 	var half := safe.size * 0.5 - Vector2(30, 78)
@@ -90,17 +151,24 @@ func draw_edge(canvas: Control, safe: Rect2) -> void:
 func draw_route(canvas: Control, center: Vector2, radius: float, focus: Vector2, scale: Vector2) -> void:
 	if goal == NONE: return
 	var last := Vector2.INF
-	# Sample the actual path, never copy it or issue a draw per grid cell.
-	for i in range(0, path.size(), maxi(1, ceili(path.size()/80.0))):
+	# Bound draw calls even on long cross-map walks.
+	for i in range(next_step, path.size(), maxi(1, ceili(path.size()/80.0))):
 		var step = path[i]
 		var pos := center + (Vector2(step.x, step.y) - focus) * scale
-		if pos.distance_to(center) < radius-3 and pos.distance_to(last) >= 4.5:
-			canvas.draw_circle(pos, 2.0, INK)
-			canvas.draw_circle(pos, 1.35, ROUTE)
-			last = pos
+		if pos.distance_to(center) >= radius-3:
+			last = Vector2.INF
+			continue
+		if last != Vector2.INF:
+			canvas.draw_line(last, pos, INK, 4, true)
+			canvas.draw_line(last, pos, ROUTE, 2, true)
+		last = pos
 
 func draw_pins(canvas: Control, center: Vector2, radius: float, focus: Vector2, scale: Vector2) -> void:
-	if goal != NONE:
+	for tile in pins:
+		if tile == quest: continue
+		var offset := (Vector2(tile)-focus)*scale
+		if offset.length() < radius-8: _pin(canvas, center+offset, pins[tile], 7, false)
+	if goal != NONE and goal != quest:
 		var pin := center + ((Vector2(goal)-focus)*scale).limit_length(radius-14)
 		var head := pin - Vector2(0,8)
 		canvas.draw_line(pin, head, INK, 4.0)
@@ -110,9 +178,17 @@ func draw_pins(canvas: Control, center: Vector2, radius: float, focus: Vector2, 
 		canvas.draw_circle(head, 2, INK)
 	if quest != NONE:
 		var pos := center + ((Vector2(quest)-focus)*scale).limit_length(radius-10)
+		_pin(canvas, pos, symbol, 8, true)
+
+func _pin(canvas: Control, pos: Vector2, glyph: String, r: float, tracked: bool) -> void:
+	var tint := MINT if glyph == "?" else GOLD
+	if tracked:
 		var pulse := 0.5 + 0.5*sin(Time.get_ticks_msec()*0.005)
-		canvas.draw_arc(pos, 7+2*pulse, 0, TAU, 24, Color(GOLD, 1.0-0.55*pulse), 1.6, true)
-		canvas.draw_circle(pos, 6, GOLD)
-		canvas.draw_circle(pos, 5, INK)
-		canvas.draw_line(pos-Vector2(0,3.5), pos+Vector2(0,0.5), GOLD, 2.0)
-		canvas.draw_circle(pos+Vector2(0,2.7), 1.1, GOLD)
+		canvas.draw_arc(pos, r+2+2*pulse, 0, TAU, 24, Color(tint, 1.0-0.55*pulse), 1.6, true)
+	canvas.draw_circle(pos, r+1, INK)
+	canvas.draw_circle(pos, r, tint)
+	if glyph.is_empty():
+		canvas.draw_circle(pos, r*0.76, INK)
+		canvas.draw_circle(pos, r*0.38, tint)
+	else:
+		canvas.draw_string(ThemeDB.fallback_font, pos+Vector2(-r,r*0.62), glyph, HORIZONTAL_ALIGNMENT_CENTER, r*2, int(r*1.8), INK)

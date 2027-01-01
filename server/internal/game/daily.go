@@ -215,6 +215,35 @@ func (w *World) claimDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 	return res
 }
 
+// stageDailyTasks shares the sweep's task-first ordering. Newly unlocked
+// chests belong to the same transaction; callers discard next on failure.
+func (w *World) stageDailyTasks(next *Entity, s proto.DailyState, now time.Time) (count, exp int, msg string) {
+	claim := func(kind string, id int) string {
+		res := w.stageDaily(next, proto.DailyClaim{Kind: kind, ID: id, Date: s.Date}, now)
+		if !res.OK {
+			return res.Msg
+		}
+		count++
+		return ""
+	}
+	for _, t := range s.Tasks {
+		if !t.Claimed && t.Count >= t.Target {
+			if msg = claim("task", t.ID); msg != "" {
+				return
+			}
+			exp += t.Exp
+		}
+	}
+	for _, ch := range s.Chests {
+		if !ch.Claimed && next.daily.Points >= ch.Points {
+			if msg = claim("chest", ch.Points); msg != "" {
+				return
+			}
+		}
+	}
+	return
+}
+
 // Only mutate a disposable player copy. The caller owns persistence and publication.
 func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto.DailyResult {
 	s := w.dailyState(e, now)
@@ -225,6 +254,20 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 	d := &next.daily
 	gold, exp, chance := 0, 0, 0
 	switch req.Kind {
+	case "all":
+		if w.passEnabled() && next.pass.Elite && next.pass.Season != passSeason(now) {
+			return proto.DailyResult{Msg: "赛季暂不可用"}
+		}
+		n, xp, msg := w.stageDailyTasks(&next, s, now)
+		if msg != "" {
+			return proto.DailyResult{Msg: msg}
+		}
+		if n == 0 {
+			return proto.DailyResult{Msg: "暂无可领取奖励"}
+		}
+		gold = next.Gold - e.Gold
+		*e = next
+		return proto.DailyResult{OK: true, Msg: fmt.Sprintf("日常领取 %d 项 · 金币 +%d · 经验 +%d", n, gold, xp)}
 	case "task":
 		for _, t := range s.Tasks {
 			if req.ID == t.ID && !t.Claimed && t.Count >= t.Target {

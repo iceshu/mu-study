@@ -70,7 +70,9 @@ func _button(kind: String, id: int, text: String, rect: Rect2, ready_now: bool, 
 		b.add_theme_stylebox_override(state, box)
 	b.position = rect.position
 	b.size = rect.size
-	b.pressed.connect(GameApp.claim_daily.bind(kind, id))
+	b.pressed.connect(func():
+		if kind == "all": b.disabled = true
+		GameApp.claim_daily(kind, id))
 	panel.add_child(b)
 
 func open_chain() -> void:
@@ -368,12 +370,14 @@ func refresh() -> void:
 	if s.is_empty():
 		_label("连接服务器后查看日常任务", Rect2(302, 158, 240, 44), SOFT, 17)
 		return
-	_label("%s   北京 0点刷新" % s.date, Rect2(591, 283, 193, 25), MuTheme.TEXT_MAIN, 13)
+	var ready_all := false
+	_label("%s   北京 0点刷新" % s.date, Rect2(479, 251, 175, 25), MuTheme.TEXT_MAIN, 13)
 	for i in range(s.tasks.size()):
 		var t: Dictionary = s.tasks[i]
 		var y := 50 + i * 46
 		var complete: bool = t.count >= t.target
-		_label(t.name, Rect2(26, y, 202, 23), MuTheme.TEXT_MAIN, 16)
+		ready_all = ready_all or (complete and not t.claimed)
+		_label(t.name, Rect2(26, y, 202, 23), MuTheme.TEXT_MAIN, 12 if t.name.length() > 12 else 16)
 		_label("金币 +%d    经验 +%d" % [t.gold, t.exp], Rect2(26, y + 22, 205, 20), MUTED, 13)
 		_label("%d / %d" % [t.count, t.target], Rect2(232, y, 70, 44), MuTheme.TEXT_OK if complete else MUTED)
 		_label("+%d 活跃" % t.points, Rect2(299, y, 78, 44), SOFT, 14)
@@ -381,11 +385,13 @@ func refresh() -> void:
 	_label("活跃宝箱 %d/100" % s.points, Rect2(322, 283, 135, 25), GOLD, 14)
 	for i in range(s.chests.size()):
 		var c: Dictionary = s.chests[i]
-		var y := 106 + i * 58
+		var y := 99 + i * 46
 		var unlocked: bool = s.points >= c.points
+		ready_all = ready_all or (unlocked and not c.claimed)
 		_label("%d 活跃   ·   金币 +%d" % [c.points, c.gold], Rect2(483, y, 212, 22), MuTheme.TEXT_MAIN)
 		_label("%d%% 概率获得祝福宝石" % c.chance, Rect2(483, y + 22, 208, 22), SOFT, 13)
 		_button("chest", c.points, "已领取" if c.claimed else ("开宝箱" if unlocked else "未解锁"), Rect2(696, y, 82, 44), unlocked and not c.claimed, c.claimed)
+	_button("all", 0, "一键领取日常", Rect2(650, 238, 128, 44), ready_all, false)
 	_label("七日签到", Rect2(22, 283, 100, 25), GOLD, 16)
 	_label("断签或满七天后重新开始", Rect2(115, 283, 201, 25), MUTED, 13)
 	var step := 109

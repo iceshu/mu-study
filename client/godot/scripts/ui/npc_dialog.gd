@@ -153,14 +153,16 @@ func _quest_changed() -> void:
 			_tracker_progress.queue_free()
 			_tracker_progress.hide()
 			_tracker_progress = null
+		hud.quest_log_button.text = "任务" if GameApp.story.is_empty() else "支线"
 		if hud._tracker_tab == "story" and not GameApp.story.is_empty():
 			var ch = GameApp.story.chapter
 			if ch == null:
 				hud.quest_tracker.text = "◆ 暮钟之誓 · 全篇完成"
 			else:
 				var task := str(ch.objective).split(" (")[0]
-				if GameApp.story.count >= ch.goal: task = "可领奖"
-				hud.quest_tracker.text = "◆ %02d · %s\n%s  %d/%d" % [ch.id, ch.title, task, GameApp.story.count, ch.goal]
+				hud.quest_tracker.text = ""
+				_tracker_progress = QuestProgress.new(hud.quest_tracker, null, 0, true, ch)
+				_tracker_progress.route.text = "目标达成 · 点击领奖" if GameApp.story.count >= ch.goal else task
 		elif hud._tracker_tab == "party":
 			var members: Array = GameApp.party_members if "party_members" in GameApp and GameApp.party_members is Array else []
 			if members.is_empty():
@@ -182,7 +184,7 @@ func _quest_changed() -> void:
 	_rebuild_dialog_actions()
 
 func update_route(text: String) -> void:
-	if _tracker_progress:
+	if _tracker_progress and hud._tracker_tab != "story":
 		_tracker_progress.route.text = text
 
 func _open_quest_panel(id: int) -> void:

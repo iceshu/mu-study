@@ -1,6 +1,10 @@
 ## Party / trade / chat / guild / mail / quest / rank S2C handlers + related C2S helpers.
 extends RefCounted
 var app: Node
+var guild_clock := preload("res://scripts/net/guild_clock.gd").new()
+
+func guild_notice(text: String) -> void:
+	app.toast.emit(text)
 
 func _init(owner: Node) -> void:
 	app = owner
@@ -236,6 +240,7 @@ func handle_guild_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 		sync_payload["members"] = members
 		app.guild_id = int(sync_payload.get("guildId", 0))
 		app.guild_leader_id = int(sync_payload.get("leaderId", 0))
+		guild_clock.sync(sync_payload, Time.get_ticks_msec(), guild_notice)
 		app.guild_sync.emit(sync_payload)
 
 func handle_guild_result(_cmd: int, _seq: int, payload: Variant) -> void:
@@ -706,6 +711,7 @@ func clear_party_pk_state() -> void:
 	app.party_leader_id = 0
 	app.party_incoming = {}
 	app.guild_incoming = {}
+	guild_clock = preload("res://scripts/net/guild_clock.gd").new()
 	app.party_changed.emit()
 	app.party_invite_changed.emit()
 	app.pk_changed.emit()
