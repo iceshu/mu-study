@@ -6,6 +6,11 @@ func check(ok: bool, label: String) -> void:
 	print(("PASS: " if ok else "FAIL: ") + label)
 	if not ok: failures += 1
 
+func has_label(panel: Control, text: String) -> bool:
+	for child in panel.get_children():
+		if child is Label and child.text.contains(text): return true
+	return false
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -35,9 +40,19 @@ func run() -> void:
 	var s := {"levels":[3,5,0],"costs":[1000,2500,5000,10000,20000],"steps":[3,4,3],"range":10,"gold":800,"msg":""}
 	app._dispatch_frame(1254,1,s)
 	check(ui.panel.get_node("Pole0").disabled and ui.panel.get_node("Pole2").disabled, "insufficient gold")
-	s.gold = 26500
+	check(has_label(ui.panel, "还差 9200 金币") and has_label(ui.panel, "还差 200 金币"), "per-pole shortfalls")
+	check(has_label(ui.panel, "任务链") and has_label(ui.panel, "押镖"), "gold sources")
+	s.gold = 1000
+	s.msg = "金币不足"
 	app._dispatch_frame(1254,2,s)
-	check(not ui.panel.get_node("Pole0").disabled and ui.panel.get_node("Pole0").text.contains("升级"), "upgrade")
+	check(not ui.panel.get_node("Pole2").disabled and has_label(ui.panel, "消耗后剩余 0 金币"), "exact funds")
+	check(has_label(ui.panel, s.msg) and has_label(ui.panel, "同柱取最高级"), "feedback keeps party rules visible")
+	s.msg = ""
+	s.gold = 26500
+	app._dispatch_frame(1254,3,s)
+	check(not ui.panel.get_node("Pole0").disabled and ui.panel.get_node("Pole0").text.contains("升级至 4 级 · 10000 金币"), "upgrade target and cost")
+	check(has_label(ui.panel, "消耗后剩余 16500 金币"), "post-upgrade balance")
+	check(has_label(ui.panel, "队伍经验  +9%  →  +12%") and has_label(ui.panel, "每人回血  +20") and has_label(ui.panel, "每人回蓝  +0  →  +3"), "party bonus previews")
 	check(ui.panel.get_node("Pole1").disabled and ui.panel.get_node("Pole1").text == "已满级", "max level")
 	check(not ui.panel.get_node("Pole2").disabled and ui.panel.get_node("Pole2").text.contains("收集"), "collect")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:

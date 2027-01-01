@@ -10,6 +10,19 @@ import (
 	"mirserver/internal/store"
 )
 
+func TestBlessingResetPreview(t *testing.T) {
+	a := loadTestContent(t).Blessing
+	var tree blessingTree
+	now := time.Date(2026, 12, 30, 15, 59, 59, 0, time.UTC)
+	e := &Entity{AccountID: 1}
+	q := blessingRequest{"water", dailyDate(now), 0}
+	before := tree.state(a, e, q, now)
+	after := tree.state(a, e, q, now.Add(time.Second))
+	if before["resetIn"] != 1 || before["used"] != 1 || after["resetIn"] != 86400 || after["used"] != 0 || after["bonus"] != 0 || after["total"] != 0 {
+		t.Fatalf("midnight reset: %v -> %v", before, after)
+	}
+}
+
 func TestBlessingWater(t *testing.T) {
 	a := loadTestContent(t).Blessing
 	now := time.Now()

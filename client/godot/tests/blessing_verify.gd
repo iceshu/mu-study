@@ -32,16 +32,23 @@ func run() -> void:
 	entry.pressed.emit()
 	var ui = daily.get_node("BlessingUI")
 	check(not daily.panel.visible and not ui.panel.has_node("Water"), "offline")
-	var s := {"day":"2026-12-30","level":4,"bonus":20,"total":30,"limit":3,"used":1,"msg":"",
+	var s := {"day":"2026-12-30","level":4,"bonus":20,"total":30,"resetIn":45296,"limit":3,"used":1,"msg":"",
 		"stages":[{"water":1,"exp":5},{"water":6,"exp":10},{"water":15,"exp":15},{"water":30,"exp":20}]}
 	app._dispatch_frame(1256,1,s)
 	check(ui.panel.get_node("Water").disabled, "full tree")
+	check(ui.preview.text.contains("当前生效"), "full preview")
 	s.merge({"level":2,"bonus":10,"total":13,"used":3}, true)
 	app._dispatch_frame(1256,2,s)
 	check(ui.panel.get_node("Water").disabled, "daily limit")
 	s.used = 1
 	app._dispatch_frame(1256,3,s)
 	check(not ui.panel.get_node("Water").disabled, "can water")
+	check(ui.preview.text.contains("再浇 2 次") and ui.preview.text.ends_with("115"), "next stage gap and XP")
+	ui.panel.get_node("Stage1").pressed.emit()
+	check(ui.preview.text.contains("已被高阶替代") and s.bonus == 10, "preview does not replace daily buff")
+	ui.panel.get_node("Stage3").pressed.emit()
+	ui._process(0.0)
+	check(ui.clock.text.contains("12:34:"), "server reset countdown")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		for frame in 4: await process_frame
@@ -51,6 +58,13 @@ func run() -> void:
 			check(ui.panel.get_global_rect().encloses(c.get_global_rect()) and (not c is Button or c.get_global_rect().size.y >= 44), c.text)
 		var img := root.get_texture().get_image()
 		check(img.get_size() == dims and img.save_png(out.path_join("blessing_%dx%d.png" % [dims.x,dims.y])) == OK, "saved " + str(dims))
+	s.total = 14
+	ui.refresh(s)
+	check(ui.preview.text.contains("本次可激活"), "single water impact")
+	ui.reset_at = 1
+	await process_frame
+	await process_frame
+	check(not ui.panel.has_node("Water"), "midnight invalidates old watering action")
 	ui.panel.get_node("Close").pressed.emit()
 	await process_frame
 	check(daily.panel.visible, "returns to daily")

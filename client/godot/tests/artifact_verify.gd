@@ -6,6 +6,11 @@ func check(ok: bool, label: String) -> void:
 	print(("PASS: " if ok else "FAIL: ") + label)
 	if not ok: failures += 1
 
+func has_label(panel: Control, value: String) -> bool:
+	for child in panel.get_children():
+		if child is Label and child.text == value: return true
+	return false
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -35,12 +40,17 @@ func run() -> void:
 	var s := {"stars":0,"max":5,"attack":4,"defense":2,"equipped":false,"fragments":4,"cost":5,"drop":10,"msg":""}
 	app._dispatch_frame(1250,1,s)
 	check(ui.panel.get_node("Forge").disabled and ui.panel.get_node("Equip").disabled, "insufficient fragments")
+	check(has_label(ui.panel, "还差 1 枚") and has_label(ui.panel, "锻造后 1 星"), "shortfall and first star")
 	s.fragments = 5
 	app._dispatch_frame(1250,0,s)
 	check(not ui.panel.get_node("Forge").disabled and ui.panel.get_node("Forge").text == "合成神器", "combine after drop")
-	s.merge({"stars":3,"equipped":true,"fragments":28,"cost":25}, true)
+	check(has_label(ui.panel, "锻造后余 0 枚"), "exact cost")
+	s.merge({"stars":3,"equipped":true,"fragments":28,"cost":25,"msg":"获得神器碎片 ×1"}, true)
 	app._dispatch_frame(1250,2,s)
 	check(not ui.panel.get_node("Forge").disabled and ui.panel.get_node("Equip").text == "卸下", "upgrade and unequip")
+	check(has_label(ui.panel, "锻造后余 3 枚") and has_label(ui.panel, "属性已生效 · 卸下保留星级"), "balance and persistent equip hint")
+	for value in ["+12", "+16", "+4", "+6", "+8", "+2"]:
+		check(has_label(ui.panel, value), "stat preview " + value)
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		for frame in 4: await process_frame
@@ -53,6 +63,7 @@ func run() -> void:
 	s.merge({"stars":5,"cost":0,"equipped":false},true)
 	app._dispatch_frame(1250,3,s)
 	check(ui.panel.get_node("Forge").disabled and not ui.panel.get_node("Equip").disabled, "max stars can equip")
+	check(not has_label(ui.panel, "增量") and has_label(ui.panel, "装备后属性生效"), "no next tier at cap")
 	ui.panel.get_node("Close").pressed.emit()
 	await process_frame
 	check(daily.panel.visible, "returns to daily")

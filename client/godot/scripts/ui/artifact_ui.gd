@@ -50,9 +50,12 @@ func _draw_forge() -> void:
 		for j in 10:
 			points.append(Vector2(151 + (i - (state.max - 1) / 2.0) * 32, 283) + Vector2.UP.rotated(j * PI / 5) * (13 if j % 2 == 0 else 6))
 		panel.draw_colored_polygon(points, GOLD if i < state.stars else Color("58452e"))
-	var fill := 1.0 if not state.cost else minf(1, float(state.fragments) / state.cost)
-	panel.draw_rect(Rect2(316, 211, 406, 6), Color("54412a"))
-	panel.draw_rect(Rect2(316, 211, 406 * fill, 6), GOLD)
+	panel.draw_rect(Rect2(306, 66, 426, 30), Color("392b1d"))
+	panel.draw_line(Vector2(310, 168), Vector2(728, 168), rim)
+	if state.cost > 0:
+		var fill := clampf(float(state.fragments) / state.cost, 0, 1)
+		panel.draw_rect(Rect2(316, 207, 406, 7), Color("54412a"))
+		panel.draw_rect(Rect2(316, 207, 406 * fill, 7), JADE if fill == 1 else GOLD)
 
 func _text(value: String, x: int, y: int, px: int, ink := MUTED) -> void:
 	var l := Label.new()
@@ -88,17 +91,32 @@ func refresh(s: Dictionary) -> void:
 		return
 	_text("曜金之心", 166, 17, 18)
 	_text("已装备" if s.equipped else ("未装备" if s.stars else "未合成"), 124, 306, 18, JADE if s.equipped else MUTED)
-	_text("装备属性   ·   %d 星" % s.stars, 316, 73, 17)
-	_text("下一星" if s.cost else "已满星", 619, 73, 17)
+	_text("装备加成", 316, 69, 17, GOLD)
+	_text("当前 %d 星" % s.stars, 460, 69, 17)
+	if s.cost:
+		_text("锻造后 %d 星" % (s.stars + 1), 556, 69, 17, JADE)
+		_text("增量", 678, 69, 17, JADE)
+	else:
+		_text("已满星", 652, 69, 17, GOLD)
 	for i in 2:
 		var amount: int = [s.attack, s.defense][i]
 		var y := 103 + i * 32
 		_text(["物攻 / 魔攻", "物理防御"][i], 316, y, 18)
-		_text("+%d" % (amount * s.stars), 480, y, 20, GOLD)
-		if s.cost: _text("+%d" % (amount * (s.stars + 1)), 620, y, 20, JADE)
-	_text("神器碎片    %d" % s.fragments, 316, 177, 18, GOLD)
-	if s.cost: _text("消耗    %d" % s.cost, 590, 177, 18)
-	_text("击杀普通地图怪物有 %d%% 概率获得碎片" % s.drop if s.cost else "已达最高星级，不再掉落碎片", 316, 224, 15)
+		_text("+%d" % (amount * s.stars), 468, y, 20, GOLD)
+		if s.cost:
+			_text("+%d" % (amount * (s.stars + 1)), 575, y, 20, JADE)
+			_text("+%d" % amount, 678, y, 18, JADE)
+	if s.cost:
+		var balance := int(s.fragments) - int(s.cost)
+		_text("神器碎片   %d / %d" % [s.fragments, s.cost], 316, 174, 18, GOLD)
+		_text("锻造后余 %d 枚" % balance if balance >= 0 else "还差 %d 枚" % -balance, 575, 174, 17, JADE if balance >= 0 else Color("ffab87"))
+		_text("普通地图击杀怪物  ·  %d%% 掉落 1 枚（试炼、团本除外）" % s.drop, 316, 221, 15)
+	else:
+		_text("剩余碎片   %d 枚" % s.fragments, 316, 174, 18, GOLD)
+		_text("已达最高星级，不再掉落碎片", 316, 221, 16)
 	_button("Forge", ("升星" if s.stars else "合成神器") if s.cost else "已满星", 316, 257, 197, GameApp.artifact_action.bind("upgrade" if s.stars else "combine", s), s.cost > 0 and s.fragments >= s.cost)
 	_button("Equip", "卸下" if s.equipped else "装备", 525, 257, 197, GameApp.artifact_action.bind("unequip" if s.equipped else "equip", s), s.stars > 0)
-	_text(s.msg if s.msg else ("装备中 · 属性已生效" if s.equipped else "装备后属性生效"), 316, 311, 16, JADE)
+	var hint := "属性已生效 · 卸下保留星级" if s.equipped else "装备后属性生效"
+	if not s.stars: hint = "合成后需装备才生效"
+	_text(hint, 316, 311, 16, JADE)
+	if s.msg: _text(s.msg, 316, 17, 16, GOLD)

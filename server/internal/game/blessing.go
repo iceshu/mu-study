@@ -116,7 +116,12 @@ func (b *blessingTree) state(a blessingConfig, e *Entity, q blessingRequest, now
 			msg = fmt.Sprintf("祝福之树升至 %d 阶！全服击杀经验 +%d%%", level, bonus)
 		}
 	}
-	return map[string]any{"day": b.day, "used": used, "limit": a.Limit, "total": b.total, "level": level, "bonus": bonus, "stages": a.Stages, "msg": msg}
+	local := now.In(shanghai)
+	return map[string]any{
+		"day": b.day, "used": used, "limit": a.Limit, "total": b.total,
+		"level": level, "bonus": bonus, "stages": a.Stages, "msg": msg,
+		"resetIn": 86400 - local.Hour()*3600 - local.Minute()*60 - local.Second(),
+	}
 }
 
 func (w *World) onBlessing(s *net.Session, f proto.Frame) {
