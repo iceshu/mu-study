@@ -8,6 +8,7 @@ var panel := Control.new()
 var target := LineEdit.new()
 var state: Dictionary = {}
 var remove: Array[Button] = []
+var suggest: Button
 var invite: Button
 var accept: Button
 var decline: Button
@@ -41,6 +42,8 @@ func _ready() -> void:
 	target.add_theme_font_size_override("font_size", 17)
 	target.add_theme_stylebox_override("normal", PanelSkin.face(false))
 	target.max_length = 32
+	suggest = _button("匹配在线师父", 46, 216, 166, true)
+	suggest.pressed.connect(func(): GameApp.mentor_action("suggest"))
 	invite = _button("发起邀请", 330, 282, 120, true)
 	invite.pressed.connect(func(): GameApp.mentor_action("invite", target.text))
 	accept = _button("接受", 278, 282, 82, true)
@@ -130,6 +133,9 @@ func _update(data: Dictionary) -> void:
 	target.visible = not pending and not shopping
 	invite.visible = not pending and not shopping
 	target.editable = target.visible
+	suggest.visible = target.visible and rows.is_empty() and int(data.get("level", 0)) < int(data.get("rules", {}).get("below", 0)) and int(data.get("paid", 0)) < 100 and int(data.get("cooldown", 0)) == 0
+	if suggest.visible and not str(data.get("suggestion", "")).is_empty():
+		target.text = data.suggestion
 	panel.queue_redraw()
 
 func _text(x: int, y: int, s: String, px := 16, color := Color("f5e6cc"), width := -1) -> void:
@@ -153,11 +159,11 @@ func _paint() -> void:
 	_text(409, 36, "组队经验 +%d%%" % int(cfg.bonus), 15, JADE)
 	var rows: Array = state.rows
 	var pupil: bool = not rows.is_empty() and rows[0].role == "师父"
-	_text(26, 86, "我的师父" if pupil else "门下弟子    %d / %d" % [rows.size(), int(cfg.capacity)], 18, MU.TEXT_GOLD)
-	_text(269, 85, "我的修行" if pupil else "出师进度", 15, DIM)
+	_text(26, 86, "我的师父" if pupil or suggest.visible else "门下弟子    %d / %d" % [rows.size(), int(cfg.capacity)], 18, MU.TEXT_GOLD)
+	_text(269, 85, "我的修行" if pupil or suggest.visible else "出师进度", 15, DIM)
 	if rows.is_empty():
 		_text(46, 161, "尚未结为师徒", 20, MU.TEXT_GOLD)
-		_text(46, 198, "输入角色名，邀请好友拜师或收徒。", 16, DIM)
+		_text(46, 198, "匹配只填入名字，发起邀请后等对方确认。" if suggest.visible else "输入角色名，邀请好友拜师或收徒。", 16, DIM)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		var y: int = 100 + i*58

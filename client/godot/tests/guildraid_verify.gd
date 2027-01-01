@@ -40,6 +40,8 @@ func run() -> void:
 		check(ui.panel.get_global_rect().encloses(ui.tabs.get_global_rect()), "tabs fit")
 		check(ui.body.get_global_rect().encloses(raid.get_global_rect()), "raid fits")
 		check(raid.visible and raid.health.value == 35040 and raid.rewards.get_child_count() == 3, "pool and tiers")
+		var bars: Array = raid.rewards.find_children("*", "ProgressBar", true, false)
+		check(bars.size() == 3 and bars[0].value == 500 and bars[2].value == 4260 and bars[2].max_value == 7500, "earned and partial contribution preview")
 		check(not raid.attack.disabled and raid.board.visible == (res.x == 1280), "layout and attack")
 		if not path.is_empty():
 			await RenderingServer.frame_post_draw

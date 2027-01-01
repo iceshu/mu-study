@@ -49,6 +49,7 @@ func _ready() -> void:
 			if int(row.id) == GameApp.character_id and (int(row.level) > 1 or int(row.rebirth) > 0): return
 		if GameApp.level > 1 or GameApp.quest_state.is_finished(OFFER): return
 		_save("active")
+		hud.guidance_toast.call_deferred("初装已穿戴 · 移动领取补给，菜单 → 新手引导查看初行手册")
 	_equipped = saved == "equipped"
 	step = TALK
 	GameApp.quest_state.changed.connect(refresh)
@@ -95,7 +96,7 @@ func refresh() -> void:
 	else:
 		step = ACCEPT if state.npc_quest_ids.has(OFFER) else TALK
 	state.guide_offer = OFFER if step <= RETURN else 0
-	var hints := ["", "找酒吧老板对话", "接南门蜘蛛任务", "点蜘蛛攻击", "回酒吧交任务", "背包穿戴装备", "开启自动挂机"]
+	var hints := ["", "找酒吧老板对话", "接南门蜘蛛任务", "点蜘蛛攻击", "回酒吧交任务", "查看穿戴指引", "开启自动挂机"]
 	action.text = "%d/6  ›  %s" % [step, hints[step]]
 	reset_size()
 
@@ -122,7 +123,7 @@ func sync() -> void:
 func _act() -> void:
 	match step:
 		ACCEPT: hud._open_quest_panel(OFFER)
-		EQUIP: hud.open_bag()
+		EQUIP: hud.open_journey(true)
 		AUTO:
 			hud._auto_battle_button.pressed.emit()
 			sync()

@@ -42,6 +42,26 @@ func pair(t *testing.T, b *mentorBook, id int64, now time.Time) {
 		t.Fatal(id, msg)
 	}
 }
+func TestMentorSuggestion(t *testing.T) {
+	w, b := mentorFixture(t)
+	now := time.Now()
+	if b.suggest(2, now, w.blocked) != "hero1" || len(b.invites) != 0 {
+		t.Fatal("expected a recommendation without an invite")
+	}
+	blocked := func(_, k int64) bool { return k == 1 }
+	if b.suggest(2, now, blocked) != "hero6" {
+		t.Fatal("blocked mentor recommended")
+	}
+	b.invites[6] = partyInvite{from: 3, at: now}
+	if b.suggest(2, now, blocked) != "" {
+		t.Fatal("busy mentor recommended")
+	}
+	pair(t, b, 2, now)
+	if b.suggest(2, now.Add(time.Minute), w.blocked) != "" || b.suggest(3, now.Add(time.Minute), w.blocked) != "hero6" {
+		t.Fatal("respect existing teachers and prefer free slots")
+	}
+}
+
 func TestMentorEligibilityAndCap(t *testing.T) {
 	_, b := mentorFixture(t)
 	now := time.Now()

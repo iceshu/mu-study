@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/fashion-g96/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/fashion-g192/after/"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -23,18 +23,47 @@ func run() -> void:
 		{"id":2,"name":"曙光圣卫","tint":"ffbf58","aura":"ff9138","frame":"ffe393","owned":false},
 		{"id":3,"name":"绯夜领主","tint":"ff4770","aura":"ff244b","frame":"ff9baf","owned":false},
 		{"id":4,"name":"星界幻影","tint":"be73ff","aura":"a15bff","frame":"eac1ff","owned":true}]
-	for row in rows: row.merge({"ready":true,"source":"成就","gold":0})
+	for row in rows: row.merge({"ready":true,"source":"成就 · 初踏大陆","gold":0})
+	rows[2].source = "活动 · 通关血色城堡"
+	rows[2].ready = false
 	app._world_handler.handle_wardrobe(1179,0,{"rows":rows,"appearance":rows[0],"gold":42000,"defense":2,"cap":3})
+	var achievements := {"equipped":1, "rows":[]}
+	for i in 3:
+		achievements.rows.append({"id":1+i*2, "metric":"level", "group":"成长", "goal":10, "count":10, "gold":1000, "gems":0, "done":i<2, "name":["初踏大陆","独当一面","荣耀之巅"][i], "title":["远行者","破晓先锋","星辰领主"][i]})
+	app.achievements = achievements
 	var book = load("res://scripts/ui/achievement_ui.gd").new()
 	root.add_child(book)
 	book.panel.get_node("WardrobeButton").pressed.emit()
 	var ui = book.get_node("Wardrobe")
+	check(ui.owned == 2 and ui.honors.size() == 2 and ui.showcase.text.contains("远行者"), "collection and earned titles only")
+	ui.showcase.pressed.emit()
+	check(ui.showcase.text.contains("破晓先锋") and app.achievements.equipped == 1, "local title showcase")
+	ui.rows.get_child(2).pressed.emit()
+	ui.palette.get_child(1).pressed.emit()
+	var hero = ui.preview._preview_entity
+	check(hero._model != null and ui.action.disabled, "imported character and locked action")
+	check(hero.appearance.tint == "42ffbb" and rows[2].tint == "ff4770" and app.wardrobe.appearance.id == 1, "locked try-on dye isolated")
+	for screen in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = screen
+		if screen.x == 844:
+			ui.rows.get_child(0).pressed.emit()
+			check(hero.appearance == rows[0], "selection resets dye")
+			ui.palette.get_child(3).pressed.emit()
+		for i in 5: await process_frame
+		await RenderingServer.frame_post_draw
+		check(Rect2(Vector2.ZERO,Vector2(screen)).encloses(ui.panel.get_global_rect()), "fitting room fits %s" % screen)
+		var image := root.get_texture().get_image()
+		check(image.get_size()==screen and image.save_png(OUT+"try-on-%dx%d.png" % [screen.x,screen.y])==OK, "try-on capture %s" % screen)
+	ui.palette.get_child(0).pressed.emit()
+	check(hero.appearance == rows[0], "original dye restored")
 	var board := {"week":"2026-12-28","entered":0,"voted":0,"page":0,"more":false,"gold":[30000,18000,10000],"rows":[
 		{"entry":23,"name":"长夜星河","costume":4,"votes":38,"mine":false},
 		{"entry":12,"name":"流火","costume":3,"votes":26,"mine":false},
 		{"entry":17,"name":"圣光旅人","costume":2,"votes":19,"mine":false}]}
 	ui.rows.get_child(1).pressed.emit()
+	ui.palette.get_child(2).pressed.emit()
 	ui.toggle.pressed.emit()
+	check(not ui.palette.visible and not ui.showcase.visible and hero.appearance == rows[1], "show uses catalogue appearance")
 	app._on_frame(1239,0,{"week":"","gold":null,"rows":null,"msg":"时装秀暂未开放"})
 	check(not ui.action.visible,"closed show")
 	app._on_frame(1239,0,board)

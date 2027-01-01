@@ -1087,13 +1087,16 @@ func _welcome_back() -> void:
 	GameApp.journey_seen = start
 	open_journey()
 
-func open_journey() -> void:
+const Journey = preload("res://scripts/ui/journey_ui.gd")
+
+func open_journey(handbook := false) -> void:
 	close_panel()
 	if get_node_or_null("JourneyUI"): return
-	var ui := preload("res://scripts/ui/journey_ui.gd").new()
+	var ui := Journey.new()
 	ui.name = "JourneyUI"
 	ui.travel.connect(_journey_travel)
 	add_child(ui)
+	if handbook: ui.show_handbook()
 	_wire_overlay_chrome(ui)
 
 func _journey_travel(step: int) -> void:
@@ -1107,6 +1110,13 @@ func _journey_travel(step: int) -> void:
 		3: open_guild()
 		4: open_market()
 		5: open_tower()
+		Journey.START:
+			var world := _map_world()
+			if not world or not world._adventure.navigate_quest(1):
+				_open_quest_panel(1)
+		Journey.GEAR: open_equip()
+		Journey.MENTOR: open_mentor()
+		Journey.DAILY: open_daily()
 
 func open_sevenday() -> Control:
 	close_panel()

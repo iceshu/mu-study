@@ -43,6 +43,11 @@ func run() -> void:
 		check(ui.primary.size.y >= 44 and not ui.primary.disabled and ui.action == "start", "leader start")
 		if not out.is_empty():
 			check(root.get_texture().get_image().save_png(out.path_join("raid-%dx%d.png" % [dims.x,dims.y])) == OK, "screenshot")
+	data.members[0].ready = true
+	data.members[4].ready = false
+	data.members[6].ready = false
+	app._on_frame(1122, 0, data)
+	check(ui.primary.disabled, "three signups cannot depart even if leader marked ready")
 	data.leader = false
 	app._on_frame(1122, 0, data)
 	check(ui.action == "confirm", "member consent")

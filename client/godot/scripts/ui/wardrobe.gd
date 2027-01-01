@@ -18,6 +18,14 @@ var toggle := Button.new()
 var season := Button.new()
 var pages := HBoxContainer.new()
 var scroll := ScrollContainer.new()
+# Local fitting room only. Never use the dyed copy as a show entry or equip request.
+const DYES := ["", "42ffbb", "ff586e", "aa75ff"]
+const DYE_NAMES := ["原色", "翡翠", "绯红", "紫晶"]
+var palette := HBoxContainer.new()
+var dye := 0
+var showcase := Button.new()
+var honors: Array[Dictionary] = []
+var honor := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -63,18 +71,41 @@ func _ready() -> void:
 	GameApp.fashion_changed.connect(_receive_show)
 	panel.add_child(scroll)
 	scroll.position = Vector2(20, 70)
-	scroll.size = Vector2(211, 280)
+	scroll.size = Vector2(211, 258)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(rows)
-	rows.add_theme_constant_override("separation", 8)
+	rows.add_theme_constant_override("separation", 3)
 	preview._ensure_preview(panel)
 	preview._preview_host.position = Vector2(233, 74)
 	preview._preview_host.size = Vector2(251, 251)
+	# Keep dark armour readable against the fitting-room backdrop at any yaw.
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-20, -25, 0)
+	fill.light_energy = 1.2
+	preview._preview_root.add_child(fill)
 	preview._rebuild_preview_entity()
 	var hero := preview._preview_entity
 	hero._foot_ring.show()
 	# This model follows selection, never the live equip broadcast.
 	GameApp.appearance_changed.disconnect(hero._on_appearance)
+	panel.add_child(palette)
+	palette.position = Vector2(510, 157)
+	palette.add_theme_constant_override("separation", 8)
+	for i in DYES.size():
+		var swatch := Button.new()
+		palette.add_child(swatch)
+		swatch.custom_minimum_size = Vector2(47, 44)
+		swatch.tooltip_text = DYE_NAMES[i]
+		swatch.draw.connect(_paint_swatch.bind(swatch, i))
+		swatch.pressed.connect(_try_dye.bind(i))
+	panel.add_child(showcase)
+	showcase.position = Vector2(510, 212)
+	showcase.size = Vector2(212, 44)
+	showcase.add_theme_font_override("font", MuTheme.body_font())
+	PanelSkin.chip(showcase)
+	showcase.pressed.connect(_cycle_honor)
+	GameApp.achievements_changed.connect(_load_honors)
+	_load_honors(GameApp.achievements)
 	panel.add_child(action)
 	action.position = Vector2(511, 295)
 	action.size = Vector2(210, 50)
@@ -120,13 +151,53 @@ func _select(row: Dictionary) -> void:
 	selected = row
 	panel.queue_redraw()
 	for b in rows.get_children(): PanelSkin.chip(b, b.get_index() == GameApp.wardrobe.rows.find(row))
-	preview._preview_entity.set_appearance(row)
+	palette.visible = not row.is_empty()
+	showcase.visible = not row.is_empty()
+	_try_dye(0)
+	showcase.add_theme_color_override("font_color", Color(row.get("frame", "f4ce85")))
 	action.visible = not row.is_empty()
 	if row.is_empty(): return
 	action.disabled = not row.owned and not row.ready
 	if row.owned: action.text = "卸下时装" if equipped == int(row.id) else "穿戴时装"
 	elif not row.ready: action.text = "金币不足" if row.gold else "未达成条件"
 	else: action.text = "支付 %d 金币" % int(row.gold) if row.gold else "领取时装"
+
+func _load_honors(state: Dictionary) -> void:
+	honors.clear()
+	honor = 0
+	for row in state.get("rows", []):
+		if not row.done or row.title == "": continue
+		if int(row.id) == int(state.get("equipped", 0)): honor = honors.size()
+		honors.append(row)
+	_update_honor()
+
+func _cycle_honor() -> void:
+	honor = (honor + 1) % honors.size()
+	_update_honor()
+
+func _update_honor() -> void:
+	showcase.disabled = honors.size() < 2
+	showcase.text = "尚未获得称号" if honors.is_empty() else "◆  " + str(honors[honor].title) + ("   ›" if honors.size() > 1 else "")
+	panel.queue_redraw()
+
+func _try_dye(index: int) -> void:
+	dye = index
+	var look := selected.duplicate()
+	if dye != 0:
+		look.tint = DYES[dye]
+		look.aura = DYES[dye]
+	preview._preview_entity.set_appearance(look)
+	for b in palette.get_children(): PanelSkin.chip(b, b.get_index() == dye)
+	panel.queue_redraw()
+
+func _paint_swatch(b: Button, index: int) -> void:
+	if selected.is_empty(): return
+	var color := Color(selected.tint if index == 0 else DYES[index])
+	var mid := b.size * 0.5
+	b.draw_circle(mid, 13, color.darkened(0.4))
+	b.draw_circle(mid, 10, color)
+	b.draw_circle(mid - Vector2(3, 4), 3, color.lightened(0.6))
+	if dye == index: b.draw_arc(mid, 16, 0, TAU, 40, GOLD, 2, true)
 
 func _submit() -> void:
 	if show_mode:
@@ -159,17 +230,21 @@ func _paint() -> void:
 		return
 	_text(panel, 23, 37, "时装衣柜", GOLD, 23)
 	var state := GameApp.wardrobe
-	_text(panel, 162, 35, "收藏   %d / %d" % [owned, state.get("rows", []).size()], DIM)
+	var total: int = state.get("rows", []).size()
+	_text(panel, 152, 28, "套装收藏   %d / %d" % [owned, total], GOLD)
+	panel.draw_rect(Rect2(152, 37, 128, 5), Color("483a2c"))
+	panel.draw_rect(Rect2(152, 37, 128.0 * owned / maxi(total, 1), 5), Color("80dec1"))
 	_text(panel, 493, 35, "金币   %d" % int(state.get("gold",0)))
 	if selected.is_empty():
 		_text(panel, 523, 202, "等待服务器同步", DIM)
 		return
-	_paint_halo(selected)
+	_paint_halo(preview._preview_entity.appearance)
 	_paint_details(state)
 
 func _paint_halo(row: Dictionary) -> void:
 	var aura := Color(row.aura)
 	var center := Vector2(358, 196)
+	panel.draw_circle(center, 120, Color("161420"))
 	for i in range(12): panel.draw_circle(center, 120 - i*8, Color(aura, 0.019))
 	for r in [105, 112]: panel.draw_arc(center, r, 0, TAU, 100, Color(aura, 0.42), 1.0, true)
 	for i in 24:
@@ -187,8 +262,12 @@ func _open_season() -> void:
 func _toggle_show() -> void:
 	show_mode = not show_mode
 	toggle.text = "返回衣柜" if show_mode else "每周时装秀"
+	palette.hide()
+	showcase.hide()
 	pages.visible = show_mode
 	season.visible = show_mode
+	rows.add_theme_constant_override("separation", 8 if show_mode else 3)
+	scroll.size.y = 280 if show_mode else 258
 	board = {}
 	scroll.scroll_vertical = 0
 	_refresh()
@@ -277,11 +356,13 @@ func _paint_show() -> void:
 	_text(panel,506,272,hint,Color("a3decf"),15)
 
 func _paint_details(state: Dictionary) -> void:
-	_text(panel, 512, 106, selected.name, Color(selected.frame), 25)
-	_text(panel, 512, 139, selected.source, DIM)
-	panel.draw_line(Vector2(510,159), Vector2(721,159), Color("705634"))
-	_text(panel, 512, 190, "染色     光环     称号框", DIM, 15)
-	for i in 3:
-		panel.draw_rect(Rect2(512+i*62,204,42,6), Color(selected[["tint","aura","frame"][i]]))
-	_text(panel, 512, 247, "收藏防御  +%d / %d" % [int(state.defense),int(state.cap)])
-	_text(panel, 512, 273, "每套 +1，未穿戴也生效", DIM, 14)
+	_text(panel, 512, 89, selected.name, Color(selected.frame), 22)
+	_text(panel, 512, 116, selected.source, DIM)
+	_text(panel, 512, 146, "试染 · %s" % DYE_NAMES[dye], GOLD)
+	_text(panel, 628, 146, "仅本地预览", DIM, 14)
+	var source := "完成成就解锁称号"
+	if not honors.is_empty():
+		var row := honors[honor]
+		source = "%d/%d  %s · %s" % [honor + 1, honors.size(), row.group, row.name]
+	panel.draw_string(MuTheme.body_font(), Vector2(512, 279), source, HORIZONTAL_ALIGNMENT_LEFT, 212, 14, DIM)
+	_text(panel, 23, 350, "收藏防御 +%d / %d" % [int(state.defense), int(state.cap)], GOLD, 15)

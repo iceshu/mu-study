@@ -97,7 +97,21 @@ func render(tab: String, data: Dictionary) -> void:
 		var pair := VBoxContainer.new()
 		line.add_child(pair)
 		_text(pair, tier.name, MU.TEXT_MAIN)
-		_text(pair, "%d · %s" % [tier.damage, "已寄出" if earned else "未达成"], MU.TEXT_OK if earned else MU.TEXT_MUTED, 13)
+		var gap := int(tier.damage) - mine
+		var status := "已寄出" if earned else ("未达成" if left <= 0 else "差 %d" % gap)
+		_text(pair, "%d · %s" % [tier.damage, status], MU.TEXT_OK if earned else MU.TEXT_GOLD, 14)
+		var progress := ProgressBar.new()
+		progress.show_percentage = false
+		progress.max_value = tier.damage
+		progress.value = mine
+		progress.custom_minimum_size = Vector2(108, 4)
+		var base := StyleBoxFlat.new()
+		base.bg_color = Color("46392c")
+		progress.add_theme_stylebox_override("background", base)
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = MU.TEXT_OK if earned else MU.GOLD_HI
+		progress.add_theme_stylebox_override("fill", bar)
+		pair.add_child(progress)
 	board = ScrollContainer.new()
 	board.size_flags_vertical = SIZE_EXPAND_FILL
 	add_child(board)

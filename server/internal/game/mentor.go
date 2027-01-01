@@ -320,7 +320,26 @@ func (b *mentorBook) action(id int64, action, name string, now time.Time) string
 	}
 	return "操作无效"
 }
+
+// Called under the book lock. A suggestion never reserves a slot or sends an invite.
+func (b *mentorBook) suggest(id int64, now time.Time, blocked func(int64, int64) bool) string {
+	var best int64
+	for k := range b.online {
+		if b.eligible(k, id, now) != "" || now.Sub(b.invites[k].at) < partyInviteTTL || blocked(id, k) {
+			continue
+		}
+		if best == 0 || len(b.pupils[k]) < len(b.pupils[best]) || (len(b.pupils[k]) == len(b.pupils[best]) && k < best) {
+			best = k
+		}
+	}
+	return b.online[best].name
+}
+
 func (b *mentorBook) push(id int64, seq uint32, msg string) {
+	b.snapshot(id, seq, msg, "")
+}
+
+func (b *mentorBook) snapshot(id int64, seq uint32, msg, suggestion string) {
 	s := b.online[id].session
 	if s == nil {
 		return
@@ -345,7 +364,7 @@ func (b *mentorBook) push(id int64, seq uint32, msg string) {
 	if i := b.invites[id]; time.Since(i.at) < partyInviteTTL {
 		invite = b.online[i.from].name
 	}
-	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "serial": m.ShopSerial + 1, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg})
+	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "serial": m.ShopSerial + 1, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg, "suggestion": suggestion})
 }
 func (w *World) onMentor(s *net.Session, f proto.Frame) {
 	var q struct {
@@ -368,6 +387,15 @@ func (w *World) onMentor(s *net.Session, f proto.Frame) {
 		}
 		b.Lock()
 		defer b.Unlock()
+		if q.Action == "suggest" {
+			name := b.suggest(e.AccountID, time.Now(), w.blocked)
+			msg := "暂无合适的在线师父，请稍后再试"
+			if name != "" {
+				msg = "已填入在线师父，确认后再发起邀请"
+			}
+			b.snapshot(e.AccountID, f.Seq, msg, name)
+			return
+		}
 		if q.Action == "buy" {
 			msg := b.exchange(e.AccountID, q.ID, q.Cost, q.Serial)
 			b.push(e.AccountID, f.Seq, msg)

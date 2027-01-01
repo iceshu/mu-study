@@ -13,6 +13,8 @@ var confirm_until := 0
 var world: Node3D
 var panel: Panel
 var strip: Button
+var battle_summary := ""
+var compact_score := ""
 var result: Label
 var schedule: Label
 var countdown: Label
@@ -80,8 +82,8 @@ func _ready() -> void:
 	panel.hide()
 	title = _label(panel, "罗兰攻城战", Rect2(24,10,178,40), 26, GOLD)
 	title.add_theme_font_override("font", Mu.title_font())
-	schedule = _label(panel, "每日 20:00 – 20:30  北京时间", Rect2(204,14,230,32), 15, MUTED)
-	countdown = _label(panel, "等待战报", Rect2(450,12,180,38), 18, JADE, true)
+	schedule = _label(panel, "每日 20:00 – 20:30  北京时间", Rect2(191,14,242,32), 15, MUTED)
+	countdown = _label(panel, "等待战报", Rect2(432,12,208,38), 17, JADE, true)
 	_button(panel, "×", Rect2(646,8,44,44), panel.hide)
 	for i in 3:
 		var card := Panel.new()
@@ -113,6 +115,8 @@ func _ready() -> void:
 	season.hide()
 	GameApp.open_war.connect(show_panel)
 	GameApp.war_changed.connect(_refresh)
+	var target := get_node_or_null("../TargetFrame")
+	if target: target.visibility_changed.connect(_layout)
 	resized.connect(_layout)
 	_layout()
 	_refresh()
@@ -120,7 +124,14 @@ func _ready() -> void:
 func _layout() -> void:
 	panel.scale = Vector2.ONE * minf(1.0, minf((size.x-12)/704, (size.y-12)/354))
 	panel.position = ((size-panel.size*panel.scale)*0.5).round()
-	strip.position = Vector2((size.x-strip.size.x)*0.5, 58 if size.y < 500 else 72)
+	# On narrow screens the PK / camera controls occupy the second row.
+	var target := get_node_or_null("../TargetFrame") as Control
+	var narrow := size.x < 1220
+	var compact := narrow and target != null and target.visible
+	strip.text = compact_score if compact else battle_summary
+	strip.size = Vector2(82, 44) if compact else Vector2(346, 52)
+	strip.position = Vector2(maxf(296, (size.x-strip.size.x)*0.5) if narrow else (size.x-strip.size.x)*0.5, 8 if narrow else 78)
+	if compact: strip.position = Vector2(296, 72)
 	result.position = Vector2((size.x-result.size.x)*0.5, size.y*0.31)
 
 func _act() -> void:
@@ -156,13 +167,33 @@ func _process(dt: float) -> void:
 	elapsed = 0.0
 	result.visible = Time.get_ticks_msec() < GameApp.war_result_until
 	if panel.visible and not strip.visible: GameApp.send_war("query")
-	if panel.visible or strip.visible: _clock()
+	if confirm_until and Time.get_ticks_msec() >= confirm_until:
+		confirm_until = 0
+		_refresh()
+	elif panel.visible or strip.visible:
+		_clock()
 
 func _clock() -> void:
 	var s := GameApp.war_state
 	if s.is_empty(): return
 	var left := maxi(0,int(s.end if s.open else s.start)-int(s.now)-int((Time.get_ticks_msec()-GameApp.war_received)/1000.0))
-	countdown.text = ("剩余 " if s.open else "距开战 ") + "%02d:%02d:%02d" % [left/3600,left/60%60,left%60]
+	var prefix := "距结束 " if s.open else ("封榜开战 " if int(s.get("slots", 0)) > 0 else "距开战 ")
+	var days := "%d天 " % (left / 86400) if left >= 86400 else ""
+	countdown.text = prefix + days + "%02d:%02d:%02d" % [left/3600%24,left/60%60,left%60]
+	countdown.add_theme_color_override("font_color", Color("ffac7a") if left <= 60 else JADE)
+	if left == 0:
+		countdown.text = "结算中" if s.open or s.now >= s.end else "等待开战确认"
+		enter.disabled = true
+		enter.text = countdown.text
+		confirm_until = 0
+
+func _prep(index: int, task: String, detail: String, done: bool) -> void:
+	var tint := JADE if done else GOLD
+	cards[index].text = "0%d   %s\n%s" % [index + 1, task, detail]
+	cards[index].add_theme_color_override("font_color", tint)
+	meters[index].add_theme_stylebox_override("fill", _box(tint, tint))
+	meters[index].max_value = 1
+	meters[index].value = 1 if done else 0
 
 func _short(text: String, n := 4) -> String:
 	return text if text.length() <= n else text.left(n)+"…"
@@ -175,8 +206,8 @@ func _refresh() -> void:
 	enter.disabled = not s.get("open",false) or strip.visible or GameApp.guild_id <= 0
 	enter.text = "已在战场" if strip.visible else ("请先加入战盟" if GameApp.guild_id <= 0 else ("尚未开战" if enter.disabled else "进入战场"))
 	if s.is_empty(): return
-	_clock()
 	var siege := int(s.get("slots",0)) > 0
+	if s.open: confirm_until = 0
 	title.text = "罗兰攻城战" if siege else "罗兰盟战"
 	season.show()
 	enter.size.x = 211
@@ -186,8 +217,8 @@ func _refresh() -> void:
 	lord.text = "现任城主   " + (winner if winner else "虚位以待")
 	rules.text = "旗旁 %d 格内独占 %d 秒夺旗，阵亡中断\n每旗 +%d 分/秒   ·   击杀 +%d 分\n胜盟平分 %d 金币，获城主称号" % [s.radius,s.capture,s.hold,s.kill,s.tax]
 	heading.text = "战盟积分榜"
+	var qualified := not siege
 	if siege:
-		var qualified := false
 		for bid in s.get("bids", []):
 			if int(bid.id) == GameApp.guild_id: qualified = true
 		var bonus := "税金 %d  ·  金币 +%d%%  经验 +%d%%" % [s.tax,s.gold,s.exp]
@@ -203,6 +234,7 @@ func _refresh() -> void:
 			if s.open and not strip.visible and GameApp.guild_id > 0 and not qualified:
 				enter.disabled = true
 				enter.text = "未取得本周资格"
+	_clock()
 	var names := {0:"中立"}
 	var mine := 0
 	for child in ranks.get_children(): child.free()
@@ -225,14 +257,27 @@ func _refresh() -> void:
 		if siege and i == 1 and not f.owner and not f.challenger: state = "持门解锁"
 		if f.challenger:
 			state = "%s → %s %d%%" % [_short(owner),_short(names.get(int(f.challenger),"")),100*f.progress/s.capture]
+		cards[i].add_theme_color_override("font_color", CREAM)
+		meters[i].add_theme_stylebox_override("fill", _box(GOLD,GOLD))
 		cards[i].text = "%s   %d,%d\n%s" % [FLAGS[i],f.x,f.y,state]
 		meters[i].max_value = s.capture
 		meters[i].value = f.progress if f.challenger else (s.capture if f.owner else 0)
 		summary.append(FLAGS[i].left(1)+"·"+(_short(owner,3) if not f.challenger else "%d%%" % (100*f.progress/s.capture)))
 		if strip.visible and world.is_inside_tree(): _flag(i, Vector3(f.x,0,f.y), FLAGS[i]+" · "+state, int(s.radius))
+	if not s.open and s.now < s.start:
+		var joined := GameApp.guild_id > 0
+		var leader := joined and GameApp.guild_leader_id == GameApp.my_account_id
+		_prep(0, "战盟身份", ("已加入 · 盟主" if leader else "已加入 · 成员") if joined else "请先加入战盟", joined)
+		if siege:
+			_prep(1, "参战资格", "暂入围 · %d 资金" % mine if qualified else ("请竞标加价" if leader else "等待盟主竞标"), qualified)
+		else:
+			_prep(1, "参战资格", "无需竞标 · 已具备" if joined else "入盟即可参战", joined)
+		_prep(2, "战场集结", ("%s 开放入场" % _hm(s.start)) if qualified and joined else "取得资格后入场", false)
 	if GameApp.map_id == "lorencia" and winner: _flag(0, Vector3(50,0,51), "罗兰城主 · "+winner, 0)
 	var timer: String = "%d 秒复活" % s.revive if s.revive > 0 else countdown.text
-	strip.text = ("攻城战" if siege else "盟战") + "    %s    我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
+	battle_summary = ("攻城战" if siege else "盟战") + "    %s    我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
+	compact_score = "战报\n%d 分" % mine
+	_layout()
 
 func _hm(epoch: int) -> String:
 	return Time.get_time_string_from_unix_time(epoch+28800).left(5)
