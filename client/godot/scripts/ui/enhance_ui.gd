@@ -144,35 +144,110 @@ func switch_wings() -> void:
 	heading.text = "翅膀合成  /  装备工坊" if wings else "装备成长"
 	heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	message.text = ""
-	wing_slot = item_slot
+	wing_slot = -1
+	list_scroll.scroll_vertical = 0
+	summary_scroll.scroll_vertical = 0
 	if wings: GameApp.mount_action()
 	rebuild()
 	fit.call_deferred()
 
+func wing_cost(title: String, have: int, need: int) -> bool:
+	var missing := need - have
+	var status := "还差 %d" % missing if missing > 0 else "已备齐"
+	var entry := label("%s   %d / %d   ·   %s" % [title, have, need, status])
+	entry.add_theme_color_override("font_color", MuTheme.TEXT_WARN if missing > 0 else MuTheme.TEXT_OK)
+	rows.add_child(entry)
+	return missing <= 0
+
+func wing_preview(recipe: Dictionary) -> void:
+	var base := ServerRules.item_data(int(recipe.base))
+	var tiers := HBoxContainer.new()
+	growth.add_child(tiers)
+	var profession: Dictionary = ServerRules.CLASSES.get(GameApp.my_class, {})
+	var target := int(profession.get("wings2", 0))
+	for tier in [[int(recipe.base), recipe.from], [target, recipe.to]]:
+		if tiers.get_child_count() > 0:
+			var arrow := label("  →  ")
+			arrow.autowrap_mode = TextServer.AUTOWRAP_OFF
+			tiers.add_child(arrow)
+		var path := "res://assets/ui/icons/item_%d.png" % int(tier[0])
+		if ResourceLoader.exists(path):
+			var icon := TextureRect.new()
+			icon.texture = load(path)
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.custom_minimum_size = Vector2(32, 32)
+			tiers.add_child(icon)
+		var title := label(tier[1])
+		title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+		tiers.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("v_separation", 0)
+	growth.add_child(grid)
+	var cells := ["基础属性", "一代", "二代", "提升"]
+	for stat in [["防御", "def", recipe.def, ""], ["增伤", "dmgUp", recipe.damage, "%"], ["吸收", "absorb", recipe.absorb, "%"]]:
+		var before := int(base.get(stat[1], 0))
+		var after := int(stat[2])
+		var delta := "%+d" % (after - before)
+		if stat[3] == "%": delta += " 个百分点"
+		cells.append_array([stat[0], "—" if base.is_empty() else str(before) + stat[3], str(after) + stat[3], "—" if base.is_empty() else delta])
+	for i in cells.size():
+		var cell := label(cells[i])
+		cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
+		cell.add_theme_color_override("font_color", MuTheme.TEXT_SUB if i < 4 else (MuTheme.TEXT_OK if i % 4 == 3 else MuTheme.TEXT_MAIN))
+		grid.add_child(cell)
+
 func wing_rows() -> void:
 	unsocket_btn.hide()
+	result_icon.hide()
+	clear_growth()
 	confirm.disabled = true
 	confirm.text = "合成二代翅膀"
 	summary.text = "等待服务器同步"
 	var recipe = GameApp.mounts.get("wings")
 	if not recipe is Dictionary: return
 	var q: Dictionary = recipe.recipe
-	var title := label("一代  ·  %s     →     二代  ·  %s      防御 +%d    增伤 +%d%%    吸收 +%d%%" % [recipe.from, recipe.to, int(recipe.def), int(recipe.damage), int(recipe.absorb)])
-	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
-	rows.add_child(title)
-	var found := false
+	wing_preview(recipe)
+	var material := int(q.get("material", 0))
+	var have := int(q.have) if material == 0 else 0
+	var candidates := []
 	for slot in GameApp.inventory.bag:
 		var it: Dictionary = GameApp.inventory.bag[slot]
-		if int(it.tplId) != int(recipe.base): continue
-		found = true
+		if int(it.tplId) == material: have += int(it.count)
+		if int(it.tplId) == int(recipe.base): candidates.append(slot)
+	var stocked := wing_cost(q.name, have, int(q.count))
+	var funded := wing_cost("金币", GameApp.inventory.gold, int(q.gold))
+	if material == 207 or q.name == "天空之羽":
+		rows.add_child(label("天空之羽掉落  ·  雪人王 / 骷髅王"))
+	if not candidates.has(wing_slot): wing_slot = -1
+	if candidates.is_empty():
+		var worn := int(GameApp.inventory.equip.get("wings", {}).get("tplId", 0)) == int(recipe.base)
+		rows.add_child(label("请先卸下%s" % recipe.from if worn else "缺少%s，请前往混沌哥布林合成" % recipe.from))
+	else:
+		rows.add_child(label("选择一代翅膀  ·  成功继承强化与属性"))
+	for slot in candidates:
 		var selected := wing_slot == int(slot)
-		var b := button(rows, ("✓  " if selected else "选择  ") + item_text(it), select_wing.bind(int(slot)))
+		var caption := ("已选  " if selected else "选择  ") + item_text(GameApp.inventory.bag[slot])
+		var b := button(rows, caption, select_wing.bind(int(slot)), "primary" if selected else "secondary")
+		b.tooltip_text = caption
+		b.clip_text = true
 		b.disabled = pending
-		if selected: confirm.disabled = pending or int(q.have) < int(q.count) or GameApp.inventory.gold < int(q.gold)
-	if not found: rows.add_child(label("请先卸下本职业一代翅膀，或前往混沌哥布林合成。"))
-	rows.add_child(label("天空之羽掉落：雪人王、骷髅王    /    成功继承强化与属性"))
-	summary.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
-	summary.text = "%s  %d / %d     金币  %d / %d     成功率  %d%%     再 %d 次必成\n失败保留一代翅膀，扣除%s。" % [q.name,int(q.have),int(q.count),GameApp.inventory.gold,int(q.gold),int(q.rate),int(q.pity)-int(q.failures),"材料与金币" if q.failConsume else "金币"]
+	confirm.disabled = pending or wing_slot < 0 or not stocked or not funded
+	if wing_slot < 0: confirm.text = "请先选择一代翅膀"
+	elif not stocked or not funded: confirm.text = "请补齐材料与金币"
+	elif pending: confirm.text = "合成中…"
+	else: confirm.text = "合成 %s  ·  消耗 %d 金币" % [recipe.to, int(q.gold)]
+	var remaining := int(q.pity) - int(q.failures)
+	var pity := "本次必成" if int(q.rate) == 100 else "最多再 %d 次必成" % remaining
+	line("成功率 %d%%   ·   %s" % [int(q.rate), pity], MuTheme.TEXT_GOLD)
+	summary.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
+	if int(q.rate) == 100:
+		summary.text = "成功后在原背包格替换为二代翅膀。"
+	else:
+		summary.text = "失败保留一代翅膀，扣除%s。" % ("材料与金币" if q.failConsume else "金币")
 
 func select_wing(slot: int) -> void:
 	wing_slot = slot
@@ -305,10 +380,13 @@ func set_progress(data: Dictionary) -> String:
 			return title + "  /  再穿 %d 件激活 %d 件效果" % [int(tier.count)-worn, int(tier.count)]
 	return title + "  /  全部激活"
 
-func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
+func clear_growth() -> void:
 	for child in growth.get_children():
 		growth.remove_child(child)
 		child.queue_free()
+
+func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
+	clear_growth()
 	source_btn.text = "返回预览" if sources_open else "材料来源"
 	if sources_open:
 		# monsters.yaml / events.yaml / shops.yaml: shop 2 stocks all four.
@@ -376,7 +454,7 @@ func rebuild() -> void:
 		reforge.refresh()
 		return
 	clear_rows()
-	growth.visible = not wings
+	message.visible = not wings or not message.text.is_empty()
 	source_btn.visible = not wings
 	summary.visible = wings or not sources_open
 	list_scroll.custom_minimum_size.x = 350 if wings else 234

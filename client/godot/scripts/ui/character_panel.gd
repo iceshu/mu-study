@@ -22,6 +22,11 @@ var advance: Button
 var entry: Button
 var back: Button
 var action: Button
+var sets_entry: Button
+var set_back: Button
+var set_buttons: Array[Button] = []
+var set_page := false
+var selected_set_id := 1
 
 func _ready() -> void:
 	name = "CharacterPanel"
@@ -43,6 +48,10 @@ func _ready() -> void:
 	growth_entry.pressed.connect(func():
 		growth = true
 		_refresh())
+	sets_entry = _button("Sets", "套装", Vector2(390, 292))
+	sets_entry.custom_minimum_size.x = 96
+	sets_entry.add_theme_font_size_override("font_size", 15)
+	sets_entry.pressed.connect(_show_sets)
 	entry = _button("Rebirth", "转生", Vector2(20, 292))
 	advance = _button("Advance", "转职进阶", Vector2(132, 292))
 	advance.pressed.connect(_show_trial)
@@ -55,8 +64,12 @@ func _ready() -> void:
 		hire.pressed.connect(_merc_action.bind(i))
 		merc_buttons.append(hire)
 	back = _button("Back", "返回属性", Vector2(22, 290))
+	set_back = _button("SetBack", "返回角色", Vector2(22, 292))
+	set_back.pressed.connect(func():
+		set_page = false
+		_refresh())
 	action = _button("Proceed", "开始转生", Vector2(277, 290))
-	for b in [entry, advance, back, action]:
+	for b in [entry, advance, back, set_back, action]:
 		b.custom_minimum_size.x = 210
 		b.add_theme_font_size_override("font_size", 17)
 	PanelSkin.chip(action, true)
@@ -131,6 +144,11 @@ func _refresh(_payload = null) -> void:
 	growth_entry.visible = not growth and not ritual and not trial and not merc_page
 	growth_entry.text = "战力 %s  ·  成长 ›" % _combat_value("power")
 	merc_entry.visible = not state.is_empty() and growth_entry.visible
+	sets_entry.visible = not growth and not ritual and not trial and not merc_page and not set_page
+	set_back.visible = set_page
+	if set_page:
+		_refresh_sets()
+		return
 	if growth:
 		for b in plus: b.hide()
 		entry.hide()
@@ -183,6 +201,53 @@ func _refresh(_payload = null) -> void:
 	elif ritual:
 		action.disabled = true
 	queue_redraw()
+
+func _show_sets() -> void:
+	set_page = true
+	selected_set_id = 1
+	_refresh()
+
+func _refresh_sets() -> void:
+	for b in set_buttons:
+		b.queue_free()
+	set_buttons.clear()
+	set_back.show()
+	back.hide()
+	action.hide()
+	for b in plus: b.hide()
+	for b in [entry, advance, merc_entry, growth_entry, sets_entry]: b.hide()
+	var ids := ServerRules.SETS.keys()
+	ids.sort()
+	for i in ids.size():
+		var id := int(ids[i])
+		var b := _button("SetRow%d" % id, "", Vector2(20, 78 + i * 34))
+		b.custom_minimum_size = Vector2(220, 28)
+		b.size = Vector2(220, 28)
+		b.add_theme_font_size_override("font_size", 14)
+		b.pressed.connect(func():
+			selected_set_id = id
+			queue_redraw())
+		set_buttons.append(b)
+		var counts := ItemAttrView.set_counts()
+		var have := int(counts.get(id, 0))
+		b.text = "%s   %d / %d" % [str(ServerRules.SETS[id].name).trim_suffix("套装"), have, _set_piece_count(id)]
+		PanelSkin.chip(b, id == selected_set_id)
+	queue_redraw()
+
+func _set_piece_count(id: int) -> int:
+	var n := 0
+	for item in ServerRules.ITEMS.values():
+		if int(item.get("setId", 0)) == id and str(item.get("slot", "")) != "wings": n += 1
+	return n
+
+func _set_missing(id: int) -> PackedStringArray:
+	var worn := {}
+	for item in GameApp.inventory.equip.values(): worn[int(item.get("tplId", 0))] = true
+	var missing := PackedStringArray()
+	for item in ServerRules.ITEMS.values():
+		if int(item.get("setId", 0)) == id and str(item.get("slot", "")) != "wings" and not worn.has(int(item.get("tplId", 0))):
+			missing.append(str(item.get("name", "部件")))
+	return missing
 
 func _show_ritual(on: bool) -> void:
 	ritual = on
@@ -456,6 +521,9 @@ func _draw_merc(s: Dictionary) -> void:
 
 func _draw() -> void:
 	PanelSkin.draw_window(self, Rect2(Vector2.ZERO, size))
+	if set_page:
+		_draw_sets()
+		return
 	if growth:
 		_draw_growth()
 		return
@@ -506,6 +574,30 @@ func _draw() -> void:
 		_text(269, 336, 220, "命中/闪避为对怪数值  ·  — 暂无数据", SUB, 13)
 	else:
 		_text(269, 336, 220, summary, ItemAttrView.SET_ACTIVE, 15)
+
+func _draw_sets() -> void:
+	PanelSkin.draw_window(self, Rect2(Vector2.ZERO, size))
+	MuTheme.draw_title(self, Vector2(20, 37), "套装进度", 150, 22)
+	_text(184, 36, 280, "穿戴部件 · 缺口来源 · 奖励预览", SUB, 14)
+	var rule: Dictionary = ServerRules.SETS.get(selected_set_id, {})
+	var counts := ItemAttrView.set_counts()
+	var have := int(counts.get(selected_set_id, 0))
+	_text(260, 78, 220, "%s   %d / %d" % [str(rule.get("name", "套装")), have, _set_piece_count(selected_set_id)], GOLD, 18, true)
+	_text(260, 107, 220, "缺少部件", SUB, 15)
+	var missing := _set_missing(selected_set_id)
+	_text(260, 130, 220, "、".join(missing) if not missing.is_empty() else "已集齐全部部件", IVORY, 14, true)
+	_text(260, 173, 220, "获取来源", SUB, 15)
+	_text(260, 196, 220, "勇者大陆装备商店 / 野外怪物掉落", IVORY, 13)
+	_text(260, 231, 220, "套装加成预览", SUB, 15)
+	var y := 255
+	for tier in rule.get("bonuses", []):
+		var parts := PackedStringArray()
+		for key in ItemAttrView.SET_STATS:
+			var value := int(tier.get(key, 0))
+			if value > 0: parts.append("%s+%d%s" % [ItemAttrView.SET_STATS[key], value, "%" if key.ends_with("Pct") else ""])
+		_text(260, y, 220, "%s %d件  %s" % ["◆" if have >= int(tier.count) else "◇", int(tier.count), "  ".join(parts)], ItemAttrView.SET_ACTIVE if have >= int(tier.count) else SUB, 13)
+		y += 22
+	_text(20, 57, 220, "完成度追踪", GOLD, 16)
 
 func set_summary() -> String:
 	var counts := ItemAttrView.set_counts()

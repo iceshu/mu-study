@@ -53,6 +53,7 @@ func run() -> void:
 	app.inventory.apply_sync({"equip":[{"slot":"wings","tplId":413}]})
 	check(me._model.get_node("MuWings").scale.x > first,"wings change in place")
 	app.inventory.apply_sync({"gold":152000,"slots":[{"slot":0,"tplId":403,"count":1,"lvl":3},{"slot":1,"tplId":207,"count":8}]})
+	data.wings.recipe.material = 207
 	for size in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = size
 		await frame()
@@ -64,12 +65,30 @@ func run() -> void:
 		ui.queue_free()
 		await frame()
 		var forge = load("res://scripts/ui/enhance_ui.gd").new()
-		root.add_child(forge)
+		# Match item_detail.gd: the HUD canvas sits above the world viewport.
+		world._hud.add_child(forge)
+		forge.open_item(0)
 		forge.wing_tab.pressed.emit()
 		check(forge.confirm.disabled,"require explicit selection")
 		forge.select_wing(0)
 		check(not forge.confirm.disabled,"synthesis ready")
+		var grid: GridContainer = forge.growth.get_child(1)
+		check(grid.get_child(7).text == "+8" and grid.get_child(11).text == "+13 个百分点" and grid.get_child(15).text == "+13 个百分点", "base stat deltas")
 		await capture(forge,"wings")
+		check(forge.summary_scroll.get_global_rect().encloses(forge.summary.get_global_rect()), "loss rule visible")
+		var ready := {"gold":152000,"slots":[{"slot":0,"tplId":403,"count":1,"lvl":3},{"slot":1,"tplId":207,"count":8}]}
+		app.inventory.apply_sync({"gold":75000,"slots":[ready.slots[0],{"slot":1,"tplId":207,"count":1},{"slot":2,"tplId":207,"count":2}]})
+		check(forge.confirm.disabled and "还差 2" in forge.rows.get_child(0).text and "还差 5000" in forge.rows.get_child(1).text, "live stacks and gold deficits")
+		await capture(forge,"wings-short")
+		app.inventory.apply_sync({"equip":[{"slot":"wings","tplId":403}]})
+		check(forge.wing_slot == -1 and "卸下" in forge.rows.get_child(3).text, "equipped base requires removal")
+		app.inventory.apply_sync(ready)
+		check(forge.confirm.disabled, "replacement needs fresh selection")
+		data.wings.recipe.rate = 100
+		handler.handle_mount(1127,0,data)
+		check("本次必成" in forge.growth.get_child(2).text, "guaranteed attempt")
+		data.wings.recipe.rate = 40
+		handler.handle_mount(1127,0,data)
 		forge.wing_tab.pressed.emit()
 		check(not forge.wings and forge.forge_tab.visible,"return to enhance")
 		forge.queue_free()

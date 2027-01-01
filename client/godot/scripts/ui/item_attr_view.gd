@@ -157,7 +157,10 @@ static func gems(item: Dictionary) -> Array[int]:
 static func gem_bonus(id: int) -> String:
 	var g: Dictionary = ServerRules.item_data(id).get("gem", {})
 	if g.is_empty(): return ""
-	return "%s +%d%s" % [{"atk":"攻击", "def":"防御", "hp":"生命", "crit":"暴击"}[g.stat], int(g.value), "%" if g.stat == "crit" else ""]
+	return gem_stat(g.stat, int(g.value))
+
+static func gem_stat(stat: String, value: int) -> String:
+	return "%s +%d%s" % [{"atk":"攻击", "def":"防御", "hp":"生命", "crit":"暴击"}[stat], value, "%" if stat == "crit" else ""]
 
 static func exc_short(code: String) -> String:
 	if code.begins_with("word:"):

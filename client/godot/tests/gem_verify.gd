@@ -38,6 +38,9 @@ func run() -> void:
 		var ui = hud.get_node("GemPanel")
 		check(Rect2(Vector2.ZERO,Vector2(vp)).encloses(ui.frame.get_global_rect()),"fits %s" % vp)
 		check(ui.list.get_child_count()==4 and not ui.insert.disabled and not ui.combine.disabled,"bag gem choices")
+		check(ui.recommended == 8101 and ui.gem == 8101 and ui.list.get_child(0).text.contains("推荐"),"weapon suggestion")
+		check(ui.totals.text.contains("攻击 +16") and ui.totals.text.contains("暴击 +2%"),"active totals")
+		check(ui.preview.text.contains("2 阶 ×2") and ui.combine.text.contains("1 颗"),"batch preview, single action")
 		if not out.is_empty():
 			await RenderingServer.frame_post_draw
 			check(root.get_texture().get_image().save_png(out.path_join("gem_%dx%d.png" % [vp.x,vp.y])) == OK,"screenshot")
@@ -52,6 +55,19 @@ func run() -> void:
 		check(ui.note.text=="金币不足","server response")
 		ui.picker.item_selected.emit(1)
 		check(ui.slot==1 and ui.insert.disabled,"locked sockets")
+		check(not ui.recommended,"no locked recommendation")
+		app.inventory.apply_sync({"slots":[
+			{"slot":1,"tplId":14,"count":1,"gemSlots":2,"exc":["gem:8111","gem:8112","gem:8131"]},
+			{"slot":2,"tplId":8111,"count":4},{"slot":3,"tplId":8112,"count":2},
+			{"slot":4,"tplId":8111,"count":3},{"slot":5,"tplId":8105,"count":3}]})
+		check(ui.totals.text.ends_with("防御 +9") and not ui.recommended,"sum repeats, exclude suspended")
+		app.inventory.bag[1].exc = []
+		ui.picker.item_selected.emit(0)
+		check(ui.recommended == 8112 and ui.gem == 8112 and ui.combine.disabled and ui.preview.text.contains("差 1"),"armor suggestion and shortfall")
+		ui.select_gem(8111)
+		check(ui.preview.text.contains("余 1") and ui.preview.text.contains("×2"),"aggregate stacks, keep remainder")
+		ui.select_gem(8105)
+		check(ui.combine.disabled and ui.preview.text.is_empty(),"max tier")
 		ui.queue_free()
 		await process_frame
 	print("gem_verify failures=",failures)

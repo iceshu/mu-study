@@ -14,12 +14,15 @@ var holes: Array[Button] = []
 var money: Label
 var capacity: Label
 var note: Label
+var totals: Label
+var preview: Label
+var recommended := 0
 var insert: Button
 var remove_gem: Button
 var combine: Button
 var pending := false
 var counts := {}
-var message := "强化或卓越可解锁宝石孔 · 拆卸完整返还"
+var message := ""
 
 func box(bg: Color, edge: Color, width := 1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -75,7 +78,8 @@ func _ready() -> void:
 			frame.draw_line(Vector2(20,y), Vector2(744,y), Color("705435"))
 		frame.draw_line(Vector2(389,66),Vector2(389,268),Color("523e2b")))
 	label_at("宝 石 镶 嵌", Rect2(22,6,180,40),23)
-	money = label_at("",Rect2(477,6,218,40))
+	totals = label_at("",Rect2(185,6,365,40),16,Color("9ee9ce"))
+	money = label_at("",Rect2(553,6,142,40))
 	money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	button("×",Rect2(706,7,42,39),queue_free)
 	label_at("背包装备",Rect2(22,59,130,30))
@@ -87,15 +91,19 @@ func _ready() -> void:
 	picker.item_selected.connect(func(i):
 		slot = picker.get_item_id(i)
 		index = 0
+		gem = 0
+		message = ""
 		refresh())
 	for i in 3:
-		var b := button("",Rect2(22+118*i,146,108,84),choose_hole.bind(i))
+		var b := button("",Rect2(22+118*i,144,108,81),choose_hole.bind(i))
 		b.draw.connect(draw_stone.bind(b, Vector2(54,26)))
 		holes.append(b)
-	note = label_at("",Rect2(22,234,355,36),14,MUTED)
+	note = label_at("",Rect2(22,230,355,46),14,MUTED)
 	label_at("宝石背包",Rect2(410,59,125,30))
 	label_at("同种同阶  3 合 1",Rect2(619,59,135,30),14,MUTED)
-	place(scroll,Rect2(410,94,334,176))
+	preview = label_at("",Rect2(410,244,334,32),14,GOLD)
+	place(scroll,Rect2(410,94,334,148))
+	list.add_theme_constant_override("separation", 4)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(list)
@@ -138,6 +146,7 @@ func choose_hole(i: int) -> void:
 
 func select_gem(id: int) -> void:
 	gem = id
+	message = ""
 	refresh()
 
 func sync() -> void:
@@ -148,6 +157,29 @@ func result(payload: Dictionary) -> void:
 	message = str(payload.get("msg",""))
 	if not payload.get("ok",false): pending = false
 	refresh()
+
+func active_total(ids: Array[int], cap: int) -> String:
+	var sums := {}
+	for i in mini(ids.size(),cap):
+		var data: Dictionary = ServerRules.item_data(ids[i]).get("gem", {})
+		if not data.is_empty():
+			sums[data.stat] = sums.get(data.stat,0) + int(data.value)
+	var parts := PackedStringArray()
+	for stat in sums:
+		parts.append(ItemAttrView.gem_stat(stat,sums[stat]))
+	return "本件合计   " + ("   ".join(parts) if parts.size() else "暂无加成")
+
+func recommend(weapon: bool) -> int:
+	var preference := ["atk","crit","hp","def"] if weapon else ["def","hp","crit","atk"]
+	var best := 0
+	var rank := -1
+	for id in counts:
+		var data: Dictionary = ServerRules.item_data(id).gem
+		var score := (4 - preference.find(data.stat)) * 10 + int(data.tier)
+		if score > rank:
+			best = id
+			rank = score
+	return best
 
 func refresh() -> void:
 	var inv = GameApp.inventory
@@ -183,23 +215,40 @@ func refresh() -> void:
 		var desc := ItemAttrView.gem_bonus(id) if i < cap else "未激活"
 		b.text = "\n\n" + (desc if filled else ("空孔" if i < cap else "未解锁"))
 		b.queue_redraw()
+	totals.text = active_total(ids,cap)
+	var weapon: bool = ServerRules.item_data(int(item.get("tplId",0))).get("slot","") == "weapon"
+	recommended = recommend(weapon) if ids.size() < cap else 0
+	var choices := counts.keys()
+	if recommended:
+		choices.erase(recommended)
+		choices.push_front(recommended)
+	if not counts.has(gem): gem = 0 if choices.is_empty() else choices.front()
 	note.text = message
+	if message.is_empty():
+		if recommended:
+			note.text = ("武器优先攻击、暴击" if weapon else "防具优先防御、生命") + " · 同属性优先高阶\n镶嵌后增加：" + ItemAttrView.gem_bonus(gem)
+		elif ids.size() > cap:
+			note.text = "未激活的宝石不计入合计，可拆卸返还"
+		elif cap == 0:
+			note.text = "强化或卓越可解锁宝石孔"
+		else:
+			note.text = "孔位已满 · 选中宝石可拆卸返还" if ids.size() == cap else "选择背包中的宝石进行镶嵌"
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
-	if not counts.has(gem): gem = 0 if counts.is_empty() else counts.keys()[0]
 	if counts.is_empty():
 		var empty := Label.new()
 		empty.text = "暂无宝石 · 挑战首领、万魔塔或副本"
 		empty.add_theme_font_size_override("font_size",15)
 		list.add_child(empty)
-	for id in counts:
+	for id in choices:
 		var b := Button.new()
 		style(b,id==gem,tint_of(id).lightened(0.35))
-		b.custom_minimum_size.y = 41
-		b.text = "      %s    × %d    %s" % [ServerRules.item_name(id),counts[id],ItemAttrView.gem_bonus(id)]
+		b.custom_minimum_size.y = 34
+		b.add_theme_font_size_override("font_size", 14)
+		b.text = "         %s   ×%d   %s   %s" % [ServerRules.item_name(id),counts[id],ItemAttrView.gem_bonus(id),"推荐" if id == recommended else ""]
 		b.set_meta("tint",tint_of(id))
-		b.draw.connect(draw_stone.bind(b,Vector2(25,21)))
+		b.draw.connect(draw_stone.bind(b,Vector2(23,17)))
 		b.pressed.connect(select_gem.bind(id))
 		list.add_child(b)
 	insert.disabled = pending or not gem or ids.size() >= cap
@@ -207,7 +256,14 @@ func refresh() -> void:
 	remove_gem.disabled = pending or ids.is_empty() or inv.gold < inv.unsocket_gold
 	var tier := int(ServerRules.item_data(gem).get("gem",{}).get("tier",0))
 	combine.disabled = pending or tier >= 5 or counts.get(gem,0) < 3
-	combine.text = "已达最高阶" if tier >= 5 else ("合成  ·  " + ServerRules.item_name(gem+1) if gem else "合成")
+	combine.text = "已达最高阶" if tier >= 5 else ("合成 1 颗  ·  " + ServerRules.item_name(gem+1) if gem else "合成")
+	preview.text = ""
+	if tier > 0 and tier < 5:
+		var n := int(counts[gem])
+		if n < 3:
+			preview.text = "还差 %d 颗同种同阶宝石" % (3-n)
+		else:
+			preview.text = "批量预览   %d 颗 → %d 阶 ×%d   ·   余 %d 颗" % [n-n%3,tier+1,floori(n/3.0),n%3]
 
 func submit(action: String) -> void:
 	if pending: return
