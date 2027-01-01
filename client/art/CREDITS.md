@@ -1,5 +1,9 @@
 # 美术素材来源与许可证
 
+## G174 · 战斗音效
+
+`client/godot/assets/audio/` 的 `crit.wav`、`spell_hit.wav`、`collapse.wav`、`loot.wav`、`level_up.wav` 为项目原创，用 `python3 tools/gen_combat_sfx.py` 合成（正弦波、滤波噪声，44.1 kHz 单声道 PCM，无外部采样）。其余沿用项目已有战斗音效，见 `client/godot/assets/ASSETS.md`。
+
 ## G161 · 场景、坐骑与随从（2027-01-01）
 
 以下四包均逐包核对 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。KayKit 选件位于 `client/godot/assets/models/env/kaykit/`，取作者仓 `Assets/gltf`，简化部分文件后缀；各包许可见链接。

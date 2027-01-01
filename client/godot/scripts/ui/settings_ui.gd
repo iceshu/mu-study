@@ -169,6 +169,11 @@ func _build_control_page(page: VBoxContainer) -> void:
 	_choice(page, "skill_pad_offset", "技能盘偏移", ["左", "中", "右"],
 		maxi(0, offsets.find(GameApp.skill_pad_offset)),
 		func(i: int) -> void: GameApp.set_skill_pad_offset(int(offsets[i])))
+	var button_scales: Array = GameApp.TOUCH_BUTTON_SCALE_CHOICES
+	_choice(page, "touch_button_scale", "触控按钮大小",
+		button_scales.map(func(v: float) -> String: return "%d%%" % int(round(float(v) * 100.0))),
+		maxi(0, button_scales.find(GameApp.touch_button_scale)),
+		func(i: int) -> void: GameApp.set_touch_button_scale(float(button_scales[i])))
 
 func _build_graphics_page(page: VBoxContainer) -> void:
 	_section(page, "性能监测")

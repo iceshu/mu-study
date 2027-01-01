@@ -7,6 +7,8 @@ var banner := false
 var panel: Control
 var primary: Button
 var secondary: Button
+var repeat: Button
+var countdown := ""
 var state: Dictionary = {}
 var season: Button
 var season_open := false
@@ -26,7 +28,7 @@ func _ready() -> void:
 				queue_free())
 	panel = Control.new()
 	add_child(panel)
-	panel.size = Vector2(352, 54) if banner else Vector2(510, 350)
+	panel.size = Vector2(410, 54) if banner else Vector2(510, 350)
 	panel.draw.connect(_paint)
 	if not banner:
 		var close := _button(Vector2(452, 6), 44, false, false)
@@ -51,14 +53,25 @@ func _ready() -> void:
 			get_parent().add_child(preload("res://scripts/ui/secret_ui.gd").new())
 			queue_free())
 		GameApp.tower_action("info")
-	primary = _button(Vector2(200, 5) if banner else Vector2(262, 282), 80 if banner else 222, true, false)
-	secondary = _button(Vector2(286, 5) if banner else Vector2(26, 282), 58 if banner else 222, false, banner)
+	primary = _button(Vector2(258, 5) if banner else Vector2(262, 282), 80 if banner else 222, true, false)
+	secondary = _button(Vector2(344, 5) if banner else Vector2(26, 282), 58 if banner else 222, false, banner)
+	if banner:
+		repeat = _button(Vector2(150, 5), 104, false, false)
+		repeat.add_theme_font_size_override("font_size", 14)
+		repeat.pressed.connect(func() -> void: GameApp.tower_action("repeat"))
 	primary.pressed.connect(func() -> void: GameApp.tower_action("next" if _inside() else "enter"))
 	secondary.pressed.connect(func() -> void: GameApp.tower_action("leave" if _inside() else "sweep"))
 	resized.connect(_fit)
 	_fit()
 	GameApp.tower_changed.connect(_update)
 	_update(GameApp.tower_state)
+
+func _process(_delta: float) -> void:
+	var left := int(state.get("nextWaveAt", 0)) - int(Time.get_unix_time_from_system() * 1000.0)
+	var value := GameApp.format_countdown(left)
+	if countdown != value:
+		countdown = value
+		panel.queue_redraw()
 
 func _fit() -> void:
 	panel.position = ((size - panel.size) * 0.5).round()
@@ -93,6 +106,11 @@ func _toggle_season() -> void:
 
 func _update(data: Dictionary) -> void:
 	state = data
+	set_process(banner and data.has("nextWaveAt"))
+	if banner:
+		repeat.visible = _inside() and int(data.get("remaining", 0)) == 0 and data.get("canRepeat", false)
+		var cost := int(data.get("fee", 0))
+		repeat.text = "免费重进" if cost == 0 else "重进 %d金" % cost
 	if season_open and data.get("season") is Dictionary:
 		board = data.season
 	visible = not banner or _inside()
@@ -146,8 +164,17 @@ func _paint() -> void:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		var left := int(state.get("remaining", 0))
 		var progress := ("首领" if current % 5 == 0 else "剩余 %d" % left) if left else "通关"
-		_text(14, 23, "万魔塔 %d 层 · %s" % [current, progress], 16, MU.GOLD_HI, true)
-		_text(14, 44, Affix.caption(state, true), 14, MU.TEXT_MAIN)
+		var title := "万魔塔 %d 层 · %s" % [current, progress]
+		var detail := str(state.get("warning", Affix.caption(state, true)))
+		if state.has("nextWaveAt"):
+			title += "   增援 " + countdown
+			detail = "第 1 波  /  " + detail
+		elif state.has("wave"):
+			detail = "第 2 波  /  " + detail
+		if repeat.visible:
+			detail = "下层 %d金 · %d经验" % [state.previewGold, state.previewExp] if current < 100 else "已登顶 · 可重新挑战"
+		_text(10, 23, title, 15, MU.GOLD_HI, true)
+		_text(10, 44, detail, 12 if repeat.visible else 14, MU.TEXT_MAIN)
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
@@ -173,5 +200,6 @@ func _paint() -> void:
 	for i in 10:
 		panel.draw_rect(Rect2(156 + 33*i, 153, 29, 6), MU.GOLD if best >= 10*(i+1) else Color("51402a"))
 	Affix.draw_strip(panel, state, 240)
-	_text(26, 199, "每 5 层迎战首领，每 10 层有首通奖励及宝石机会。", 16, MU.TEXT_MAIN)
+	_text(26, 185, "奖励预览    " + str(state.get("preview", "每 10 层有首通奖励及宝石机会")), 15, MU.GOLD_HI)
+	_text(26, 207, "20 秒内清场可阻止精英增援，每 5 层首领半血狂暴。", 15, MU.TEXT_MAIN)
 	_text(26, 226, "死亡或退出即结束。每日扫荡一次，获 %d%% 金币与经验。" % int(state.get("sweepPercent", 0)), 16, MU.TEXT_SUB)

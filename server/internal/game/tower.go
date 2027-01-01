@@ -57,6 +57,9 @@ type towerRun struct {
 	affix            proto.Affix
 	cfg              TowerConfig
 	floor, remaining int
+	nextWave         time.Time
+	mob              int
+	boss             *Entity
 }
 
 func (w *World) towerStats(m MonsterTpl) MonsterTpl {
@@ -90,6 +93,8 @@ func (w *World) startFloor(e *Entity) {
 		if r.floor > b.End {
 			continue
 		}
+		r.boss = nil
+		r.mob = b.Mob
 		tpl, count := b.Mob, r.cfg.Wave
 		if r.floor%5 == 0 {
 			tpl, count = b.Boss, 1
@@ -99,7 +104,12 @@ func (w *World) startFloor(e *Entity) {
 			if !w.IsWalkable(x, y) {
 				x, y, _ = w.openTileIn(dsArena)
 			}
-			if w.spawnMonster(tpl, x, y, -1, 2) != nil {
+			if m := w.spawnMonster(tpl, x, y, -1, 2); m != nil {
+				if r.floor%5 == 0 {
+					r.boss = m
+				} else if i == 0 {
+					r.nextWave = time.Now().Add(20 * time.Second)
+				}
 				r.remaining++
 			}
 		}
@@ -130,6 +140,7 @@ func (w *World) sendTowerState(e *Entity, seq uint32, msg string, season bool) {
 	if r := w.tower; r != nil {
 		s.Affix, s.Floor, s.Remaining = r.affix, r.floor, r.remaining
 	}
+	w.towerEncounter(&s)
 	if season {
 		s.Season = w.towerSeasonBoard(e.AccountID, now)
 	}
@@ -148,12 +159,12 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 	}
 	f, c := r.floor, r.cfg
 	w.recordTowerSeason(killer.AccountID, f, time.Now())
-	gold, exp := c.Gold*f, c.Exp*f
+	r.nextWave = time.Time{}
+	gold, exp := c.payout(f, killer.tower.Best, r.affix)
 	msg := fmt.Sprintf("第 %d 层通关", f)
 	var items []int
 	if f%10 == 0 {
 		if killer.tower.Best < f {
-			gold += c.Bonus
 			msg += " · 首通"
 		}
 		if w.rollIntn(100) < c.Gem {
@@ -165,7 +176,6 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 		msg += " · 精灵蛋"
 	}
 	killer.tower.Best = max(killer.tower.Best, f)
-	gold, exp = affixRewards(gold, exp, r.affix)
 	w.rewardNamed(killer, exp, gold, w.rollGem(items, w.content.Gems.Tower), "万魔塔")
 	w.savePlayer(killer)
 	w.sendTower(killer, 0, fmt.Sprintf("%s · 金币 +%d · 经验 +%d", msg, gold, exp))
@@ -247,8 +257,13 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 		w.startFloor(e)
 		return "", false
 	}
-	if w.instance {
+	// Repeat a cleared visit through the normal fee, persistence and handoff path.
+	repeat := req.Action == "repeat" && w.tower != nil && w.tower.remaining == 0
+	if w.instance && !repeat {
 		return "请先退出副本", false
+	}
+	if repeat {
+		req.Action = "enter"
 	}
 	_, fee := e.towerPrice(c, time.Now())
 	switch req.Action {
@@ -268,6 +283,8 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 		arena, err := w.realm.createInstanceLocked(kindDevilSquare, func(a *World) {
 			a.tower = &towerRun{cfg: c, affix: w.content.weeklyAffix(time.Now())}
 			a.OnKill = towerKill
+			a.OnTick = towerTick
+			a.OnDamage = towerDamage
 		})
 		w.realm.npcUpdateMu.Unlock()
 		if err != nil {

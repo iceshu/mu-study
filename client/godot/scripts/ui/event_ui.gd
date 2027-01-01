@@ -8,6 +8,7 @@ const GameAppScript = preload("res://autoload/game_app.gd")
 var panel: Control
 var rows: VBoxContainer
 var _elapsed := 0.0
+const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 
 func _ready() -> void:
 	name = "EventUI"
@@ -34,7 +35,9 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	layout.add_child(header)
 	var title := Label.new()
-	title.text = "活动"
+	title.text = "限时活动  /  奖励预览"
+	MuTheme.style_title(title)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -67,7 +70,7 @@ func _process(delta: float) -> void:
 		refresh()
 
 func _fit() -> void:
-	panel.size = Vector2(minf(size.x - 24, 520), minf(size.y - 24, 300))
+	panel.size = Vector2(minf(size.x - 24, 560), minf(size.y - 24, 300))
 	panel.position = (size - panel.size) / 2
 	panel.queue_redraw()
 
@@ -75,8 +78,10 @@ func _fit() -> void:
 func refresh() -> PackedStringArray:
 	var texts := PackedStringArray()
 	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
+	var slots: Array[Dictionary] = []
 	for row in GameApp.event_schedule:
 		if row is Dictionary:
+			slots.append(row)
 			texts.append(GameAppScript.event_slot_text(row, now_ms))
 	if texts.is_empty():
 		texts.append("暂无活动日程（连接服务器后显示）")
@@ -92,10 +97,38 @@ func refresh() -> PackedStringArray:
 			label = rows.get_child(i)
 		else:
 			label = Label.new()
-			label.custom_minimum_size.y = 44
+			label.custom_minimum_size.y = 102
+			var enter := Button.new()
+			enter.name = "Enter"
+			label.add_child(enter)
+			PanelSkin.chip(enter, true, false)
+			enter.text = "再次进入"
+			enter.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
+			enter.offset_left = -105
+			enter.offset_right = -2
+			enter.offset_top = -22
+			enter.offset_bottom = 22
+			enter.pressed.connect(func() -> void:
+				var slot: Dictionary = enter.get_meta("slot")
+				GameApp.request_event_enter(slot.id, int(slot.npcId))
+				queue_free())
 			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			label.add_theme_font_size_override("font_size", MuTheme.FS_BODY)
+			label.add_theme_font_override("font", MuTheme.body_font())
+			label.add_theme_font_size_override("font_size", 14)
 			label.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
 			rows.add_child(label)
 		label.text = texts[i]
+		var button := label.get_node("Enter") as Button
+		button.visible = i < slots.size() and slots[i].has("npcId")
+		if button.visible:
+			var slot := slots[i]
+			button.set_meta("slot", slot)
+			var delta_tile := (GameApp.my_pos - Vector2i(slot.x, slot.y)).abs()
+			var near: bool = GameApp.map_id == slot.map and maxi(delta_tile.x, delta_tile.y) <= int(slot.range)
+			var open: bool = slot.state == "open" and now_ms < int(slot.startsAt)
+			button.disabled = not near or not open or GameApp.level < int(slot.minLevel)
+			button.text = "未开放" if not open else ("靠近使者" if not near else "再次进入")
+			if open and GameApp.level < int(slot.minLevel):
+				button.text = "等级不足"
+			label.text += "\n%s\n使者坐标  %d, %d" % [slot.preview, slot.x, slot.y]
 	return texts

@@ -1,7 +1,7 @@
 package proto
 
 type TowerRequest struct {
-	Action string `json:"action"` // info, season, enter, next, leave, sweep
+	Action string `json:"action"` // info, season, enter, repeat, next, leave, sweep
 	Fee    int    `json:"fee"`    // enter requires acknowledgement of current price
 }
 
@@ -14,6 +14,10 @@ type Affix struct {
 }
 
 type TowerState struct {
+	Encounter
+	CanRepeat    bool           `json:"canRepeat,omitempty"`
+	PreviewGold  int            `json:"previewGold,omitempty"`
+	PreviewExp   int            `json:"previewExp,omitempty"`
 	Season       map[string]any `json:"season,omitempty"`
 	Affix        Affix          `json:"affix"`
 	Floor        int            `json:"floor"` // 0 outside

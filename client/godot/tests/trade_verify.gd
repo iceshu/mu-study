@@ -16,6 +16,10 @@ func snapshot(mine: Dictionary, theirs: Dictionary) -> void:
 func run() -> void:
 	app = root.get_node("GameApp")
 	app.offline = true
+	# A connection failure before login must not open the autoloaded trade overlay.
+	app.trade_state.reset()
+	app._on_disconnected()
+	check(not app.trade_ui.visible and not app.trade_state.result_visible, "pre-login disconnect leaves trade panel hidden")
 	app.trade_command_requested.connect(func(cmd: int, payload: Dictionary) -> void: commands.append([cmd, payload]))
 	var server := FileAccess.get_file_as_string("res://../../server/internal/proto/msg.go")
 	var client := FileAccess.get_file_as_string("res://scripts/net/proto.gd")
@@ -92,13 +96,13 @@ func run() -> void:
 	check(app.inventory.gold == 12700 and app.inventory.bag.size() == 1, "only inventory sync delivers authoritative items/gold")
 	snapshot(offer(true, a, 300), offer(false, b, 500))
 	app._on_disconnected()
-	check(not app.trade_state.open and app.trade_state.result_visible and app.trade_state.incoming.is_empty(), "local disconnect clears trade and shows reason")
+	check(not app.trade_state.open and app.trade_state.result_visible and app.trade_ui.visible and app.trade_state.incoming.is_empty(), "mid-trade disconnect shows result and clears trade")
 	frame(1064, {"fromId": 2, "fromName": "勇者·星辰"})
 	# enter_offline() is gated on static data (preload_login_verify asserts the gate);
 	# in the real client the login entry is disabled until tables load, so a new
 	# session only ever starts with data ready. Load it like quest_verify does.
 	app.static_data.start()
-	while not StaticGameData.is_ready:
+	while not app.static_data.is_ready:
 		await process_frame
 	app.enter_offline()
 	check(not app.trade_state.open and app.trade_state.incoming.is_empty(), "new session resets pending trades")

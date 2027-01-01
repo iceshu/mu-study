@@ -431,6 +431,11 @@ func request_aimed_skill(slot: int, aim: Dictionary) -> bool:
 			score = cost
 			best = entity
 	if best == null:
+		# Mobile aim assist: a small miss should not waste a long-press. Fall back
+		# to the nearest valid monster in cast range, but never invent a target
+		# outside the server's normal range contract.
+		best = world.choose_attack_target(ServerRules.skill_range(skill_id))
+	if best == null:
 		world._skill_tip("瞄准方向没有目标")
 		return false
 	return world._send_skill(skill_id, best)
@@ -631,6 +636,8 @@ func _apply_damage_now(p: Dictionary) -> void:
 		if attacker_id == GameApp.my_entity_id:
 			if is_instance_valid(world._me):
 				ev.recoil_from(world._me.position, exc or crit)
+			if crit or exc:
+				world.play_combat_sfx("crit")
 			# One discrete confirmed impact, not a held-input/frame callback.
 			# D1: same skillId within 100ms shares one hit-stop (AOE multi-packet).
 			var tier := "large" if (exc or crit) else ("medium" if skill_id > 0 else "small")
@@ -646,6 +653,8 @@ func _apply_damage_now(p: Dictionary) -> void:
 					world._feel_land_tier = tier
 				# Own-hit SFX already fired on the local swing contact frame (§7).
 			else:
+				if skill_id > 0:
+					world.play_combat_sfx("spell_hit")
 				world._feel().landed(world.camera_rig, tier)
 				world._feel_land_skill_id = skill_id
 				world._feel_land_msec = now_ms
@@ -761,54 +770,29 @@ func _on_exp_gain(p: Dictionary) -> void:
 	var leveled := bool(p.get("leveledUp", false))
 	if leveled:
 		var new_lv := int(p.get("level", GameApp.level))
-		world.show_tip("升级！ Lv.%d" % new_lv, true)
-		_spawn_level_up_fx()
-		world.play_combat_sfx("heal_chime")
-		if is_instance_valid(world._hud) and world._hud.has_method("show_level_up_banner"):
-			world._hud.show_level_up_banner(new_lv)
+		_spawn_level_up_fx(new_lv)
+		world.play_combat_sfx("level_up")
 	elif gain > 0:
 		world.show_tip("获得经验 +%d" % gain)
 	world._sync_hud_vitals()
 
-func _spawn_level_up_fx() -> void:
-	if world._me == null or not is_instance_valid(world._me):
+func _spawn_level_up_fx(new_lv: int) -> void:
+	if not is_instance_valid(world._me):
+		_show_level_banner(new_lv)
 		return
-	var fx_root := Node3D.new()
-	fx_root.name = "LevelUpFX"
-	fx_root.position = world._me.position
-	world.add_child(fx_root)
-	var pillar := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.95
-	cyl.bottom_radius = 0.72
-	cyl.height = 5.2
-	pillar.mesh = cyl
-	pillar.position = Vector3(0.0, 2.6, 0.0)
-	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.albedo_color = Color(1.0, 0.86, 0.30, 0.58)
-	pmat.emission_enabled = true
-	pmat.emission = Color(1.0, 0.82, 0.22)
-	pmat.emission_energy_multiplier = 2.2
-	pillar.material_override = pmat
-	fx_root.add_child(pillar)
-	var halo := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.55
-	torus.outer_radius = 0.85
-	halo.mesh = torus
-	halo.scale = Vector3(1.0, 0.16, 1.0)
-	halo.position = Vector3(0.0, 0.12, 0.0)
-	var hmat := pmat.duplicate() as StandardMaterial3D
-	hmat.albedo_color = Color(1.0, 0.94, 0.55, 0.85)
-	halo.material_override = hmat
-	fx_root.add_child(halo)
-	var tw := world.create_tween().set_parallel(true)
-	tw.tween_property(halo, "scale", Vector3(2.8, 0.16, 2.8), 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(pmat, "albedo_color:a", 0.0, 0.85).set_delay(0.15)
-	tw.tween_property(hmat, "albedo_color:a", 0.0, 0.85).set_delay(0.10)
-	tw.chain().tween_callback(fx_root.queue_free)
+	var old: Node = world._me.get_node_or_null("LevelUpFX")
+	if old:
+		old.free()
+	var fx := preload("res://scripts/game/level_up_fx.gd").new()
+	fx.name = "LevelUpFX"
+	world._me.add_child(fx)
+	# On short screens the guidance panel otherwise covers the entire title.
+	# Binding to the burst cancels stale prompts on consecutive level gains.
+	fx.create_tween().tween_callback(_show_level_banner.bind(new_lv)).set_delay(1.35)
+
+func _show_level_banner(new_lv: int) -> void:
+	if is_instance_valid(world._hud) and world._hud.has_method("show_level_up_banner"):
+		world._hud.show_level_up_banner(new_lv)
 
 ## S2C_AttrSync 1024：血蓝 / 属性同步。
 ## 药水等只推 AttrSync、不推 1016：HP 上涨时接已有事件飘治疗字。

@@ -17,12 +17,16 @@ func _ready() -> void:
 
 func load_world(mid: String) -> PackedScene:
 	_shade.set_destination(mid)
-	# Display the blackout before requesting even the first heavy resource.
-	await get_tree().create_timer(0.14).timeout
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
+	# Request immediately: login normally has already filled the bounded world cache.
+	# The old unconditional 140ms blackout delay was paid even on a warm map
+	# transition, so it inflated both transition latency and cold-start probes.
 	var data = get_node("/root/GameApp").static_data
 	data.request_world(mid)
+	if not data.world_resources_finished():
+		# Keep one visible blackout frame before a genuinely cold resource load.
+		await get_tree().create_timer(0.14).timeout
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
 	while not data.world_resources_finished():
 		_shade.set_progress(int(100.0 * data.resource_progress()))
 		await get_tree().process_frame

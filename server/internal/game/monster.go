@@ -487,7 +487,11 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 			e.PathIdx = 0
 			e.frac = 0
 		}
-		if e.LastAttack.IsZero() || now.Sub(e.LastAttack) >= monsterAttackEvery {
+		interval := monsterAttackEvery
+		if e.frenzied {
+			interval = interval * 3 / 4
+		}
+		if e.LastAttack.IsZero() || now.Sub(e.LastAttack) >= interval {
 			e.LastAttack = now
 			w.monsterSwing(e, target, now)
 		}

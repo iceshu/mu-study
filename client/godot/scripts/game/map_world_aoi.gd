@@ -422,6 +422,7 @@ func _on_pick_up_result(p: Dictionary) -> void:
 		return
 	var tpl_id := int(p.get("tplId", 0))
 	var count := int(p.get("count", 0))
+	world.play_combat_sfx("loot")
 	world.show_tip("拾取 %s x%d" % [ServerRules.item_name(tpl_id), count])
 
 

@@ -9,6 +9,9 @@ extends Control
 signal stick_moved(v: Vector2)
 
 @export var radius: float = 64.0
+## Mobile tuning: ignore accidental edge drift, then use a gentle response curve.
+@export_range(0.0, 0.5, 0.01) var deadzone: float = 0.14
+@export_range(0.5, 2.0, 0.05) var response_power: float = 0.78
 var _origin: Vector2 = Vector2.ZERO
 var _active: bool = false
 var _touch_index: int = -1
@@ -122,6 +125,17 @@ func _process(_delta: float) -> void:
 	if _active and _touch_index == -1 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end()
 
+func _response_vector(raw: Vector2) -> Vector2:
+	var magnitude := minf(raw.length(), 1.0)
+	if magnitude <= deadzone:
+		return Vector2.ZERO
+	var normalized := raw / magnitude
+	var remapped := (magnitude - deadzone) / (1.0 - deadzone)
+	return normalized * pow(clampf(remapped, 0.0, 1.0), response_power)
+
+func _emit_stick(raw: Vector2) -> void:
+	stick_moved.emit(_response_vector(raw))
+
 func _begin(at: Vector2) -> void:
 	_active = true
 	_origin = at
@@ -178,7 +192,7 @@ func _input(event: InputEvent) -> void:
 			delta2 = delta2.normalized() * radius
 		_knob = delta2
 		var v2 := delta2 / radius
-		stick_moved.emit(Vector2(v2.x, v2.y))
+		_emit_stick(Vector2(v2.x, v2.y))
 		queue_redraw()
 
 # Touch presses outside the desktop mouse well reach here only if no HUD ate them.
@@ -217,7 +231,7 @@ func _gui_input(event: InputEvent) -> void:
 		_knob = delta
 		var v := delta / radius
 		# Screen Y down → map to stick Y (Godot get_vector style: +y = back)
-		stick_moved.emit(Vector2(v.x, v.y))
+		_emit_stick(Vector2(v.x, v.y))
 		queue_redraw()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -235,7 +249,7 @@ func _gui_input(event: InputEvent) -> void:
 			delta2 = delta2.normalized() * radius
 		_knob = delta2
 		var v2 := delta2 / radius
-		stick_moved.emit(Vector2(v2.x, v2.y))
+		_emit_stick(Vector2(v2.x, v2.y))
 		queue_redraw()
 
 func _draw() -> void:

@@ -231,10 +231,21 @@ func (m *eventManager) schedule(now time.Time) proto.EventSchedule {
 	out := proto.EventSchedule{Events: []proto.EventSlot{}}
 	for _, d := range m.defs {
 		opens, starts, ends := d.window(m.origin, now)
-		out.Events = append(out.Events, proto.EventSlot{
-			ID: d.ID, Name: d.Name, State: windowState(opens, starts, ends, now),
+		slot := proto.EventSlot{
+			Preview: d.preview(), ID: d.ID, Name: d.Name, State: windowState(opens, starts, ends, now),
 			OpensAt: opens.UnixMilli(), StartsAt: starts.UnixMilli(), EndsAt: ends.UnixMilli(), MinLevel: d.MinLevel,
-		})
+		}
+		if m.r != nil {
+			if c := m.r.currentContent(); c != nil {
+				for _, npc := range c.SnapshotNPCs() {
+					if npc.Type == "event" && npc.EventID == d.ID {
+						slot.NpcID, slot.Map, slot.X, slot.Y, slot.Range = npc.ID, npc.Map, npc.X, npc.Y, talkRange
+						break
+					}
+				}
+			}
+		}
+		out.Events = append(out.Events, slot)
 	}
 	return out
 }
@@ -328,6 +339,9 @@ type eventScript struct {
 	crystal      *Entity
 	boss         *Entity
 	bossSpawned  bool
+	phaseTwo     bool
+	wave         int
+	nextWave     time.Time
 	result       string
 	closeAt      time.Time
 	closed       bool
@@ -340,6 +354,7 @@ func newEventScript(w *World, d EventDef, starts, ends time.Time) *eventScript {
 	s := &eventScript{def: d, starts: starts, ends: ends, phase: "wait", need: d.Kills, score: map[int64]int{}}
 	w.OnTick = s.tick
 	w.OnKill = s.onKill
+	w.OnDamage = s.damage
 	return s
 }
 
@@ -366,12 +381,12 @@ func (s *eventScript) tick(w *World, now time.Time) {
 	case !now.Before(s.ends):
 		s.finish(w, now)
 	case s.def.Kind == kindBloodCastle && s.phase == "kill":
-		s.refill(w, bcWaveArea, bcWaveAlive, bcWaveTpls)
+		s.refill(w, now, 15*time.Second, bcWaveArea, bcWaveAlive, bcWaveTpls)
 	case s.def.Kind == kindDevilSquare:
-		s.refill(w, dsArena, dsAlive, dsWaveTpls)
+		s.refill(w, now, 10*time.Second, dsArena, dsAlive, dsWaveTpls)
 		if !s.bossSpawned && !now.Before(s.starts.Add(s.ends.Sub(s.starts)/2)) {
 			s.bossSpawned = true
-			w.spawnMonster(dsBossTpl, dsBossAt.X, dsBossAt.Y, -1, 0)
+			s.boss = w.spawnMonster(dsBossTpl, dsBossAt.X, dsBossAt.Y, -1, 0)
 			w.announce(fmt.Sprintf("「%s」里出现了恶魔之王！", s.def.Name), "event")
 		}
 	}
@@ -398,8 +413,15 @@ func (s *eventScript) buildCastle(w *World) {
 	}
 }
 
-// refill keeps `alive` wave monsters standing inside area.
-func (s *eventScript) refill(w *World, area [4]int, alive int, tpls []int) {
+// Replenish only at wave boundaries; surviving mobs count against the cap.
+func (s *eventScript) refill(w *World, now time.Time, interval time.Duration, area [4]int, alive int, tpls []int) {
+	if now.Before(s.nextWave) {
+		return
+	}
+	s.wave = int(now.Sub(s.starts)/interval) + 1
+	s.nextWave = s.starts.Add(time.Duration(s.wave) * interval)
+	s.lastPush = time.Time{}
+	elite := true
 	n := 0
 	for _, e := range w.entities {
 		if e.Kind == "monster" && !e.Dead && e.SpawnIdx == -1 && slices.Contains(tpls, e.TplID) {
@@ -411,7 +433,13 @@ func (s *eventScript) refill(w *World, area [4]int, alive int, tpls []int) {
 		if !ok {
 			return
 		}
-		w.spawnMonster(tpls[w.rollIntn(len(tpls))], x, y, -1, 4)
+		tpl := tpls[w.rollIntn(len(tpls))]
+		if elite {
+			w.spawnElite(tpl, x, y, s.wave)
+			elite = false
+		} else {
+			w.spawnMonster(tpl, x, y, -1, 4)
+		}
 	}
 }
 
@@ -576,7 +604,7 @@ func (s *eventScript) push(w *World) {
 	ranked := s.ranking(w)
 	for i, e := range ranked {
 		w.send(e, proto.CmdS2CEventState, 0, proto.EventState{
-			EventID: s.def.ID, Name: s.def.Name, Phase: s.phase, Text: s.text(),
+			Encounter: s.encounter(), EventID: s.def.ID, Name: s.def.Name, Phase: s.phase, Text: s.text(),
 			EndsAt: deadline.UnixMilli(), Kills: s.kills, Need: s.need,
 			Score: s.score[e.ID], Rank: i + 1, Result: s.result,
 		})

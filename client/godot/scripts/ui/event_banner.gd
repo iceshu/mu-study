@@ -12,7 +12,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_theme_font_size_override("font_size", MuTheme.FS_BODY)
+	add_theme_font_override("font", MuTheme.body_font())
+	add_theme_font_size_override("font_size", 14)
 	add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	add_theme_color_override("font_outline_color", MuTheme.FONT_OUTLINE)
 	add_theme_constant_override("outline_size", 4)
@@ -51,6 +52,6 @@ func refresh() -> void:
 	var safe := Rect2(Vector2.ZERO, get_viewport_rect().size)
 	if hud != null and hud.has_method("_safe_rect"):
 		safe = hud._safe_rect()
-	var w := minf(460.0, safe.size.x * 0.5)
-	size = Vector2(w, 32)
+	var w := minf(420.0, safe.size.x * 0.49)
+	size = Vector2(w, 52 if text.contains("\n") else 32)
 	position = Vector2(safe.position.x + (safe.size.x - w) * 0.5, safe.position.y + 8.0)

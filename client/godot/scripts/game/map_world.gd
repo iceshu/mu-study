@@ -534,6 +534,11 @@ func _scan_auto_pickup() -> void: return _aoi._scan_auto_pickup()
 func _unhandled_input(event: InputEvent) -> void:
 	if dash_busy() or _pickup_dead:
 		return
+	# A joystick gesture is movement input, never a tap-to-move command. This
+	# guard also covers the frame where the pointer leaves the joystick zone.
+	var stick := get_node_or_null("%VirtualStick")
+	if stick != null and bool(stick.get("_active")):
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null or _me == null:

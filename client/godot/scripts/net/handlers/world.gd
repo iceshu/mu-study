@@ -523,6 +523,20 @@ static func format_countdown(ms: int) -> String:
 static func event_banner_text(state: Dictionary, now_ms: int) -> String:
 	if state.is_empty():
 		return ""
+	if state.has("preview"):
+		var phase := str(state.get("phase", ""))
+		var goal := str(state.get("text", ""))
+		if phase == "fight":
+			goal = "%d 分 · 第 %d 名" % [state.get("score", 0), state.get("rank", 0)]
+		elif phase == "kill":
+			goal = "击杀 %d/%d" % [state.kills, state.need]
+		elif phase == "over" and state.get("result") == "done":
+			goal = "结算 %d 分 · 第 %d 名" % [state.score, state.rank]
+		var line := "%s · %s  %s" % [state.name, goal, format_countdown(int(state.endsAt) - now_ms)]
+		var detail := str(state.get("warning", ""))
+		if state.has("nextWaveAt"):
+			detail = "第 %d 波  ›  %s   %s" % [state.wave, format_countdown(int(state.nextWaveAt) - now_ms), detail]
+		return line + "\n" + (str(state.preview) if detail.is_empty() else detail)
 	var text := "%s · %s" % [str(state.get("name", "")), str(state.get("text", ""))]
 	if int(state.get("rank", 0)) > 0 and str(state.get("eventId", "")) == "devilsquare":
 		text += " · 分数 %d 第 %d 名" % [int(state.get("score", 0)), int(state.get("rank", 0))]

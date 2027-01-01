@@ -156,6 +156,9 @@ const SKILL_PAD_SCALE_CHOICES := [0.9, 1.0, 1.15]
 const SKILL_PAD_OFFSET_CHOICES := [-1, 0, 1] ## left / center / right
 signal skill_pad_layout_changed()
 var skill_pad_scale: float = 1.0
+## Shared mobile hit-target scale, independent from the visual skill-pad scale.
+const TOUCH_BUTTON_SCALE_CHOICES := [0.9, 1.0, 1.1, 1.2]
+var touch_button_scale: float = 1.0
 var skill_pad_offset: int = 0
 var pk_mode := false
 var pk_count: int = 0
@@ -370,6 +373,9 @@ func set_skill_pad_scale(scale: float) -> void:
 
 func set_skill_pad_offset(offset: int) -> void:
 	_settings.set_skill_pad_offset(offset)
+
+func set_touch_button_scale(scale: float) -> void:
+	_settings.set_touch_button_scale(scale)
 
 func set_show_fps(enabled: bool) -> void:
 	_settings.set_show_fps(enabled)
@@ -1762,8 +1768,14 @@ func _on_disconnected() -> void:
 		session_state = SessionState.RECONNECTING
 		if _session_deadline_ms == 0:
 			_session_deadline_ms = Time.get_ticks_msec() + 45000
+	# A failed initial connection has no trade to report.  Reset silently so the
+	# autoloaded trade overlay cannot turn the login screen into a trade result.
+	var had_trade: bool = trade_state.open or not trade_state.incoming.is_empty() or trade_state.outgoing_seconds > 0.0
+	if had_session and (trade_state.partner_id > 0 or not trade_state.mine.is_empty() or not trade_state.theirs.is_empty()):
+		had_trade = true
 	trade_state.reset()
-	trade_state.apply_result({"msg": "连接断开；交易已关闭，请重连核对服务器背包"})
+	if had_trade:
+		trade_state.apply_result({"msg": "连接断开；交易已关闭，请重连核对服务器背包"})
 	inventory.reset()
 	vault_slots.clear()
 	story = {}

@@ -1963,17 +1963,18 @@ func _layout_touch_ui() -> void:
 	# 右下角技能盘（与 _draw 的圆钮坐标一致）：攻击大圆 + 技能扇形 + 药水小圆
 	var atk_c := _attack_center()
 	var pad_s := GameApp.skill_pad_scale
+	var hit_s := GameApp.touch_button_scale
 	var atk_r := ATK_R * pad_s
 	var skill_r := SKILL_R * pad_s
 	var pot_r := POT_R * pad_s
 	if _dash_button:
 		_dash_button.position = atk_c + Vector2(-96, 6) * pad_s
-		_dash_button.size = Vector2(52, 46)
+		_dash_button.size = Vector2(52, 46) * hit_s
 	if _target_switch_button:
 		# Above the attack rect (top y -42), right of skill 4 (8,-112 r27): touches neither
 		# the attack button rect nor skill 4's drawn circle; stays inside the safe area (+62).
 		_target_switch_button.position = atk_c + Vector2(14, -88) * pad_s
-		_target_switch_button.size = Vector2(46, 44)
+		_target_switch_button.size = Vector2(46, 44) * hit_s
 	if _attack_button:
 		_attack_button.position = atk_c - Vector2(atk_r, atk_r)
 		_attack_button.size = Vector2(atk_r * 2.0, atk_r * 2.0)
@@ -1985,8 +1986,9 @@ func _layout_touch_ui() -> void:
 		if not filled:
 			continue
 		var c := atk_c + _skill_slot_offset(i)
-		b.position = c - Vector2(skill_r, skill_r)
-		b.size = Vector2(skill_r * 2.0, skill_r * 2.0)
+		var hit_size := Vector2(skill_r * 2.0, skill_r * 2.0) * hit_s
+		b.position = c - hit_size * 0.5
+		b.size = hit_size
 	for j in range(2):
 		var pb: Button = _skill_buttons[4 + j]
 		var pc := atk_c + POT_OFFSETS[j] * pad_s

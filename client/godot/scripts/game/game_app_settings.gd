@@ -51,6 +51,8 @@ func load_pickup_settings() -> void:
 		app.skill_pad_scale = _match_skill_pad_scale(float(config.get_value("control", "skill_pad_scale", 1.0)))
 		var off := int(config.get_value("control", "skill_pad_offset", 0))
 		app.skill_pad_offset = off if off in app.SKILL_PAD_OFFSET_CHOICES else 0
+		var button_scale := float(config.get_value("control", "touch_button_scale", 1.0))
+		app.touch_button_scale = _match_touch_button_scale(button_scale)
 
 ## Read-modify-write one key so settings owned by other features are preserved.
 func save_setting(section: String, key: String, value: Variant) -> bool:
@@ -82,6 +84,11 @@ func _ensure_audio_buses() -> void:
 		var idx := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, bus_name)
 		AudioServer.set_bus_send(idx, "Master")
+		if bus_name == app.SFX_BUS:
+			# Reserve headroom for music even on simultaneous AoE/kill/loot bursts.
+			var limiter := AudioEffectLimiter.new()
+			limiter.ceiling_db = -3.0
+			AudioServer.add_bus_effect(idx, limiter)
 
 func _apply_bus_volume(bus_name: String, linear: float) -> void:
 	var idx := AudioServer.get_bus_index(bus_name)
@@ -162,6 +169,20 @@ func set_skill_pad_offset(offset: int) -> void:
 		return
 	app.skill_pad_offset = matched
 	save_setting("control", "skill_pad_offset", app.skill_pad_offset)
+	app.skill_pad_layout_changed.emit()
+
+func _match_touch_button_scale(value: float) -> float:
+	for choice in app.TOUCH_BUTTON_SCALE_CHOICES:
+		if is_equal_approx(float(choice), value):
+			return float(choice)
+	return 1.0
+
+func set_touch_button_scale(scale: float) -> void:
+	var matched := _match_touch_button_scale(scale)
+	if is_equal_approx(app.touch_button_scale, matched):
+		return
+	app.touch_button_scale = matched
+	save_setting("control", "touch_button_scale", matched)
 	app.skill_pad_layout_changed.emit()
 
 func set_show_fps(enabled: bool) -> void:

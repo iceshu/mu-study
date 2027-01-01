@@ -823,12 +823,21 @@ type EventEnterResult struct {
 	EventID string `json:"eventId"`
 }
 
+// Encounter shares the server wave deadline (Unix ms) and hints across instances.
+type Encounter struct {
+	Wave       int    `json:"wave,omitempty"`
+	NextWaveAt int64  `json:"nextWaveAt,omitempty"`
+	Warning    string `json:"warning,omitempty"`
+	Preview    string `json:"preview,omitempty"`
+}
+
 // EventState is S2C_EventState (1054), pushed about once a second to every
 // player inside an event. Phase is wait, kill, gate, boss, crystal, fight,
 // or over. EndsAt is unix ms of the current deadline. Kills/Need track the
 // current goal; Score and Rank are this player's (Devil Square). Result is
 // empty until the end: win, fail, or done.
 type EventState struct {
+	Encounter
 	EventID string `json:"eventId"`
 	Name    string `json:"name"`
 	Phase   string `json:"phase"`
@@ -845,6 +854,12 @@ type EventState struct {
 // entrance takes players), or running. Times are unix ms of the current or
 // next run.
 type EventSlot struct {
+	Preview  string `json:"preview,omitempty"`
+	NpcID    int    `json:"npcId,omitempty"`
+	Map      string `json:"map,omitempty"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	Range    int    `json:"range,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	State    string `json:"state"`

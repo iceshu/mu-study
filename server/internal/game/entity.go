@@ -75,6 +75,7 @@ type Entity struct {
 	Dead       bool
 	// Invulnerable targets cannot be attacked (an event gate before its phase).
 	Invulnerable bool
+	frenzied     bool // instance elite or enraged boss
 
 	// ShieldPct is the percent shaved off incoming damage while now is not
 	// after ShieldUntil. 35 means the hit is multiplied by 0.65.
