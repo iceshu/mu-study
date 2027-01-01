@@ -281,7 +281,7 @@ func _paint() -> void:
 	var members: Array = state.get("members", [])
 	# Make the ordinary entry decision explicit: players should not have to infer
 	# readiness from the member rows or from a disabled button alone.
-	if phase == "lobby":
+	if state.get("phase") == "lobby":
 		_draw_entry_checklist(members)
 	var compact := members.size() > 5
 	for i in (8 if compact else 5):

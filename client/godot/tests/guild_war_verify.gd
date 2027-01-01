@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/guildwar-g16/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/war-g228/after/"
 var failures := 0
 
 func check(ok: bool, msg: String) -> void:
@@ -28,6 +28,8 @@ func run() -> void:
 	app.offline = true
 	app.my_name = "晨星"
 	app.my_entity_id = 1
+	app.my_account_id = 1
+	app.guild_leader_id = 2
 	app.map_id = "loren"
 	app.guild_id = 7
 	var world = load("res://scenes/map.tscn").instantiate()
@@ -42,6 +44,11 @@ func run() -> void:
 	app._dispatch_frame(1135,0,data)
 	check(ui.markers.size()==3 and ui.strip.visible and ui.strip.text.contains("1256"),"flags and live score")
 	check(ui.meters[1].value==3 and ui.cards[1].text.contains("60%"),"capture progress")
+	check(ui.cards[1].text.contains("中旗") and ui.cards[1].text.contains("坚守") and ui.cards[2].text.contains("夺取"), "independent flag objectives")
+	check(ui.lord.text.contains("1/3") and ui.lord.text.contains("+1 分/秒") and ui.rules.text.contains("+60 分"), "only owned flags contribute")
+	var prep := data.duplicate(true)
+	prep.merge({"open":false,"now":42900,"inside":false,"scores":[],"hold":3,"kill":14},true)
+	for flag in prep.flags: flag.merge({"owner":0,"challenger":0,"progress":0},true)
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		await frame()
@@ -52,10 +59,22 @@ func run() -> void:
 		check(ui.panel.visible and Rect2(Vector2.ZERO,dims).encloses(ui.panel.get_global_rect()),"panel fits "+str(dims))
 		check(not ui.enter.disabled and ui.ranks.get_child_count()==3,"entry and standings")
 		await capture("panel")
+		app.hp = 0
+		app._dispatch_frame(1135,0,data)
+		check(ui.enter.disabled and ui.enter.text.contains("复活"), "cannot enter dead")
+		app.hp = 100
+		app._dispatch_frame(1135,0,prep)
+		check(ui.enter.disabled and ui.cards[2].text.contains("无需竞标") and ui.cards[2].text.contains("普通地图") and ui.ranks.get_child(1).text.contains("40, 40"), "daily readiness")
+		check(ui.rules.text.contains("+180 分") and ui.rules.text.contains("+14 分"), "preview follows server rules")
+		await capture("ready")
 		ui.panel.hide()
 		data.inside = true
 		app._dispatch_frame(1135,0,data)
 		check(ui.enter.disabled,"no double entry")
+	data.flags[0].merge({"challenger":3,"progress":2},true)
+	data.flags[1].merge({"owner":7,"challenger":0,"progress":0},true)
+	app._dispatch_frame(1135,0,data)
+	check(ui.cards[0].text.contains("回防") and ui.lord.text.contains("+2 分/秒"), "contested owner still scores")
 	data.inside = false
 	app.guild_id = 0
 	app._dispatch_frame(1135,0,data)

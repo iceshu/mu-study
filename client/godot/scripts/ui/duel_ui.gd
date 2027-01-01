@@ -114,6 +114,7 @@ func _show_state(data: Dictionary) -> void:
 	cooldown = float(data.get("cooldown", 0))
 	title = _label(16, 13, 200, TITLES[phase], 24, MU.GOLD_HI)
 	_label(334, 13, 248, "附近切磋  /  回放" if phase == "watch" else "切磋战绩    %d 胜  /  %d 负" % [data.wins, data.losses], 17, MU.TEXT_SUB)
+	_label(20, 48, 560, "独立满血自动交锋 · 不改变真实血量、经验或 PK 值", 14, MU.TEXT_MUTED)
 	_label(264, 130, 72, "VS", 18, MU.GOLD)
 	for i in 2:
 		var x := 32 if i == 0 else 354
@@ -127,7 +128,7 @@ func _show_state(data: Dictionary) -> void:
 			action = _button(144, 190, "免费邀请", "invite", 0, true)
 			if int(data.wager) > 0:
 				_button(346, 230, "押 %d 金币邀请" % data.wager, "invite", int(data.wager))
-				note.text = "选择切磋方式  ·  对方接受后开战"
+				note.text = "选择切磋方式  ·  对方接受后开战 · 胜者获得押金"
 		"incoming":
 			_button(24, 206, "拒绝", "cancel", gold)
 			action = _button(242, 334, "免费应战" if not gold else "押 %d 金币应战" % gold, "accept", gold, true)

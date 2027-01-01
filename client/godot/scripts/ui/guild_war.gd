@@ -7,6 +7,8 @@ const CREAM := Color("fff0cd")
 const MUTED := Color("bea888")
 const JADE := Color("80dfc6")
 const FLAGS := ["西门", "水晶", "东门"]
+const WAR_FLAGS := ["西旗", "中旗", "东旗"]
+const CORAL := Color("ffab88")
 var title: Label
 var heading: Label
 var confirm_until := 0
@@ -19,6 +21,7 @@ var result: Label
 var schedule: Label
 var countdown: Label
 var rules: Label
+var reward_preview: Label
 var lord: Label
 var enter: Button
 var season: Button
@@ -109,7 +112,9 @@ func _ready() -> void:
 	ranks.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(ranks)
 	lord = _label(panel, "", Rect2(365,159,316,30), 17, GOLD)
-	rules = _label(panel, "", Rect2(365,192,318,88), 15, MUTED)
+	rules = _label(panel, "", Rect2(365,192,318,56), 15, MUTED)
+	reward_preview = _label(panel, "", Rect2(365,248,318,36), 14, GOLD)
+	reward_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	enter = _button(panel, "进入战场", Rect2(365,290,315,44), _act)
 	season = _button(panel, "赛季榜", Rect2(586,290,94,44), _open_season)
 	season.hide()
@@ -198,6 +203,62 @@ func _prep(index: int, task: String, detail: String, done: bool) -> void:
 func _short(text: String, n := 4) -> String:
 	return text if text.length() <= n else text.left(n)+"…"
 
+# Ordinary war has three independent circles, not gates or a locked crystal.
+func _war_flags(s: Dictionary, names: Dictionary, summary: Array[String]) -> int:
+	var held := 0
+	for i in s.flags.size():
+		var f: Dictionary = s.flags[i]
+		var owner := int(f.owner)
+		var challenger := int(f.challenger)
+		var ours := owner > 0 and owner == GameApp.guild_id
+		if ours: held += 1
+		var tint := JADE if ours else (CORAL if owner else GOLD)
+		var action := "驻守" if ours else ("夺取" if owner else "抢占")
+		var holder := "我盟" if ours else _short(names.get(owner, "敌盟"), 3)
+		var detail := action + " · " + holder
+		var short_state := action if GameApp.guild_id > 0 else holder
+		if challenger:
+			var pushing := challenger == GameApp.guild_id
+			tint = JADE if pushing else CORAL
+			action = "坚守" if pushing else ("回防" if ours else "阻截")
+			var team := "我盟" if pushing else _short(names.get(challenger, "敌盟"), 2)
+			var percent := "%d%%" % (100 * int(f.progress) / int(s.capture))
+			detail = "%s → %s %s" % [holder, team, percent]
+			short_state = action + percent
+		var name_tag := "%s  %d,%d" % [WAR_FLAGS[i], f.x, f.y]
+		cards[i].text = name_tag + ("  " + action if challenger else "") + "\n" + detail
+		cards[i].add_theme_color_override("font_color", tint)
+		meters[i].add_theme_stylebox_override("fill", _box(tint, tint))
+		meters[i].max_value = s.capture
+		meters[i].value = f.progress if challenger else (s.capture if owner else 0)
+		summary.append(WAR_FLAGS[i].left(1) + "·" + _short(short_state, 6))
+		if strip.visible and world.is_inside_tree():
+			_flag(i, Vector3(f.x,0,f.y), WAR_FLAGS[i] + " · " + holder + " · " + short_state, int(s.radius))
+			markers[i].modulate = tint
+	return held
+
+func _war_preview(s: Dictionary, held: int) -> void:
+	var joined := GameApp.guild_id > 0
+	var alive := GameApp.hp > 0
+	if not s.open and s.now < s.start:
+		_prep(1, "生命状态", "已存活" if alive else "请先复活", alive)
+		_prep(2, "普通地图集结", "%s 入场 · 无需竞标" % _hm(s.start), false)
+		heading.text = "夺旗路线   ·   三旗可独立占领"
+		for child in ranks.get_children(): child.free()
+		for i in s.flags.size():
+			var f: Dictionary = s.flags[i]
+			_label(ranks, "%s     %d, %d      ·      +%d 分/秒" % [WAR_FLAGS[i], f.x, f.y, s.hold], Rect2(), 16, CREAM)
+		_label(ranks, "现任城主   ·   " + (_short(s.lord.name, 10) if s.lord.name else "虚位以待"), Rect2(), 15, MUTED)
+	elif s.open and joined and not strip.visible and not alive:
+		enter.disabled = true
+		enter.text = "请先复活"
+	lord.text = "贡献预览   ·   每旗 +%d 分/秒" % s.hold
+	if s.open and joined:
+		lord.text = "我盟持旗 %d/3   ·   当前 +%d 分/秒" % [held, held * int(s.hold)]
+	rules.text = "%d 格内独占 %d 秒，混战或空圈重置进度\n持一旗每分钟 +%d 分，击杀 +%d 分\n赛季只计击杀，胜盟平分 %d 金币" % [s.radius, s.capture, 60 * int(s.hold), s.kill, s.tax]
+	if s.open and not strip.visible and not enter.disabled:
+		enter.text = "普通地图 · 进入战场"
+
 func _refresh() -> void:
 	var s := GameApp.war_state
 	strip.visible = GameApp.map_id == "loren" and s.get("inside", false)
@@ -212,7 +273,8 @@ func _refresh() -> void:
 	season.show()
 	enter.size.x = 211
 	var bidding: bool = siege and not s.open and s.now < s.start
-	schedule.text = ("周日" if siege else "每日") + " %s – %s  北京时间" % [_hm(s.start), _hm(s.end)]
+	schedule.text = ("北京时间 · 周日" if siege else "北京时间 · 每日") + " %s – %s" % [_hm(s.start), _hm(s.end)]
+	reward_preview.text = "奖励预览：胜盟平分 %s 金币 · 城主称号 · 金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp] if siege else "奖励预览：胜盟平分 %s 金币 · 战盟荣誉 +15" % _gold(s.tax)
 	var winner := str(s.lord.name)
 	lord.text = "现任城主   " + (winner if winner else "虚位以待")
 	rules.text = "旗旁 %d 格内独占 %d 秒夺旗，阵亡中断\n每旗 +%d 分/秒   ·   击杀 +%d 分\n胜盟平分 %d 金币，获城主称号" % [s.radius,s.capture,s.hold,s.kill,s.tax]
@@ -234,7 +296,6 @@ func _refresh() -> void:
 			if s.open and not strip.visible and GameApp.guild_id > 0 and not qualified:
 				enter.disabled = true
 				enter.text = "未取得本周资格"
-	_clock()
 	var names := {0:"中立"}
 	var mine := 0
 	for child in ranks.get_children(): child.free()
@@ -250,7 +311,12 @@ func _refresh() -> void:
 		_label(line, str(points), Rect2(220,0,80,28), 16, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if index == 0: _label(ranks, "暂无参战战盟", Rect2(), 16, MUTED)
 	var summary: Array[String] = []
-	for i in s.flags.size():
+	if not siege:
+		var held := _war_flags(s, names, summary)
+		if s.open and GameApp.guild_id > 0: heading.text = "战盟积分榜    ·    我盟 %d 分" % mine
+		_war_preview(s, held)
+	_clock()
+	for i in (s.flags.size() if siege else 0):
 		var f: Dictionary = s.flags[i]
 		var owner := str(names.get(int(f.owner),"中立"))
 		var state := owner
@@ -265,19 +331,21 @@ func _refresh() -> void:
 		summary.append(FLAGS[i].left(1)+"·"+(_short(owner,3) if not f.challenger else "%d%%" % (100*f.progress/s.capture)))
 		if strip.visible and world.is_inside_tree(): _flag(i, Vector3(f.x,0,f.y), FLAGS[i]+" · "+state, int(s.radius))
 	if not s.open and s.now < s.start:
+		heading.text = "报名清单 · 攻城资格" if siege else "参战清单"
 		var joined := GameApp.guild_id > 0
 		var leader := joined and GameApp.guild_leader_id == GameApp.my_account_id
 		_prep(0, "战盟身份", ("已加入 · 盟主" if leader else "已加入 · 成员") if joined else "请先加入战盟", joined)
 		if siege:
 			_prep(1, "参战资格", "暂入围 · %d 资金" % mine if qualified else ("请竞标加价" if leader else "等待盟主竞标"), qualified)
-		else:
-			_prep(1, "参战资格", "无需竞标 · 已具备" if joined else "入盟即可参战", joined)
-		_prep(2, "战场集结", ("%s 开放入场" % _hm(s.start)) if qualified and joined else "取得资格后入场", false)
+			_prep(2, "战场集结", ("%s 开放入场" % _hm(s.start)) if qualified and joined else "取得资格后入场", false)
 	if GameApp.map_id == "lorencia" and winner: _flag(0, Vector3(50,0,51), "罗兰城主 · "+winner, 0)
 	var timer: String = "%d 秒复活" % s.revive if s.revive > 0 else countdown.text
 	battle_summary = ("攻城战" if siege else "盟战") + "    %s    我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
 	compact_score = "战报\n%d 分" % mine
 	_layout()
+
+func _gold(value: int) -> String:
+	return "%d万" % (value / 10000) if value >= 10000 and value % 10000 == 0 else "%d" % value
 
 func _hm(epoch: int) -> String:
 	return Time.get_time_string_from_unix_time(epoch+28800).left(5)
@@ -295,7 +363,7 @@ func _flag(i: int, pos: Vector3, text: String, radius: int) -> void:
 		flag.position = pos + Vector3.UP*3.7
 		world.add_child.call_deferred(flag)
 		markers.append(flag)
-		if i == 1:
+		if i == 1 and int(GameApp.war_state.get("slots", 0)) > 0:
 			for side in [-1,1]:
 				var gem := CylinderMesh.new()
 				gem.radial_segments = 6

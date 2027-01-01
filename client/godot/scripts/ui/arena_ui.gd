@@ -159,7 +159,7 @@ func _update(data: Dictionary) -> void:
 		ladder_tab.visible = not season_open and not streak_open and not shopping and data.has("ladder")
 		peak = peak and ladder_tab.visible
 		refresh.visible = not season_open and not peak and not shopping and not streak_open
-		panel.size.y = 390 if refresh.visible else 354
+		panel.size.y = 420 if refresh.visible else 354
 		_fit()
 		ladder_tab.position.x = 530 if peak else 424
 		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
@@ -340,7 +340,10 @@ func _paint_shop() -> void:
 	var ranks: Array = honor.ranks
 	var earned := int(honor.earned)
 	_text(164, 36, "可用荣誉   %d" % int(honor.balance), 19, MU.GOLD_HI)
-	_text(320, 36, str(honor.get("msg", "")), 16, MU.TEXT_MAIN, 210)
+	_text(320, 36, "胜场 +10 · 战盟击杀 +15 · 攻城击杀 +25", 14, MU.TEXT_SUB, 380)
+	_text(20, 314, "兑换前确认：每件只扣可用荣誉；每周一 00:00 补货", 14, MU.TEXT_MAIN, 680)
+	if not str(honor.get("msg", "")).is_empty():
+		_text(320, 36, str(honor.get("msg", "")), 16, MU.TEXT_MAIN, 210)
 	panel.draw_style_box(PanelSkin.face(false), Rect2(20, 60, 240, 240))
 	_crest(Vector2(140, 118), tier, MU.GOLD_HI)
 	_text(20, 193, str(ranks[tier].name), 24, MU.GOLD_HI, 240)
@@ -363,7 +366,7 @@ func _paint_shop() -> void:
 		_text(335, y+23, str(row.name), 18, MU.TEXT_MAIN)
 		_text(335, y+44, "本周剩余 %d / %d" % [int(row.left), int(row.limit)], 15, MU.TEXT_SUB)
 		_text(462, y+34, "%d 荣誉" % int(row.cost), 18, MU.GOLD_HI, 100)
-	_text(0, 333, "竞技场胜利 +%d    ·    战盟战击杀 +%d    ·    攻城击杀 +%d    /    每周一 00:00 补货" % [int(honor.arena), int(honor.war), int(honor.siege)], 16, MU.TEXT_MAIN, 720)
+	_text(0, 333, "荣誉来源：竞技场胜利 +%d    ·    战盟战击杀 +%d    ·    攻城击杀 +%d    /    每周一 00:00 补货" % [int(honor.arena), int(honor.war), int(honor.siege)], 15, MU.TEXT_MAIN, 720)
 
 func _compact_gold(value: int) -> String:
 	if value >= 10000:
@@ -395,7 +398,7 @@ func _paint() -> void:
 	if peak:
 		_paint_peak(state.ladder)
 		return
-	_text(26, 39, "竞技场", 26, MU.GOLD_HI)
+	_text(26, 39, "竞技场  ·  镜像挑战", 26, MU.GOLD_HI)
 	var free := int(state.get("free", 0))
 	var daily := int(state.get("daily", 5))
 	_text(154, 38, "今日挑战  %d / %d 次" % [daily - free, daily], 17, MU.GOLD_HI)
@@ -449,3 +452,4 @@ func _paint() -> void:
 	if choices.is_empty() and not msg:
 		rules = "附近排名暂无对手，请稍后免费刷新" if state.has("rank") else "正在匹配防守镜像…"
 	_text(0, 382, msg if msg else rules, 14, Color("ff9881") if msg else MU.TEXT_SUB, 720)
+	_text(26, 404, "胜利可获积分与荣誉；挑战前请比较战力差值，失败不扣真实血量", 13, MU.TEXT_SUB, 668)
