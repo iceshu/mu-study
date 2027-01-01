@@ -386,6 +386,7 @@ G60 部署时须随服务端同步 `server/configs/merc.yaml` 并重启；缺失
 
 - [x] G158 模型库存审计：怪物/NPC/职业装备/地图道具盘点与补模优先级
 - [x] G159 CC0 怪物替换：Quaternius/KayKit 模型、区域映射与四段动画验收
+- [x] G160 CC0 人物替换：KayKit 15 套 NPC、6 套职业、四部位染色与动作验收（`tests/cc0_people_verify.gd`）
 - [x] G157 深色石纹面板风格合并
 - [x] G155 新地图开放：Atlans（亚特兰蒂斯）
 - [x] G156 新地图开放：Tarkan（死亡沙漠）

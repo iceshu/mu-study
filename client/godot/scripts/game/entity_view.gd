@@ -136,7 +136,12 @@ func _sync_weapon_prop() -> void:
 	if not weapon_prop:
 		return
 	var item: Dictionary = GameApp.inventory.equip.get("weapon", {})
-	weapon_prop.set_item(int(item.get("tplId", 0)))
+	var tpl := int(item.get("tplId", 0))
+	weapon_prop.set_item(tpl)
+	if _adventurer:
+		for child in _weapon_skeleton(_model).get_children():
+			if child is BoneAttachment3D and (child.name.begins_with("1H_") or child.name.begins_with("2H_")):
+				child.visible = tpl <= 0
 
 func _attach_inventory_weapon() -> void:
 	if kind != 0 or entity_id != GameApp.my_entity_id or not _model:
@@ -150,13 +155,24 @@ func _attach_inventory_weapon() -> void:
 			hand = skeleton.get_bone_name(i)
 			break
 	weapon_prop = preload("res://scripts/game/weapon_prop.gd").new()
-	weapon_prop.bone_name = hand
+	weapon_prop.bone_name = "handslot.r" if skeleton.find_bone("handslot.r") >= 0 else hand
 	skeleton.add_child(weapon_prop)
 	GameApp.inventory.changed.connect(_sync_weapon_prop)
 	_sync_weapon_prop()
 
 const CHAR_DIR := "res://assets/models/characters/"
 const MU_CHAR_DIR := CHAR_DIR + "mu_gen/"
+const ADVENTURERS := CHAR_DIR + "adventurers/"
+var _adventurer := false
+# AOI may supply only the display name; include offline plaza aliases.
+const NPC_OUTFIT := {
+	"铁匠铺老板": "smith", "仓库管理员": "keeper", "酒吧老板": "innkeeper",
+	"铁匠汉斯": "smith", "仓库使者": "keeper", "老板娘莉雅": "innkeeper",
+	"传送使者": "portal", "混沌哥布林": "chaos", "大天使使者": "angel", "卡隆": "charon",
+	"仙踪林传送员": "forest", "冰风谷传送员": "ice", "地下城传送员": "dungeon",
+	"武器商人安菲": "anfi", "老板娘莉娜": "lina", "魔导士露茜": "lucy",
+	"深海传送使者": "sea", "沙海传送使者": "sand",
+}
 
 func _preferred_character(filename: String) -> String:
 	var generated := "mu_" + filename
@@ -433,6 +449,8 @@ func _build_key_light() -> void:
 			# 玩家：中性冷白，绝不用金色污染
 			_key_light.light_color = Color(0.92, 0.95, 1.0)
 			_key_light.light_energy = KEY_LIGHT_ENERGY
+	if _adventurer:
+		_key_light.light_energy *= 0.18
 	_key_light.position = Vector3(0.0, 1.55, 1.0)
 	add_child(_key_light)
 
@@ -461,7 +479,7 @@ func _glb_path(class_id: int) -> String:
 				var armor_path := MU_CHAR_DIR + "mu_armor_imperial.glb"
 				if ResourceLoader.exists(armor_path):
 					return armor_path
-			return _preferred_character("npc_merchant.glb")
+			return ADVENTURERS + NPC_OUTFIT.get(display_name, "keeper") + ".glb"
 		_:
 			return _preferred_character(ClassVisuals.model(class_id))
 
@@ -585,12 +603,17 @@ func _play_idle() -> void:
 	var prev := ""
 	if _anim:
 		prev = _anim.current_animation
-	var clip := _play_clip(["Idle", "idle", "Skeleton_Idle", "Idle_Loop", "Breathing_Idle"], true)
+	# KayKit is already Y-up, facing +Z. On respawn discard the prone Death
+	# pose rather than blending it into the first visible frame of Idle.
+	var respawn := _adventurer and prev == "Death"
+	var clip := _play_clip(["Idle", "idle", "Skeleton_Idle", "Idle_Loop", "Breathing_Idle"], true, 0.0 if respawn else 0.18)
+	if respawn and clip != "":
+		_anim.advance(0.0)
 	if clip == "" or _anim == null:
 		return
 	# Godot 4.2 has no play_section; seek past the still head and re-seek on wrap.
 	var from_t := 0.0
-	var cfg := ClassVisuals.idle(_class_id) if kind != 1 else {}
+	var cfg := ClassVisuals.idle(_class_id) if kind != 1 and not _adventurer else {}
 	if not cfg.is_empty():
 		from_t = float(cfg.get("from", 0.0))
 		if from_t > 0.0:
@@ -676,6 +699,9 @@ func _try_play_attack_section() -> bool:
 	if _anim == null:
 		return false
 	var cfg := ClassVisuals.attack(_class_id)
+	if _adventurer:
+		# KayKit uses complete clips, not the long legacy Tripo sections.
+		cfg = ClassVisuals.of(_class_id).get("combat", {"clip": "Attack", "to": 1.0})
 	if cfg.is_empty():
 		return false
 	var clip := str(cfg.get("clip", ""))
@@ -683,7 +709,7 @@ func _try_play_attack_section() -> bool:
 		return false
 	var from_t := float(cfg.get("from", 0.0))
 	var to_t := float(cfg.get("to", from_t))
-	var duration := float(cfg.get("duration", 0.65))
+	var duration := float(cfg.get("duration", 0.6))
 	if to_t <= from_t or duration <= 0.0:
 		return false
 	var anim := _anim.get_animation(clip)
@@ -702,7 +728,9 @@ func _try_play_attack_section() -> bool:
 func _scale_for(path: String) -> float:
 	var spec := _icewind_spec()
 	if not spec.is_empty():
-		return float(spec.scale)
+		return float(spec.get("modelScale", spec.scale))
+	if path.begins_with(ADVENTURERS):
+		return 0.78 if display_name == "混沌哥布林" else 1.0
 	if path.get_file().begins_with("mu_"):
 		match path.get_file():
 			"mu_cart_wood.glb": return 2.5
@@ -762,6 +790,7 @@ func _try_instance_glb(path: String) -> bool:
 	add_child(_model)
 	_hide_tripo_helpers(_model)
 	var s := _scale_for(path)
+	_adventurer = path.begins_with(ADVENTURERS)
 	_model.scale = Vector3(s, s, s)
 	_model.position = Vector3(0, float(_icewind_spec().get("yOffset", 0.0)), 0)
 	_yaw_offset = 0.0
@@ -798,6 +827,7 @@ func _attach_model_tail_step() -> bool:
 				_attach_phase = 6
 				return true
 			# Keep detached while helpers/materials run; enter tree in phase 5.
+			_adventurer = _attach_path.begins_with(ADVENTURERS)
 			var s := _scale_for(_attach_path)
 			_model.scale = Vector3(s, s, s)
 			_model.position = Vector3(0, float(_icewind_spec().get("yOffset", 0.0)), 0)
@@ -984,6 +1014,11 @@ func _enhance_mesh_surface(mi: MeshInstance3D, i: int, fallback_tex: Texture2D) 
 	mat.rim_enabled = true
 	mat.rim = 0.45
 	mat.rim_tint = 0.3
+	# The bright KayKit gradient atlases clip to white under the Tripo lift.
+	if _adventurer:
+		mat.albedo_color = Color(0.82, 0.82, 0.82)
+		mat.emission_enabled = false
+		mat.rim_enabled = false
 	mat.albedo_color *= tint
 	if golden:
 		mat.albedo_color *= Color(1.8, 1.15, 0.18)
@@ -1159,11 +1194,13 @@ func _sync_all_equip_parts() -> void:
 			set_equip_part(slot, tpl_id, color if color is Color else null)
 	# 清除已脱下的部位
 	var to_clear: Array[String] = []
-	for slot in _equip_parts.keys():
+	for slot in _equip_tpls.keys():
 		if not GameApp.inventory.equip.has(slot):
 			to_clear.append(slot)
 	for slot in to_clear:
-		_clear_equip_part(slot)
+		set_equip_part(slot, 0)
+		_equip_tpls.erase(slot)
+		_equip_colors.erase(slot)
 
 func set_equip_part(slot: String, tpl_id: int, color: Variant = null) -> void:
 	if _equip_tpls.get(slot, 0) == tpl_id and _equip_colors.get(slot) == color:
@@ -1171,9 +1208,37 @@ func set_equip_part(slot: String, tpl_id: int, color: Variant = null) -> void:
 	_equip_tpls[slot] = tpl_id
 	_equip_colors[slot] = color
 	_clear_equip_part(slot)
+	if _adventurer and slot in ["armor", "pants", "boots", "gloves"]:
+		_dye_outfit(slot, tpl_id, color)
+		return
 	if tpl_id <= 0 or _model == null:
 		return
 	_create_equip_part(slot, tpl_id, color)
+
+# build_adventurers.py splits cuffs and boots into surface 1 on the bound limbs.
+# Store the original per instance, beneath any temporary wardrobe overlay.
+func _dye_outfit(slot: String, tpl: int, dye: Variant) -> void:
+	var part: String = {"armor": "_Body", "pants": "_Leg", "boots": "_Leg", "gloves": "_Arm"}[slot]
+	var surface := 1 if slot in ["boots", "gloves"] else 0
+	for mesh in _model.find_children("*" + part + "*", "MeshInstance3D", true, false):
+		if mesh.mesh.get_surface_count() <= surface:
+			continue
+		var key := "outfit_base_%d" % surface
+		var overlay := "wardrobe_base_%d" % surface
+		if not mesh.has_meta(key):
+			var current = mesh.get_meta(overlay)[0] if mesh.has_meta(overlay) else mesh.get_active_material(surface)
+			mesh.set_meta(key, current)
+		var mat := mesh.get_meta(key) as StandardMaterial3D
+		if not mat:
+			continue
+		if tpl > 0:
+			mat = mat.duplicate()
+			mat.albedo_color *= dye if dye is Color else ClassVisuals.color(_class_id, "trimColor", Color.WHITE).lightened(0.25)
+			mat.metallic = 0.42
+		mesh.set_surface_override_material(surface, mat)
+		mesh.remove_meta(overlay)
+		if not appearance.is_empty():
+			_apply_equip_color_recursive(mesh, Color(appearance.tint), true)
 
 func _clear_equip_part(slot: String) -> void:
 	var container: Variant = _equip_parts.get(slot, null)

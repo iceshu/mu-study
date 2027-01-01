@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/multichar-g23/after/"
+var out := OS.get_environment("MU_VERIFY_OUT") if OS.has_environment("MU_VERIFY_OUT") else "/home/hatch/workspace/mu-game-work/multichar-g23/after"
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -28,7 +28,7 @@ func run() -> void:
 			assert(picker.get_global_rect().encloses(b.get_global_rect()))
 		var img := root.get_texture().get_image()
 		assert(img.get_size() == dim)
-		assert(img.save_png(OUT + "select-%dx%d.png" % [dim.x,dim.y]) == OK)
+		assert(img.save_png(out + "/select-%dx%d.png" % [dim.x,dim.y]) == OK)
 		picker.cards[3].pressed.emit()
 		picker._change("create")
 		assert(picker.cards.size() == 3 and not picker.field.secret)

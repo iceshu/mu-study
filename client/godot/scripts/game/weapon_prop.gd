@@ -23,6 +23,11 @@ func set_item(tpl: int) -> void:
 	shape_root.position = Vector3(0.008, 0.065, 0.012)
 	shape_root.rotation_degrees = Vector3(210, 0, 0)
 	shape_root.scale = Vector3.ONE * 0.42
+	if bone_name == "handslot.r":
+		# KayKit exposes a grip socket, not a wrist; props are already metre scale.
+		shape_root.position = Vector3.ZERO
+		shape_root.rotation_degrees = Vector3(0, 90, 0)
+		shape_root.scale = Vector3.ONE
 	add_child(shape_root)
 	visible = tpl > 0
 	if not visible: return

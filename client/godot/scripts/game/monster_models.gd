@@ -74,5 +74,8 @@ static func field(label: String) -> Dictionary:
 	var size := 3.2 if elite else 2.0
 	if label in ["蜘蛛", "剧毒蜘蛛", "哥布林", "蘑菇怪"]:
 		size = 1.5
-	return {"model": DIR + FIELD.get(label, FIELD["默认"]) + ".glb", "scale": size,
+	var model: String = FIELD.get(label, FIELD["默认"])
+	# G159 baked a +0.16 hover into both Lorencia flying rigs (skinned idle min Y).
+	var ground := -0.16 * size if model in ["armabee_594", "dragon_599"] else 0.0
+	return {"model": DIR + model + ".glb", "scale": size, "yOffset": ground,
 		"attackClip": "Attack", "tint": "ffb971" if elite else "ffffff"}

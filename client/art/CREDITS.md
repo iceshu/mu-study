@@ -1,5 +1,10 @@
 # 美术素材来源与许可证
 
+## G160 · NPC 与职业（2027-01-01）
+
+- Kay Lousberg — [KayKit: Adventurers Character Pack 1.0 免费版](https://kaylousberg.itch.io/kaykit-adventurers)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。已核对作者包页与 [GitHub 源包 LICENSE.txt](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/blob/main/addons/kaykit_character_pack_adventures/LICENSE.txt)。下载 main.zip SHA-256 `e19176d799036452bc783c00dd1036e158c66c5a43b7285ccbfea3466d6f57bf`。
+- `client/godot/assets/models/characters/adventurers/`：取 Knight、Barbarian、Mage、Rogue、Rogue_Hooded 的蒙皮部件、道具、贴图和同包动作，重组为 15 个 NPC 与 6 个职业，拆分袖口/靴子表面。仓库根目录运行 `python3 tools/build_adventurers.py <解压目录>/addons/kaykit_character_pack_adventures/Characters/gltf` 后 Godot 4.2.2 导入。未使用付费扩展或其他动画包。
+
 本目录用到的图都是 CC0、CC-BY 或 CC-BY-SA。没有 AI 图，没有商业游戏拆包。
 行走帧都是原作者画的。没有把缺失方向复制、镜像，也没有把射击/施法帧填进走路。
 CC-BY-SA 的合成图仍是 CC-BY-SA，署名就是本文件。
