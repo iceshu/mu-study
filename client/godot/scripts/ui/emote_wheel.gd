@@ -12,10 +12,78 @@ var editor := LineEdit.new()
 var edit_slot := 0
 var hint := Label.new()
 var save := Button.new()
+var favorite_path := "user://emote_favorites.cfg"
+var favorites: Array[String] = []
+var spokes: Array[Button] = []
+var shortcuts: Array[Button] = []
+var manage := Button.new()
+var center_hint := Label.new()
+var cooldown := Label.new()
+var managing := false
+
+func _load_favorites() -> void:
+	var config := ConfigFile.new()
+	if config.load(favorite_path) != OK:
+		return
+	var stored = config.get_value("wheel", "favorites", [])
+	if stored is Array:
+		for value in stored:
+			if value in GameApp.emotes and value not in favorites and favorites.size() < 3:
+				favorites.append(value)
+
+func _refresh_favorites() -> void:
+	manage.text = "完成" if managing else "收藏"
+	center_hint.text = "点选收藏\n再点移除" if managing else "点击发送\n附近可见"
+	for b in spokes:
+		var pinned := favorites.has(b.text)
+		b.add_theme_stylebox_override("normal", MuTheme._flat_box(Color("52391d") if pinned else Color("222127"), GOLD if pinned else Color("81643e"), 1, 7, 4, 2))
+	for i in shortcuts.size():
+		var filled := i < favorites.size()
+		shortcuts[i].text = favorites[i] if filled else "+"
+		shortcuts[i].disabled = managing and not filled
+
+func _manage(value: bool) -> void:
+	managing = value
+	_refresh_favorites()
+
+func _shortcut(i: int) -> void:
+	if i < favorites.size():
+		_emote(shortcuts[i])
+	else:
+		_manage(true)
+
+func _emote(b: Button) -> void:
+	if not managing:
+		_send("emote", b)
+		return
+	if favorites.has(b.text):
+		favorites.erase(b.text)
+	elif favorites.size() < 3:
+		favorites.append(b.text)
+	else:
+		center_hint.text = "收藏已满\n先点移除"
+		return
+	_refresh_favorites()
+	var config := ConfigFile.new()
+	config.set_value("wheel", "favorites", favorites)
+	if config.save(favorite_path) != OK:
+		center_hint.text = "保存失败\n仅本次有效"
+
+func _remaining_ms() -> int:
+	var last := GameApp._chat_last_sent_ms
+	return maxi(0, last + GameApp.CHAT_MIN_INTERVAL_MS - Time.get_ticks_msec()) if last > 0 else 0
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var left := _remaining_ms()
+	cooldown.text = "发言冷却  ·  %.1f 秒后可用" % (ceilf(left / 100.0) / 10.0) if left else "可发送  ·  表情与喊话共享冷却"
+	cooldown.modulate = Color("ffb36e") if left else Color("93dfc0")
 
 func _draw() -> void:
 	draw_style_box(MuTheme._flat_box(Color("101218fa"), Color("b38a4f"), 2, 12), Rect2(Vector2.ZERO, size))
 	draw_line(Vector2(296, 54), Vector2(296, 279), Color("6c5335"))
+	draw_line(Vector2(16, 294), Vector2(584, 294), Color("6c5335"))
 	draw_line(Vector2(20, 45), Vector2(542, 45), Color("6c5335"))
 	for radius in [51, 55, 99, 116]:
 		draw_arc(CENTER, radius, 0, TAU, 96, Color("826540"), 1.2, true)
@@ -42,18 +110,29 @@ func _place(c: Control, caption: String, at: Vector2, extent: Vector2, font := 1
 	add_child(c)
 
 func _ready() -> void:
-	size = Vector2(600, 302)
+	size = Vector2(600, 356)
+	_load_favorites()
 	_place(Label.new(), "附 近 表 情", Vector2(20, 4), Vector2(256, 40), 19)
 	_place(Label.new(), "快 捷 喊 话", Vector2(316, 4), Vector2(216, 40), 19)
 	var close := Button.new()
 	_place(close, "✕", Vector2(548, 6), Vector2(44, 44))
 	close.pressed.connect(hide)
-	_place(Label.new(), "头顶气泡\n附近可见", CENTER - Vector2(40, 30), Vector2(80, 60), 15)
+	_place(center_hint, "", CENTER - Vector2(45, 30), Vector2(90, 60), 15)
+	_place(manage, "收藏", Vector2(12, 302), Vector2(60, 44))
+	manage.pressed.connect(func(): _manage(not managing))
+	for i in 3:
+		var shortcut := Button.new()
+		_place(shortcut, "+", Vector2(78 + i * 72, 302), Vector2(66, 44))
+		shortcut.pressed.connect(_shortcut.bind(i))
+		shortcuts.append(shortcut)
+	_place(cooldown, "", Vector2(302, 302), Vector2(286, 44), 15)
+	cooldown.add_theme_color_override("font_color", Color.WHITE)
 	for i in 8:
 		var b := Button.new()
 		var pos := CENTER + Vector2.UP.rotated(i * TAU / 8) * Vector2(109, 96)
 		_place(b, GameApp.emotes[i], pos - Vector2(36, 22), Vector2(72, 44))
-		b.pressed.connect(_send.bind("emote", b))
+		spokes.append(b)
+		b.pressed.connect(_emote.bind(b))
 	for i in 2:
 		var tab := Button.new()
 		_place(tab, ["队伍", "战盟"][i], Vector2(316 + i * 136, 58), Vector2(128, 44))
@@ -80,6 +159,7 @@ func _ready() -> void:
 
 func _select(ch: String) -> void:
 	channel = ch
+	_manage(false)
 	for i in 2:
 		var active := (i == 0) == (ch == "party")
 		tabs[i].add_theme_stylebox_override("normal", MuTheme._flat_box(Color("633f19") if active else Color("18191e"), GOLD if active else Color("574a39")))
@@ -106,6 +186,8 @@ func _save() -> void:
 	var text := editor.text.strip_edges()
 	if text.is_empty():
 		hint.text = "请输入快捷语"
+	elif _remaining_ms() > 0:
+		hint.text = "冷却结束后请再点保存"
 	elif GameApp.save_phrase(edit_slot, text):
 		hint.text = "已提交保存请求"
 
@@ -125,6 +207,8 @@ func _send(ch: String, b: Button) -> void:
 		return
 	if ch == "guild" and GameApp.guild_id <= 0:
 		hint.text = "请先加入战盟"
+		return
+	if _remaining_ms() > 0:
 		return
 	if GameApp.request_chat(ch, b.text):
 		hide()

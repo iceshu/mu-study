@@ -93,6 +93,7 @@ func _button(parent: Control, caption: String, pos: Vector2, width: int) -> Butt
 	return b
 
 func _update(state: Dictionary) -> void:
+	if is_instance_valid(preview): preview.queue_free()
 	var rows: Array = state.get("rows", [])
 	var groups: Array[String] = []
 	shop_button.visible = state.get("shop", {}).get("offers") is Array
@@ -173,21 +174,64 @@ func _preview_title(row: Dictionary) -> void:
 	panel.add_child(preview)
 	var plaque := Control.new()
 	preview.add_child(plaque)
-	plaque.position = Vector2(151,51)
-	plaque.size = Vector2(440,266)
+	plaque.position = Vector2(141,15)
+	plaque.size = Vector2(460,338)
 	plaque.draw.connect(_paint_preview.bind(plaque,row))
-	_button(plaque,"返回",Vector2(158,204),124).pressed.connect(preview.queue_free)
+	_button(plaque,"返回",Vector2(168,278),124).pressed.connect(preview.queue_free)
+
+func _unlock_hint(r: Dictionary) -> String:
+	if r.metric == "shop":
+		var shop: Dictionary = GameApp.achievements.get("shop", {})
+		for offer in shop.get("offers", []):
+			if int(offer.id) != int(r.id): continue
+			var gate := int(offer.tier)
+			if gate > shop.tier and gate <= shop.tiers.size():
+				return "%d 阶开放 · 累计还差 %d 点" % [gate, shop.tiers[gate-1] - shop.lifetime]
+			if shop.balance < offer.cost: return "兑换还差 %d 点" % (offer.cost - shop.balance)
+			return "可前往点数商店兑换"
+		return "前往点数商店兑换"
+	if r.metric == "rank":
+		return "获胜后进入前 %d 名" % r.goal + (" · 当前 %d" % r.count if r.count else "")
+	if r.metric == "sevenday": return "领取七日目标大奖"
+	if r.metric == "pass": return METRICS.pass
+	var gap := maxi(0, int(r.goal) - int(r.count))
+	return "%s %d · 还差 %d" % [METRICS.get(r.metric,r.metric),r.goal,gap] if gap else "目标已达成 · 等待解锁"
+
+func _next_tier(wall: Dictionary) -> Dictionary:
+	for tier in wall.get("tiers", []):
+		if tier.count > wall.owned: return tier
+	return {}
+
+func _title_stats(r: Dictionary) -> Dictionary:
+	var state: Dictionary = GameApp.achievements
+	var wall: Dictionary = state.get("wall", {})
+	var base := int(wall.get("defense", 0))
+	var worn := 0
+	for row in state.rows:
+		if int(row.id) == int(state.equipped):
+			worn = int(row.defense)
+			break
+	var projected := base
+	var tier := _next_tier(wall)
+	if not r.done and tier and wall.owned + 1 == tier.count: projected = int(tier.defense)
+	return {"base":base, "projected":projected, "current":base+worn, "after":projected+int(r.defense)}
 
 func _paint_preview(c: Control, r: Dictionary) -> void:
 	PanelSkin.draw_window(c, Rect2(Vector2.ZERO,c.size))
 	MuTheme.draw_gold_corners(c, Rect2(Vector2(5,5), c.size - Vector2(10,10)))
-	c.draw_rect(Rect2(24,47,392,86), Color("101722"))
-	for x in [44,342]: c.draw_line(Vector2(x,79),Vector2(x+54,79),GOLD)
-	var source := "%s  ·  %s  /  %s" % ["已收藏" if r.done else "未收藏",r.group,r.name]
-	var bonus: String = "佩戴防御 +%d" % r.defense if r.defense else "装饰称号"
-	var lines := ["称号预览", "【%s】" % r.title, GameApp.my_name, source, bonus + "   ·   仅预览，不改变佩戴"]
+	c.draw_rect(Rect2(24,47,412,80), Color("101722"))
+	for x in [44,362]: c.draw_line(Vector2(x,74),Vector2(x+54,74),GOLD)
+	var stats := _title_stats(r)
+	var delta := int(stats.after - stats.current)
+	var change := "不变" if not delta else "%+d" % delta
+	var status := "已佩戴" if r.id == GameApp.achievements.equipped else "已收藏"
+	var source := "%s  ·  %s / %s" % [status if r.done else "未收藏",r.group,r.name]
+	var hint := "卸下仅移除佩戴加成" if r.done else _unlock_hint(r)
+	var bonus := "常驻 +%d  →  +%d     ·     佩戴 +%d" % [stats.base,stats.projected,r.defense]
+	var compare := "称号物防合计   +%d  →  +%d   (%s)" % [stats.current,stats.after,change]
+	var lines := ["佩戴预览 · 不改变当前称号" if r.done else "解锁并佩戴预览 · 不改变当前称号", "【%s】" % r.title, GameApp.my_name, source, hint, bonus, compare]
 	for i in lines.size():
-		c.draw_string(MuTheme.body_font(),Vector2(24,[34,86,116,160,186][i]),lines[i],HORIZONTAL_ALIGNMENT_CENTER,392,[17,24,18,16,14][i],[DIM,GOLD,PAPER,PAPER,DIM][i])
+		c.draw_string(MuTheme.body_font(),Vector2(24,[34,81,111,152,180,217,252][i]),lines[i],HORIZONTAL_ALIGNMENT_CENTER,412,[16,24,18,16,16,16,19][i],[DIM,GOLD,PAPER,DIM,PAPER,PAPER,Color("f09681") if delta < 0 else Color("76dfca")][i])
 
 func _text(c: Control, x: int, y: int, s: String, ink: Color, px := 15) -> void:
 	c.draw_string(MuTheme.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
@@ -263,7 +307,10 @@ func _paint_tiers(wall: Dictionary) -> void:
 	panel.draw_rect(Rect2(147,67,579,68), Color("785b32"), false)
 	_text(panel, 160, 91, "称号收藏   %d / %d" % [wall.owned,wall.total], GOLD, 17)
 	_text(panel, 330, 91, "常驻防御 +%d" % wall.defense, PAPER, 16)
-	_text(panel, 498, 91, "取最高档 · 可与佩戴加成叠加", DIM, 14)
+	var next := _next_tier(wall)
+	var hint := "常驻已满档" if wall.get("tiers") else ""
+	if next: hint = "再收集 %d 枚 · 常驻再加 %d" % [next.count-wall.owned,next.defense-wall.defense]
+	_text(panel, 491, 91, hint, Color("76dfca"), 15)
 	if not wall.get("tiers"):
 		_text(panel, 160, 121, "收藏加成暂未开放", DIM)
 		return
@@ -289,15 +336,20 @@ func _paint_row(c: Control, r: Dictionary) -> void:
 		c.draw_polyline(pts, edge, 1.5, true)
 	_text(c, 21, 40, "★" if done else "◇", ink, 20)
 	if selected == "称号":
-		_text(c, 63, 27, r.title, ink, 18)
-		_text(c, 63, 50, "佩戴防御 +%d" % r.defense if r.defense else "装饰称号", DIM, 14)
-		_text(c, 220, 26, "来源  ·  %s / %s" % [r.group,r.name], PAPER)
-		var source := str(METRICS.get(r.metric,r.metric))
-		if r.metric == "shop": source = "成就点兑换 · 不额外赠点"
-		elif r.metric == "rank": source += " 前%d" % r.goal
-		elif r.metric not in ["pass","sevenday"]: source += "  %d / %d" % [mini(int(r.count),int(r.goal)),r.goal]
-		_text(c, 220, 49, source, DIM, 14)
-		if not done: _text(c, 419, 39, "未收藏", DIM)
+		var worn: bool = r.id == GameApp.achievements.equipped
+		var mint := Color("76dfca")
+		if worn: c.draw_rect(box, mint, false, 2)
+		_text(c, 63, 27, r.title, mint if worn else (GOLD if done else PAPER), 18)
+		_text(c, 63, 50, "佩戴物防 +%d" % r.defense if r.defense else "装饰称号", DIM, 14)
+		_text(c, 196, 26, "%s / %s" % [r.group,r.name], PAPER)
+		if done:
+			_text(c, 196, 50, "正在佩戴" if worn else "已收藏", mint if worn else GOLD)
+		else:
+			_text(c, 196, 50, _unlock_hint(r), GOLD, 14)
+			_text(c, 419, 26, "未收藏", DIM)
+			if r.metric != "shop":
+				c.draw_rect(Rect2(417,42,50,5), Color("504537"))
+				c.draw_rect(Rect2(417,42,50*_ratio(r),5), mint)
 		return
 	_text(c, 63, 25, r.name, GOLD if done else PAPER, 17)
 	if selected == NEAR: _text(c, 167, 25, "%d%%" % floori(100*_ratio(r)), Color("76dfca"), 16)

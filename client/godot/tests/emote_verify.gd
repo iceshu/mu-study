@@ -35,6 +35,18 @@ func run() -> void:
 	world._hud._ensure_hud_phase2()
 	var chat = world._hud.get_node("ChatBox")
 	var wheel = chat.wheel
+	wheel.favorite_path = out.path_join("test_favorites.cfg")
+	wheel.favorites.clear()
+	wheel.shortcuts[0].pressed.emit()
+	for i in 4:
+		wheel.spokes[i].pressed.emit()
+	check(wheel.managing and wheel.favorites.size() == 3 and sent.is_empty(), "editing caps at three without sending")
+	wheel.shortcuts[0].pressed.emit()
+	wheel.manage.pressed.emit()
+	wheel.favorites.clear()
+	wheel._load_favorites()
+	DirAccess.remove_absolute(wheel.favorite_path)
+	check(not wheel.managing and wheel.favorites == [app.emotes[1], app.emotes[2]], "remove and reload favorites")
 	for extent in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.size = extent
 		await frame()
@@ -45,6 +57,15 @@ func run() -> void:
 			if c is Button and c.visible:
 				check(wheel.get_global_rect().encloses(c.get_global_rect()) and c.size.y >= 44, "touch: " + c.text)
 		check(root.get_texture().get_image().save_png(out.path_join("wheel_%dx%d.png" % [extent.x, extent.y])) == OK, "save wheel")
+		app._chat_last_sent_ms = Time.get_ticks_msec()
+		wheel._process(0.0)
+		var count := sent.size()
+		wheel.shortcuts[0].pressed.emit()
+		check(wheel.cooldown.text.contains("秒") and sent.size() == count, "shared throttle blocks favorite")
+		app._chat_last_sent_ms = 0
+		wheel._process(0.0)
+		wheel.shortcuts[0].pressed.emit()
+		check(wheel.cooldown.text.contains("可发送") and sent.back() == {"channel":"emote", "text":app.emotes[1]}, "favorite sends after cooldown")
 		wheel.hide()
 	var before: int = app.chat_messages.size()
 	app._dispatch_frame(1014, 0, {"channel":"emote", "fromId":1, "text":"★ 赞"})

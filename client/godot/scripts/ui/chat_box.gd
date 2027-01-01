@@ -15,13 +15,15 @@ signal private_requested
 var _expanded := false
 var _channel := "world"
 var _unread := 0
-var _alerts := {}
+var _has_mention := false
+var _scope := Label.new()
+var _limit := Label.new()
 var _drafts := {}
 var _quick := Button.new()
-var _phrases := VBoxContainer.new()
+var _phrases := GridContainer.new()
 var _announcements := Button.new()
-# Local receipt times parallel the capped history. Never stamp older rows on open.
-var _times: Array[String] = []
+# Local metadata follows the capped history, including eviction of unread rows.
+var _receipts: Array[Dictionary] = []
 
 var _panel: PanelContainer
 var _collapsed_btn: Button
@@ -52,7 +54,9 @@ func _ready() -> void:
 	add_child(_banner)
 	add_child(packets)
 	GameApp.announcement.connect(_banner.enqueue)
-	_times.resize(GameApp.chat_messages.size())
+	for row in GameApp.chat_messages:
+		_receipts.append({"stamp": "", "unread": false})
+	_input.text_changed.connect(_update_limit)
 	GameApp.chat_changed.connect(_on_chat_changed)
 	GameApp.guild_sync.connect(_on_guild_sync)
 	_apply_expanded()
@@ -132,6 +136,14 @@ func _build() -> void:
 	tabs.add_child(whisper)
 	tabs.add_child(collapse)
 
+	var info := HBoxContainer.new()
+	info.name = "ChannelInfo"
+	_body.add_child(info)
+	_scope.size_flags_horizontal = SIZE_EXPAND_FILL
+	for label in [_scope, _limit]:
+		label.add_theme_font_size_override("font_size", 13)
+		info.add_child(label)
+
 	_scroll = ScrollContainer.new()
 	_scroll.name = "ChatScroll"
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -170,6 +182,7 @@ func _build() -> void:
 	_quick.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	_quick.pressed.connect(func(): _toggle_phrases(not _phrases.visible))
 	row.add_child(_quick)
+	_phrases.columns = 2
 	_phrases.hide()
 	_body.add_child(_phrases)
 	_body.move_child(_phrases, row.get_index())
@@ -295,16 +308,30 @@ func _make_tab(node_name: String, label: String, channel: String) -> Button:
 	var dot := Label.new()
 	dot.name = "Alert"
 	dot.mouse_filter = MOUSE_FILTER_IGNORE
-	dot.add_theme_color_override("font_color", Color("ff9876"))
-	dot.add_theme_font_size_override("font_size", 13)
+	dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dot.add_theme_color_override("font_color", Color.WHITE)
+	dot.add_theme_font_size_override("font_size", 12)
+	dot.add_theme_stylebox_override("normal", MuTheme._flat_box(Color("ae342b"), MuTheme.GOLD_HI, 1, 8, 0, 0))
 	b.add_child(dot)
 	dot.set_anchors_preset(PRESET_TOP_RIGHT)
-	dot.position = Vector2(b.size.x - 15, 0)
+	dot.size = Vector2(20, 18)
+	dot.position = Vector2(b.size.x - 18, -4)
 	b.pressed.connect(func() -> void: set_channel(channel))
 	return b
 
+func _update_limit(text: String) -> void:
+	var n := GameApp.chat_rune_count(text)
+	_limit.text = "%d/%d" % [n, GameApp.CHAT_MAX_RUNES]
+	_limit.add_theme_color_override("font_color", MuTheme.TEXT_WARN if n > GameApp.CHAT_MAX_RUNES else MuTheme.TEXT_SUB)
+
 func _toggle_phrases(on: bool) -> void:
 	_phrases.visible = on
+	var audience := {"world": "世界 · 全服可见，含系统消息", "party": "队伍 · 仅队友可见", "guild": "战盟 · 仅盟友可见", "system": "系统 · 仅接收通知"}
+	_scope.text = "  " + ("快捷语 · 点选填入草稿，可修改" if on else audience[_channel])
+	_scope.add_theme_color_override("font_color", ACCENTS[_channel])
+	_limit.visible = _input.editable
+	_update_limit(_input.text)
 	_scroll.visible = not on
 	if not on: _refresh_tabs()
 	_quick.text = "返回" if on else "快捷"
@@ -320,17 +347,23 @@ func _toggle_phrases(on: bool) -> void:
 		choices = wheel.GUILD_DEFAULTS.duplicate() if _channel == "guild" else wheel.DEFAULTS.duplicate()
 		for i in 3:
 			if GameApp.quick_phrases[i]: choices[i] = GameApp.quick_phrases[i]
+	var extra := {"world": ["求组队刷副本！", "哪里适合练级？", "找个活跃战盟！"],
+		"party": ["等我一下！", "先集中打首领！", "我来引怪！"],
+		"guild": ["盟友们好！", "需要支援！", "一起做任务吗？"]}
+	choices.append_array(extra[_channel])
 	for phrase in choices:
 		var b := Button.new()
 		PanelSkin.chip(b)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.text = phrase
+		b.tooltip_text = phrase
 		b.clip_text = true
 		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(_insert_phrase.bind(phrase))
 		_phrases.add_child(b)
 
 func _insert_phrase(phrase: String) -> void:
-	if _input.text.length() + phrase.length() > _input.max_length:
+	if GameApp.chat_rune_count(_input.text + phrase) > GameApp.CHAT_MAX_RUNES:
 		GameApp.toast.emit("草稿过长，请先精简")
 		return
 	_input.text += phrase
@@ -340,19 +373,18 @@ func _insert_phrase(phrase: String) -> void:
 func _show_history(on: bool) -> void:
 	_history.visible = on
 	_toggle_phrases(false)
+	_body.get_node("ChannelInfo").visible = not on
 	_body.get_node("ChatTabs").visible = not on
 	_body.get_node("ChatInputRow").visible = not on
 	_rebuild_list()
 	_layout()
 
 func set_expanded(on: bool) -> void:
-	if not on and _history.visible:
-		_show_history(false)
 	_expanded = on
 	if on:
-		_unread = 0
 		_refresh_tabs()
-		_refresh_badge()
+	elif _history.visible:
+		_show_history(false)
 	else:
 		_toggle_phrases(false)
 	_apply_expanded()
@@ -377,7 +409,6 @@ func set_channel(channel: String) -> void:
 	_drafts[_channel] = _input.text
 	_channel = channel
 	_input.text = _drafts.get(channel, "")
-	_refresh_tabs()
 	_rebuild_list()
 	_refresh_send_state()
 
@@ -389,7 +420,7 @@ func _refresh_send_state() -> void:
 		can_send = GameApp.guild_id > 0
 	if _input:
 		_input.editable = can_send
-		_input.placeholder_text = {"world":"世界发言", "party":"队内发言", "guild":"盟内发言"}[_channel] if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
+		_input.placeholder_text = "输入…" if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
 		_quick.visible = can_send
 		_toggle_phrases(false)
 	if _send:
@@ -413,16 +444,32 @@ func _apply_expanded() -> void:
 		_collapsed_btn.visible = not _expanded
 
 func _refresh_tabs() -> void:
-	if _expanded and not _history.visible and not _phrases.visible:
-		_alerts.erase(_channel)
-		if _channel == "world": _alerts.erase("system")
+	var reading := _expanded and not _history.visible and not _phrases.visible
+	var counts := {}
+	var mentions := {}
+	_unread = 0
+	for i in _receipts.size():
+		var receipt := _receipts[i]
+		if not receipt.unread: continue
+		var msg: Dictionary = GameApp.chat_messages[i]
+		var ch := str(msg.channel)
+		if reading and _shows(ch):
+			receipt.unread = false
+			continue
+		_unread += 1
+		counts[ch] = counts.get(ch, 0) + 1
+		if _mentions_me(msg): mentions[ch] = true
+	_has_mention = not mentions.is_empty()
 	for pair in [[_tab_world, "world"], [_tab_party, "party"], [_tab_guild, "guild"], [_tab_system, "system"]]:
 		var btn: Button = pair[0]
 		if btn == null:
 			continue
 		var active: bool = (_channel == str(pair[1]))
 		btn.button_pressed = active
-		btn.get_node("Alert").text = _alerts.get(pair[1], "")
+		var alert := btn.get_node("Alert") as Label
+		alert.text = "@" if mentions.has(pair[1]) else str(counts.get(pair[1], ""))
+		alert.visible = not alert.text.is_empty()
+	_refresh_badge()
 
 func _refresh_badge() -> void:
 	if _badge == null:
@@ -430,7 +477,7 @@ func _refresh_badge() -> void:
 	var show_badge: bool = (not _expanded) and _unread > 0
 	_badge.visible = show_badge
 	if show_badge:
-		_badge.text = "@" if _alerts.values().has("@") else str(mini(_unread, 99))
+		_badge.text = "@" if _has_mention else str(_unread)
 		_badge.position = Vector2(_collapsed_btn.size.x - 18, 0)
 		_badge.size = Vector2(22, 18)
 
@@ -445,12 +492,9 @@ func _layout() -> void:
 	var bottom_gap := 120.0 if short_screen else 150.0
 	if _expanded:
 		# On phones use the gap between tracker and skills, above the dock.
-		# 108px chrome + three/six 23px rows, so the oldest visible line isn't clipped.
-		size = Vector2(316, 177) if short_screen else Vector2(384, 246)
-		position = safe.position + Vector2(260, 174) if short_screen else Vector2(safe.position.x + 272, safe.end.y - size.y - bottom_gap)
-		if _phrases.visible:
-			size.y = 252
-			position.y = safe.position.y + 99 if short_screen else safe.end.y - size.y - bottom_gap
+		size = Vector2(316, 201) if short_screen else Vector2(384, 270)
+		if _phrases.visible: size.y = 276
+		position = safe.position + Vector2(260, 351 - size.y) if short_screen else Vector2(safe.position.x + 272, safe.end.y - size.y - bottom_gap)
 		if _history.visible:
 			size = Vector2(346, 211) if short_screen else Vector2(490, 320)
 			position = safe.get_center() - size * 0.5 + Vector2(0, 28)
@@ -474,27 +518,22 @@ func _layout() -> void:
 func _on_chat_changed() -> void:
 	# Size may stay at CHAT_MAX_MESSAGES after overflow; each signal is one new row.
 	if GameApp.chat_messages.is_empty():
-		_alerts.clear()
+		_receipts.clear()
 		_drafts.clear()
 		_input.clear()
-		_unread = 0
-		_refresh_badge()
-	else:
-		var latest: Dictionary = GameApp.chat_messages.back()
-		var ch := str(latest.channel)
-		_alerts[ch] = "@" if _mentions_me(latest) else _alerts.get(ch, "•")
-	_refresh_tabs()
-	if not _expanded and not GameApp.chat_messages.is_empty():
-		_unread = mini(_unread + 1, 99)
-		_refresh_badge()
-	if GameApp.chat_messages.is_empty():
-		_times.clear()
+		_update_limit("")
 		_banner.reset()
 	else:
-		_times.append(Time.get_time_string_from_system().left(5))
-		if _times.size() > GameApp.chat_messages.size():
-			_times.pop_front()
+		var latest: Dictionary = GameApp.chat_messages.back()
+		var own: bool = GameApp.my_entity_id > 0 and latest.get("fromId", 0) == GameApp.my_entity_id
+		_receipts.append({"stamp": Time.get_time_string_from_system().left(5), "unread": not own})
+		if _receipts.size() > GameApp.chat_messages.size():
+			_receipts.pop_front()
+	_refresh_tabs()
 	_rebuild_list()
+
+func _shows(ch: String) -> bool:
+	return _channel == ch or (_channel == "world" and ch == "system")
 
 func _rebuild_list() -> void:
 	if _list == null:
@@ -520,13 +559,7 @@ func _rebuild_list() -> void:
 			continue
 		var m: Dictionary = row
 		var ch: String = str(m.get("channel", "world"))
-		if _channel == "world" and ch != "world" and ch != "system":
-			continue
-		if _channel == "party" and ch != "party":
-			continue
-		if _channel == "guild" and ch != "guild":
-			continue
-		if _channel == "system" and ch != "system":
+		if not _shows(ch):
 			continue
 		matched.append(i)
 	# Newest last in the scroll list; keep only the tail.
@@ -545,7 +578,7 @@ func _rebuild_list() -> void:
 			card.pressed.connect(packets.inspect_packet.bind(entry.packetId))
 			_list.add_child(card)
 		else:
-			_list.add_child(_message_line(entry, _times[index]))
+			_list.add_child(_message_line(entry, _receipts[index].stamp))
 	call_deferred("_scroll_to_bottom")
 
 func _mentions_me(msg: Dictionary) -> bool:
@@ -632,3 +665,4 @@ func _try_send(horn := false) -> void:
 	# Local accept advances throttle even when offline returns false; clear then.
 	if GameApp._chat_last_sent_ms != prev_ms:
 		_input.text = ""
+		_update_limit("")

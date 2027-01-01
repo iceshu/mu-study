@@ -38,7 +38,25 @@ func run() -> void:
 	await process_frame
 	check(ui.list.get_child_count() == 6, "exclude ordinary achievements")
 	check(ui.list.get_child(0).get_child(0).text == "佩戴" and ui.list.get_child(1).get_child(0).text == "卸下", "wear controls")
-	check(ui.list.get_child(2).get_child_count() == 0, "locked title cannot equip")
+	var locked = ui.list.get_child(2)
+	check(locked.get_child_count() == 1 and locked.get_child(0).text == "预览", "locked title can only preview")
+	check(ui._unlock_hint(rows[3]) == "角色等级 200 · 还差 122", "level gap")
+	check(ui._unlock_hint({"metric":"rank","goal":1,"count":3}).contains("前 1 名"), "rank is lower-is-better")
+	check(ui._title_stats(rows[0]).after == 2 and ui._title_stats(rows[3]).current == 4, "decoration replaces worn bonus only")
+	check(ui._title_stats(rows[3]).after == 7, "non-threshold preview")
+	# Simulate one title short of a tier, then refresh the visible wall.
+	state.wall.tiers[1].count = 4
+	ui.panel.queue_redraw()
+	state.shop = {"tier":1,"tiers":[0,100],"balance":50,"lifetime":80,"offers":[{"id":61,"tier":2,"cost":70}]}
+	var offer := {"metric":"shop","id":61}
+	check(ui._unlock_hint(offer).contains("累计还差 20 点"), "shop tier gap")
+	state.shop.tier = 2
+	state.shop.lifetime = 100
+	check(ui._unlock_hint(offer) == "兑换还差 20 点", "shop spendable gap")
+	state.shop.balance = 70
+	check(ui._unlock_hint(offer).contains("可前往"), "shop ready")
+	state.erase("shop")
+	check(ui._title_stats(rows[3]).after == 10 and ui._title_stats(rows[2]).after == 4, "next tier only for new collection")
 	var out := OS.get_environment("TITLE_OUT")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
@@ -48,12 +66,19 @@ func run() -> void:
 		check(ui.scroll.position.y == 142 and ui.scroll.get_global_rect().encloses(ui.list.get_child(2).get_global_rect()), "three full rows below tiers")
 		if out:
 			check(root.get_texture().get_image().save_png(out.path_join("title-%dx%d.png" % [dims.x,dims.y])) == OK, "screenshot")
+		locked.get_child(0).pressed.emit()
+		await RenderingServer.frame_post_draw
+		check(ui.preview.visible and app.achievements.equipped == 3 and state.wall.owned == 3, "preview is local")
+		if out:
+			check(root.get_texture().get_image().save_png(out.path_join("preview-%dx%d.png" % [dims.x,dims.y])) == OK, "preview screenshot")
+		ui.preview.get_child(0).get_child(0).pressed.emit()
+		await process_frame
 	state.equipped = 1
 	state.title = "远行者"
 	app._on_frame(1124,0,state)
 	await process_frame
 	check(ui.list.get_child(0).get_child(0).text == "卸下", "server refresh preserves wall and updates worn title")
 	ui.tabs[0].pressed.emit()
-	check(ui.scroll.position.y == 67, "ordinary list restored")
+	check(ui.scroll.position.y == 114 and ui.near_button.visible, "ordinary list restored")
 	print("title_verify: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

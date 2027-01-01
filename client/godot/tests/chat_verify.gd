@@ -320,6 +320,39 @@ func run() -> void:
 	check(chat.is_expanded() and chat.unread_count() == 0, "expand clears unread")
 	check(badge == null or not badge.visible, "badge hidden after expand")
 
+	app.apply_chat_msg({"channel":"party", "fromName":"星河", "text":"集合"})
+	app.apply_chat_msg({"channel":"party", "fromName":"星河", "text":"出发"})
+	app.apply_chat_msg({"channel":"guild", "fromName":"月影", "text":"@星夜！"})
+	check(party_tab.get_node("Alert").text == "2" and chat.unread_count() == 3, "inactive tabs count unseen rows")
+	chat.set_expanded(false)
+	check(badge.visible and badge.text == "@", "mentions take priority when collapsed")
+	chat.set_expanded(true)
+	chat.set_channel("guild")
+	check(chat.unread_count() == 2, "opening guild preserves party unread")
+	chat.set_expanded(false)
+	check(badge.text == "2", "collapsed total survives reopening")
+	chat.set_expanded(true)
+	chat.set_channel("party")
+	chat._quick.pressed.emit()
+	check(chat._phrases.get_child_count() == 6, "six quick choices")
+	app.apply_chat_msg({"channel":"party", "fromName":"月影", "text":"稍等"})
+	check(chat.unread_count() == 1, "quick menu does not mark hidden chat read")
+	input.text = "字".repeat(139)
+	chat._phrases.get_child(5).pressed.emit()
+	check(input.text.length() == 139 and chat._phrases.visible, "reject oversized phrase without losing draft")
+	input.text = ""
+	chat._phrases.get_child(5).pressed.emit()
+	check(input.text == "我来引怪！" and chat.unread_count() == 0, "party shortcut fills draft and returns to chat")
+	chat.set_channel("world")
+	chat.set_expanded(false)
+	app.apply_chat_msg({"channel":"party", "fromId":1, "fromName":"星夜", "text":"集合"})
+	check(chat.unread_count() == 0, "own echo not unread")
+	app.apply_chat_msg({"channel":"party", "fromName":"月影", "text":"@星夜！"})
+	chat.set_expanded(true)
+	for i in app.CHAT_MAX_MESSAGES:
+		app.apply_sys_notice({"text":"消息%d" % i})
+	check(chat.unread_count() == 0, "evicted mentions do not leave stale badges")
+
 	# Exercise the compact layout with a full history and a long incoming line.
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(844, 390)
@@ -333,6 +366,27 @@ func run() -> void:
 	check(last_line.size.y > scroll.size.y, "long message wraps on phone")
 	check(absf(last_line.get_global_rect().end.y - scroll.get_global_rect().end.y) <= 1, "newest line visible after wrap")
 
+	if not OS.get_environment("CHAT_SHOTS").is_empty():
+		input.release_focus()
+		app._clear_chat_state()
+		chat.set_channel("world")
+		app.apply_chat_msg({"channel":"world", "fromName":"凌风", "text":"冰风谷组队，还缺一位！"})
+		app.apply_chat_msg({"channel":"world", "fromName":"星河", "text":"我来，北门等我。"})
+		app.apply_sys_notice({"text":"血色城堡即将开放"})
+		app.apply_chat_msg({"channel":"party", "fromName":"星河", "text":"@星夜，来吗？"})
+		for i in 3:
+			app.apply_chat_msg({"channel":"guild", "fromName":"盟主", "text":"集合"})
+		app.apply_chat_msg({"channel":"world", "fromName":"夜风", "text":"有人一起练级吗？"})
+		app.apply_sys_notice({"kind":"drop", "text":"月影获得了卓越护手"})
+		app.apply_chat_msg({"channel":"world", "fromName":"月影", "text":"@星夜，勇者大陆集合！"})
+		for resolution in [Vector2i(1280,720), Vector2i(844,390)]:
+			root.size = resolution
+			for quick in [false, true]:
+				chat._toggle_phrases(quick)
+				for i in 8: await process_frame
+				await RenderingServer.frame_post_draw
+				var path := OS.get_environment("CHAT_SHOTS").path_join("%d-%s.png" % [resolution.x, "quick" if quick else "chat"])
+				check(root.get_texture().get_image().save_png(path) == OK, path)
 	hud.queue_free()
 	await process_frame
 	_finish()
