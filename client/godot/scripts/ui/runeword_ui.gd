@@ -28,6 +28,13 @@ func _fit() -> void:
 	panel.scale = Vector2.ONE * factor
 	panel.position = (size - DESIGN * factor) / 2
 
+# Only a shared prefix survives removing runes from the last slot.
+func _prefix(target: String) -> int:
+	var n := 0
+	while n < sequence.length() and sequence[n] == target[n]:
+		n += 1
+	return n
+
 func _draw_board() -> void:
 	BoardSkin.draw_window(panel, Rect2(Vector2.ZERO, DESIGN))
 	if not state.has("gear"): return
@@ -35,10 +42,15 @@ func _draw_board() -> void:
 	panel.draw_line(Vector2(389, 74), Vector2(389, 330), rim)
 	for i in state.recipes.size():
 		var recipe: Dictionary = state.recipes[i]
-		var active: bool = sequence == recipe.sequence
+		var matched := _prefix(recipe.sequence)
+		var active := matched == 3
+		var viable := matched > 0 and matched == sequence.length()
 		var rect := Rect2(408, 107 + 74*i, 329, 64)
 		panel.draw_rect(rect, Color("19342d") if active else Color("261f19"))
-		panel.draw_rect(rect, JADE if active else rim, false)
+		panel.draw_rect(rect, JADE if viable else rim, false)
+		for j in 3:
+			var start := Vector2(605 + 44*j, rect.position.y + 33)
+			panel.draw_line(start, start + Vector2(26, 0), JADE if j < matched else rim, 2)
 	if state.gear.is_empty(): return
 	panel.draw_line(Vector2(83, 166), Vector2(303, 166), rim, 2)
 	for i in 3:
@@ -94,36 +106,68 @@ func refresh(s: Dictionary) -> void:
 		_label(s.msg, 80, 160, 600, 20, MUTED, true)
 		return
 	_label("装备精华  %d    /    每枚消耗 %d" % [s.balance, s.cost], 180, 13, 410, 17, GOLD)
-	_label("配方   ·   从左至右依次刻印", 410, 65, 325, 18, GOLD)
+	_label("配方进度   ·   满三槽激活属性", 410, 65, 325, 18, GOLD)
+	var index := 0
+	for i in s.gear.size():
+		if s.gear[i].slot == slot: index = i
+	if not s.gear.is_empty():
+		slot = s.gear[index].slot
+		sequence = s.gear[index].sequence
+	var best := -1
+	var target: Dictionary
 	for i in s.recipes.size():
 		var r: Dictionary = s.recipes[i]
 		var y: int = 108 + 74*i
-		_label(r.name, 421, y+2, 105, 19, GOLD)
+		var matched := _prefix(r.sequence)
+		if matched > best:
+			best = matched
+			target = r
+		_label(r.name, 421, y+2, 85, 19, GOLD)
+		_label("%d/3" % matched, 514, y+2, 68, 17, JADE if matched else MUTED)
 		for j in 3:
 			var glyph: String = r.sequence[j]
 			_label(glyph, 596+j*44, y+1, 44, 20, INKS[glyph], true)
 		var stats := PackedStringArray()
-		if r.attack: stats.append("物攻 / 魔攻 +%d" % r.attack)
+		if r.attack: stats.append("物攻/魔攻 +%d" % r.attack)
 		if r.defense: stats.append("物防 +%d" % r.defense)
-		_label("     ".join(stats), 421, y+30, 306, 15)
+		var active := matched == 3
+		_label(("生效   " if active else "预览   ") + "   ".join(stats), 421, y+30, 306, 15, JADE if active else MUTED)
 	if s.gear.is_empty():
 		_label("请先穿戴装备（翅膀除外）", 18, 160, 355, 18, MUTED, true)
 		return
-	var index := 0
-	for i in s.gear.size():
-		if s.gear[i].slot == slot: index = i
 	var g: Dictionary = s.gear[index]
-	slot = g.slot
-	sequence = g.sequence
 	_button("Prev", "‹", 25, 68, 46, _switch.bind(index-1), s.gear.size()>1)
 	_button("Next", "›", 317, 68, 46, _switch.bind(index+1), s.gear.size()>1)
 	_label("%s +%d   ·   %d/%d" % [g.name,g.level,index+1,s.gear.size()], 74, 73, 240, 18, GOLD, true)
+	var hint := ""
+	if best > 0 and best == sequence.length() and best < 3:
+		hint = target.sequence[best]
 	for i in 3:
 		var filled := i < sequence.length()
 		_label(sequence[i] if filled else str(i+1), 58+110*i, 148, 50, 23, INKS[sequence[i]] if filled else MUTED, true)
 		var rune: String = s.runes[i]
-		_button("Socket%d" % i, "刻" + rune, 24+81*i, 255, 75, GameApp.runeword_action.bind("socket",g,rune,int(s.cost)), sequence.length()<3 and s.balance>=s.cost)
+		var title := "刻" + rune if rune != hint else "刻" + rune + " ←"
+		_button("Socket%d" % i, title, 24+81*i, 255, 75, GameApp.runeword_action.bind("socket",g,rune,int(s.cost)), sequence.length()<3 and s.balance>=s.cost)
 	_button("Remove", "移除末枚", 267, 255, 97, GameApp.runeword_action.bind("remove",g), not sequence.is_empty())
-	var status := "已激活  ·  " + str(g.active) if g.active else ("未匹配配方" if sequence.length()==3 else ("装备精华不足" if s.balance<s.cost else "选择符文填入下一槽"))
-	_label(status, 20, 214, 348, 18, JADE if g.active else GOLD, true)
+	var status := "按配方顺序刻印 · " + _price(3)
+	var ink := GOLD
+	if g.active:
+		status = "已激活  ·  " + str(g.active)
+		ink = JADE
+	elif not sequence.is_empty():
+		var missing: String = target.sequence.substr(best)
+		var undo := sequence.length() - best
+		if undo > 0:
+			status = "%s · 先移除末 %d 枚，再刻 %s" % [target.name, undo, missing]
+			ink = INKS["炎"]
+		else:
+			status = "%s · 还缺 %s · %s" % [target.name, missing, _price(missing.length())]
+			ink = JADE if s.balance >= s.cost * missing.length() else INKS["炎"]
+	_label(status, 20, 214, 348, 17, ink, true)
 	_label(s.msg if s.msg else "分解装备获得精华 · 移除不返还", 16, 306, 358, 15, MUTED, true)
+
+func _price(count: int) -> String:
+	var cost := int(state.cost) * count
+	if state.balance < cost:
+		return "差 %d 精华" % (cost - state.balance)
+	return "需 %d 精华" % cost

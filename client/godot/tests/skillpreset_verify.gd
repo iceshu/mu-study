@@ -38,6 +38,18 @@ func run() -> void:
 	if ui.draft[0] != 202 or ServerRules.slot_skill_id(2,1) != 201:
 		quit(1)
 		return
+	ui.saves[0].pressed.emit()
+	if not ui._dirty() or ui.saves[0].text != "确认覆盖" or ui.busy:
+		quit(1)
+		return
+	ui.swaps[1].pressed.emit()
+	if ui.swaps[1].text != "确认切换" or ui.saves[0].text != "覆盖保存":
+		quit(1)
+		return
+	ui.swaps[1].pressed.emit() # Offline rejection must keep the edited order.
+	if not ui._dirty() or ui.draft[0] != 202 or not ui.state.msg.contains("连接"):
+		quit(1)
+		return
 	app._dispatch_frame(1042, 0, {"bar":ui.draft, "skills":[]})
 	if ServerRules.slot_skill_id(2,1) != 202:
 		quit(1)

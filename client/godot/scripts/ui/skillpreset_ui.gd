@@ -11,6 +11,8 @@ var state := {}
 var draft: Array = []
 var selected := -1
 var busy := false
+var confirm_action := ""
+var confirm_slot := 0
 
 func _ready() -> void:
 	name = "SkillPresetUI"
@@ -51,6 +53,7 @@ func _button(x: int, y: int, width: int, caption: String, callback: Callable) ->
 	return b
 
 func _pick(i: int) -> void:
+	confirm_action = ""
 	if selected < 0:
 		selected = i
 	else:
@@ -61,16 +64,34 @@ func _pick(i: int) -> void:
 	state.msg = ""
 	_refresh()
 
+func _dirty() -> bool:
+	return not draft.is_empty() and draft != state.get("bar", [])
+
 func _request(action: String, slot: int) -> void:
 	if busy: return
+	var overwrite := action == "save" and int(_row(slot - 1).bar[0]) > 0
+	if overwrite or (action == "swap" and _dirty()):
+		if confirm_action != action or confirm_slot != slot:
+			selected = -1
+			confirm_action = action
+			confirm_slot = slot
+			_refresh()
+			return
+	confirm_action = ""
 	busy = true
 	_refresh()
 	GameApp.skill_preset_action(action, slot, draft)
 
 func _reply(data: Dictionary) -> void:
 	busy = false
-	state = data
+	confirm_action = ""
 	selected = -1
+	if not data.get("ok", false) and _dirty():
+		state.msg = data.get("msg", "操作失败，请重试")
+		state.ok = false
+		_refresh()
+		return
+	state = data
 	draft = state.get("bar", []).duplicate()
 	if draft.size() != 4 or int(draft[0]) == 0:
 		draft.clear()
@@ -95,6 +116,11 @@ func _refresh() -> void:
 		saves[i].text = "覆盖保存" if saved else "保存"
 		swaps[i].disabled = saves[i].disabled or not saved or active
 		swaps[i].text = "使用中" if active else "切换"
+		if confirm_slot == i + 1 and not confirm_action.is_empty():
+			if confirm_action == "save":
+				saves[i].text = "确认覆盖"
+			else:
+				swaps[i].text = "确认切换"
 	panel.queue_redraw()
 
 func _text(x: int, y: int, text: String, px: int, ink: Color, title := false) -> void:
@@ -105,8 +131,8 @@ func _paint() -> void:
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(25, 40, "技能栏预设", 26, MU.GOLD_HI, true)
-	_text(187, 37, "依次点击两个技能交换顺序，保存时记录当前符文。", 16, MU.TEXT_SUB)
-	_text(30, 90, "编排", 18, MU.TEXT_GOLD)
+	_text(187, 37, "点两个技能交换位置。保存只记录顺序与符文，脱战后切换才生效。", 16, MU.TEXT_SUB)
+	_text(30, 90, "未保存" if _dirty() else "当前栏", 18, MU.TEXT_GOLD)
 	for i in 3:
 		var row := _row(i)
 		var y := 146 + i * 64
@@ -129,6 +155,13 @@ func _paint() -> void:
 				var filled := (int(row.masks[j]) & (1 << k)) != 0
 				panel.draw_circle(Vector2(x + 46 + k * 14, y + 12), 4, MU.GOLD_HI if filled else Color("60594f"))
 	var msg := str(state.get("msg", ""))
-	if selected >= 0: msg = "请选择另一个技能交换位置，再次点击取消。"
+	if confirm_action == "save":
+		msg = "再次点击确认覆盖方案 0%d，原方案将被替换。" % confirm_slot
+	elif confirm_action == "swap":
+		msg = "切换至方案 0%d 将丢弃未保存的顺序，再次点击确认。" % confirm_slot
+	elif selected >= 0:
+		msg = "请选择另一个技能交换位置，再次点击取消。"
+	elif _dirty() and msg.is_empty():
+		msg = "顺序尚未生效。请选择方案保存，关闭将丢弃修改。"
 	if msg.is_empty(): msg = "符文槽从左至右：强攻、迅捷、凝神、会心。脱战后可切换。"
 	_text(30, 342, "正在同步…" if busy else msg, 16, MU.TEXT_SUB if busy or state.get("ok", false) else MU.TEXT_WARN)

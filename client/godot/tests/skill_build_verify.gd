@@ -53,6 +53,24 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()
 			check(img.get_size() == dims and img.save_png(dir + "/build-%dx%d.png" % [dims.x,dims.y]) == OK, "capture")
+	var scroll := ui.rows.get_parent() as ScrollContainer
+	for dims in [Vector2i(844,390), Vector2i(1280,720)]:
+		root.size = dims
+		for i in 5: await process_frame
+		scroll.scroll_vertical = int(ui.rows.get_child(2).position.y)
+		await RenderingServer.frame_post_draw
+		if not dir.is_empty():
+			check(root.get_texture().get_image().save_png(dir + "/cost-%dx%d.png" % [dims.x,dims.y]) == OK, "capture costs")
+	var actions = ui.rows.get_child(2).get_child(0).get_child(-1)
+	check(actions.get_child(0).disabled and actions.get_child(1).text == "差2级 · 缺800金", "both learning gates visible")
+	app.level = 20
+	app.exp_gain.emit({"level":20})
+	actions = ui.rows.get_child(2).get_child(0).get_child(-1)
+	check(actions.get_child(1).text == "缺800金", "level gate refreshed")
+	app.inventory.gold = 5000
+	app.inventory.changed.emit()
+	actions = ui.rows.get_child(2).get_child(0).get_child(-1)
+	check(not actions.get_child(0).disabled and actions.get_child(1).text == "支付后余 0 金", "exact balance enables learning")
 	ui.apply_btn.pressed.emit()
 	check(not ui.changing and ui.status.text.contains("连接") and ServerRules.slot_skill_id(2, 1) == 201, "offline rejection keeps bar")
 	app._dispatch_frame(1042, 0, {"bar":[202,201,203,0], "skills":[{"skillId":202,"level":1,"mp":10,"cdMs":2000}]})

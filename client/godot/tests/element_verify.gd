@@ -14,7 +14,7 @@ func check(ok: bool, msg: String) -> void:
 func sync(key: String, gold: int) -> void:
 	var view := {"token":key+"-quote","gold":5000,"bonus":25,"weakness":{
 		"fire":["蜘蛛","蘑菇怪","食人花","雪虫","寒冰魔","冰后","冰之魔犬","冰之魔象","冰之巨魔","冰之魔蛛","冰霜巨蛛","雪人","雪人王","树妖","毒树妖","残忍的树妖","寒冰巨人","丛林树精灵"],
-		"ice":["幼龙兽","猎犬怪"],"lightning":["巫师","骷髅战士"],"poison":["牛怪","巨人"]}}
+		"ice":["幼龙兽","猎犬怪","毒牛怪"],"lightning":["巫师","骷髅战士"],"poison":["牛怪","巨人"]}}
 	app.inventory.apply_sync({"gold":gold,"slots":[],"equip":[{"slot":"weapon","tplId":5,"lvl":8,"exc":["element:"+key],"attune":view}]})
 
 func run() -> void:
@@ -26,6 +26,7 @@ func run() -> void:
 	for size in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = size
 		await process_frame
+		app.map_id = "lorencia"
 		sync("ice",42000)
 		var ui = load("res://scripts/ui/enhance_ui.gd").new()
 		root.add_child(ui)
@@ -37,15 +38,22 @@ func run() -> void:
 		tab.choices.get_child(0).pressed.emit()
 		for i in 6: await process_frame
 		check(tab.targets.text.contains("蜘蛛") and not tab.action.disabled,"weakness preview")
+		check(tab.local_targets.fire == PackedStringArray(["蜘蛛"]) and tab.local_targets.ice.has("幼龙兽") and tab.local_targets.lightning.has("巫师") and tab.local_targets.poison.has("巨人"),"four local counters")
+		check(tab.weapon.text.contains("寒冰   →   烈火") and tab.cost.text.contains("37000") and app.inventory.gold == 42000 and sent.is_empty(),"preview without spending")
 		check(root.get_visible_rect().encloses(ui.panel.get_global_rect()),"panel fits")
+		check(tab.targets.size.y <= tab.targets.get_parent().size.y,"full fire chart visible")
 		for b in tab.find_children("*","Button",true,false):
 			check(ui.panel.get_global_rect().encloses(b.get_global_rect()) and b.size.y >= 44,"button fits: "+b.name)
 		await RenderingServer.frame_post_draw
 		var path := OS.get_environment("ELEMENT_SHOTS")
 		if path.is_empty(): path = "user://"
 		check(root.get_texture().get_image().save_png(path.path_join("element_%dx%d.png" % [size.x,size.y]))==OK,"screenshot")
+		app.map_id = "unknown"
+		for i in 2: await process_frame
+		check(tab.zone.text.contains("暂无") and tab.local_targets.fire.is_empty() and tab.targets.text.contains("蜘蛛"),"unknown zone keeps full chart")
 		tab.action.pressed.emit()
 		check(sent=={"element":"fire","token":"ice-quote"},"quote only")
+		sent = {}
 		tab.busy = true
 		app._inventory_handler.gear_result(1197,{"ok":true})
 		check(tab.awaiting_sync and app.inventory.gold==42000,"await sync")
@@ -53,7 +61,7 @@ func run() -> void:
 		check(not tab.busy and tab.action.disabled and tab.weapon.text.contains("烈火"),"authoritative update")
 		tab.choose("poison")
 		sync("fire",100)
-		check(tab.action.disabled,"insufficient funds")
+		check(tab.action.disabled and tab.cost.text.contains("4900"),"insufficient funds")
 		ui.switch_element()
 		check(ui.confirm.visible and not tab.visible,"return to enhancement")
 		ui.queue_free()

@@ -15,6 +15,7 @@ var reset_btn: Button
 var route: Label
 var changing := false
 var last_attack: Vector2i
+var shown_level := -1
 var panel: Control
 var rows: VBoxContainer
 var status: Label
@@ -88,14 +89,18 @@ func _ready() -> void:
 	route = _label("")
 	route.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	layout.add_child(route)
-	var note := _label("脱战后免费调整技能栏，不洗等级、不退金币、不改符文或预设。DPS 按单目标满攻、无防无暴击、无增伤估算。")
+	# Direct hits and highest tier only: server/configs/combo.yaml
+	var note := _label("连击  ·  3 秒内再命中，冷却时用普攻续连  |  3 / 5 / 10 连击增伤 5% / 10% / 20%（取最高）")
 	note.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
-	note.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+	note.add_theme_color_override("font_color", MuTheme.TEXT_OK)
 	layout.add_child(note)
 	status = _label("")
 	layout.add_child(status)
 	GameApp.skill_preset_changed.connect(_on_bar_reply)
 	GameApp.attr_sync.connect(_on_attrs)
+	GameApp.exp_gain.connect(func(_data: Dictionary):
+		if shown_level != GameApp.level:
+			_rebuild())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -232,6 +237,7 @@ func _rebuild() -> void:
 	for c in rows.get_children():
 		rows.remove_child(c)
 		c.queue_free()
+	shown_level = GameApp.level
 	var job := int(GameApp.my_class)
 	var current := PackedStringArray()
 	var recommended := PackedStringArray()
@@ -245,8 +251,12 @@ func _rebuild() -> void:
 		rows.add_child(_make_row(sid))
 	for id in [0, 1]:
 		rows.add_child(_make_row(id))
-	route.text = "推荐顺序    " + "   →   ".join(recommended)
-	status.text = "金币 %d     当前栏位    %s" % [int(GameApp.inventory.gold), "  /  ".join(current)]
+	var footer := _label("脱战后可免费调序，不改等级、符文或预设。DPS 按单目标满攻、无防无暴击、无增伤估算。")
+	footer.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	footer.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+	rows.add_child(footer)
+	route.text = "推荐顺序    " + "  →  ".join(recommended)
+	status.text = "Lv%d    金币 %d     当前栏位    %s" % [shown_level, int(GameApp.inventory.gold), "  /  ".join(current)]
 	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 
 func _make_row(skill_id: int) -> Control:
@@ -302,7 +312,7 @@ func _make_row(skill_id: int) -> Control:
 		exp_l.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 		info.add_child(exp_l)
 	elif not learned:
-		var req := _label("需要等级 %d" % ServerRules.skill_req_level(skill_id))
+		var req := _label("需要等级 %d   ·   学习费用 %d 金" % [ServerRules.skill_req_level(skill_id), ServerRules.skill_learn_gold(skill_id)])
 		req.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 		req.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 		info.add_child(req)
@@ -324,40 +334,35 @@ func _make_row(skill_id: int) -> Control:
 		var req_lv := ServerRules.skill_req_level(skill_id)
 		var btn := _button(actions, "学习 %d金" % cost, _request.bind(skill_id, 1))
 		MuTheme.apply_chrome_button(btn, "primary")
-		var why := _learn_block_reason(req_lv, cost)
-		if why != "":
-			btn.disabled = true
-			btn.tooltip_text = why
-			var tip := _label(why)
-			tip.add_theme_font_size_override("font_size", MuTheme.FS_TINY)
-			tip.add_theme_color_override("font_color", Color(0.92, 0.44, 0.38))
-			actions.add_child(tip)
+		_show_budget(btn, req_lv, cost)
 	elif level < 3:
 		var next_lv := level + 1
 		var up_cost := ServerRules.skill_upgrade_gold(skill_id, next_lv)
-		var btn2 := _button(actions, "升至%d · %d金" % [next_lv, up_cost], _request.bind(skill_id, next_lv))
-		MuTheme.apply_chrome_button(btn2, "primary")
 		if up_cost < 0:
-			btn2.disabled = true
-		elif int(GameApp.inventory.gold) < up_cost:
-			btn2.disabled = true
-			btn2.tooltip_text = "金币不足"
-			var tip2 := _label("金币不足")
-			tip2.add_theme_font_size_override("font_size", MuTheme.FS_TINY)
-			tip2.add_theme_color_override("font_color", Color(0.92, 0.44, 0.38))
-			actions.add_child(tip2)
+			actions.add_child(_label("熟练度升级"))
+		else:
+			var btn2 := _button(actions, "升至%d · %d金" % [next_lv, up_cost], _request.bind(skill_id, next_lv))
+			MuTheme.apply_chrome_button(btn2, "primary")
+			_show_budget(btn2, 0, up_cost)
 	else:
 		var maxed := _label("已满级")
 		maxed.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 		actions.add_child(maxed)
 	return row
 
-func _learn_block_reason(req_lv: int, cost: int) -> String:
-	if int(GameApp.level) < req_lv:
-		return "等级不足（需%d）" % req_lv
-	if int(GameApp.inventory.gold) < cost:
-		return "金币不足"
-	return ""
+func _show_budget(btn: Button, req_lv: int, cost: int) -> void:
+	var balance := int(GameApp.inventory.gold) - cost
+	var gaps := PackedStringArray()
+	if GameApp.level < req_lv:
+		gaps.append("差%d级" % (req_lv - GameApp.level))
+	if balance < 0:
+		gaps.append("缺%d金" % -balance)
+	btn.disabled = not gaps.is_empty()
+	var tip := _label(" · ".join(gaps) if btn.disabled else "支付后余 %d 金" % balance)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	tip.add_theme_color_override("font_color", MuTheme.TEXT_WARN if btn.disabled else MuTheme.TEXT_OK)
+	btn.get_parent().add_child(tip)
 
 func _request(skill_id: int, level: int) -> void:
 	if pending:

@@ -7,23 +7,29 @@ var selected := ""
 var weapon := Label.new()
 var choices := HBoxContainer.new()
 var targets := Label.new()
+var zone := Label.new()
+var local_targets := {}
+var shown_map := ""
 var cost := Label.new()
 var action := Button.new()
 var notice := ""
 
 func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 5)
 	add_child(weapon)
 	weapon.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	weapon.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	add_child(zone)
+	zone.add_theme_font_size_override("font_size", 15)
+	zone.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(choices)
 	choices.add_theme_constant_override("separation", 10)
 	for key in ItemAttrView.ELEMENTS:
 		var b := Button.new()
 		b.name = key
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 84
+		b.custom_minimum_size.y = 80
 		b.pressed.connect(choose.bind(key))
 		b.draw.connect(draw_seal.bind(b, key))
 		choices.add_child(b)
@@ -33,7 +39,8 @@ func _ready() -> void:
 	add_child(scroll)
 	targets.size_flags_horizontal = SIZE_EXPAND_FILL
 	targets.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	targets.add_theme_constant_override("line_spacing", 5)
+	targets.add_theme_font_size_override("font_size", 16)
+	targets.add_theme_constant_override("line_spacing", 1)
 	scroll.add_child(targets)
 	var footer := HBoxContainer.new()
 	add_child(footer)
@@ -47,10 +54,33 @@ func _ready() -> void:
 	action.pressed.connect(submit)
 	GameApp.attune_result.connect(result)
 	GameApp.inventory.changed.connect(synced)
+	GameApp.catalog_changed.connect(func(_version):
+		if visible: refresh())
+
+func _process(_delta: float) -> void:
+	if visible and shown_map != GameApp.map_id:
+		refresh()
+
+# The catalog identifies only the first spawn, not every habitat.
+func update_chart(weakness: Dictionary) -> void:
+	shown_map = GameApp.map_id
+	var local := {}
+	for id in ServerRules.MONSTER_SPAWNS:
+		if shown_map != "" and ServerRules.MONSTER_SPAWNS[id].map == shown_map:
+			local[ServerRules.MONSTER_NAMES.get(str(id), "")] = true
+	var matches := 0
+	for key in ItemAttrView.ELEMENTS:
+		var names := PackedStringArray()
+		for monster in weakness.get(key, []):
+			if local.has(monster): names.append(monster)
+		local_targets[key] = names
+		matches += names.size()
+	zone.text = "本图弱点  /  %s     ·     按图鉴首个刷怪点统计，点选元素查看全部目标" % ("收录 %d 种" % matches if matches else "暂无匹配记录")
+	zone.visible = not weakness.is_empty()
 
 func draw_seal(b: Button, key: String) -> void:
 	var tint: Color = ItemAttrView.TINT[key]
-	var center := Vector2(b.size.x / 2, 29)
+	var center := Vector2(31, 30)
 	b.draw_circle(center, 22, Color(tint, 0.09))
 	b.draw_arc(center, 21, 0, TAU, 48, Color(tint, 0.5), 1.2, true)
 	b.draw_set_transform(center)
@@ -69,7 +99,16 @@ func draw_seal(b: Button, key: String) -> void:
 			b.draw_colored_polygon(PackedVector2Array([Vector2(0,-16),Vector2(-9,-1),Vector2(9,-1)]),tint)
 			b.draw_arc(Vector2(0,3),6,0,1.6,12,Color.BLACK,2,true)
 	b.draw_set_transform(Vector2.ZERO)
-	b.draw_string(b.get_theme_font("font"),Vector2(0,74),ItemAttrView.ELEMENTS[key],HORIZONTAL_ALIGNMENT_CENTER,b.size.x,17,tint)
+	var font := b.get_theme_font("font")
+	var names: PackedStringArray = local_targets.get(key, PackedStringArray())
+	var title := "%s  ·  %d 种" % [ItemAttrView.ELEMENTS[key], names.size()]
+	b.draw_string(font,Vector2(60,36),title,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-64,17,tint)
+	var hint := "、".join(names.slice(0,2)) if names.size() else "本图暂无记录"
+	if font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x > b.size.x-28:
+		hint = names[0] + "…" if not names.is_empty() else "暂无"
+	elif names.size() > 2:
+		hint += "…"
+	b.draw_string(font,Vector2(6,70),hint,HORIZONTAL_ALIGNMENT_CENTER,b.size.x-12,15,Color("eee2cc") if names.size() else Color("a59e95"))
 
 func choose(key: String) -> void:
 	selected = key
@@ -80,7 +119,9 @@ func refresh() -> void:
 	var it: Dictionary = GameApp.inventory.equip.get("weapon", {})
 	var view: Dictionary = it.get("attune", {})
 	var current := ItemAttrView.affinity(it)
-	if selected.is_empty(): selected = current if current != "" else "fire"
+	if selected.is_empty(): selected = current if ItemAttrView.ELEMENTS.has(current) else "fire"
+	var weakness: Dictionary = view.get("weakness", {})
+	update_chart(weakness)
 	for b in choices.get_children():
 		var active: bool = b.name == selected
 		var tint: Color = ItemAttrView.TINT[str(b.name)]
@@ -88,12 +129,27 @@ func refresh() -> void:
 		b.add_theme_stylebox_override("normal", style)
 		b.add_theme_stylebox_override("hover", MuTheme._flat_box(style.bg_color,tint,2))
 		b.disabled = busy or view.is_empty()
-	weapon.text = "请先装备武器" if it.is_empty() else "主手  /  %s     ·     当前元素：%s" % [ItemAttrView.title_info(it).text, ItemAttrView.ELEMENTS.get(current,"未附魔")]
+		b.queue_redraw()
+	var before: String = ItemAttrView.ELEMENTS.get(current,"未附魔")
+	var after: String = ItemAttrView.ELEMENTS[selected]
+	weapon.text = "请先装备武器" if it.is_empty() else "主手  /  %s     ·     当前：%s" % [ItemAttrView.title_info(it).text, before]
+	if current != selected and not view.is_empty():
+		weapon.text += "   →   %s（替换原元素）" % after if current != "" else "   →   %s（首次附魔）" % after
 	targets.add_theme_color_override("font_color", ItemAttrView.TINT[selected])
-	targets.text = "等待服务器提供附魔规则" if view.is_empty() else "%s克制   /   对以下怪物伤害 +%d%%\n%s" % [ItemAttrView.ELEMENTS[selected], view.bonus, "、".join(view.weakness[selected])]
+	targets.text = "等待服务器提供附魔规则"
+	if not view.is_empty():
+		var nearby: PackedStringArray = local_targets[selected]
+		var others := PackedStringArray()
+		for monster in weakness.get(selected, []):
+			if not nearby.has(monster): others.append(monster)
+		targets.text = "%s克制  /  减伤前伤害 +%d%%    ·    仅限下列怪物，PvP 无加成\n%s" % [after, view.bonus, "、".join(nearby + others)]
 	var price := int(view.get("gold",0))
 	var poor: bool = GameApp.inventory.gold < price
-	cost.text = notice if notice != "" else "持有  %d 金币" % GameApp.inventory.gold
+	cost.text = "持有  %d 金币" % GameApp.inventory.gold
+	if not view.is_empty() and current != selected:
+		cost.text += "   ·   还差 %d 金币" % (price - GameApp.inventory.gold) if poor else "   →   附魔后 %d 金币" % (GameApp.inventory.gold - price)
+	if notice != "":
+		cost.text = notice
 	cost.add_theme_color_override("font_color",Color("ff9777") if poor else MuTheme.TEXT_GOLD)
 	action.disabled = busy or view.is_empty() or poor or current == selected
 	action.text = "无法附魔" if view.is_empty() else ("已附魔" if current == selected else "附魔 · %d 金币" % price)
