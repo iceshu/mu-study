@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/mining-g44/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/craft-g194/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -45,11 +45,21 @@ func run() -> void:
 		check(not ui.refine[0].disabled and ui.refine[1].disabled and not ui.upgrade.disabled,"refining and upgrade")
 		var img := root.get_texture().get_image()
 		check(img.get_size()==dims and img.save_png(OUT+"mining_%dx%d.png" % [dims.x,dims.y])==OK,"capture")
+	check(markers[1].get_node("ReadyRing").visible and markers[3].get_node("Guide").text.contains("需 2 阶镐"),"nearby harvest and pick tier guidance")
+	ui.hide()
+	daily.hide()
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(OUT+"gather_%dx%d.png" % [dims.x,dims.y])==OK,"gather capture")
+	daily.show()
 	data.left = 0
 	data.nodes[1].wait = 0
 	data.msg = "今日体力已耗尽"
 	app._dispatch_frame(1174,2,data)
 	check(markers[2].visible and ui.mines[0].disabled and ui.note.text==data.msg,"respawn and daily limit")
+	check(not markers[1].get_node("ReadyRing").visible and markers[1].get_node("Guide").text.contains("体力不足"),"stamina guidance")
 	ui.queue_free()
 	await process_frame
 	check(daily.panel.visible,"return to daily")

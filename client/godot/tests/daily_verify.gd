@@ -24,7 +24,7 @@ func run() -> void:
 	await process_frame
 	var hud = world._hud
 	hud._ensure_hud_phase2()
-	var state := {"date":"2026-12-08", "points": 60, "claimable": true, "day": 3, "signed": false,
+	var state := {"date":"2026-12-08", "resetIn": 3723, "monthsignin": {"days":2,"milestones":[]}, "points": 60, "claimable": true, "day": 3, "signed": false,
 		"signin": [1000,1500,2000,2500,3000,4000,7000], "tasks": [], "chests": []}
 	var names := ["击败怪物", "通关血色城堡或恶魔广场", "尝试强化装备", "回收装备", "战盟频道发言"]
 	for i in range(5):
@@ -52,6 +52,16 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			check(image.get_size()==dims and image.save_png(out.path_join("daily_%dx%d.png" % [dims.x,dims.y]))==OK, "screenshot")
+	check(ui.panel.get_node("Streak").text.ends_with("2 天"), "pending sign is not counted")
+	check(ui.panel.get_node("ResetClock").text.contains("01:0"), "countdown uses snapshot")
+	app.daily_reset_ms = Time.get_ticks_msec() - 1
+	await process_frame
+	await process_frame
+	check(ui.panel.get_node("ResetClock").text.contains("等待"), "zero waits for server")
+	ui.panel.get_node("Activities").pressed.emit()
+	check(ui.panel.get_node("Chain").visible and not ui.panel.has_node("task_1"), "shortcuts view")
+	ui.panel.get_node("Activities").pressed.emit()
+	check(not ui.panel.get_node("Chain").visible and ui.panel.get_node("all_0").text.contains("（2）"), "back to batch preview")
 	app.inventory_command_requested.connect(func(cmd, payload): sent.append([cmd,payload]))
 	for key in ["task_1", "task_2", "chest_30", "chest_100", "signin_2", "signin_4"]:
 		check(ui.panel.get_node(key).disabled, key + " disabled")
@@ -66,6 +76,13 @@ func run() -> void:
 	state.chests[1].claimed = true
 	app._dispatch_frame(1110, 0, state)
 	check(ui.panel.get_node("all_0").disabled, "nothing left to batch claim")
+	check(ui.panel.get_node("Streak").text.ends_with("3 天"), "confirmed streak")
+	state.points = 80
+	state.tasks[1].count = 1
+	app._dispatch_frame(1110, 0, state)
+	check(ui.panel.get_node("all_0").text.contains("（2）") and ui.panel.get_node("chest_100").disabled, "batch includes newly unlocked chest")
+	state.tasks[1].count = 0
+	app._dispatch_frame(1110, 0, state)
 	check(not hud._red_dots.is_pending("daily") and ui.panel.get_node("signin_3").disabled, "state clears claimable")
 	world.queue_free()
 	await process_frame

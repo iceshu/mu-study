@@ -16,11 +16,24 @@ var make: Button
 var rows: Array[Button] = []
 var costs: Array[Label] = []
 var quantities: Array[Label] = []
+var sources: Array[Label] = []
+var gaps: Array[Label] = []
 var bar := ProgressBar.new()
 var state: Dictionary
 var selected := 0
 var busy := false
 var pending: Dictionary
+var batch := 1
+var minus: Button
+var plus: Button
+var maximum: Button
+var count_label: Label
+var tracker: Label
+var completed := 0
+var successes := 0
+var critical := 0
+var stop_requested := false
+const LIMIT := 10
 var season_tab: Button
 var season_open := false
 var month: Label
@@ -63,25 +76,29 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_label(23,12,160,23,GOLD).text = "锻造工坊"
-	info = _label(168,14,440)
+	info = _label(163,14,252)
+	tracker = _label(420,14,193,16,MINT)
 	season_tab = _button(618,6,107,"赛季榜",_toggle_season)
 	season_tab.hide()
 	info.text = "连接中…"
 	_button(738,6,44,"×",queue_free)
+	_label(24,60,260,16,GOLD).text = "配方书                         库存可做"
 	for i in 5:
-		var b := _button(21,69+i*54,263,"",_select.bind(i))
+		var b := _button(21,93+i*51,263,"",_select.bind(i))
 		b.hide()
 		rows.append(b)
 	var first := panel.get_child_count()
 	title = _label(326,69,130,21,GOLD)
 	desc = _label(455,70,314,15)
-	_label(326,109,150,15,GOLD).text = "所需材料"
-	_label(617,109,150,15,GOLD).text = "库存  /  消耗"
+	_label(339,109,210,15,GOLD).text = "材料                  获取途径"
+	_label(552,109,210,15,GOLD).text = "持有 / 总需             缺口"
 	for i in 3:
-		costs.append(_label(339,141+31*i,260))
-		quantities.append(_label(617,141+31*i,140))
-	odds = _label(326,242,438,16,GOLD)
-	bar.position = Vector2(326,279)
+		costs.append(_label(339,141+31*i,105))
+		sources.append(_label(447,141+31*i,95,15))
+		quantities.append(_label(552,141+31*i,128))
+		gaps.append(_label(687,141+31*i,74,15))
+	odds = _label(326,235,438,15,GOLD)
+	bar.position = Vector2(326,288)
 	bar.size = Vector2(435,8)
 	bar.show_percentage = false
 	bar.add_theme_stylebox_override("background",PanelSkin.face(false))
@@ -90,9 +107,14 @@ func _ready() -> void:
 	fill.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("fill",fill)
 	panel.add_child(bar)
-	note = _label(326,305,298,14,MINT)
-	make = _button(628,298,133,"开始打造",_make)
-	make.disabled = true
+	note = _label(326,260,435,14,MINT)
+	minus = _button(326,301,46,"−",_change.bind(-1))
+	count_label = _label(374,309,64,18,GOLD)
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plus = _button(440,301,46,"+",_change.bind(1))
+	maximum = _button(496,301,105,"最大",_max_batch)
+	make = _button(612,301,149,"开始打造",_make)
+	for b in [minus,plus,maximum,make]: b.disabled = true
 	details = panel.get_children().slice(first)
 	first = panel.get_child_count()
 	month = _label(326,68,435,20,GOLD)
@@ -154,9 +176,27 @@ func _fit() -> void:
 	panel.scale = Vector2.ONE*k
 	panel.position = (size-DESIGN*k)*0.5
 
+func _capacity(recipe: Dictionary) -> int:
+	var n := 2147483647
+	for m in recipe.costs:
+		n = mini(n,floori(float(m.have)/m.need))
+	return n
+
+func _limit(recipe: Dictionary) -> int:
+	return 1 if recipe.item==0 else LIMIT
+
+func _change(delta: int) -> void:
+	if busy or state.is_empty(): return
+	batch = clampi(batch+delta,1,_limit(state.recipes[selected]))
+	_select(selected,true)
+
+func _max_batch() -> void:
+	_change(_capacity(state.recipes[selected])-batch)
+
 func _select(i: int, from_reply := false) -> void:
 	if busy: return
 	if season_open and not from_reply: _show_season(false)
+	if not from_reply: batch = 1
 	selected = i
 	bar.value = 0
 	note.text = "失败仍消耗材料 · 每次打造 +1 经验"
@@ -166,59 +206,106 @@ func _select(i: int, from_reply := false) -> void:
 	var v: Dictionary = state.recipes[i]
 	title.text = v.name
 	desc.text = v.desc
-	odds.text = "成功率   %d%%          成功后暴击率   %d%%" % [v.success,v.crit]
+	var cap := _limit(v)
+	batch = mini(batch,cap)
+	count_label.text = "%d 次" % batch
+	minus.disabled = batch<=1
+	plus.disabled = batch>=cap
+	var available := mini(cap,_capacity(v))
+	maximum.text = "最大 ×%d" % available
+	maximum.disabled = available==0 or available==batch
+	odds.text = "单次成功率  %d%%      成功后暴击率  %d%%      上限 %d 次" % [v.success,v.crit,cap]
 	var enough := true
 	for j in costs.size():
 		costs[j].text = ""
 		quantities[j].text = ""
+		sources[j].text = ""
+		gaps[j].text = ""
 		if j>=v.costs.size(): continue
 		var m: Dictionary = v.costs[j]
 		costs[j].text = m.name
-		if m.have<m.need: enough = false
-		var qty := quantities[j]
-		qty.text = "%d  /  %d" % [m.have,m.need]
-		qty.add_theme_color_override("font_color",MINT if m.have>=m.need else RED)
+		sources[j].text = m.get("source","—")
+		var total := int(m.need)*batch
+		var gap := maxi(0,total-int(m.have))
+		if gap>0: enough = false
+		quantities[j].text = "%d / %d" % [m.have,total]
+		gaps[j].text = "缺 %d" % gap if gap else "齐全"
+		gaps[j].add_theme_color_override("font_color",RED if gap else MINT)
 	make.disabled = state.level<v.level or not enough
 	make.text = "Lv.%d 解锁" % v.level if state.level<v.level else ("开始打造" if enough else "材料不足")
 
 func _make() -> void:
-	if busy or make.disabled: return
-	busy = true
-	season_tab.disabled = true
-	make.disabled = true
-	make.text = "打造中…"
-	note.text = "炉火升温中…"
-	bar.value = 0
-	GameApp.craft_action("make",int(state.recipes[selected].id))
-	var tween := create_tween()
-	tween.tween_property(bar,"value",100.0,0.85)
-	await tween.finished
-	busy = false
-	if not pending.is_empty():
-		_reply(pending)
+	if busy:
+		stop_requested = true
+		make.disabled = true
+		make.text = "本次后停止"
+		return
+	if make.disabled: return
+	completed = 0
+	successes = 0
+	critical = 0
+	stop_requested = false
+	var target := batch
+	var id := int(state.recipes[selected].id)
+	while completed<target:
+		busy = true
+		for b in [season_tab,minus,plus,maximum]: b.disabled = true
+		make.disabled = completed+1==target
+		make.text = "打造中…" if make.disabled else "停止连造"
+		note.text = "炉火升温中…    %d / %d" % [completed+1,target]
+		bar.value = 100.0*completed/target
+		GameApp.craft_action("make",id)
+		var tween := create_tween()
+		tween.tween_property(bar,"value",100.0*(completed+1)/target,0.85)
+		await tween.finished
+		var deadline := Time.get_ticks_msec()+10000
+		while pending.is_empty() and Time.get_ticks_msec()<deadline:
+			note.text = "等待服务器确认…"
+			await get_tree().process_frame
+		busy = false
+		if pending.is_empty():
+			make.disabled = true
+			make.text = "确认超时"
+			note.text = "已停止，请重新打开工坊核对库存"
+			return
+		var result := pending
 		pending = {}
-		bar.value = 100
-	else:
-		note.text = "等待服务器确认…"
+		var consumed: bool = result.quality in ["fail","normal","critical"]
+		if consumed:
+			completed += 1
+			if result.quality!="fail": successes += 1
+			if result.quality=="critical": critical += 1
+		batch = maxi(1,target-completed)
+		_reply(result)
+		bar.value = 100.0*completed/target
+		if not consumed or stop_requested or make.disabled or state.recipes[selected].id!=id: break
+	if target>1:
+		note.text = "已造 %d/%d · 成功 %d · 暴击 %d   |   %s" % [completed,target,successes,critical,note.text]
 
 func _reply(data: Dictionary) -> void:
 	if busy:
-		pending = data
+		# A late season/info reply must not advance the batch.
+		if not data.quality.is_empty() or not data.msg.is_empty(): pending = data
 		return
 	state = data
 	season_tab.disabled = false
 	_season(data)
-	info.text = "锻造  Lv.%d     %s            矿脉  ·  家园  ·  渔获" % [data.level,"满级" if data.level>=10 else "经验  %d / %d" % [data.progress,data.goal]]
+	info.text = "锻造  Lv.%d     %s" % [data.level,"满级" if data.level>=10 else "经验  %d / %d" % [data.progress,data.goal]]
+	var ready_count := 0
 	for i in rows.size():
 		var b := rows[i]
 		b.visible = i<data.recipes.size()
 		if not b.visible: continue
 		var v: Dictionary = data.recipes[i]
-		b.text = "%s       Lv.%d%s" % [v.name,v.level," 未解锁" if v.level>data.level else ""]
+		var capacity := _capacity(v)
+		if capacity>0 and v.level<=data.level: ready_count += 1
+		var status := "可做 %d" % capacity if capacity else "缺料"
+		b.text = "%s   Lv.%d   %s" % [v.name,v.level,"未解锁" if v.level>data.level else status]
 		b.modulate = Color("a89e91") if v.level>data.level else Color.WHITE
 		var path := "res://assets/ui/icons/item_%d.png" % int(v.item)
 		b.icon = load(path) if ResourceLoader.exists(path) else null
 		b.add_theme_constant_override("icon_max_width",34)
+	tracker.text = "可打造   %d / %d   配方" % [ready_count,data.recipes.size()]
 	_select(mini(selected,data.recipes.size()-1),true)
 	if not data.msg.is_empty():
 		note.text = data.msg

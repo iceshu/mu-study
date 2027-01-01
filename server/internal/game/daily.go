@@ -140,6 +140,8 @@ func (w *World) dailyState(e *Entity, now time.Time) proto.DailyState {
 	d := e.daily
 	cfg := w.content.Daily
 	s := proto.DailyState{Date: d.Date, Points: d.Points, Day: d.Streak, Signed: d.LastSign == d.Date, Signin: cfg.Signin}
+	h, m, sec := now.In(shanghai).Clock()
+	s.ResetIn = 86400 - (h*3600 + m*60 + sec)
 	w.fillWeeklyAct(e, now, &s)
 	w.fillMonthSignin(e, &s)
 	if !s.Signed {

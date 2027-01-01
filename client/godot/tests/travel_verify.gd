@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/travel-g77/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/map-g195/after/"
 var failures := 0
 
 func check(ok: bool, what: String) -> void:
@@ -23,7 +23,7 @@ func run() -> void:
 	app.offline = true
 	app.my_entity_id = 1
 	app.map_id = "lorencia"
-	app.level = 41
+	app.level = 26
 	var world = load("res://scenes/map.tscn").instantiate()
 	root.add_child(world)
 	await settle()
@@ -32,9 +32,14 @@ func run() -> void:
 	await create_timer(0.4).timeout
 	var ui = hud._travel
 	var points := []
-	var names := ["勇者大陆", "仙踪林", "冰风谷", "地下城", "罗兰峡谷", "狼魂要塞", "冰霜之城", "幻术园"]
+	var names := ["勇者大陆", "仙踪林", "冰风谷", "地下城", "冰霜之城", "罗兰峡谷", "狼魂要塞", "幻术园"]
+	var ids := ["lorencia", "noria", "devias", "dungeon", "raklion", "loren", "crywolf", "elbeland"]
 	for i in names.size():
-		points.append({"name":names[i], "mapId":"map%d" % i, "minLevel":[1,10,20,30,70,97,100,110][i], "current":i == 0, "unlocked":i < 3, "fee":300})
+		points.append({"name":names[i], "mapId":ids[i], "minLevel":[0,10,20,30,100,70,97,110][i], "current":i == 0, "unlocked":i < 3, "fee":300})
+	app.boss_schedule = []
+	for i in 4:
+		app.boss_schedule.append({"id":ids[i], "map":ids[i], "name":["暗黑魔王", "哥布林王", "冰后", "骷髅王"][i], "alive":i != 1})
+	app.timed_rows = [{"kind":"hunt", "schedule":"每日", "nextMs":0, "location":"冰风谷 (32,35)", "name":"黄金哥布林追猎", "endMs":Time.get_ticks_msec() + app.timed_offset_ms + 120000}]
 	var data := {"points":points, "gold":18540, "remaining":0, "cooldownSec":60}
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
@@ -48,9 +53,21 @@ func run() -> void:
 		for i in 4:
 			var b: Button = ui.rows.get_child(i).get_child(0).get_child(2)
 			check(b.disabled == (i == 0 or i == 3) and b.size.y >= 44, "row %d gate and touch size" % i)
+		check(ui.unlocked_count == 3 and ui.rows.get_child(4).get_meta("point").mapId == "loren", "unlock total and ascending gates")
+		var ice = ui.rows.get_child(2).get_child(0)
+		check(ice.get_child(0).get_child(1).text.contains("20–36  ·  适合你"), "recommended hunting band")
+		check(ice.get_child(2).text.contains("300 金币"), "explicit cost")
+		check(ice.get_node("Markers").get_child(1).text.contains("进行中") and not ui.rows.get_child(1).get_child(0).get_node("Markers").get_child(1).text.contains("进行中"), "only actual hunt location flagged live")
 		var image := root.get_texture().get_image()
 		check(image.get_size() == dims and image.save_png(OUT + "travel-%dx%d.png" % [dims.x,dims.y]) == OK, "screenshot")
-		app._dispatch_frame(1215, 2, {"points":points, "remaining":30})
+		app.boss_schedule[2].alive = false
+		app.boss_schedule_changed.emit()
+		check(ice.get_node("Markers").get_child(0).text.contains("待刷新"), "live boss change")
+		app.boss_schedule[2].alive = true
+		app._dispatch_frame(1215, 2, {"points":points, "gold":299})
+		var poor = ui.rows.get_child(1).get_child(0).get_child(2)
+		check(poor.disabled and poor.text.contains("金币不足"), "insufficient funds")
+		app._dispatch_frame(1215, 3, {"points":points, "remaining":30, "gold":300})
 		check(ui.rows.get_child(1).get_child(0).get_child(2).disabled, "cooldown blocks")
 		ui.deadline = 0
 		await settle()

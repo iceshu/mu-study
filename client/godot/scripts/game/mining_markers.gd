@@ -3,6 +3,24 @@ extends Node3D
 const COLORS := [Color("ff9560"), Color("6edfd7"), Color("ffc542")]
 var markers := {}
 var refresh := Timer.new()
+var snapshot: Dictionary
+var last_cell := Vector2i(-1,-1)
+
+func _process(_delta: float) -> void:
+	if last_cell!=GameApp.my_pos:
+		_update_labels()
+
+func _update_labels() -> void:
+	last_cell = GameApp.my_pos
+	for p in snapshot.get("nodes",[]):
+		var marker: Node3D = markers[int(p.id)]
+		var label: Label3D = marker.get_node("Guide")
+		var distance := maxi(absi(last_cell.x-int(p.x)),absi(last_cell.y-int(p.y)))
+		var hint := "日常 → 挖矿" if distance<=2 else "%d 格" % distance
+		if p.tier>snapshot.pick: hint = "需 %d 阶镐" % p.tier
+		elif snapshot.left<=0: hint = "体力不足"
+		label.text = "%s · %d阶\n%s" % [snapshot.recipes[int(p.tier)-1].name,p.tier,hint]
+		marker.get_node("ReadyRing").visible = distance<=2 and p.tier<=snapshot.pick and snapshot.left>0
 
 func _ready() -> void:
 	name = "MiningMarkers"
@@ -22,6 +40,8 @@ func _request() -> void:
 	refresh.start(15.0)
 
 func _sync(data: Dictionary) -> void:
+	snapshot = data
+	for marker in markers.values(): marker.hide()
 	if data.nodes.is_empty():
 		refresh.stop()
 		return
@@ -49,13 +69,25 @@ func _sync(data: Dictionary) -> void:
 				shard.rotation.z = -0.45*i
 				marker.add_child(shard)
 			var title := Label3D.new()
-			title.text = "%s · %d阶" % [data.recipes[int(p.tier)-1].name,p.tier]
+			title.name = "Guide"
+			title.outline_size = 10
+			title.font_size = 30
 			title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			title.modulate = mat.albedo_color
-			title.position.y = 1.55
+			title.position.y = 1.8
 			title.pixel_size = 0.009
 			title.visibility_range_end = 22
 			marker.add_child(title)
+			var ring := MeshInstance3D.new()
+			ring.name = "ReadyRing"
+			var hoop := TorusMesh.new()
+			hoop.inner_radius = 0.69
+			hoop.outer_radius = 0.75
+			ring.mesh = hoop
+			ring.position.y = 0.08
+			ring.material_override = mat
+			marker.add_child(ring)
 		markers[id].visible = p.wait <= 0
 		if p.wait > 0: interval = minf(interval,p.wait)
+	_update_labels()
 	refresh.start(interval)

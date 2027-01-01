@@ -97,6 +97,9 @@ func TestDailyShanghaiCycle(t *testing.T) {
 	e.daily.Counts[0] = 20
 	e.daily.Claimed[0] = true
 	e.daily.Chests = [3]bool{true, true, true}
+	if got := w.dailyState(e, now).ResetIn; got != 1 {
+		t.Fatalf("seconds to midnight: %d", got)
+	}
 	if w.dailyState(e, now).Claimable {
 		t.Fatal("unexpected dot after claims")
 	}
@@ -107,7 +110,7 @@ func TestDailyShanghaiCycle(t *testing.T) {
 		t.Fatal("idle player not reset")
 	}
 	s := w.dailyState(e, now)
-	if s.Date != "2026-01-02" || s.Day != 2 || s.Signed || s.Points != 0 || s.Tasks[0].Count != 0 || s.Tasks[0].Claimed || s.Chests[0].Claimed {
+	if s.ResetIn != 86400 || s.Date != "2026-01-02" || s.Day != 2 || s.Signed || s.Points != 0 || s.Tasks[0].Count != 0 || s.Tasks[0].Claimed || s.Chests[0].Claimed {
 		t.Fatal(s)
 	}
 	if w.claimDaily(e, proto.DailyClaim{Date: "2026-01-01", Kind: "signin", ID: 2}, now).OK {

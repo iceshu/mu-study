@@ -63,21 +63,22 @@ func (v craftRecipe) odds(level int) (int, int) {
 }
 
 type ingredient struct {
-	name  string
-	stock *int
-	need  int
+	name   string
+	stock  *int
+	need   int
+	source string
 }
 
 func (c *Content) ingredients(a *store.Achievements, v craftRecipe) []ingredient {
 	var out []ingredient
 	if i := v.Ore - 1; i >= 0 {
-		out = append(out, ingredient{c.Mining.Recipes[i].Name, &a.Mining.Stock[i], v.Ores})
+		out = append(out, ingredient{c.Mining.Recipes[i].Name, &a.Mining.Stock[i], v.Ores, "挖矿"})
 	}
 	if v.Herbs > 0 {
-		out = append(out, ingredient{"药草", &a.Garden.Herbs, v.Herbs})
+		out = append(out, ingredient{"药草", &a.Garden.Herbs, v.Herbs, "家园"})
 	}
 	if i := v.Fish - 1; i >= 0 {
-		out = append(out, ingredient{c.Fishing.Species[i].Name, &a.Fishing.Stock[i], v.FishQty})
+		out = append(out, ingredient{c.Fishing.Species[i].Name, &a.Fishing.Stock[i], v.FishQty, "钓鱼"})
 	}
 	return out
 }
@@ -201,7 +202,7 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 			success, crit := v.odds(level)
 			costs := []map[string]any{}
 			for _, m := range c.ingredients(&e.ach, v) {
-				costs = append(costs, map[string]any{"name": m.name, "have": *m.stock, "need": m.need})
+				costs = append(costs, map[string]any{"name": m.name, "have": *m.stock, "need": m.need, "source": m.source})
 			}
 			recipes = append(recipes, map[string]any{"id": v.ID, "item": v.Item, "name": name, "desc": desc, "level": v.Level, "success": success, "crit": crit, "costs": costs})
 		}

@@ -951,6 +951,7 @@ type MonthSigninState struct {
 }
 
 type DailyState struct {
+	ResetIn     int               `json:"resetIn"` // seconds to Shanghai midnight
 	MonthSignin *MonthSigninState `json:"monthsignin,omitempty"`
 	WeeklyAct   *WeeklyActState   `json:"weeklyact,omitempty"`
 	Date        string            `json:"date"`
