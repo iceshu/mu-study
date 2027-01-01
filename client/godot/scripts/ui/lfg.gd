@@ -17,6 +17,7 @@ var post: Button
 var queue: Button
 var cancel: Button
 var refresh_in := 0.0
+var _subtitle: Label
 
 func _label(parent: Control, text: String, width: int, color := MU.TEXT_MAIN) -> Label:
 	var l := Label.new()
@@ -62,6 +63,8 @@ func _ready() -> void:
 	col.add_child(head)
 	var title := _label(head, "组队招募大厅", 164, MU.TEXT_GOLD)
 	title.add_theme_font_size_override("font_size", 22)
+	_subtitle = _label(col, "先选活动，再看空位、等级门槛和剩余时间；加入后等待队长确认", 0, MU.TEXT_SUB)
+	_subtitle.name = "FinderHint"
 	_label(head, "当前地图   /   Lv.%d" % GameApp.level, 0, MU.TEXT_MUTED).name = "MapLevel"
 	filter = _button(head, "全部等级", _cycle_filter)
 	filter.custom_minimum_size.x = 126
@@ -163,7 +166,8 @@ func apply_state(data: Dictionary) -> void:
 		icon.draw.connect(func(): Badge.draw(icon, icon.size / 2, job))
 		line.add_child(icon)
 		_label(line, "Lv.%d" % r.level, 74, MU.TEXT_SUB)
-		_label(line, r.name, 0)
+		var leader_name := _label(line, r.name, 0)
+		leader_name.tooltip_text = "队长 · %s" % r.name
 		var allowed: bool = GameApp.level >= r.minLevel and r.count < data.capacity and r.seconds > 0
 		_label(line, "要求 Lv.%d" % r.minLevel, 128, MU.TEXT_MUTED if allowed else MU.TEXT_WARN)
 		_label(line, "%d / %d 人" % [r.count, data.capacity], 104, MU.TEXT_SUB)
@@ -180,6 +184,8 @@ func apply_state(data: Dictionary) -> void:
 	queue.disabled = post.disabled or not GameApp.party_members.is_empty()
 	cancel.disabled = mine.is_empty() and waiting.is_empty()
 	status.text = "点击队伍直接加入  ·  空位/等级一目了然  ·  自动匹配需确认邀请"
+	if _subtitle:
+		_subtitle.text = "团队副本需 4–8 人；普通副本需 2–5 人。加入后会弹出队伍确认，不会静默入队。" if activity == "团队副本" else "先选活动，再看空位、等级门槛和剩余时间；加入后等待队长确认"
 	if dungeon.visible:
 		status.text = ("普通出发 2–5 人" if activity == "组队副本" else "团队出发 4–8 人") + "  ·  一键入队直接加入，自动匹配需确认"
 	if not mine.is_empty(): status.text = "正在招募  ·  " + mine

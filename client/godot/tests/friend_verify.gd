@@ -1,7 +1,15 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/friend-g19/after"
+const OUT := "/home/hatch/workspace/mu-game-work/friend2-g266/after"
 var failures := 0
+
+class FarmClient extends MirClient:
+	var visited := ""
+	func is_open() -> bool:
+		return true
+	func send_cmd(cmd: int, payload: Variant = {}, _seq: int = -1) -> int:
+		if cmd == Proto.C2S_FARM and payload.action == "info": visited = payload.peer
+		return 1
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -22,6 +30,9 @@ func run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var app := root.get_node("GameApp")
 	app.offline = true
+	app.map_id = "raklion"
+	var map_path := "res://assets/map_data.json"
+	StaticGameData.tables[map_path] = JSON.parse_string(FileAccess.get_file_as_string(map_path))
 	var hud = load("res://scripts/ui/mu_hud.gd").new()
 	root.add_child(hud)
 	await process_frame
@@ -50,7 +61,24 @@ func run() -> void:
 		ui.tabs[0].pressed.emit()
 		check(ui.list.get_child(0).get_child(0).text == "苍月剑心" and ui.list.get_child(1).get_child(0).text == "霜羽", "online friends sorted first")
 		check(ui.list.get_child(0).get_child(3).text == "邀组队", "quick invite is explicit")
+		check(ui.summary.text == "在线 2    同图 1    离线 2" and ui.help_hint.visible, "presence and watering hint")
+		check(ui.list.get_child(0).get_child(4).text == "冰霜之城", "localized map name")
+		check(ui.list.get_child(1).get_child(3).text == "同图可邀", "no cross-map invite")
 		await capture(ui,dim,"friends")
+		var offline = ui.list.get_child(2)
+		check(offline.get_child(1).text == "离线" and "分钟前" in offline.get_child(3).text, "offline age")
+		var original = app.client
+		var client := FarmClient.new()
+		app.client = client
+		app.offline = false
+		offline.get_child(5).pressed.emit()
+		app.offline = true
+		app.client = original
+		var farm = ui.get_node("FarmUI")
+		check(not ui.panel.visible and client.visited == offline.get_child(0).text, "visit selected offline friend")
+		farm.queue_free()
+		await process_frame
+		check(ui.panel.visible, "return to roster")
 		ui.list.get_child(0).get_child(-1).pressed.emit()
 		var safety = ui.panel.get_node("Safety")
 		check(safety.visible and safety.get_child(0).get_child(-1).text == "确认屏蔽", "block requires confirmation")
@@ -65,6 +93,7 @@ func run() -> void:
 		rows.remove_at(4)
 		route.call(1141,0,{"rows":rows,"peer":"苍月剑心","history":history})
 		check(ui.message.visible and ui.list.get_child_count()==4 and not hud._friend_badge.visible,"chat & read")
+		check(not ui.summary.visible and not ui.help_hint.visible, "no roster overlay in chat")
 		await capture(ui,dim,"chat")
 		var first = ui.list.get_child(0).get_child(0).get_child(0)
 		check(first.size.y >= 22 and first.size.x >= 120,"bubble text area")

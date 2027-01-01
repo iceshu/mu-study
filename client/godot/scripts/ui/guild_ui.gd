@@ -329,7 +329,7 @@ func _render_donate(data: Dictionary) -> void:
 	var current := int(data.get("exp", 0))
 	var goal := int(data.get("expNext", 0))
 	var progress := "%d / %d" % [current, goal] if goal > 0 else "满级"
-	var heading := _label("战盟 Lv.%d     %s" % [level, progress])
+	var heading := _label("战盟 Lv.%d     本级经验 %s" % [level, progress])
 	heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	offers.add_child(heading)
 	var bar := ProgressBar.new()
@@ -341,7 +341,7 @@ func _render_donate(data: Dictionary) -> void:
 	fill.bg_color = MuTheme.TEXT_GOLD
 	bar.add_theme_stylebox_override("fill", fill)
 	offers.add_child(bar)
-	var benefits := _label("成员上限 %d · 经验加成 +%d%%" % [data.get("memberCap", 0), data.get("expBonusPct", 0)])
+	var benefits := _label("成员上限 %d · 全员经验加成 +%d%% · 捐献经验同时计入个人贡献" % [data.get("memberCap", 0), data.get("expBonusPct", 0)])
 	benefits.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	offers.add_child(benefits)
 	var ordered := members.duplicate()
@@ -380,8 +380,12 @@ func _render_donate(data: Dictionary) -> void:
 			var gain := int(gold) / cost
 			text += "  (+%d 经验/贡献)" % gain
 			preview += "  ·  贡献至 %d" % (contribution + gain)
-			if goal > 0 and current + gain >= goal:
-				preview += "  ·  可升级"
+			if goal > 0:
+				var after := current + gain
+				if after >= goal:
+					preview += "  ·  可升级至 Lv.%d" % (level + 1)
+				else:
+					preview += "  ·  距升级还差 %d" % (goal - after)
 		if left <= 0 or donating:
 			preview = "捐献中…" if donating else "今日次数已用完"
 		var button := _button(offers, text + "\n" + preview, _donate.bind(int(gold)))

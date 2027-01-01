@@ -7,6 +7,8 @@ const SAND := Color("c7b490")
 var panel := Control.new()
 var target := LineEdit.new()
 var message := LineEdit.new()
+var summary: Label
+var help_hint: Label
 var scroll := ScrollContainer.new()
 var list := VBoxContainer.new()
 var tabs: Array[Button] = []
@@ -42,9 +44,10 @@ func _ready() -> void:
 	marriage = _button(panel,"姻缘",504,10,83,_marriage,true)
 	wall = _button(panel,"世界留言墙",591,10,129,_wall,true)
 	back = _button(panel,"‹  好友",22,10,112,_switch.bind("friend"))
+	summary = _label(panel,"",30,62,290,JADE)
+	help_hint = _label(panel,"家园 → 点「帮浇」赚友情点 · 离线也可拜访",322,62,438,SAND)
+	help_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	panel.add_child(scroll)
-	scroll.position = Vector2(22,66)
-	scroll.size = Vector2(744,222)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(list)
 	scroll.get_v_scroll_bar().changed.connect(_bottom, CONNECT_DEFERRED)
@@ -60,6 +63,14 @@ func _ready() -> void:
 	GameApp.friends_changed.connect(_update)
 	_update(GameApp.friend_state)
 	GameApp.friend_action("info")
+
+func _farm(who: String) -> void:
+	if not panel.visible: return
+	var farm := preload("res://scripts/ui/farm_ui.gd").new()
+	farm.initial_peer = who
+	panel.hide()
+	farm.tree_exiting.connect(panel.show)
+	add_child(farm)
 
 func _wall() -> void:
 	var ui := preload("res://scripts/ui/wall_ui.gd").new()
@@ -89,7 +100,6 @@ func _paint() -> void:
 	MU.draw_gold_corners(panel,rect.grow(-4),20)
 	if peer.is_empty():
 		panel.draw_string(MU.title_font(),Vector2(32,41),"好 友 录",0,-1,26,MU.GOLD_HI)
-		panel.draw_string(MU.body_font(),Vector2(300,38),"在线优先 · 同图可快速组队",0,-1,16,JADE)
 	else:
 		panel.draw_string(MU.title_font(),Vector2(158,41),"私聊  ·  "+peer,0,370,23,MU.GOLD_HI)
 		panel.draw_string(MU.body_font(),Vector2(574,38),"最近 50 条消息",0,-1,16,SAND)
@@ -191,12 +201,24 @@ func _clear() -> void:
 func _update(data: Dictionary) -> void:
 	state = GameApp.friend_state
 	var counts := {"friend":0,"request":0,"block":0}
+	var online := 0
+	var nearby := 0
 	var current: Dictionary = {}
 	for r in state.get("rows",[]):
 		counts[r.kind] += 1
-		if r.kind == "friend" and r.name == peer: current = r
+		if r.kind != "friend": continue
+		if r.name == peer: current = r
+		if r.get("online",false):
+			online += 1
+			if _same_map(r): nearby += 1
 	if current.is_empty(): peer = ""
 	var chat := not peer.is_empty()
+	var roster := not chat and tab == "friend"
+	summary.visible = roster
+	help_hint.visible = roster
+	summary.text = "在线 %d    同图 %d    离线 %d" % [online,nearby,counts.friend-online]
+	scroll.position = Vector2(22,90 if roster else 66)
+	scroll.size = Vector2(744,288-scroll.position.y)
 	for b in [back,message,send]: b.visible = chat
 	for b in [target,add,block,marriage,wall]: b.visible = not chat
 	for i in 3:
@@ -228,27 +250,40 @@ func _update(data: Dictionary) -> void:
 	for r in visible_rows: _row(r)
 	if counts[tab] == 0:
 		var empty := _label(list,{"friend":"输入角色名，邀请战友同行","request":"暂无好友申请","block":"暂无屏蔽角色"}[tab],0,0,720,SAND,18)
-		empty.custom_minimum_size.y = 196
+		empty.custom_minimum_size.y = 180
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+func _same_map(r: Dictionary) -> bool:
+	return not GameApp.map_id.is_empty() and r.get("map","") == GameApp.map_id
 
 func _row(r: Dictionary) -> void:
 	var box := Panel.new()
 	list.add_child(box)
 	box.custom_minimum_size.y = 52
 	box.add_theme_stylebox_override("panel",PanelSkin.face(false))
-	_label(box,r.name,16,13,152,MU.GOLD_HI,18)
+	var title := _label(box,r.name,14,13,152,MU.GOLD_HI,18)
+	title.tooltip_text = r.name
 	if tab == "friend":
-		var elapsed := maxi(0,int(Time.get_unix_time_from_system())-int(r.last))
+		box.custom_minimum_size.y = 62
+		title.position.y = 6
+		var last := int(r.get("last",0))
+		var elapsed := maxi(0,int(Time.get_unix_time_from_system())-last)
 		var ago := "%d 分钟前" % maxi(1,elapsed/60) if elapsed < 3600 else ("%d 小时前" % (elapsed/3600) if elapsed < 86400 else "%d 天前" % (elapsed/86400))
-		var zone := str(maps.get(r.map,{}).get("name",r.map))
-		var presence := ("● 在线 · "+zone) if r.online else ("○ 离线 · "+ago if r.last else "○ 离线")
-		_label(box,presence,170,14,150,JADE if r.online else SAND)
-		_label(box,"亲密 %d" % int(r.points),325,14,94,SAND)
-		if r.online: _button(box,"邀组队",412,4,68,_act.bind("invite",r.name),true)
-		var n := int(r.unread)
-		_button(box,"私聊 · %d" % n if n else "私聊",480,4,82,_chat.bind(r.name),n>0)
-		_button(box,"移除",566,4,74,_act.bind("remove",r.name))
+		var zone_id := str(r.get("map",""))
+		var zone := str(maps.get(zone_id,{}).get("name",zone_id))
+		var online := bool(r.get("online",false))
+		var same := online and _same_map(r)
+		var presence := "在线 · 同图" if same else ("在线" if online else "离线")
+		_label(box,presence,172,6,126,JADE if online else SAND)
+		_label(box,"亲密 %d" % int(r.get("points",0)),14,32,152,SAND,15)
+		if same: _button(box,"邀组队",304,9,84,_act.bind("invite",r.name),true)
+		elif online: _label(box,"同图可邀",306,19,82,SAND,15)
+		_label(box,zone if online else (ago if last else "—"),172,32,126,SAND,15)
+		var n := int(r.get("unread",0))
+		_button(box,"私聊 %s" % (str(n) if n < 100 else "99+") if n else "私聊",394,9,96,_chat.bind(r.name),n>0)
+		_button(box,"家园",496,9,68,_farm.bind(r.name))
+		_button(box,"移除",570,9,68,_act.bind("remove",r.name))
 	elif tab == "request":
 		_label(box,"希望与你成为好友",174,14,268,SAND)
 		_button(box,"接受",451,4,108,_act.bind("accept",r.name),true)
@@ -257,7 +292,7 @@ func _row(r: Dictionary) -> void:
 		_label(box,"已屏蔽私聊和邀请",174,14,300,SAND)
 		_button(box,"解除屏蔽",587,4,134,_act.bind("unblock",r.name))
 		return
-	_button(box,"屏蔽…",647,4,74,_act.bind("block",r.name))
+	_button(box,"屏蔽…",644,9 if tab == "friend" else 4,80,_act.bind("block",r.name))
 
 func _bottom() -> void:
 	if not peer.is_empty(): scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)

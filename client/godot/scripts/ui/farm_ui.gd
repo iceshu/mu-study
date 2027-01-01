@@ -26,6 +26,7 @@ var stamp := 0
 var clock := 0
 var message := ""
 var busy := false
+var initial_peer := ""
 
 func _ready() -> void:
 	name = "FarmUI"
@@ -55,7 +56,7 @@ func _ready() -> void:
 	food = _button("", 566, 262, 214, _request.bind("food"))
 	exchange = _button("", 566, 313, 214, _exchange)
 	GameApp.farm_changed.connect(_reply)
-	_request("info")
+	_request("info", 0, initial_peer)
 
 func _toggle_season() -> void:
 	season_open = not season_open

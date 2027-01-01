@@ -33,7 +33,8 @@ func _ready() -> void:
 	header.add_child(_title)
 	var finder := Button.new()
 	finder.name = "PartyFinderButton"
-	finder.text = "招募"
+	finder.text = "找队伍"
+	finder.tooltip_text = "查看当前地图的招募队伍；可发布或自动匹配"
 	PanelSkin.chip(finder, true)
 	finder.pressed.connect(func() -> void:
 		set_open(false)
@@ -45,6 +46,7 @@ func _ready() -> void:
 	var dungeon := Button.new()
 	dungeon.name = "PartyDungeonButton"
 	dungeon.text = "副本"
+	dungeon.tooltip_text = "查看副本人数、费用与出发条件"
 	PanelSkin.chip(dungeon, true)
 	dungeon.pressed.connect(func() -> void:
 		set_open(false)
@@ -53,6 +55,7 @@ func _ready() -> void:
 	var fire := Button.new()
 	fire.name = "CampfireButton"
 	fire.text = "篝火"
+	fire.tooltip_text = "预览同图休息范围、经验与今日上限"
 	PanelSkin.chip(fire, true)
 	fire.pressed.connect(func() -> void:
 		set_open(false)
@@ -122,7 +125,8 @@ func refresh() -> void:
 	_leave.visible = joined
 	if not joined:
 		var hint := Label.new()
-		hint.text = "点击附近玩家发起组队"
+		hint.text = "队伍入口：找队伍发布招募，或点击附近玩家发起组队"
+		hint.tooltip_text = "副本队伍可从「找队伍」直接查看空位与等级门槛"
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint.custom_minimum_size.y = 44
 		_list.add_child(hint)
@@ -175,7 +179,8 @@ func _add_member(m: Dictionary) -> void:
 	var job := ServerRules.class_name_of(int(m.get("class", 0)))
 	var level := "Lv%d" % int(m.level) if m.has("level") else ""
 	Row.cell(detail, "%s %s" % [level, job], MuTheme.TEXT_SUB, 100)
-	Row.cell(detail, str(m.get("mapId", "")), MuTheme.TEXT_MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var map_label := str(m.get("mapId", ""))
+	Row.cell(detail, map_label if not map_label.is_empty() else "未同步地图", MuTheme.TEXT_MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if leader and GameApp.my_account_id > 0 and GameApp.my_account_id != id:
 		var follow := Button.new()
 		follow.name = "FollowLeaderButton"

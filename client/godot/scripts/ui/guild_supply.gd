@@ -32,7 +32,7 @@ func render(tab: String, data: Dictionary) -> void:
 	if tab == "skills":
 		var leader := GameApp.my_account_id == int(data.leaderId)
 		var funds := int(supply.funds)
-		Row.cell(rows, "可用盟经验  %d     ·     盟主激活，全员永久受益至退盟" % funds, Ink.TEXT_GOLD)
+		Row.cell(rows, "可用盟经验  %d     ·     盟主激活，全员受益；先看效果与前置再激活" % funds, Ink.TEXT_GOLD)
 		var learned := {0: true}
 		var names := {}
 		for skill in supply.skills:
@@ -43,7 +43,8 @@ func render(tab: String, data: Dictionary) -> void:
 			var line := _line(skill.active)
 			Row.cell(line, ("  └  " if parent else "  ◆  ") + str(skill.name), Ink.TEXT_GOLD, 98)
 			var benefit: String = "经验 +%d%%" % skill.exp if skill.exp else "掉落金币 +%d%%" % skill.gold
-			Row.cell(line, benefit, Ink.TEXT_MAIN)
+			var preview := "效果预览：" + benefit
+			Row.cell(line, preview, Ink.TEXT_MAIN)
 			Row.cell(line, "前置 · " + str(names[parent]) if parent else "基础", Ink.TEXT_SUB, 90)
 			Row.cell(line, "%d 盟经验" % skill.cost, Ink.TEXT_SUB, 96)
 			var lock := ""
