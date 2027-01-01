@@ -154,6 +154,7 @@ type Entity struct {
 	duelLosses     int
 	challenge      *duelInvite
 	duelAfter      time.Time
+	lastDuel       *duelReplay
 	tower          store.TowerProgress
 	chain          store.ChainProgress
 	daily          store.DailyProgress

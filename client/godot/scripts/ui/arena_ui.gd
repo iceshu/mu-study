@@ -72,6 +72,7 @@ func _ready() -> void:
 	_update(GameApp.arena_state)
 	if not banner:
 		GameApp.arena_action("info")
+		GameApp.query_streak()
 
 func _toggle_season() -> void:
 	season_open = not season_open
@@ -158,6 +159,8 @@ func _update(data: Dictionary) -> void:
 		ladder_tab.visible = not season_open and not streak_open and not shopping and data.has("ladder")
 		peak = peak and ladder_tab.visible
 		refresh.visible = not season_open and not peak and not shopping and not streak_open
+		panel.size.y = 376 if refresh.visible else 354
+		_fit()
 		ladder_tab.position.x = 530 if peak else 424
 		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
 		var choices: Array = data.get("choices", [])
@@ -243,6 +246,23 @@ func _toggle_streak() -> void:
 func _streak_update(data: Dictionary) -> void:
 	streak = data
 	panel.queue_redraw()
+
+func _reward_hint() -> String:
+	if not streak.get("milestones"):
+		return "每日按排名发奖 · 邮件领取"
+	var count := int(streak.current)
+	var bonus := 0 if streak.claimed else int(streak.first)
+	var hint := "里程碑已全部达成"
+	for m in streak.milestones:
+		var gap := int(m.wins) - count
+		if gap > 0:
+			if gap == 1:
+				bonus += int(m.gold)
+			hint = "再胜 %d 场 +%d 金币" % [gap, int(m.gold)]
+			break
+	if bonus > 0:
+		hint = "下场胜利 +%d 金币" % bonus
+	return "%d 连胜  ·  %s" % [count, hint]
 
 func _paint_streak() -> void:
 	_text(25, 39, "首胜连胜", 26, MU.GOLD_HI)
@@ -380,17 +400,33 @@ func _paint() -> void:
 			_text(x, 190, "暂无对手", 18, MU.TEXT_SUB, 216)
 			continue
 		var p: Dictionary = choices[i]
-		var accent := Color("edbf70") if i == 0 else MU.GOLD_DIM
+		var power := int(p.get("power", 0))
+		var mine := int(state.get("power", 0))
+		var comparable := mine > 0 and power > 0
+		var diff := power - mine
+		var accent := MU.GOLD_HI
+		var matchup := "战力接近"
+		if comparable and absf(diff) > mine * 0.1:
+			accent = Color("ff9881") if diff > 0 else Color("91dbbd")
+			matchup = "强敌" if diff > 0 else "我方占优"
 		panel.draw_line(Vector2(x+12, 61), Vector2(x+204, 61), accent, 2)
 		_text(x+14, 88, "#%d" % int(p.rank), 20, MU.GOLD_HI)
 		_text(x+115, 87, "%d 积分" % int(p.get("points", 0)), 16, MU.TEXT_SUB, 96)
-		var face := Rect2(x+71, 96, 74, 74)
+		var face := Rect2(x+18, 96, 74, 74)
+		_text(x+98, 126, matchup if comparable else "防守镜像", 18, accent, 112)
+		_text(x+98, 153, "差值 %+d" % diff if comparable else "战力未知", 15, MU.TEXT_MAIN, 112)
 		if portraits[i]:
 			panel.draw_texture_rect(portraits[i], face, false)
 		panel.draw_rect(face, accent, false, 1.5)
 		MU.draw_gold_corners(panel, face.grow(3), 9)
 		_text(x+4, 196, str(p.name), 20, MU.GOLD_HI, 208)
-		_text(x, 217, "%s  ·  Lv.%d" % [ServerRules.class_name_of(int(p["class"])), int(p.level)], 15, MU.TEXT_SUB, 216)
-		_text(x, 239, "战力  %d" % int(p.get("power", 0)), 17, MU.TEXT_MAIN, 216)
+		_text(x, 217, "%s  ·  %d转 Lv.%d" % [ServerRules.class_name_of(int(p["class"])), int(p.get("rebirth", 0)), int(p.level)], 15, MU.TEXT_SUB, 216)
+		_text(x, 239, "战力  %d" % power if power else "战力未知", 17, MU.TEXT_MAIN, 216)
 	_text(26, 336, "#%d   ·   %d 积分   ·   免费 %d 次" % [int(state.get("rank", 0)), int(state.get("points", 0)), int(state.get("free", 0))], 16, MU.GOLD_HI)
-	_text(312, 336, msg if msg else "挑战防守镜像   ·   每日按排名发放邮件奖励", 16, MU.TEXT_SUB, 388)
+	_text(312, 336, _reward_hint(), 16, Color("91dbbd"), 388)
+	var rules := "附近排名随机匹配  ·  免费换一批  ·  挑战防守镜像"
+	if state.get("band"):
+		rules = "我的战力 %d   ·   排名 ±%d 内随机匹配   ·   免费刷新   ·   镜像限时 %d 秒" % [state.power, state.band, state.seconds]
+	if choices.is_empty() and not msg:
+		rules = "附近排名暂无对手，请稍后免费刷新" if state.has("rank") else "正在匹配防守镜像…"
+	_text(0, 360, msg if msg else rules, 16, Color("ff9881") if msg else MU.TEXT_SUB, 720)

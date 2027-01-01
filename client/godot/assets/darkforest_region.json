@@ -1,0 +1,250 @@
+{
+  "id": "darkforest",
+  "name": "幽暗森林",
+  "englishName": "Dark Forest",
+  "s12MapId": null,
+  "s12MapIdNote": "regions_research.md 未给出幽暗森林 S12 图号；服务端用新 slug darkforest，待用户补图号",
+  "minLevel": 110,
+  "fee": 10000,
+  "entryConstantsNote": "定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）— must match server/internal/game/darkforest.go DarkForestMinLevel/DarkForestFee/spawn/safe",
+  "offlinePreviewMonstersOnly": true,
+  "bossNote": "Boss 已定：丛林召唤者（首领）tpl 67；觉醒魔龙备选不采用。",
+  "layout": {
+    "width": 80,
+    "height": 80,
+    "coordinates": "整数格 x,y 各 0–79；Godot 映射至 X,Z；y 不是高度",
+    "note": "离线预览布局；组中心与服务端 spawns.yaml 对齐。道具后补。",
+    "previewStagingArea": [
+      34,
+      4,
+      46,
+      16
+    ],
+    "previewCameraStart": [
+      40,
+      9
+    ]
+  },
+  "monsters": [
+    {
+      "key": "tree_elf",
+      "name": "丛林树精灵",
+      "level": 110,
+      "hp": 6875,
+      "x": 18,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/deer_1083.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 6101,
+      "tplId": 61,
+      "respawnSec": 20,
+      "atk": 269,
+      "defense": 83,
+      "radius": 2,
+      "previewPositions": [
+        [
+          18,
+          24
+        ],
+        [
+          16,
+          24
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "brute",
+      "name": "丛林残暴者",
+      "level": 118,
+      "hp": 7375,
+      "x": 40,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/frog_563.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 6102,
+      "tplId": 62,
+      "respawnSec": 20,
+      "atk": 288,
+      "defense": 89,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          24
+        ],
+        [
+          38,
+          24
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "assassin",
+      "name": "丛林暗杀者",
+      "level": 126,
+      "hp": 7875,
+      "x": 62,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/fox_1084.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 6103,
+      "tplId": 63,
+      "respawnSec": 25,
+      "atk": 308,
+      "defense": 95,
+      "radius": 2,
+      "previewPositions": [
+        [
+          62,
+          24
+        ],
+        [
+          60,
+          24
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "lifeform",
+      "name": "丛林生命体",
+      "level": 134,
+      "hp": 8375,
+      "x": 18,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/green_blob_601.glb",
+      "scale": 1.65,
+      "yOffset": 0.0,
+      "previewId": 6104,
+      "tplId": 64,
+      "respawnSec": 25,
+      "atk": 328,
+      "defense": 101,
+      "radius": 2,
+      "previewPositions": [
+        [
+          18,
+          40
+        ],
+        [
+          16,
+          40
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "witch",
+      "name": "丛林女巫师",
+      "level": 142,
+      "hp": 8875,
+      "x": 40,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/alpaking_592.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 6105,
+      "tplId": 65,
+      "respawnSec": 30,
+      "atk": 347,
+      "defense": 107,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          40
+        ],
+        [
+          38,
+          40
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "summoner",
+      "name": "丛林召唤者",
+      "level": 150,
+      "hp": 9375,
+      "x": 62,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/mushroom_king_569.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 6106,
+      "tplId": 66,
+      "respawnSec": 30,
+      "atk": 367,
+      "defense": 113,
+      "radius": 2,
+      "previewPositions": [
+        [
+          62,
+          40
+        ],
+        [
+          60,
+          40
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "summoner_boss",
+      "name": "丛林召唤者（首领）",
+      "level": 150,
+      "hp": 150000,
+      "x": 40,
+      "y": 62,
+      "count": 1,
+      "boss": true,
+      "model": "res://assets/models/monsters/alpaking_evolved_591.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
+      "previewId": 6107,
+      "tplId": 67,
+      "respawnSec": 600,
+      "atk": 435,
+      "defense": 126,
+      "radius": 0,
+      "previewPositions": [
+        [
+          40,
+          62
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ff86ef"
+    }
+  ],
+  "statsSource": "定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。HP = round(9375×Lv/150)；攻防/经验/金币 = 地下城守卫 Lv45 × (Lv/45)，atk = damageMax；Boss tpl 67 照冰霜女王档。",
+  "spawn": [
+    40,
+    12
+  ],
+  "walls": [],
+  "wallSource": {
+    "path": "server/configs/maps/darkforest.tmj",
+    "sha256": "64e29f13c5f851044a93197f1d6dba2b4e9079b8e6672db30fd6e556c1f05852",
+    "layer": "collision",
+    "blockedCells": 0,
+    "encoding": "inclusive rectangles [x0,y0,x1,y1], as map_data.json; nonzero collision GID blocks"
+  }
+}

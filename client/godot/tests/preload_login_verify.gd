@@ -51,10 +51,9 @@ func screenshot(state: String) -> void:
 			state + ": progress control fully inside viewport")
 	if state == "ready":
 		var scale_y := root.get_final_transform().get_scale().y
-		for control in [ui.user_edit, ui.pass_edit, ui.class_option, ui._dev_toggle] + ui._entry_buttons.slice(0, 3):
+		for control in [ui.url_edit, ui.recent, ui.reconnect, ui.user_edit, ui.pass_edit, ui.class_option, ui._dev_toggle] + ui._entry_buttons.slice(0, 3):
 			check(control.is_visible_in_tree() and viewport_rect.encloses(control.get_global_rect())
 				and control.size.y * scale_y >= 44, control.name + ": visible with 44px touch height")
-		check(not ui.url_edit.is_visible_in_tree(), "server field hidden by default")
 	if ui.retry_button.visible:
 		check(viewport_rect.encloses(ui.retry_button.get_global_rect()), state + ": retry fully inside viewport")
 	var path := screenshot_dir.path_join("%dx%d-%s.png" % [size.x, size.y, state])
@@ -87,6 +86,43 @@ func check_login_fonts() -> void:
 			checked += 1
 	check(checked >= 8, "login font checked %d text controls" % checked)
 
+func verify_connection() -> void:
+	const History = preload("res://scripts/ui/login_history.gd")
+	const PATH := "user://g180-test-only.cfg"
+	for bad in ["", "http://localhost", "ws://:123", "ws://x:0", "ws://x:65536", "ws://host name", "ws://user:pw@host", "ws://999.0.0.1", "ws://host/ws?secret"]:
+		check(not History.valid(bad), "reject invalid or sensitive URL: " + bad)
+	check(History.valid("wss://example.org/ws") and History.valid("ws://[::1]:123/ws"), "domain and IPv6")
+	ui.history = History.new(PATH)
+	for i in 7:
+		ui.history.remember("ws://localhost:%d/ws" % (9000 + i), "sample")
+	app.ws_url = "ws://localhost:9004/ws"
+	app._username = "test-only"
+	app.login_ok.emit("", 1, 1)
+	var saved := History.new(PATH)
+	check(saved.account == "test-only" and saved.servers.size() == 5 and saved.servers[0] == app.ws_url and saved.servers.count(app.ws_url) == 1, "persist account and five distinct servers in MRU order")
+	var cfg := ConfigFile.new()
+	check(cfg.load(PATH) == OK and cfg.get_section_keys("login").size() == 2, "only account and server list saved")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	ui.recent.get_popup().id_pressed.emit(1)
+	check(ui.url_edit.text == saved.servers[1] and ui.pass_edit.text == "", "recent selection fills URL only")
+	ui.url_edit.text = "bad"
+	check(not await ui._wait_open() and ui.tip_label.text.contains("无效"), "bad address feedback")
+	ui.url_edit.text = "ws://127.0.0.1:1/ws"
+	app.set_process(true)
+	check(not await ui._wait_open() and ui.tip_label.text.contains("拒绝") and not app.client.is_reconnecting(), "refusal stops login backoff")
+	await screenshot("refused")
+	for label in [ui.tip_label, ui.status_label]:
+		check(root.get_visible_rect().encloses(label.get_global_rect()), "connection feedback in view")
+	app.set_process(false) # No polling: hold the handshake pending until the deadline.
+	var start := Time.get_ticks_msec()
+	ui.reconnect.pressed.emit()
+	await frames()
+	check(ui.status_label.text.contains("/ 10") and ui.reconnect.disabled, "reconnect shows progress, prevents duplicate requests")
+	await screenshot("connecting")
+	while ui._connecting and Time.get_ticks_msec() - start < 12000:
+		await process_frame
+	check(Time.get_ticks_msec() - start >= 10000 and ui.tip_label.text.contains("超时") and not ui.reconnect.disabled, "10 second timeout restores controls")
+
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshots="):
@@ -97,6 +133,8 @@ func run() -> void:
 	app.set_process(false)
 	app.tip_dialog_seen = true # Keep the first-run modal off the form under test.
 	data = app.static_data
+	# World streaming has its own verify. Avoid quitting during threaded map loads.
+	data.resource_world = "login-test"
 	data.test_pause = true
 	ui = load("res://scenes/boot.tscn").instantiate()
 	root.add_child(ui)
@@ -155,6 +193,7 @@ func run() -> void:
 	ui.class_option.item_selected.emit(0)
 	var reads: int = data.read_count
 	var cached: Dictionary = StaticGameData.tables
+	await verify_connection()
 	var transport := TestClient.new()
 	app.client = transport
 	app.login("test-only", "not-a-real-password")

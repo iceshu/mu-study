@@ -159,6 +159,7 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 		return
 	}
 	c := w.content.Arena
+	s.Band, s.Seconds, s.Power = c.Band, c.Seconds, w.combatPower(e)
 	s.Free, s.Fee = e.arenaPrice(c, time.Now())
 	start, rows, err := db.ArenaWindow(e.AccountID, c.Band)
 	me, target := -1, -1

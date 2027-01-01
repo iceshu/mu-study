@@ -13,16 +13,19 @@ type DuelRequest struct {
 }
 
 type DuelState struct {
-	Phase   string `json:"phase"`
-	Target  int64  `json:"target"`
-	Name    string `json:"name"`
-	Token   int64  `json:"token"`
-	Seconds int    `json:"seconds"`
-	Wager   int    `json:"wager"`
-	Gold    int    `json:"gold"`
-	Wins    int    `json:"wins"`
-	Losses  int    `json:"losses"`
-	Msg     string `json:"msg,omitempty"`
+	Fighter  string `json:"fighter,omitempty"`
+	Winner   string `json:"winner,omitempty"`
+	Cooldown int    `json:"cooldown,omitempty"`
+	Phase    string `json:"phase"`
+	Target   int64  `json:"target"`
+	Name     string `json:"name"`
+	Token    int64  `json:"token"`
+	Seconds  int    `json:"seconds"`
+	Wager    int    `json:"wager"`
+	Gold     int    `json:"gold"`
+	Wins     int    `json:"wins"`
+	Losses   int    `json:"losses"`
+	Msg      string `json:"msg,omitempty"`
 	// Remaining virtual HP, self then opponent, including opening values.
 	Rounds [][2]int `json:"rounds,omitempty"`
 }

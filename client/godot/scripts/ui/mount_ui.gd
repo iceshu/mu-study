@@ -1,6 +1,7 @@
 extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
+const Growth = preload("res://scripts/ui/companion_growth.gd")
 const GOLD := Color("ffd387")
 const INK := Color("f3e5ca")
 const DIM := Color("c4b395")
@@ -94,7 +95,7 @@ func _update(data: Dictionary) -> void:
 	for b in buttons: b.queue_free()
 	buttons.clear()
 	stable_tab.text = "返回坐骑" if stable.visible else "马厩"
-	stable_tab.visible = int(data.get("stable", {}).get("capacity", 0)) > 0
+	stable_tab.visible = not advancing and int(data.get("stable", {}).get("capacity", 0)) > 0
 	panel.queue_redraw()
 	race_tab.visible = not data.get("race", {}).is_empty() and not stable.visible and not advancing
 	race_tab.text = "返回坐骑" if race.visible else "竞速"
@@ -209,7 +210,13 @@ func _paint() -> void:
 		_text(147,36,"收容  %d / %d       今日捕捉  %d / %d" % [s.list.size(),int(s.capacity),int(s.used),int(s.daily)],INK)
 		return
 	_text(24,38,"坐骑进阶" if advancing else "战狼坐骑",GOLD,23)
-	if not dye_tab.visible: _text(149,36,"每星移速 +1%  防御 +1  /  最高 10 星" if advancing else "召唤提升移速",DIM)
+	var track: Dictionary = state.get("growth",{})
+	if advancing:
+		var count := 0
+		for row in state.get("rows",[]):
+			if row.owned: count += 1
+		_text(140,36,Growth.summary(track,count),Growth.MINT if count == 4 else DIM,15)
+	elif not dye_tab.visible: _text(149,36,"召唤提升移速",DIM)
 	if buttons.is_empty(): _text(302,185,"等待服务器同步",DIM,18)
 	for r in state.get("rows", []):
 		var i := int(r.id)-1
@@ -225,12 +232,16 @@ func _paint() -> void:
 			panel.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*4,p+Vector2.DOWN*6,p+Vector2.LEFT*4]),ink)
 		_text(29,y-3,TIERS[i],ink,15)
 		if advancing:
-			_text(84,y-3,"%s   %d 星" % [r.name, int(r.get("star",0))],ink,18)
-			_text(84,y+20,"移速 +%d%%   防御 +%d" % [int(r.speed),int(r.defense)],INK,14)
+			var star := int(r.get("star",0))
+			_text(84,y-6,"%s   %d 星" % [r.name,star],ink,17)
+			Growth.draw_track(panel,track,Vector2(214,y-12),star,42)
+			var stats := "移速 %d%%   防御 %d" % [r.speed,r.defense]
+			if r.has("recipe"): stats = "速 %d→%d%%   防 %d→%d" % [r.speed,int(r.speed)+1,r.defense,int(r.defense)+1]
+			_text(84,y+19,stats,INK,14)
 			if r.has("recipe"):
 				var q: Dictionary = r.recipe
-				_text(267,y-3,"%s × %d" % [q.name,int(q.count)],INK)
-				_text(267,y+20,"金币  %d" % int(q.gold),DIM,15)
+				_text(270,y-3,"%s %d/%d" % [q.name,q.have,q.count],INK if q.have >= q.count else Color("ff9678"),15)
+				_text(270,y+20,"金币  %d" % int(q.gold),DIM if state.gold >= q.gold else Color("ff9678"),15)
 				_text(443,y-3,"成功率  %d%%" % int(q.rate),GOLD)
 				_text(443,y+20,"再 %d 次必成" % (int(q.pity)-int(q.failures)),DIM,15)
 			else:
@@ -245,12 +256,14 @@ func _paint() -> void:
 		if equipped and int(state.mount) == i+1: status = "骑乘中"
 		_text(410,y+6,status,GOLD if equipped else DIM)
 	if advancing:
-		var tip := "金币 %d" % int(state.get("gold",0))
-		for row in state.get("rows",[]):
-			if row.has("recipe"):
-				tip += "   %s %d   /   失败扣%s" % [row.recipe.name,int(row.recipe.have),"材料和金币" if row.recipe.failConsume else "金币"]
-				break
-		_text(24,345,tip,DIM,15)
+		_text(24,345,Growth.roadmap(track,"星"),DIM,14)
+		if str(state.get("msg", "")).is_empty():
+			var tip := "金币 %d" % int(state.get("gold",0))
+			for row in state.get("rows",[]):
+				if row.has("recipe"):
+					tip += "  ·  失败扣%s" % ("材料和金币" if row.recipe.failConsume else "金币")
+					break
+			_text(454,345,tip,DIM,14)
 	else:
 		_text(24,345,"战斗、PK 或进入副本时自动下骑",DIM,15)
 	_text(425,345,str(state.get("msg", "")),GOLD,15)

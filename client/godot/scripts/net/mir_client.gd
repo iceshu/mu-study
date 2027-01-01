@@ -62,6 +62,9 @@ func close() -> void:
 func is_open() -> bool:
 	return _alive and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN
 
+func is_connecting() -> bool:
+	return _alive and _ws.get_ready_state() == WebSocketPeer.STATE_CONNECTING
+
 ## 当前是否在等待自动重连（UI 可用于提示“正在重连…”）。
 func is_reconnecting() -> bool:
 	return _reconnect_at_ms > 0

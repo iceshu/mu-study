@@ -9,6 +9,14 @@ const MuTheme = preload("res://scripts/ui/mu_theme.gd")
 @onready var class_option: OptionButton = %ClassOption
 @onready var url_edit: LineEdit = %UrlEdit
 
+const History = preload("res://scripts/ui/login_history.gd")
+const CONNECT_MS := 10000
+var history := History.new()
+var recent := MenuButton.new()
+var reconnect := Button.new()
+var _connecting := false
+var _remember_account := true
+
 var preload_label: Label
 var preload_bar: ProgressBar
 var resource_bar: ProgressBar
@@ -40,7 +48,10 @@ func _ready() -> void:
 	GameApp.static_data.resources_changed.connect(_refresh_resources)
 	GameApp.static_data.start_world_preload()
 	_refresh_resources()
-	url_edit.text = GameConfig.get_default_ws_url()
+	url_edit.text = GameConfig.get_default_ws_url() if history.servers.is_empty() else history.servers[0]
+	user_edit.text = history.account
+	_refresh_recent()
+	GameApp.login_ok.connect(_remember_login)
 	_portraits.name = "ClassPortraits"
 	_portraits.add_theme_constant_override("separation", 14)
 	add_child(_portraits)
@@ -320,7 +331,8 @@ func _arrange_form() -> void:
 	focus.set_border_width_all(2)
 	focus.shadow_color = Color(1, 0.65, 0.16, 0.22)
 	focus.shadow_size = 5
-	for prefix in ["User", "Pass", "Class"]:
+	box.get_node("UrlLabel").text = "服务器"
+	for prefix in ["User", "Pass", "Class", "Url"]:
 		var field := box.get_node("ClassOption" if prefix == "Class" else prefix + "Edit") as Control
 		var caption := box.get_node(prefix + "Label")
 		var row := HBoxContainer.new()
@@ -333,6 +345,27 @@ func _arrange_form() -> void:
 		field.add_theme_stylebox_override("normal", inset)
 		field.add_theme_stylebox_override("focus", focus)
 		field.add_theme_color_override("font_placeholder_color", MuTheme.TEXT_MAIN)
+	var server_row := url_edit.get_parent()
+	box.move_child(server_row, box.get_node("UserRow").get_index())
+	recent.text = "最近"
+	url_edit.text_changed.connect(func(_text: String):
+		status_label.text = ""
+		tip_label.text = ""
+	)
+	recent.get_popup().id_pressed.connect(func(id: int):
+		url_edit.text = history.servers[id]
+		pass_edit.clear()
+		tip_label.text = ""
+		status_label.text = ""
+	)
+	reconnect.text = "重连"
+	reconnect.pressed.connect(func(): await _wait_open(true))
+	for button in [recent, reconnect]:
+		server_row.add_child(button)
+		_style_chrome_button(button, "secondary")
+	# MenuButton defaults to flat, which hides the dark face behind gold text.
+	recent.flat = false
+	_entry_buttons.append(reconnect)
 	class_option.add_theme_stylebox_override("hover", focus)
 	class_option.add_theme_stylebox_override("pressed", focus)
 	var popup := class_option.get_popup()
@@ -388,7 +421,8 @@ func _fit_form() -> void:
 		_portraits.position = (Vector2($ScrollContainer.offset_left, size.y) - _portraits.size) / 2
 		for card in _portraits.get_children():
 			card.get_node("Role").add_theme_font_size_override("font_size", 23 if mobile else 20)
-	box.add_theme_constant_override("separation", 5 if mobile else 9)
+	box.get_node("Subtitle").visible = not mobile
+	box.add_theme_constant_override("separation", 4 if mobile else 7)
 	var margin := box.get_parent() as MarginContainer
 	margin.add_theme_constant_override("margin_top", 6 if mobile else 14)
 	margin.add_theme_constant_override("margin_bottom", 6 if mobile else 14)
@@ -397,19 +431,19 @@ func _fit_form() -> void:
 		label.add_theme_font_size_override("font_size", small)
 	for progress in [preload_label, resource_label]:
 		progress.add_theme_font_size_override("font_size", small + 2)
-		progress.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+		progress.add_theme_color_override("font_color", MuTheme.INK)
 	for message in [tip_label, status_label]:
 		message.custom_minimum_size.y = ceili(MuTheme.body_font().get_height(small))
-	for field in [user_edit, pass_edit, class_option]:
+	for field in [user_edit, pass_edit, class_option, url_edit]:
 		var caption := field.get_parent().get_child(0) as Label
 		caption.custom_minimum_size.x = 124 if mobile else 90
 		caption.add_theme_font_size_override("font_size", font_size)
 		field.custom_minimum_size.y = target
 		field.add_theme_font_size_override("font_size", font_size)
-	var popup := class_option.get_popup()
-	popup.add_theme_font_size_override("font_size", font_size)
-	popup.add_theme_constant_override("v_separation", target - MuTheme.body_font().get_height(font_size))
-	for button in _entry_buttons + [retry_button, _dev_toggle, url_edit]:
+	for popup in [class_option.get_popup(), recent.get_popup()]:
+		popup.add_theme_font_size_override("font_size", font_size)
+		popup.add_theme_constant_override("v_separation", target - MuTheme.body_font().get_height(font_size))
+	for button in _entry_buttons + [retry_button, _dev_toggle, recent]:
 		button.custom_minimum_size.y = target
 		button.add_theme_font_size_override("font_size", font_size)
 	_dev_toggle.custom_minimum_size.x = target
@@ -434,7 +468,7 @@ func _refresh_preload() -> void:
 	var data = GameApp.static_data
 	var available := StaticGameData.is_ready
 	for button in _entry_buttons:
-		button.disabled = not available
+		button.disabled = not available or _connecting
 	preload_bar.value = 100.0 * data.completed / StaticGameData.PATHS.size()
 	if available:
 		preload_bar.value = 100
@@ -465,29 +499,61 @@ func _class_id() -> int:
 	var id := class_option.get_selected_id()
 	return id if id > 0 else 1
 
-func _wait_open(timeout_sec: float = 3.0) -> bool:
+func _remember_login(_token: String, _id: int, _class: int) -> void:
+	history.remember(GameApp.ws_url, GameApp._username if _remember_account else "")
+	_refresh_recent()
+
+func _refresh_recent() -> void:
+	var menu := recent.get_popup()
+	menu.clear()
+	for url in history.servers:
+		menu.add_item(url)
+	recent.disabled = history.servers.is_empty()
+
+func _wait_open(force := false) -> bool:
+	if _connecting or not GameApp.static_data_available():
+		return false
 	var url := url_edit.text.strip_edges()
-	if url == "":
-		url = GameConfig.get_default_ws_url()
-	if not GameApp.client.is_open():
-		GameApp.connect_server(url)
-	var t := 0.0
-	while t < timeout_sec:
-		if GameApp.client.is_open():
-			return true
+	if not History.valid(url):
+		status_label.text = "示例：ws://localhost:18080/ws"
+		_on_toast("服务器地址无效，请使用 ws:// 或 wss://")
+		url_edit.grab_focus()
+		return false
+	tip_label.text = ""
+	if not force and GameApp.client.is_open() and GameApp.ws_url == url:
+		return true
+	_connecting = true
+	url_edit.editable = false
+	recent.disabled = true
+	for button in _entry_buttons:
+		button.disabled = true
+	GameApp.client.close()
+	var start := Time.get_ticks_msec()
+	GameApp.connect_server(url)
+	var elapsed := 0
+	while GameApp.client.is_connecting() and elapsed < CONNECT_MS:
+		status_label.text = "正在连接   ·   %.1f / 10 秒" % (elapsed / 1000.0)
 		await get_tree().process_frame
-		t += get_process_delta_time()
-	return GameApp.client.is_open()
+		elapsed = Time.get_ticks_msec() - start
+	_connecting = false
+	url_edit.editable = true
+	_refresh_recent()
+	_refresh_preload()
+	if GameApp.client.is_open():
+		status_label.text = "已连接"
+		return true
+	# Stop automatic backoff only for a failed manual connection.
+	GameApp.client.close()
+	status_label.text = "检查地址和端口后点「重连」或选择离线预览"
+	_on_toast("连接超时（10 秒）" if elapsed >= CONNECT_MS else "连接被拒绝或服务器不可达")
+	return false
 
 func _on_login_pressed() -> void:
 	# Player-facing path: use the panel form directly (activity shell stays under Dev).
 	_do_quick_login()
 
-func _do_quick_login(account: String = "", password: String = "") -> void:
-	if not GameApp.static_data_available():
-		return
+func _do_quick_login(account: String = "", password: String = "", remember := true) -> void:
 	if not await _wait_open():
-		_on_toast("连不上服务器，可点「离线进图」预览")
 		return
 	var u := account if not account.is_empty() else user_edit.text.strip_edges()
 	var pw := password if not password.is_empty() else pass_edit.text
@@ -498,21 +564,12 @@ func _do_quick_login(account: String = "", password: String = "") -> void:
 		user_edit.text = u
 	if pass_edit:
 		pass_edit.text = pw
+	_remember_account = remember
 	GameApp.login(u, pw)
 	_show_enter_chrome(u)
 
 func _on_register_pressed() -> void:
-	if not GameApp.static_data_available():
-		return
-	if not await _wait_open():
-		_on_toast("连不上服务器")
-		return
-	var u := user_edit.text.strip_edges()
-	var p := pass_edit.text
-	if u.length() < 3 or p.length() < 6:
-		_on_toast("账号≥3，密码≥6")
-		return
-	GameApp.register_account(u, p, _class_id())
+	await _on_register_dialog_submit(user_edit.text.strip_edges(), pass_edit.text)
 
 func _on_offline_pressed() -> void:
 	if not GameApp.static_data_available():
@@ -709,16 +766,13 @@ func _open_register_dialog() -> void:
 	add_child(dlg)
 	dlg.configure(Callable(self, "_on_register_dialog_submit"), Callable())
 
-func _on_register_dialog_submit(account: String, password: String) -> void:
-	# Own logic: same gate as quick RegisterBtn, credentials from APK-style modal.
-	if not GameApp.static_data_available():
-		return
+func _on_register_dialog_submit(account: String, password: String, remember := true) -> void:
 	if not await _wait_open():
-		_on_toast("连不上服务器")
 		return
 	if account.length() < 3 or password.length() < 6:
 		_on_toast("账号≥3，密码≥6")
 		return
+	_remember_account = remember
 	GameApp.register_account(account, password, _class_id())
 
 func _on_payment_pressed() -> void:
@@ -860,20 +914,14 @@ func _open_activity_login() -> void:
 	)
 
 func _on_activity_login_submit(account: String, password: String, _remember: bool = true) -> void:
-	await _do_quick_login(account, password)
+	await _do_quick_login(account, password, _remember)
 
 func _on_activity_register_submit(account: String, password: String, _remember: bool = true) -> void:
 	if user_edit:
 		user_edit.text = account
 	if pass_edit:
 		pass_edit.text = password
-	if not GameApp.static_data_available():
-		return
-	if not await _wait_open():
-		_on_toast("连不上服务器")
-		return
-	GameApp.register_account(account, password, _class_id())
-	_on_toast("已提交注册：" + account)
+	await _on_register_dialog_submit(account, password, _remember)
 
 func _on_activity_guest() -> void:
 	_do_enter_offline()
@@ -884,7 +932,7 @@ func _fold_developer_tools() -> void:
 		return
 	_dev_nodes.clear()
 	var control_names := [
-		"UrlLabel", "UrlEdit", "RemoteBtn", "PlatformBtn", "RoleBtn", "ParamsBtn",
+		"RemoteBtn", "PlatformBtn", "RoleBtn", "ParamsBtn",
 		"TipBtn", "UpdateBtn", "WelcomeBtn", "WarnBtn", "BanBtn", "RegisterDialogBtn",
 		"PaymentBtn", "RewardBtn", "FloatviewBtn", "AccountListBtn", "MusDialogBtn",
 		"GooglePayBtn", "WebviewToolbarBtn", "ActivityLoginBtn", "ProgressBtn",
@@ -923,7 +971,7 @@ func _on_dev_tools_toggle() -> void:
 		# Wait for the container to sort the newly visible tools first.
 		await get_tree().process_frame
 		if _dev_open:
-			$ScrollContainer.ensure_control_visible(url_edit)
+			$ScrollContainer.ensure_control_visible(_dev_nodes[0])
 	else:
 		$ScrollContainer.scroll_vertical = 0
 

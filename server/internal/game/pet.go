@@ -56,7 +56,7 @@ func (w *World) petDefense(e *Entity) int {
 }
 
 func (w *World) petState(e *Entity) map[string]any {
-	return map[string]any{"rules": w.content.Pets, "collection": e.sprites.Pets, "bonus": w.petDefense(e)}
+	return map[string]any{"growth": e.petGrowth(), "gold": e.Gold, "rules": w.content.Pets, "collection": e.sprites.Pets, "bonus": w.petDefense(e)}
 }
 
 // Mutate only the sprite transaction's copy; level binds paid requests to the displayed price.

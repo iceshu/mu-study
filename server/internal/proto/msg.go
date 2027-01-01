@@ -1237,6 +1237,9 @@ type LadderState struct {
 	Divisions []LadderDivision `json:"divisions"`
 }
 type ArenaState struct {
+	Band    int            `json:"band,omitempty"`
+	Seconds int            `json:"seconds,omitempty"`
+	Power   int            `json:"power,omitempty"`
 	Season  map[string]any `json:"season,omitempty"`
 	Ladder  *LadderState   `json:"ladder,omitempty"`
 	Rank    int            `json:"rank"`

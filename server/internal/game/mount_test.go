@@ -29,9 +29,12 @@ func TestMountLifecycle(t *testing.T) {
 	e.ach.Rank = 10
 	e.ach.Unlocked = 1 << 14
 	action("unlock", 1, 0, false)
-	def := e.Def
+	def, hp := e.Def, e.MaxHP
 	for i := 1; i <= 4; i++ {
 		action("unlock", i, 5000, true)
+		if i == 4 && e.MaxHP != hp+20 {
+			t.Fatal("mount set reward", e.MaxHP-hp)
+		}
 		action("unlock", i, 5000, false)
 		action("equip", i, 0, true)
 		action("summon", i, 0, true)
@@ -43,6 +46,13 @@ func TestMountLifecycle(t *testing.T) {
 	if e.Gold != 5000 || e.Def != def+5 {
 		t.Fatal("cost or stacking")
 	}
+	e.mounts.Stars = [4]int{2, 3, 6, 10}
+	w.recompute(e, false)
+	if e.MaxHP != hp+70 {
+		t.Fatal("mount skills", e.MaxHP-hp)
+	}
+	e.mounts.Stars = [4]int{}
+	w.recompute(e, false)
 	now := time.Now()
 	for i := 0; i < 80; i++ {
 		if !e.takeMoveToken(now.Add(time.Duration(i) * 90 * time.Millisecond)) {

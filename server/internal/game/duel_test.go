@@ -86,6 +86,18 @@ func TestDuel(t *testing.T) {
 		if a.challenge != nil || b.challenge != nil || a.duelWins != i+1 || b.duelLosses != i+1 || a.Gold != 1500+gold || b.Gold != 1500-gold {
 			t.Fatal("settlement", a.duelWins, b.duelLosses, a.Gold, b.Gold)
 		}
+		viewer := &Entity{ID: 99, AccountID: 99, Kind: "player"}
+		view := w.spectate(viewer, b, now)
+		if view.Phase != "watch" || view.Fighter != b.Name || view.Winner != a.Name || view.Gold != 0 || view.Token != 0 || len(view.Rounds) < 2 || view.Rounds[len(view.Rounds)-1][0] != 0 {
+			t.Fatal("bad spectator view", view)
+		}
+		if w.spectate(viewer, a, now.Add(time.Minute)).Phase != "closed" {
+			t.Fatal("expired replay")
+		}
+		viewer.X = 4
+		if w.spectate(viewer, b, now).Phase != "closed" {
+			t.Fatal("remote spectator")
+		}
 		for _, p := range []*Entity{a, b} {
 			if p.HP != 7 || p.Dead || p.Exp != 17 || p.PKCount != 0 {
 				t.Fatal("death or PK side effects")

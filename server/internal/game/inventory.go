@@ -208,7 +208,7 @@ func (w *World) recompute(e *Entity, fill bool) {
 	}
 	stars := w.starBonus(e)
 	cards := w.albumBonus(e)
-	hp += stars.HP + cards.HP
+	hp += stars.HP + cards.HP + e.petGrowth().HP + e.mountGrowth().HP
 	def += cards.Def
 	def += w.codexDefense(e) + w.collectionDefense(e) + w.titleWall(e).Defense + stars.Def + w.petDefense(e)
 	if def < 0 {

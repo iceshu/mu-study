@@ -1,0 +1,358 @@
+{
+  "id": "calmness",
+  "name": "安宁池",
+  "englishName": "Swamp of Calmness",
+  "s12MapId": 56,
+  "minLevel": 150,
+  "offlinePreviewMonstersOnly": true,
+  "layout": {
+    "width": 80,
+    "height": 80,
+    "coordinates": "整数格 x,y 各 0–79；Godot 后续可映射至 X,Z；y 不是高度",
+    "note": "离线预览布局；组中心/数量来自草案，普通怪在半径2内确定性展开。不是正式入口或行进路线。",
+    "previewStagingArea": [
+      34,
+      4,
+      46,
+      14
+    ],
+    "previewStagingNote": "离线观察空地；正式传送落点为 (40,12)，安全区以服务端配置为准。",
+    "previewCameraStart": [
+      40,
+      9
+    ]
+  },
+  "monsters": [
+    {
+      "key": "tree_spirit",
+      "name": "树妖",
+      "level": 95,
+      "hp": 63275,
+      "x": 18,
+      "y": 24,
+      "count": 3,
+      "boss": false,
+      "model": "res://assets/models/monsters/mushnub_604.glb",
+      "scale": 1.65,
+      "yOffset": 0.0,
+      "previewId": 5601,
+      "tplId": 41,
+      "respawnSec": 20,
+      "atk": 232,
+      "defense": 72,
+      "radius": 2,
+      "previewPositions": [
+        [
+          18,
+          24
+        ],
+        [
+          16,
+          24
+        ],
+        [
+          20,
+          24
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "poison_tree_spirit",
+      "name": "毒树妖",
+      "level": 96,
+      "hp": 63950,
+      "x": 40,
+      "y": 24,
+      "count": 3,
+      "boss": false,
+      "model": "res://assets/models/monsters/cactoro_596.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5602,
+      "tplId": 42,
+      "respawnSec": 20,
+      "atk": 235,
+      "defense": 73,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          24
+        ],
+        [
+          38,
+          24
+        ],
+        [
+          42,
+          24
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "cruel_tree_spirit",
+      "name": "残忍的树妖",
+      "level": 102,
+      "hp": 68000,
+      "x": 62,
+      "y": 24,
+      "count": 3,
+      "boss": false,
+      "model": "res://assets/models/monsters/mushnub_evolved_603.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5603,
+      "tplId": 43,
+      "respawnSec": 25,
+      "atk": 249,
+      "defense": 77,
+      "radius": 2,
+      "previewPositions": [
+        [
+          62,
+          24
+        ],
+        [
+          60,
+          24
+        ],
+        [
+          64,
+          24
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "shadow_minion",
+      "name": "暗影爪牙",
+      "level": 98,
+      "hp": 65300,
+      "x": 18,
+      "y": 40,
+      "count": 3,
+      "boss": false,
+      "model": "res://assets/models/monsters/alien_590.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5604,
+      "tplId": 44,
+      "respawnSec": 20,
+      "atk": 240,
+      "defense": 74,
+      "radius": 2,
+      "previewPositions": [
+        [
+          18,
+          40
+        ],
+        [
+          16,
+          40
+        ],
+        [
+          20,
+          40
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "shadow_knight",
+      "name": "暗影骑士",
+      "level": 100,
+      "hp": 66650,
+      "x": 40,
+      "y": 40,
+      "count": 3,
+      "boss": false,
+      "model": "res://assets/models/monsters/ninja_568.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5605,
+      "tplId": 45,
+      "respawnSec": 25,
+      "atk": 244,
+      "defense": 76,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          40
+        ],
+        [
+          38,
+          40
+        ],
+        [
+          42,
+          40
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "shadow_warrior",
+      "name": "暗影武士",
+      "level": 104,
+      "hp": 69350,
+      "x": 62,
+      "y": 40,
+      "count": 3,
+      "boss": false,
+      "model": "res://assets/models/monsters/tribal_585.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5606,
+      "tplId": 46,
+      "respawnSec": 25,
+      "atk": 254,
+      "defense": 79,
+      "radius": 2,
+      "previewPositions": [
+        [
+          62,
+          40
+        ],
+        [
+          60,
+          40
+        ],
+        [
+          64,
+          40
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "lightning_giant",
+      "name": "闪电巨人",
+      "level": 97,
+      "hp": 64625,
+      "x": 18,
+      "y": 56,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/goleling_evolved_578.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5607,
+      "tplId": 47,
+      "respawnSec": 25,
+      "atk": 237,
+      "defense": 73,
+      "radius": 2,
+      "previewPositions": [
+        [
+          18,
+          56
+        ],
+        [
+          16,
+          56
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "ghost_giant",
+      "name": "幽灵巨人",
+      "level": 106,
+      "hp": 70700,
+      "x": 40,
+      "y": 56,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/ghost_581.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5608,
+      "tplId": 48,
+      "respawnSec": 30,
+      "atk": 259,
+      "defense": 80,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          56
+        ],
+        [
+          38,
+          56
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "frost_giant",
+      "name": "寒冰巨人",
+      "level": 107,
+      "hp": 71375,
+      "x": 62,
+      "y": 56,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/yeti_570.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 5609,
+      "tplId": 49,
+      "respawnSec": 30,
+      "atk": 262,
+      "defense": 81,
+      "radius": 2,
+      "previewPositions": [
+        [
+          62,
+          56
+        ],
+        [
+          60,
+          56
+        ]
+      ],
+      "attackClip": "Attack"
+    },
+    {
+      "key": "medusa",
+      "name": "美杜莎",
+      "level": 175,
+      "hp": 1400000,
+      "x": 40,
+      "y": 70,
+      "count": 1,
+      "boss": true,
+      "model": "res://assets/models/monsters/dragon_evolved_584.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
+      "previewId": 5610,
+      "tplId": 50,
+      "respawnSec": 600,
+      "atk": 508,
+      "defense": 147,
+      "radius": 0,
+      "previewPositions": [
+        [
+          40,
+          70
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffad56"
+    }
+  ],
+  "statsSource": "server/CALMNESS.md; provisional server values copied verbatim, not recomputed",
+  "spawn": [40, 12],
+  "walls": [],
+  "wallSource": {
+    "path": "server/configs/maps/calmness.tmj",
+    "sha256": "0d28581180d811f16248118cae6540060c73b5a973db9fe6617e299457a8d694",
+    "layer": "collision",
+    "blockedCells": 0,
+    "encoding": "inclusive rectangles [x0,y0,x1,y1], as map_data.json; nonzero collision GID blocks"
+  }
+}

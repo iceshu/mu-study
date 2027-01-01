@@ -531,7 +531,20 @@ func ensure_pk_controls() -> void:
 	refresh_pk()
 
 func _on_pk_pressed() -> void:
-	GameApp.request_pk_mode(not GameApp.pk_mode)
+	if GameApp.pk_mode:
+		GameApp.request_pk_mode(false)
+		return
+	if hud.has_node("PkConfirm"):
+		return
+	var dialog = preload("res://scenes/mu_confirm_dialog.tscn").instantiate()
+	dialog.name = "PkConfirm"
+	dialog.theme = Theme.new()
+	MuTheme.apply_widget_theme(dialog.theme)
+	hud.add_child(dialog)
+	dialog.configure("开启野外 PK？", "当前 PK 值：%d\n主动击杀白名 +1，2 点红名。\n红名死亡可能掉落物品。\n不开 PK 也可在 60 秒内反击。" % GameApp.pk_count, "开启 PK", "保持关闭", func() -> void:
+		if not GameApp.pk_mode:
+			GameApp.request_pk_mode(true)
+	)
 
 func refresh_pk() -> void:
 	if pk_button == null:

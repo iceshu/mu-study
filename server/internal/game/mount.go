@@ -164,6 +164,7 @@ func (w *World) mountAction(e *Entity, action string, id, fee int) string {
 			next.Gold -= m.Goal
 		}
 		next.mounts.Owned |= 1 << (id - 1)
+		w.recompute(&next, false)
 	case "equip":
 		if !m.owned(e) {
 			return "尚未解锁"
@@ -244,6 +245,7 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 		rows = append(rows, r)
 	}
 	w.send(e, proto.CmdS2CMountState, seq, map[string]any{
-		"skins": w.skinRows(e), "dye": e.mounts.Dye, "skinDefense": w.skinDefense(e), "mountTint": w.mountTint(e),
+		"growth": e.mountGrowth(),
+		"skins":  w.skinRows(e), "dye": e.mounts.Dye, "skinDefense": w.skinDefense(e), "mountTint": w.mountTint(e),
 		"race": w.raceState(e, time.Now()), "rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
 }

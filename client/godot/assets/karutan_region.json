@@ -1,0 +1,649 @@
+{
+  "id": "karutan",
+  "name": "卡伦特",
+  "englishName": "Karutan",
+  "s12MapId": null,
+  "s12MapIdNote": "regions_research.md 只列名字未给图号（juejin S12 表），公开资料本轮未核到；服务端 map id 用新 slug karutan，待用户补图号",
+  "minLevel": 170,
+  "fee": 10000,
+  "entryConstantsNote": "定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）— must match server/internal/game/karutan.go KarutanMinLevel/KarutanFee/spawn/safe. PC entry from Dark Forest into Karutan A; scaffold uses teleport NPC only (Lost Map / layered play out of scope).",
+  "offlinePreviewMonstersOnly": true,
+  "bossNote": "Boss 未查到（官方页与 Fandom 均无 Boss 栏）；8 只全普通，邪灵石巨人亦不升 Boss。",
+  "layout": {
+    "width": 80,
+    "height": 80,
+    "coordinates": "整数格 x,y 各 0–79；Godot 映射至 X,Z；y 不是高度",
+    "note": "平坦可玩沙地；外围视觉峡壁不改碰撞。",
+    "previewStagingArea": [
+      34,
+      4,
+      46,
+      16
+    ],
+    "previewCameraStart": [
+      40,
+      9
+    ]
+  },
+  "statsSource": "定稿 2026-11-13（锚定灰熊队长 + 卡利马公式）。PC 等级 99–120（计划 §8），入口 170；工作带 170–215，8 只普通均分；HP = round(9375×Lv/150)；攻防/经验/金币 = 地下城守卫 Lv45 × (Lv/45)，atk = damageMax。",
+  "spawn": [
+    40,
+    12
+  ],
+  "walls": [],
+  "wallSource": {
+    "path": "server/configs/maps/karutan.tmj",
+    "sha256": "6a1ca7b492cba45460f0d0e7748cb8572ed3c410ec3b6fb7511550bd1bc8b795",
+    "layer": "collision",
+    "blockedCells": 0,
+    "encoding": "inclusive rectangles [x0,y0,x1,y1], as map_data.json; nonzero collision GID blocks"
+  },
+  "monsters": [
+    {
+      "key": "poisonous_scorpion",
+      "name": "剧毒勾尾蝎",
+      "englishName": "Poisonous Scorpion",
+      "level": 170,
+      "hp": 10625,
+      "x": 16,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/green_spiky_blob_602.glb",
+      "scale": 1.65,
+      "yOffset": 0.0,
+      "previewId": 9601,
+      "tplId": 96,
+      "respawnSec": 30,
+      "atk": 416,
+      "defense": 128,
+      "radius": 2,
+      "previewPositions": [
+        [
+          16,
+          24
+        ],
+        [
+          14,
+          24
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffa76e"
+    },
+    {
+      "key": "bone_scorpion",
+      "name": "白骨勾尾蝎",
+      "englishName": "Bone Scorpion",
+      "level": 176,
+      "hp": 11000,
+      "x": 32,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/fish_600.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 9602,
+      "tplId": 97,
+      "respawnSec": 30,
+      "atk": 430,
+      "defense": 133,
+      "radius": 2,
+      "previewPositions": [
+        [
+          32,
+          24
+        ],
+        [
+          30,
+          24
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffa76e"
+    },
+    {
+      "key": "orkus",
+      "name": "黑暗独角猿",
+      "englishName": "Orkus",
+      "level": 183,
+      "hp": 11438,
+      "x": 48,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/monkroose_567.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 9603,
+      "tplId": 98,
+      "respawnSec": 30,
+      "atk": 447,
+      "defense": 138,
+      "radius": 2,
+      "previewPositions": [
+        [
+          48,
+          24
+        ],
+        [
+          46,
+          24
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffa76e"
+    },
+    {
+      "key": "golog",
+      "name": "黑暗四臂猿",
+      "englishName": "Golog",
+      "level": 189,
+      "hp": 11813,
+      "x": 64,
+      "y": 24,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/yeti_570.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 9604,
+      "tplId": 99,
+      "respawnSec": 30,
+      "atk": 462,
+      "defense": 143,
+      "radius": 2,
+      "previewPositions": [
+        [
+          64,
+          24
+        ],
+        [
+          62,
+          24
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffa76e"
+    },
+    {
+      "key": "crypta",
+      "name": "金甲勇士",
+      "englishName": "Crypta",
+      "level": 196,
+      "hp": 12250,
+      "x": 16,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/fish_564.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 9605,
+      "tplId": 100,
+      "respawnSec": 30,
+      "atk": 479,
+      "defense": 148,
+      "radius": 2,
+      "previewPositions": [
+        [
+          16,
+          40
+        ],
+        [
+          14,
+          40
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffa76e"
+    },
+    {
+      "key": "crypos",
+      "name": "黄蜂女王",
+      "englishName": "Crypos",
+      "level": 202,
+      "hp": 12625,
+      "x": 40,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/armabee_evolved_593.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
+      "previewId": 9606,
+      "tplId": 101,
+      "respawnSec": 30,
+      "atk": 494,
+      "defense": 153,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          40
+        ],
+        [
+          38,
+          40
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffad56"
+    },
+    {
+      "key": "condra",
+      "name": "幽灵石巨人",
+      "englishName": "Condra",
+      "level": 209,
+      "hp": 13063,
+      "x": 64,
+      "y": 40,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/goleling_576.glb",
+      "scale": 2.15,
+      "yOffset": 0.0,
+      "previewId": 9607,
+      "tplId": 102,
+      "respawnSec": 30,
+      "atk": 511,
+      "defense": 158,
+      "radius": 2,
+      "previewPositions": [
+        [
+          64,
+          40
+        ],
+        [
+          62,
+          40
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffa76e"
+    },
+    {
+      "key": "nacondra",
+      "name": "邪灵石巨人",
+      "englishName": "Nacondra",
+      "level": 215,
+      "hp": 13438,
+      "x": 40,
+      "y": 62,
+      "count": 2,
+      "boss": false,
+      "model": "res://assets/models/monsters/goleling_evolved_578.glb",
+      "scale": 3.45,
+      "yOffset": 0.0,
+      "previewId": 9608,
+      "tplId": 103,
+      "respawnSec": 30,
+      "atk": 526,
+      "defense": 162,
+      "radius": 2,
+      "previewPositions": [
+        [
+          40,
+          62
+        ],
+        [
+          38,
+          62
+        ]
+      ],
+      "attackClip": "Attack",
+      "tint": "ffad56"
+    }
+  ],
+  "props": [
+    [
+      "mu_pillar",
+      21.65,
+      5,
+      12,
+      3.1
+    ],
+    [
+      "mu_pillar",
+      24.35,
+      5.6,
+      -8,
+      2.6
+    ],
+    [
+      "mu_pillar",
+      55.65,
+      5,
+      12,
+      3.1
+    ],
+    [
+      "mu_pillar",
+      58.35,
+      5.6,
+      -8,
+      2.6
+    ],
+    [
+      "mu_pillar",
+      4.65,
+      32,
+      12,
+      3.1
+    ],
+    [
+      "mu_pillar",
+      7.35,
+      32.6,
+      -8,
+      2.6
+    ],
+    [
+      "mu_pillar",
+      72.65,
+      32,
+      12,
+      3.1
+    ],
+    [
+      "mu_pillar",
+      75.35,
+      32.6,
+      -8,
+      2.6
+    ],
+    [
+      "mu_pillar",
+      22.65,
+      64,
+      12,
+      3.1
+    ],
+    [
+      "mu_pillar",
+      25.35,
+      64.6,
+      -8,
+      2.6
+    ],
+    [
+      "mu_pillar",
+      54.65,
+      64,
+      12,
+      3.1
+    ],
+    [
+      "mu_pillar",
+      57.35,
+      64.6,
+      -8,
+      2.6
+    ],
+    [
+      "mu_prop_lamp",
+      29,
+      3,
+      0,
+      1.4
+    ],
+    [
+      "mu_prop_lamp",
+      51,
+      3,
+      0,
+      1.4
+    ],
+    [
+      "mu_prop_lamp",
+      27,
+      14,
+      0,
+      1.4
+    ],
+    [
+      "mu_prop_lamp",
+      53,
+      14,
+      0,
+      1.4
+    ],
+    [
+      "mu_tree_round",
+      5,
+      45,
+      0,
+      1.7
+    ],
+    [
+      "mu_tree_round",
+      5,
+      54,
+      0,
+      1.7
+    ],
+    [
+      "mu_tree_round",
+      75,
+      45,
+      0,
+      1.7
+    ],
+    [
+      "mu_tree_round",
+      75,
+      54,
+      0,
+      1.7
+    ],
+    [
+      "mu_flowerbed",
+      10,
+      53,
+      0,
+      1.0
+    ],
+    [
+      "mu_flowerbed",
+      70,
+      53,
+      0,
+      1.0
+    ],
+    [
+      "mu_stone_b",
+      8,
+      65,
+      25,
+      1.7
+    ],
+    [
+      "mu_stone_b",
+      72,
+      65,
+      25,
+      1.7
+    ],
+    [
+      "mu_stone_b",
+      20,
+      73,
+      25,
+      1.7
+    ],
+    [
+      "mu_stone_b",
+      60,
+      73,
+      25,
+      1.7
+    ]
+  ],
+  "decor": {
+    "roads": [
+      [
+        [
+          37,
+          15
+        ],
+        [
+          33,
+          18
+        ],
+        [
+          27,
+          19
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          20,
+          28
+        ],
+        [
+          21,
+          33
+        ],
+        [
+          18,
+          38
+        ],
+        [
+          16,
+          43
+        ]
+      ],
+      [
+        [
+          43,
+          15
+        ],
+        [
+          48,
+          17
+        ],
+        [
+          54,
+          18
+        ],
+        [
+          59,
+          22
+        ],
+        [
+          59,
+          28
+        ],
+        [
+          62,
+          32
+        ],
+        [
+          66,
+          37
+        ],
+        [
+          66,
+          43
+        ]
+      ],
+      [
+        [
+          40,
+          20
+        ],
+        [
+          41,
+          26
+        ],
+        [
+          38,
+          31
+        ],
+        [
+          36,
+          37
+        ],
+        [
+          37,
+          43
+        ],
+        [
+          42,
+          49
+        ],
+        [
+          43,
+          55
+        ],
+        [
+          40,
+          62
+        ]
+      ]
+    ],
+    "oases": [
+      [
+        9,
+        49,
+        3.3
+      ],
+      [
+        71,
+        49,
+        3.3
+      ]
+    ],
+    "cliffSeed": 5721,
+    "cliffInset": -3.5,
+    "cliffStep": 6,
+    "cliffRadius": 3.2,
+    "lights": [
+      [
+        29,
+        3
+      ],
+      [
+        51,
+        3
+      ],
+      [
+        27,
+        14
+      ],
+      [
+        53,
+        14
+      ]
+    ],
+    "ruinGroups": [
+      [
+        23,
+        5
+      ],
+      [
+        57,
+        5
+      ],
+      [
+        6,
+        32
+      ],
+      [
+        74,
+        32
+      ],
+      [
+        24,
+        64
+      ],
+      [
+        56,
+        64
+      ]
+    ]
+  }
+}

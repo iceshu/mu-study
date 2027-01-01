@@ -158,6 +158,8 @@ var _debug_build_override: Variant = null
 var _auto_battle_button: Button
 var _mount_button: Button
 var _sprite_button: Button
+var _quick_pet := Button.new()
+var _quick_ride := Button.new()
 var _camera_height_button: Button
 var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
@@ -1096,6 +1098,37 @@ func open_achievements() -> Control:
 	_wire_overlay_chrome(ui)
 	return ui
 
+func _next_pet() -> int:
+	var collection: Dictionary = GameApp.sprites.get("pets",{}).get("collection",{})
+	var levels: Array = collection.get("levels",[])
+	var active := int(collection.get("active",0))
+	for offset in levels.size():
+		var i := (active + offset) % levels.size()
+		if int(levels[i]) < 1 or i+1 == active: continue
+		var away := false
+		for trip in GameApp.sprites.get("expedition",{}).get("trips",[]):
+			if int(trip.agent) == i+1: away = true
+		if not away: return i+1
+	return 0
+
+func _refresh_companion_keys(_data: Dictionary = {}) -> void:
+	var active := int(GameApp.sprites.get("pets",{}).get("collection",{}).get("active",0))
+	_quick_pet.text = ("换宠" if _next_pet() else "收宠") if active else "唤宠"
+	_quick_ride.text = "下骑" if int(GameApp.mounts.get("mount",0)) else "上骑"
+
+func _swap_pet() -> void:
+	var id := _next_pet()
+	var active := int(GameApp.sprites.get("pets",{}).get("collection",{}).get("active",0))
+	if id: GameApp.sprite_action("pet_follow",id)
+	elif active: GameApp.sprite_action("pet_rest",active)
+	else: open_sprite().call("_select",5)
+
+func _toggle_ride() -> void:
+	var id := int(GameApp.mounts.get("equipped",0))
+	if int(GameApp.mounts.get("mount",0)): GameApp.mount_action("dismiss")
+	elif id: GameApp.mount_action("summon",id)
+	else: open_mount()
+
 func open_sprite() -> Control:
 	close_panel()
 	var ui := preload("res://scripts/ui/sprite_ui.gd").new()
@@ -1651,6 +1684,17 @@ func _build_touch_ui_secondary() -> void:
 	_sprite_button.pressed.connect(open_sprite)
 	add_child(_sprite_button)
 	_wire_press_scale(_sprite_button)
+	for key in [_quick_pet,_quick_ride]:
+		key.focus_mode = Control.FOCUS_NONE
+		key.z_index = 12
+		_apply_menu_chrome_style(key)
+		add_child(key)
+		_wire_press_scale(key)
+	_quick_pet.pressed.connect(_swap_pet)
+	_quick_ride.pressed.connect(_toggle_ride)
+	GameApp.sprites_changed.connect(_refresh_companion_keys)
+	GameApp.mounts_changed.connect(_refresh_companion_keys)
+	_refresh_companion_keys()
 	_auto_battle_button = Button.new()
 	_auto_battle_button.name = "AutoBattleButton"
 	_auto_battle_button.custom_minimum_size = Vector2(98, 44)
@@ -1958,6 +2002,13 @@ func _layout_touch_ui() -> void:
 		_mount_button.position = _menu_button.position + Vector2(0, 66)
 		_sprite_button.size = _menu_button.size
 		_sprite_button.position = _mount_button.position - Vector2(MENU_BTN_SIZE + 4, 0)
+		_quick_pet.size = _menu_button.size
+		_quick_ride.size = _menu_button.size
+		_quick_pet.position = _sprite_button.position - Vector2(MENU_BTN_SIZE + 4, 0)
+		# Short-screen chat and emotes occupy x=390..544 on this row.
+		if safe.size.y < 520 and _quick_pet.position.x < safe.position.x + 596:
+			_quick_pet.position.x = safe.position.x + 342
+		_quick_ride.position = _quick_pet.position - Vector2(MENU_BTN_SIZE + 4, 0)
 		_sync_auto_battle_label()
 		_auto_battle_button.size = _auto_battle_button.custom_minimum_size
 		_auto_battle_button.position = _menu_button.position - Vector2(_auto_battle_button.size.x + 4, 0)
@@ -2121,6 +2172,8 @@ func _sync_panel_chrome_visibility() -> void:
 		_menu_button.visible = show_chrome
 		_mount_button.visible = show_chrome
 		_sprite_button.visible = show_chrome
+		_quick_pet.visible = show_chrome
+		_quick_ride.visible = show_chrome
 	if _camera_height_button:
 		_camera_height_button.visible = show_chrome
 	if quest_tracker:

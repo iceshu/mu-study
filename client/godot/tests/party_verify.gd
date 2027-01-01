@@ -213,11 +213,20 @@ func run() -> void:
 	check(pk_btn.text.contains("OFF"), "PK button starts OFF")
 	sent.clear()
 	pk_btn.pressed.emit()
+	check(sent.is_empty(), "PK requires confirmation")
+	hud.get_node("PkConfirm").secondary_btn.pressed.emit()
+	await process_frame
+	check(sent.is_empty(), "cancel keeps PK off")
+	pk_btn.pressed.emit()
+	hud.get_node("PkConfirm").confirm_btn.pressed.emit()
 	check(sent.size() == 1 and int(sent[0]["cmd"]) == 1071 and sent[0]["payload"] == {"on": true}, "PK click sends 1071 on")
 	app.apply_pk_state({"on": true, "count": 0, "level": 0})
 	await process_frame
 	check(app.pk_mode == true, "1072 sets pk_mode true")
 	check(pk_btn.text.contains("ON"), "PK button shows ON")
+	sent.clear()
+	pk_btn.pressed.emit()
+	check(sent.size() == 1 and sent[0].payload == {"on":false}, "one tap PK off")
 	app.apply_pk_state({"on": true, "count": 3, "level": 1})
 	await process_frame
 	check(app.pk_count == 3 and app.pk_level == 1, "1072 stores count/level")

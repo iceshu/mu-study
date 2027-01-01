@@ -12,7 +12,7 @@ func TestPetCollection(t *testing.T) {
 	e := &Entity{ID: 1, Kind: "player", Class: 1, Level: 60, Name: "keeper"}
 	w.entities[1] = e
 	w.recompute(e, true)
-	base := e.Def
+	base, hp := e.Def, e.MaxHP
 	act := func(action string, id, fee, lv int, ok bool) {
 		t.Helper()
 		before, gold := e.sprites, e.Gold
@@ -42,13 +42,27 @@ func TestPetCollection(t *testing.T) {
 	if e.Gold != 14000 || e.sprites.Pets.Eggs != 0 || e.sprites.Pets.Active != 1 || e.Def != base+7 {
 		t.Fatalf("pets %+v, gold %d defense delta %d", e.sprites.Pets, e.Gold, e.Def-base)
 	}
+	if e.MaxHP != hp+30 {
+		t.Fatal("three passive skills", e.MaxHP-hp)
+	}
+	for id := 3; id <= 4; id++ {
+		w.dropPetEgg(e)
+		act("pet_hatch", id, 0, 0, true)
+		if id == 3 && e.MaxHP != hp+30 {
+			t.Fatal("premature completion")
+		}
+	}
+	w.recompute(e, false)
+	if e.MaxHP != hp+50 {
+		t.Fatal("completion must apply exactly once")
+	}
 	var restored Entity
 	w.applyPlayerData(&restored, w.snapshotPlayer(e))
 	if restored.sprites.Pets != e.sprites.Pets {
 		t.Fatal("pet snapshot")
 	}
 	act("pet_rest", 1, 0, 0, true)
-	if e.Def != base+7 || e.sprites.Pets.Active != 0 {
+	if e.Def != base+11 || e.sprites.Pets.Active != 0 {
 		t.Fatal("collection must stay active without follower")
 	}
 }

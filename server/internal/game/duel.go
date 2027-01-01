@@ -36,6 +36,24 @@ type duelInvite struct {
 	until    time.Time
 }
 
+// Duels settle instantly. Keep only the latest public rounds per fighter,
+// without stakes, records, invitation tokens or references to live entities.
+type duelReplay struct {
+	other int64
+	until time.Time
+	view  proto.DuelState
+}
+
+func (w *World) spectate(e, t *Entity, now time.Time) proto.DuelState {
+	if !w.instance && w.tradeCheck(e, t) == "" && t.lastDuel != nil {
+		r := t.lastDuel
+		if now.Before(r.until) && !w.blocked(e.AccountID, r.other) {
+			return r.view
+		}
+	}
+	return proto.DuelState{Phase: "closed", Msg: "请靠近玩家（3 格内），仅可观看最近 60 秒的切磋"}
+}
+
 func (w *World) onDuel(sess *net.Session, f proto.Frame) {
 	var q proto.DuelRequest
 	if json.Unmarshal(f.Payload, &q) != nil {
@@ -119,6 +137,10 @@ func (w *World) duelAction(e *Entity, q proto.DuelRequest, now time.Time) {
 	}
 	d := e.challenge
 	if d == nil {
+		if q.Action == "watch" {
+			reply(w.spectate(e, w.entities[q.Target], now))
+			return
+		}
 		if q.Action != "info" && q.Action != "invite" {
 			fail("邀请已失效")
 			return
@@ -205,6 +227,12 @@ func (w *World) duelAction(e *Entity, q proto.DuelRequest, now time.Time) {
 				r[0], r[1] = r[1], r[0]
 			}
 			s.Rounds = append(s.Rounds, r)
+		}
+		p.lastDuel = &duelReplay{other: other.AccountID, until: now.Add(time.Minute), view: proto.DuelState{
+			Phase: "watch", Fighter: p.Name, Name: other.Name, Winner: win.Name, Rounds: s.Rounds,
+		}}
+		if wait := p.duelAfter.Sub(now); wait > 0 {
+			s.Cooldown = int((wait + time.Second - 1) / time.Second)
 		}
 		w.send(p, proto.CmdS2CDuel, 0, s)
 		if d.gold > 0 {

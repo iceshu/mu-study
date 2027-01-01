@@ -139,6 +139,11 @@ func _refresh() -> void:
 			_close_menu()
 			GameApp.duel_action("info", tid)
 		, "DuelEntry")
+		_button(row, "观战回放", func() -> void:
+			var tid := target_id
+			_close_menu()
+			GameApp.duel_action("watch", tid)
+		, "DuelWatch")
 		_button(row, "交易", func() -> void:
 			var tid: int = target_id
 			_close_menu()

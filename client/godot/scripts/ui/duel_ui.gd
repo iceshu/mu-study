@@ -2,7 +2,7 @@ extends Control
 
 const MU = preload("res://scripts/ui/mu_theme.gd")
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
-const TITLES := {"setup":"发起切磋", "incoming":"切磋邀请", "waiting":"等待应战", "win":"切磋胜利", "loss":"切磋落败"}
+const TITLES := {"setup":"发起切磋", "incoming":"切磋邀请", "waiting":"等待应战", "win":"切磋胜利", "loss":"切磋落败", "watch":"观战回放"}
 const BLUE := Color("83cfed")
 const RED := Color("f69877")
 var panel := Control.new()
@@ -13,6 +13,8 @@ var step := 0
 var title: Label
 var note: Label
 var action: Button
+var rematch: Button
+var cooldown := 0.0
 var bars: Array[Label] = []
 
 func _ready() -> void:
@@ -80,6 +82,14 @@ func _button(x: int, width: int, text: String, cmd: String, gold: int, primary :
 	b.pressed.connect(func() -> void:
 		if cmd == "close":
 			_show_state({})
+		elif cmd == "replay":
+			elapsed = 0
+			set_process(true)
+			_process(0)
+		elif cmd == "rematch":
+			if cooldown <= 0 and not b.disabled:
+				b.disabled = true
+				GameApp.duel_action("invite", int(state.target))
 		else:
 			GameApp.duel_action(cmd, int(state.target), int(state.get("token", 0)), gold)
 	)
@@ -100,12 +110,14 @@ func _show_state(data: Dictionary) -> void:
 	elapsed = 0
 	step = 0
 	var gold := int(data.gold)
+	rematch = null
+	cooldown = float(data.get("cooldown", 0))
 	title = _label(16, 13, 200, TITLES[phase], 24, MU.GOLD_HI)
-	_label(334, 13, 248, "切磋战绩    %d 胜  /  %d 负" % [data.wins, data.losses], 17, MU.TEXT_SUB)
+	_label(334, 13, 248, "附近切磋  /  回放" if phase == "watch" else "切磋战绩    %d 胜  /  %d 负" % [data.wins, data.losses], 17, MU.TEXT_SUB)
 	_label(264, 130, 72, "VS", 18, MU.GOLD)
 	for i in 2:
 		var x := 32 if i == 0 else 354
-		_label(x, 82, 214, GameApp.my_name if i == 0 else str(data.name), 21, BLUE if i == 0 else RED)
+		_label(x, 82, 214, str(data.get("fighter", GameApp.my_name)) if i == 0 else str(data.name), 21, BLUE if i == 0 else RED)
 		bars.append(_label(x, 113, 214, "我方" if i == 0 else "对手", 16, MU.TEXT_MAIN))
 	note = _label(20, 177, 560, "免费切磋  ·  不扣金币" if gold == 0 else "双方各押 %d 金币  ·  胜者净得 %d 金币" % [gold, gold], 19, MU.GOLD)
 	_label(20, 209, 560, "自动对战  ·  最多 12 回合  ·  不伤真身，无死亡惩罚", 16, MU.TEXT_MUTED)
@@ -122,7 +134,10 @@ func _show_state(data: Dictionary) -> void:
 		"waiting":
 			action = _button(168, 264, "撤回邀请", "cancel", gold)
 		_:
-			action = _button(168, 264, "结束观战", "close", 0, true)
+			action = _button(24, 158, "结束观战", "close", 0)
+			_button(194, 382 if phase == "watch" else 158, "重新观战", "replay", 0)
+			if phase != "watch":
+				rematch = _button(364, 212, "免费再战", "rematch", 0, true)
 	_process(0)
 	panel.queue_redraw()
 
@@ -133,13 +148,21 @@ func _process(delta: float) -> void:
 		title.text = "%s  %ds" % [TITLES[phase], left]
 		action.disabled = left == 0
 	elif state.has("rounds"):
+		if rematch and cooldown > 0:
+			cooldown = maxf(0, cooldown - delta)
+			rematch.disabled = cooldown > 0
+			rematch.text = "免费再战 · %ds" % ceili(cooldown) if cooldown > 0 else "免费再战"
 		step = mini(int(elapsed / 0.36), state.rounds.size() - 1)
+		note.text = "观战回放" if phase == "watch" else "切磋回放"
+		action.text = "结束观战"
 		for i in 2:
 			bars[i].text = "%d / %d" % [state.rounds[step][i], state.rounds[0][i]]
 		title.text = "第 %d 回合" % (step + 1)
 		if step == state.rounds.size() - 1:
 			title.text = TITLES[phase]
 			note.text = "%d 回合  ·  %s" % [step, "免费切磋" if not state.gold else "金币 %+d" % (state.gold if phase == "win" else -state.gold)]
+			if phase == "watch":
+				note.text = "%d 回合  ·  %s 获胜" % [step, state.winner]
 			action.text = "确认"
-			set_process(false)
+			set_process(cooldown > 0)
 		panel.queue_redraw()

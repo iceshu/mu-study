@@ -300,6 +300,13 @@ func _paint() -> void:
 		elif int(r.level) == int(state.cap): _text(451,y+6,"已满级",GOLD)
 		if active: _text(639,y+6,"陪伴中",GOLD,18)
 
+const Growth = preload("res://scripts/ui/companion_growth.gd")
+
+func _pet_away(id: int) -> bool:
+	for trip in state.get("expedition", {}).get("trips", []):
+		if int(trip.agent) == id: return true
+	return false
+
 func _pet_actions(data: Dictionary) -> void:
 	var p: Dictionary = data.collection
 	for i in 4:
@@ -310,9 +317,13 @@ func _pet_actions(data: Dictionary) -> void:
 			continue
 		var full := lv >= int(data.rules.cap)
 		var fee := lv * int(data.rules.feed)
-		_action(x,216,153,"已满级" if full else "喂养 %d 金币" % fee,"pet_feed",i+1,fee,lv,full)
+		var evolves := lv % int(data.rules.step) == 0
+		var label := ("进化" if evolves else "喂养") + " %d 金币" % fee
+		_action(x,216,153,"已满级" if full else label,"pet_feed",i+1,fee,lv,full or fee > int(data.get("gold",fee)))
 		var active := int(p.active) == i+1
-		_action(x,266,153,"收回" if active else "跟随","pet_rest" if active else "pet_follow",i+1,0,lv)
+		var away := _pet_away(i+1)
+		_action(x,266,153,"远征中" if away else ("收回" if active else "跟随"),"pet_rest" if active else "pet_follow",i+1,0,lv,away)
+		PanelSkin.chip(buttons.back(), active)
 
 func _paint_pets(data: Dictionary) -> void:
 	var p: Dictionary = data.collection
@@ -327,9 +338,9 @@ func _paint_pets(data: Dictionary) -> void:
 		var rect := Rect2(x-85,91,171,227)
 		panel.draw_rect(rect,Color("33251b") if active else Color("191617"))
 		panel.draw_rect(rect,GOLD if active else Color("695036"),false,1)
-		var center := Vector2(x,133)
-		for r in [29,34]: panel.draw_arc(center,r,0,TAU,48,Color(ink,0.45),1,true)
-		for r in 18: panel.draw_circle(center,29-r,Color(ink,0.04))
+		var center := Vector2(x,120)
+		for r in [20,24]: panel.draw_arc(center,r,0,TAU,48,Color(ink,0.45),1,true)
+		for r in 14: panel.draw_circle(center,21-r,Color(ink,0.04))
 		if lv:
 			for side in [-1,1]:
 				for j in 3:
@@ -339,13 +350,20 @@ func _paint_pets(data: Dictionary) -> void:
 		panel.draw_circle(center,10,ink.lightened(0.45))
 		panel.draw_circle(center-Vector2(3,3),4,Color.WHITE)
 		var title := str(rules.names[i]) + ("  ·  跟随中" if active else "")
-		_text(x-MuTheme.body_font().get_string_size(title,0,-1,18).x/2,187,title,ink,18)
+		_text(x-MuTheme.body_font().get_string_size(title,0,-1,18).x/2,163,title,ink,18)
+		Growth.draw_track(panel,data.get("growth",{}),Vector2(x-60,177),lv,120)
 		if lv:
-			_text(x-62,208,"Lv.%02d    防御 +%d" % [lv,int(rules.defense)+(lv-1)/int(rules.step)],DIM,15)
-		else: _text(x-24,241,"未收藏",DIM)
-	_text(24,78,"宠物蛋  ×%d    /    已收藏  %d / 4" % [int(p.eggs),owned],DIM,17)
-	_text(536,78,"收藏总防御   +%d" % int(data.bonus),GOLD,18)
-	_text(24,345,"塔外首领掉蛋   ·   每升 %d 级防御 +1   ·   无需跟随" % int(rules.step),DIM,15)
+			var defense := int(rules.defense)+(lv-1)/int(rules.step)
+			var preview := "Lv.%d   防御 +%d" % [lv,defense]
+			if lv < int(rules.cap): preview = "Lv.%d→%d  防 %d→%d" % [lv,lv+1,defense,int(rules.defense)+lv/int(rules.step)]
+			_text(x-68,204,preview,DIM,15)
+		else:
+			_text(x-49,208,"孵化 · 防御 +%d" % rules.defense,DIM,15)
+			_text(x-56,245,"塔外首领掉蛋",GOLD)
+	var track: Dictionary = data.get("growth",{})
+	_text(24,78,"蛋 ×%d   金币 %d   防御 +%d" % [p.eggs,data.get("gold",0),data.bonus],GOLD,16)
+	_text(332,78,Growth.summary(track,owned),Growth.MINT if owned == 4 else DIM,16)
+	_text(24,345,Growth.roadmap(track,"级"),DIM,15)
 	_text(470,345,str(state.get("msg","")),GOLD,15)
 
 func _agent_name(id: int) -> String:
