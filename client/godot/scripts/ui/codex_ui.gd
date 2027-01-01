@@ -103,7 +103,7 @@ func _sync(data: Dictionary) -> void:
 		var count := 0
 		for r in state.tabs[i]:
 			if r.count > 0: count += 1
-		tabs[i].text = "%s  %d%%" % [LABELS[i], 100.0*count/maxi(1,state.tabs[i].size())]
+		tabs[i].text = "%s  %.0f%%" % [LABELS[i], 100.0*count/maxi(1,state.tabs[i].size())]
 	_update(false)
 
 func _select(i: int) -> void:
@@ -235,8 +235,13 @@ func _card(x: int,y: int,index: int,r: Dictionary) -> void:
 	if selected == 0 and done:
 		if r.get("first",0): detail += " " + Time.get_date_string_from_unix_time(int(r.first))
 		else: detail += " · 历史记录"
+	var source := str(r.get("source", ""))
 	_text(x+47,y+19,r.name,GOLD if done else DIM,16,160)
-	_text(x+47,y+37,detail,DIM,13)
+	if source != "":
+		_text(x+47,y+37,source,DIM,12,145)
+		_text(x+194,y+28,"已收录" if done else "未收录",GOLD if done else DIM,12,62)
+	else:
+		_text(x+47,y+37,detail,DIM,13)
 	if selected == 0: _text(x+181,y+28,"× %d" % r.count,IVORY if done else DIM,14)
 	elif done: _text(x+225,y+29,"◆",GOLD,17)
 

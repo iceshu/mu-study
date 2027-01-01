@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/fashion-g192/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/fashion-g241/after/"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -24,6 +24,9 @@ func run() -> void:
 		{"id":3,"name":"绯夜领主","tint":"ff4770","aura":"ff244b","frame":"ff9baf","owned":false},
 		{"id":4,"name":"星界幻影","tint":"be73ff","aura":"a15bff","frame":"eac1ff","owned":true}]
 	for row in rows: row.merge({"ready":true,"source":"成就 · 初踏大陆","gold":0})
+	rows[1].gold = 75000
+	rows[1].source = "75000 金币"
+	rows[1].ready = false
 	rows[2].source = "活动 · 通关血色城堡"
 	rows[2].ready = false
 	app._world_handler.handle_wardrobe(1179,0,{"rows":rows,"appearance":rows[0],"gold":42000,"defense":2,"cap":3})
@@ -36,18 +39,29 @@ func run() -> void:
 	book.panel.get_node("WardrobeButton").pressed.emit()
 	var ui = book.get_node("Wardrobe")
 	check(ui.owned == 2 and ui.honors.size() == 2 and ui.showcase.text.contains("远行者"), "collection and earned titles only")
+	ui.rows.get_child(1).pressed.emit()
+	check(ui.unlockable == 0 and ui.action.disabled and ui.action.text.contains("33000"), "unaffordable set shows shortfall")
+	rows[1].gold = 25000
+	rows[1].source = "25000 金币"
+	rows[1].ready = true
+	ui._refresh()
+	check(ui.unlockable == 1 and ui.action.text.contains("25000"), "ready count excludes owned sets")
 	ui.showcase.pressed.emit()
 	check(ui.showcase.text.contains("破晓先锋") and app.achievements.equipped == 1, "local title showcase")
 	ui.rows.get_child(2).pressed.emit()
 	ui.palette.get_child(1).pressed.emit()
 	var hero = ui.preview._preview_entity
+	ui.compare.pressed.emit()
+	check(ui.compare.visible and hero.appearance == rows[2] and ui.action.disabled, "compare original tint and aura without unlocking")
+	ui.compare.pressed.emit()
+	check(hero.appearance.aura == "42ffbb" and ui.dye == 1, "recover trial tint and halo")
 	check(hero._model != null and ui.action.disabled, "imported character and locked action")
 	check(hero.appearance.tint == "42ffbb" and rows[2].tint == "ff4770" and app.wardrobe.appearance.id == 1, "locked try-on dye isolated")
 	for screen in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = screen
 		if screen.x == 844:
 			ui.rows.get_child(0).pressed.emit()
-			check(hero.appearance == rows[0], "selection resets dye")
+			check(hero.appearance == rows[0] and not ui.compare.visible, "selection resets dye and comparison")
 			ui.palette.get_child(3).pressed.emit()
 		for i in 5: await process_frame
 		await RenderingServer.frame_post_draw
@@ -63,7 +77,7 @@ func run() -> void:
 	ui.rows.get_child(1).pressed.emit()
 	ui.palette.get_child(2).pressed.emit()
 	ui.toggle.pressed.emit()
-	check(not ui.palette.visible and not ui.showcase.visible and hero.appearance == rows[1], "show uses catalogue appearance")
+	check(not ui.compare.visible and not ui.palette.visible and not ui.showcase.visible and hero.appearance == rows[1], "show uses catalogue appearance")
 	app._on_frame(1239,0,{"week":"","gold":null,"rows":null,"msg":"时装秀暂未开放"})
 	check(not ui.action.visible,"closed show")
 	app._on_frame(1239,0,board)

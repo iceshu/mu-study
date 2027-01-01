@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"mirserver/internal/conf"
@@ -34,11 +35,12 @@ type CodexConfig struct {
 	entries [4][]codexEntry
 }
 type codexEntry struct {
-	ID    int    `json:"id,omitempty"`
-	Map   string `json:"map,omitempty"`
-	Name  string `json:"name"`
-	Count int    `json:"count"`
-	First int64  `json:"first,omitempty"`
+	ID     int    `json:"id,omitempty"`
+	Map    string `json:"map,omitempty"`
+	Name   string `json:"name"`
+	Source string `json:"source,omitempty"`
+	Count  int    `json:"count"`
+	First  int64  `json:"first,omitempty"`
 }
 
 func (c *Content) loadCodex(dir string) error {
@@ -66,16 +68,49 @@ func (c *Content) loadCodex(dir string) error {
 	if err := readYAML(filepath.Join(dir, "server.yaml"), &world); err != nil {
 		return err
 	}
+	mapNames := make(map[string]string, len(world.Maps))
+	for _, m := range world.Maps {
+		mapNames[m.ID] = m.Name
+	}
+	monsterSources := make(map[int][]string)
+	for _, s := range c.Spawns {
+		if name := mapNames[s.Map]; name != "" && !slices.Contains(monsterSources[s.TplID], name) {
+			monsterSources[s.TplID] = append(monsterSources[s.TplID], name)
+		}
+	}
 	for _, m := range sortedValues(c.Monsters) {
 		if !m.Static {
-			cfg.entries[0] = append(cfg.entries[0], codexEntry{ID: m.TplID, Name: m.Name})
+			source := "野外狩猎"
+			if names := monsterSources[m.TplID]; len(names) > 0 {
+				source = "出没：" + joinSources(names)
+			}
+			cfg.entries[0] = append(cfg.entries[0], codexEntry{ID: m.TplID, Name: m.Name, Source: source})
+		}
+	}
+	itemSources := make(map[int][]string)
+	for _, m := range sortedValues(c.Monsters) {
+		for _, d := range m.Drops {
+			if _, ok := c.Items[d.TplID]; ok && !slices.Contains(itemSources[d.TplID], m.Name) {
+				itemSources[d.TplID] = append(itemSources[d.TplID], m.Name)
+			}
+		}
+	}
+	for _, shop := range sortedValues(c.Shops) {
+		for _, offer := range shop.Items {
+			if !slices.Contains(itemSources[offer.TplID], "商店") {
+				itemSources[offer.TplID] = append(itemSources[offer.TplID], "商店")
+			}
 		}
 	}
 	for _, it := range sortedValues(c.Items) {
-		cfg.entries[1] = append(cfg.entries[1], codexEntry{ID: it.TplID, Name: it.Name})
+		source := "游戏探索"
+		if names := itemSources[it.TplID]; len(names) > 0 {
+			source = "来源：" + joinSources(names)
+		}
+		cfg.entries[1] = append(cfg.entries[1], codexEntry{ID: it.TplID, Name: it.Name, Source: source})
 	}
 	for _, m := range world.Maps {
-		cfg.entries[2] = append(cfg.entries[2], codexEntry{Map: m.ID, Name: m.Name})
+		cfg.entries[2] = append(cfg.entries[2], codexEntry{Map: m.ID, Name: m.Name, Source: "到达该地图后收录"})
 	}
 	for _, a := range c.Achievements {
 		if a.ID == codexTitle {
@@ -107,6 +142,10 @@ func (c *Content) loadCodex(dir string) error {
 	}
 	return nil
 }
+func joinSources(names []string) string {
+	return strings.Join(names, "、")
+}
+
 func (r codexReward) bit() uint64 { return 1 << (r.ID - 1) }
 
 // Entity copies stage bag transactions. Never mutate their shared discovery sets.
