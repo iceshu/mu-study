@@ -1,4 +1,12 @@
 extends SceneTree
+class CaptureClient extends MirClient:
+	var requests := []
+	func is_open() -> bool:
+		return true
+	func send_cmd(cmd: int, payload: Variant = {}, _seq: int = -1) -> int:
+		requests.append(payload)
+		return 1
+
 var failures := 0
 var app: Node
 func _initialize() -> void:
@@ -46,6 +54,7 @@ func run() -> void:
 	check(app.inventory.bag==before and enhance.displayed_level==8,"success level only after result; bag waits for 1026")
 	app._on_frame(1026,0,{"gold":6000,"slots":[{"slot":0,"tplId":1,"count":1,"lvl":8}]})
 	check(app.inventory.bag[0].lvl==8 and not enhance.waiting_sync,"1026 authoritative refresh")
+	verify_batch(enhance)
 	enhance.queue_free()
 	await process_frame
 	# N7: unsocket button + 1098 result does not mutate bag until 1026.
@@ -93,6 +102,64 @@ func run() -> void:
 		await screenshots()
 	print("ENHANCE_CHAOS failures=",failures)
 	quit(1 if failures else 0)
+func verify_batch(ui) -> void:
+	var old = app.client
+	var net := CaptureClient.new()
+	app.client = net
+	app.offline = false
+	var gear := {"slot":0,"tplId":1,"count":1,"lvl":9,"pity":2}
+	var jewels := {"slot":1,"tplId":202,"count":5}
+	var sync := {"gold":30000,"slots":[gear,jewels,{"slot":2,"tplId":210,"count":1}],"pityRules":{"cap":4,"step":10,"charm":210,"boost":15}}
+	app._on_frame(1026,0,sync)
+	ui.open_item(0)
+	ui.select_jewel(1)
+	check(ui.batch_plan().size()==2 and ui.batch_btn.text.contains("30000"),"batch capped by cumulative gold")
+	ui.toggle_charm()
+	check(not ui.batch_btn.visible,"charm is single use only")
+	ui.toggle_charm()
+	sync.gold = 90000
+	app._on_frame(1026,0,sync)
+	check(ui.batch_plan().size()==3,"maximum three rolls")
+	ui.start_batch()
+	ui.start_batch()
+	app._on_frame(1046,0,{"ok":true,"itemSlot":0,"success":true,"level":10})
+	check(net.requests==[app.enhance_payload(0,1,false)] and ui.waiting_sync,"no duplicate or early request")
+	gear.lvl = 10
+	gear.pity = 0
+	jewels.count = 4
+	sync.gold = 80000
+	app._on_frame(1026,0,sync)
+	check(net.requests.size()==2 and ui.pending,"continue only after matching sync")
+	app._on_frame(1046,0,{"ok":true,"itemSlot":0,"success":false,"level":0})
+	gear.lvl = 0
+	app._on_frame(1026,0,sync)
+	check(net.requests.size()==2 and ui.batch.is_empty(),"failure cancels remaining rolls")
+	gear.lvl = 5
+	jewels.tplId = 201
+	app._on_frame(1026,0,sync)
+	check(not ui.batch_btn.visible,"never cross jewel tiers")
+	gear.lvl = 1
+	app._on_frame(1026,0,sync)
+	ui.start_batch()
+	app._on_frame(1046,0,{"ok":true,"itemSlot":0,"success":true,"level":2})
+	gear.lvl = 2
+	jewels.count = 3
+	gear.tplId = 2
+	app._on_frame(1026,0,sync)
+	check(net.requests.size()==3 and ui.batch.is_empty(),"replaced gear cancels batch")
+	ui.start_batch()
+	app._on_frame(1046,0,{"ok":false,"itemSlot":0,"msg":"rejected"})
+	check(not ui.pending and ui.batch.is_empty() and not ui.waiting_sync,"rejection unlocks without sync")
+	ui.start_batch()
+	for level in [3,4,5]:
+		app._on_frame(1046,0,{"ok":true,"itemSlot":0,"success":true,"level":level})
+		gear.lvl = level
+		jewels.count -= 1
+		app._on_frame(1026,0,sync)
+	check(net.requests.size()==7 and ui.batch.is_empty() and ui.message.text.contains("连强完成"),"three successes finish without extra send")
+	app.offline = true
+	app.client = old
+
 func socket_rank(it: Dictionary) -> int:
 	var n := 0
 	for raw in it.get("exc", []):

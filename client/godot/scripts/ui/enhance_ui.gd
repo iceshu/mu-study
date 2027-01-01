@@ -1,4 +1,10 @@
 extends "res://scripts/ui/gear_panel.gd"
+var actions: HBoxContainer
+var batch_btn: Button
+var batch: Array = []
+var batch_tpl := 0
+var batch_rule_version := ""
+var expected_stack := 0
 var pity_row: HBoxContainer
 var pity_label: Label
 var charm_btn: Button
@@ -31,6 +37,12 @@ func _ready() -> void:
 	unsocket_btn.move_to_front()
 	confirm.move_to_front()
 	var box := confirm.get_parent()
+	actions = HBoxContainer.new()
+	box.add_child(actions)
+	confirm.reparent(actions)
+	confirm.size_flags_horizontal = SIZE_EXPAND_FILL
+	batch_btn = button(actions, "", start_batch)
+	batch_btn.size_flags_horizontal = SIZE_EXPAND_FILL
 	# Independently scroll inventory and details, keeping actions pinned.
 	list_scroll = rows.get_parent()
 	var columns := HBoxContainer.new()
@@ -120,13 +132,13 @@ func toggle_workshop(tab: Control, toggle: Button, title: String) -> void:
 		tab.slot = item_slot
 	else:
 		item_slot = tab.slot
-	for child in confirm.get_parent().get_children():
+	for child in actions.get_parent().get_children():
 		if child.get_index() > 0:
 			child.visible = not opening and child not in [result_icon, reforge, inheritance, element]
 	tab.visible = opening
 	toggle.text = "  返回强化  " if opening else "  %s  " % title
 	message.text = ""
-	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
+	var heading := actions.get_parent().get_child(0).get_child(0) as Label
 	heading.text = title + "  /  装备工坊" if opening else "装备成长"
 	heading.add_theme_color_override("font_color",MuTheme.TEXT_GOLD)
 	rebuild()
@@ -140,7 +152,7 @@ func switch_wings() -> void:
 	inherit_tab.visible = not wings
 	element_tab.visible = not wings
 	wing_tab.text = "  返回强化  " if wings else "  翅膀合成  "
-	var heading := confirm.get_parent().get_child(0).get_child(0) as Label
+	var heading := actions.get_parent().get_child(0).get_child(0) as Label
 	heading.text = "翅膀合成  /  装备工坊" if wings else "装备成长"
 	heading.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	message.text = ""
@@ -253,11 +265,51 @@ func select_wing(slot: int) -> void:
 	wing_slot = slot
 	rebuild()
 
+# Only quote consecutive levels affordable with the selected stack. A success
+# resets pity; subsequent rolls use the base rate and never spend a charm.
+func batch_plan() -> Array:
+	var plan := []
+	if use_charm or not reason().is_empty(): return plan
+	var it: Dictionary = GameApp.inventory.bag[item_slot].duplicate()
+	var jewel: Dictionary = GameApp.inventory.bag[jewel_slot]
+	var gold := int(GameApp.inventory.gold)
+	for i in mini(3, int(jewel.count)):
+		var rule := selected_rule(it, jewel)
+		if rule.get("kind") != "enhance": break
+		gold -= int(rule.get("gold", 0))
+		if gold < 0: break
+		plan.append(rule)
+		it.lvl = int(rule.target)
+	return plan
+
+func start_batch() -> void:
+	if pending or waiting_sync or not batch_btn.visible or batch_btn.disabled: return
+	batch = batch_plan()
+	if batch.size() < 2:
+		batch.clear()
+		return
+	batch_tpl = int(GameApp.inventory.bag[item_slot].tplId)
+	batch_rule_version = ServerRules.version
+	submit()
+
 func synced() -> void:
 	use_charm = false
+	var advance := waiting_sync and not batch.is_empty()
 	super.synced()
+	if not advance: return
+	var it: Dictionary = GameApp.inventory.bag.get(item_slot, {})
+	var plan := batch_plan()
+	var jewel: Dictionary = GameApp.inventory.bag.get(jewel_slot, {})
+	var matching_gear := int(it.get("tplId",0)) == batch_tpl and int(it.get("lvl",0)) == displayed_level
+	var matching_cost := int(jewel.get("count",0)) == expected_stack and plan.slice(0, batch.size()) == batch
+	if not is_visible_in_tree() or is_queued_for_deletion() or not matching_gear or not matching_cost or ServerRules.version != batch_rule_version:
+		batch.clear()
+		message.text = "连强停止 · 请核对装备与材料"
+		return
+	submit()
 
 func open_item(slot: int) -> void:
+	if pending or waiting_sync: return
 	sources_open = false
 	summary_scroll.scroll_vertical = 0
 	use_charm = false
@@ -326,6 +378,12 @@ func toggle_charm() -> void:
 	use_charm = not use_charm
 	rebuild()
 
+func pity_rate(it: Dictionary, base: int) -> int:
+	var p: Dictionary = GameApp.inventory.pity_rules
+	if p.is_empty(): return base
+	var n := int(it.get("pity",0))
+	return 100 if n >= int(p.cap) else mini(100, base + n * int(p.step))
+
 func show_pity(it: Dictionary, rule: Dictionary) -> int:
 	var rate := int(rule.get("rate", 0))
 	var p: Dictionary = GameApp.inventory.pity_rules
@@ -344,13 +402,13 @@ func show_pity(it: Dictionary, rule: Dictionary) -> int:
 	var have := 0
 	for entry in GameApp.inventory.bag.values():
 		if int(entry.tplId) == int(p.charm): have += int(entry.count)
-	rate = 100 if n >= cap else mini(100, rate + n * int(p.step))
+	rate = pity_rate(it, rate)
 	if have == 0 or rate == 100: use_charm = false
 	charm_btn.disabled = pending or waiting_sync or have == 0 or rate == 100
 	charm_btn.text = ("✓ 消耗" if use_charm else "使用") + "幸运符 +%d%%  ·  持有 %d" % [int(p.boost), have]
 	if use_charm: rate = mini(100, rate + int(p.boost))
-	var detail := "本次必成" if rate == 100 else "每次失败 +%d%%" % int(p.step)
-	pity_label.text = "强化保底  %d / %d    %s    成功率 %d%%" % [n, cap, detail, rate]
+	var detail := "本次必成" if rate == 100 else "再失败 %d 次后必成" % (cap - n)
+	pity_label.text = "保底 %d / %d  ·  %s  ·  本次 %d%%" % [n, cap, detail, rate]
 	return rate
 
 func choice(it: Dictionary, selected: bool, callback: Callable) -> void:
@@ -419,14 +477,12 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		var have := 0
 		for cell in GameApp.inventory.bag.values():
 			if int(cell.tplId) == id: have += int(cell.count)
-		var success := int(next.rate)
-		if selected.get("kind") == "enhance":
-			success = rate
-		elif not GameApp.inventory.pity_rules.is_empty():
-			var p: Dictionary = GameApp.inventory.pity_rules
-			var n := int(it.get("pity",0))
-			success = 100 if n >= int(p.cap) else mini(100, success+n*int(p.step))
-		line("强化 +%d  ·  %s ×1（有%d）  金币 %d  ·  %d%%" % [level+1, ServerRules.item_name(id), have, int(next.get("gold",0)), success])
+		var unboosted := pity_rate(it, int(next.rate))
+		var success := rate if selected.get("kind") == "enhance" else unboosted
+		var cost := int(next.get("gold",0))
+		var ready := have > 0 and int(GameApp.inventory.gold) >= cost
+		var funds := "金币 %d/%d" % [GameApp.inventory.gold, cost] if cost > 0 else "免金币"
+		line("+%d  ·  %s %d/1  ·  %s  ·  %d%%" % [level+1, ServerRules.item_name(id), have, funds, success], MuTheme.TEXT_OK if ready else MuTheme.TEXT_WARN)
 		if it.has("enhanceGain") and it.has("powerDelta") and GameApp.latest_attrs.has("power"):
 			var before := int(GameApp.latest_attrs.power) + int(it.powerDelta)
 			line("穿戴战力  %d → %d   (%+d)  ·  强化成功" % [before,before+int(it.enhanceGain),int(it.enhanceGain)], Color("90f2cc"))
@@ -436,6 +492,13 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		elif selected.get("kind") == "enhance": tip = "强化至 +%d" % (level+1)
 		if success < 100: tip += "  ·  失败后 +%d" % int(next.get("failLevel",0))
 		line("建议  ›  " + tip, MuTheme.TEXT_GOLD)
+		if selected.get("kind") == "enhance":
+			var base := int(next.rate)
+			var pity_bonus := unboosted - base
+			var odds := "基础 %d%%" % base
+			if pity_bonus > 0: odds += " + 保底 %d%%" % pity_bonus
+			if use_charm: odds += " + 幸运符 %d%%" % (success - unboosted)
+			line(odds + "  ·  成功清空保底", MuTheme.TEXT_SUB)
 	else:
 		var advice := "建议查看卓越洗练" if not view.is_empty() else "建议检查套装搭配"
 		line("强化已满级  ·  " + advice if level >= 15 else "等待强化规则同步", MuTheme.TEXT_GOLD)
@@ -443,6 +506,7 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		line("洗练  ›  处理待确认属性" if view.has("pending") and not view.pending.is_empty() else "洗练基础消耗  ·  %s ×%d  /  金币 %d" % [ServerRules.item_name(int(view.jewel)),int(view.count),int(view.gold)])
 
 func rebuild() -> void:
+	batch_btn.hide()
 	pity_row.hide()
 	if element and element.visible:
 		element.refresh()
@@ -495,6 +559,20 @@ func rebuild() -> void:
 	var action: String = {"add":"追加", "socket":"镶嵌"}.get(rule.get("kind", ""), "强化")
 	confirm.text = "确认%s · 消耗 1 颗宝石" % action + (" + 1 张幸运符" if use_charm else "")
 	confirm.disabled = pending or waiting_sync or not reason().is_empty()
+	if rule.get("kind") == "enhance" and not sources_open and not use_charm:
+		var plan := batch_plan()
+		if plan.size() >= 2:
+			var total := 0
+			var risks := PackedStringArray()
+			for step in plan:
+				total += int(step.get("gold",0))
+				var chance := rate if step == plan.front() else int(step.rate)
+				if chance < 100: risks.append("+%d (%d%%) 失败回 +%d" % [step.target, chance, step.get("failLevel",0)])
+			batch_btn.show()
+			batch_btn.disabled = pending or waiting_sync
+			batch_btn.text = "%d 连强至 +%d · 最多 %d 颗 / %d 金" % [plan.size(), plan.back().target, plan.size(), total]
+			line("连强 · 失败即停，逐次扣费" if not risks.is_empty() else "连强 · 全程必成，逐次扣费", MuTheme.TEXT_GOLD)
+			if not risks.is_empty(): line("  /  ".join(risks), MuTheme.TEXT_WARN)
 	if unsocket_btn:
 		unsocket_btn.visible = sockets > 0
 		unsocket_btn.disabled = pending or waiting_sync or not unsocket_reason().is_empty()
@@ -525,9 +603,14 @@ func submit() -> void:
 		return
 	if pending or waiting_sync or not reason().is_empty(): return
 	mode = "enhance"
+	if not batch.is_empty(): expected_stack = int(GameApp.inventory.bag[jewel_slot].count) - 1
 	pending = GameApp.send_enhance(item_slot,jewel_slot,use_charm)
 	use_charm = false
-	if pending: message.text = "等待服务器结果…"
+	if pending:
+		message.text = "等待服务器结果…" if batch.is_empty() else "连强中 · 正在尝试 +%d，失败即停" % batch.front().target
+	elif not batch.is_empty():
+		batch.clear()
+		message.text = "连强停止 · 请求未发送"
 	rebuild()
 
 func submit_unsocket() -> void:
@@ -544,8 +627,18 @@ func result(p: Dictionary) -> void:
 	waiting_sync = bool(p.get("ok",false))
 	if waiting_sync:
 		displayed_level = int(p.get("level",0))
-		feedback(("强化成功！当前 +%d" if p.get("success",false) else "操作失败 · 宝石/金币已消耗，装备保留，当前 +%d") % displayed_level, bool(p.get("success",false)))
+		var success := bool(p.get("success",false))
+		var prefix := ""
+		if not batch.is_empty():
+			if success and displayed_level == int(batch.front().target):
+				batch.pop_front()
+				prefix = "连强完成 · " if batch.is_empty() else "连强中 · "
+			else:
+				batch.clear()
+				prefix = "连强停止 · "
+		feedback(prefix + (("强化成功！当前 +%d" if success else "操作失败 · 宝石/金币已消耗，装备保留，当前 +%d") % displayed_level), success)
 	else:
+		batch.clear()
 		feedback("未消耗 · " + str(p.get("msg","请求被拒绝")),false)
 	rebuild()
 

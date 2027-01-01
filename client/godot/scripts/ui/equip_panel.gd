@@ -18,6 +18,7 @@ var _plus_buttons: Array[Button] = []
 var _free_label: Label = null
 var _auto_stat_btn: Button = null
 var _preset_btn: Button
+var _compare_btn: Button
 var _built := false
 var _preview_host: SubViewportContainer = null
 var _preview_vp: SubViewport = null
@@ -134,6 +135,14 @@ func ensure_controls() -> void:
 	_preset_btn.size = Vector2(108, 44)
 	_preset_btn.pressed.connect(_open_presets)
 	host.add_child(_preset_btn)
+	_compare_btn = Button.new()
+	_compare_btn.name = "GearCompare"
+	_compare_btn.text = "装备对比"
+	preload("res://scripts/ui/hud_panel_style.gd").chip(_compare_btn, true)
+	_compare_btn.add_theme_font_override("font", MuTheme.body_font())
+	_compare_btn.size = Vector2(108, 44)
+	_compare_btn.pressed.connect(_open_compare)
+	host.add_child(_compare_btn)
 	for i in range(STAT_KEYS.size()):
 		var lab := Label.new()
 		lab.name = "StatLabel_" + STAT_KEYS[i]
@@ -199,6 +208,12 @@ func _on_auto_stat_pressed() -> void:
 		var stat: String = cycle[(idx + int(GameApp.stat_str + GameApp.stat_agi + GameApp.stat_vit + GameApp.stat_ene)) % cycle.size()]
 		GameApp.request_add_stat(stat)
 
+func _open_compare() -> void:
+	var ui := preload("res://scripts/ui/equip_compare.gd").new()
+	ui.z_index = 22
+	ui.inspect.connect(hud._on_item_pressed)
+	hud.add_child(ui)
+
 func _open_presets() -> void:
 	hud.close_panel()
 	var ui := preload("res://scripts/ui/preset_ui.gd").new()
@@ -233,6 +248,8 @@ func _layout_stats() -> void:
 	var rect: Rect2 = hud._panel_rect(hud._vp())
 	_preset_btn.visible = open
 	_preset_btn.position = rect.position + Vector2(104, 5)
+	_compare_btn.visible = open
+	_compare_btn.position = rect.position + Vector2(220, 5)
 	var show_plus: bool = open and GameApp.free_points > 0
 	if _free_label:
 		_free_label.visible = open

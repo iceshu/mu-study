@@ -1,6 +1,6 @@
 extends RefCounted
 
-static func fill(dialog: ConfirmationDialog, scope: String, slots: Array, gold: int, xp := 0) -> void:
+static func fill(dialog: ConfirmationDialog, scope: String, slots: Array, gold: int, xp := 0, free_before := -1, free_after := -1) -> void:
 	var box := VBoxContainer.new()
 	dialog.add_child(box)
 	var heading := Label.new()
@@ -16,6 +16,8 @@ static func fill(dialog: ConfirmationDialog, scope: String, slots: Array, gold: 
 	total.text = "共 %d 件    金币 +%d" % [slots.size(), gold]
 	if xp:
 		total.text += "    经验 +%d" % xp
+	if free_before >= 0:
+		total.text += "\n空余格 %d → %d" % [free_before, free_after]
 	total.add_theme_color_override("font_color", Color("ffda81"))
 	box.add_child(total)
 	var note := Label.new()

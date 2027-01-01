@@ -800,6 +800,8 @@ func _input(event: InputEvent) -> void:
 		modal = get_node_or_null("SalvageUI")
 	if not modal:
 		modal = get_node_or_null("PresetUI")
+	if not modal:
+		modal = get_node_or_null("EquipCompare")
 	if modal:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			modal.queue_free()
