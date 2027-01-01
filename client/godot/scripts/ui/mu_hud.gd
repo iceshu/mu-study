@@ -1117,6 +1117,7 @@ func _journey_travel(step: int) -> void:
 		Journey.GEAR: open_equip()
 		Journey.MENTOR: open_mentor()
 		Journey.DAILY: open_daily()
+		Journey.WEEK: open_sevenday()
 
 func open_sevenday() -> Control:
 	close_panel()

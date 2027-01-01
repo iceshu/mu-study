@@ -147,7 +147,7 @@ func _build_control_page(page: VBoxContainer) -> void:
 	_section(page, "战斗与拾取")
 	_toggle(page, "boss_reminders", "Boss 刷新提醒", GameApp.boss_reminders, GameApp.set_boss_reminders)
 	_toggle(page, "recycle_include_blue", "一键回收包含蓝装（+7 以上）", GameApp.recycle_include_blue, GameApp.set_recycle_include_blue)
-	_toggle(page, "auto_pickup", "自动拾取", GameApp.auto_pickup_enabled, GameApp.set_auto_pickup)
+	_toggle(page, "auto_pickup", "自动拾取", GameApp.auto_pickup_enabled, _set_pickup)
 	_choice(page, "attack_priority", "攻击优先", ["怪物优先", "玩家优先"], 1 if GameApp.attack_players_first else 0,
 		func(i: int) -> void: GameApp.set_attack_priority(i == 1))
 	_choice(page, "target_rule", "选敌规则", ["最近优先", "血量最低"], 1 if GameApp.target_lowest_hp_first else 0,
@@ -229,7 +229,9 @@ func _refresh_spot() -> void:
 	spot = world._adventure.recommended_spot(GameApp.level, power) if world and world.get("_adventure") else {}
 	route.disabled = spot.is_empty()
 	route.text = "本图暂无推荐点" if spot.is_empty() else "%s  %s %s   ·   前往挂机" % ["谨慎挑战" if spot.risk else "本图推荐", spot.monster, spot.tile]
-	summary.text = "Lv.%d   ·   战力 %s   ·   %s" % [GameApp.level, str(power) if power else "未知", "到达后自动挂机" if GameApp.auto_pickup_enabled else "操作页已关闭自动拾取"]
+	summary.text = "Lv.%d   ·   战力 %s   ·   %s" % [GameApp.level, str(power) if power else "未知", "点「挂机」开启" if spot.is_empty() else "到达后自动挂机"]
+	_sync_potions()
+	_sync_loot()
 
 func _go_hunt() -> void:
 	var world := get_tree().get_first_node_in_group("movement_authority")
@@ -240,34 +242,85 @@ func _go_hunt() -> void:
 
 func _sync_potions() -> void:
 	var pair := [int(controls.auto_hp_pct.value), int(controls.auto_mp_pct.value)]
-	_select_choice(controls.potions, POTIONS.find(pair))
+	var preset := POTIONS.find(pair)
+	_select_choice(controls.potions, preset)
+	var hp := ceili(GameApp.max_hp * GameApp.auto_hp_pct)
+	var mp := ceili(GameApp.max_mp * GameApp.auto_mp_pct)
+	potion_note.text = "%s  ·  HP < %s  /  MP < %s" % ["自定义" if preset < 0 else controls.potions.get_child(preset).text, str(hp) if hp > 0 else "—", str(mp) if mp > 0 else "—"]
+
+var potion_note := Label.new()
+var loot_note := Label.new()
+var auto_groups: Array[VBoxContainer] = []
+
+func _set_pickup(enabled: bool) -> void:
+	GameApp.set_auto_pickup(enabled)
+	for key in ["auto_pickup", "pickup_master"]:
+		controls[key].set_pressed_no_signal(enabled)
+		controls[key].text = "开" if enabled else "关"
+	_sync_loot()
+
+func _sync_loot() -> void:
+	for button in controls.afk_loot.get_children():
+		button.disabled = not GameApp.auto_pickup_enabled
+	if not GameApp.auto_pickup_enabled:
+		loot_note.text = "总开关已关，挂机与手动战斗均不自动拾取。"
+	else:
+		loot_note.text = ["挂机时自动拾取所有掉落。", "只跳过普通白装，仍拾取药水、宝石和翅膀。", "仅挂机时停止自动拾取，手动战斗仍自动拾取。"][GameApp.afk_loot]
+
+func _show_auto_group(index: int) -> void:
+	for i in auto_groups.size():
+		auto_groups[i].visible = i == index
+	scroll.scroll_vertical = 0
 
 func _build_auto_page(page: VBoxContainer) -> void:
-	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_choice(page, "auto_group", "挂机规则", ["战斗", "用药", "拾取"], 0, _show_auto_group)
+	for i in 3:
+		var group := VBoxContainer.new()
+		group.add_theme_constant_override("separation", 5)
+		page.add_child(group)
+		auto_groups.append(group)
+	_show_auto_group(0)
+	var battle := auto_groups[0]
+	var potions := auto_groups[1]
+	var loot := auto_groups[2]
+	summary.size_flags_horizontal = SIZE_EXPAND_FILL
 	summary.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
-	page.add_child(summary)
+	summary.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	PanelSkin.chip(route, true)
 	route.pressed.connect(_go_hunt)
-	page.add_child(route)
-	_choice(page, "potions", "红蓝药", ["节省", "均衡", "保命"], -1, func(i: int):
+	battle.add_child(route)
+	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
+	_value_slider(battle, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")
+	_toggle(battle, "auto_use_skills", "自动技能轮转（关闭仅普攻）", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
+	_choice(potions, "potions", "用药方案", ["节省", "均衡", "保命"], -1, func(i: int):
 		controls.auto_hp_pct.value = POTIONS[i][0]
 		controls.auto_mp_pct.value = POTIONS[i][1])
-	_choice(page, "afk_loot", "挂机拾取", ["全部", "跳过白装", "不拾取"], GameApp.afk_loot, GameApp.set_afk_loot)
-	_pct_slider(page, "auto_hp_pct", "红药 · HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
-	_pct_slider(page, "auto_mp_pct", "蓝药 · MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
+	_pct_slider(potions, "auto_hp_pct", "红药 · HP 低于", GameApp.auto_hp_pct, GameApp.set_auto_hp_pct)
+	_pct_slider(potions, "auto_mp_pct", "蓝药 · MP 低于", GameApp.auto_mp_pct, GameApp.set_auto_mp_pct)
 	for slider in [controls.auto_hp_pct, controls.auto_mp_pct]:
 		slider.value_changed.connect(func(_v): _sync_potions())
+	potion_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	potion_note.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	potions.add_child(potion_note)
 	_sync_potions()
-	_hint(page, "每秒最多用药一次，红药优先。白装指未强化、无幸运的普通装备（翅膀除外）。")
+	_hint(potions, "每秒最多一次，红药优先。缺红药时低血停挂。")
+	_toggle(loot, "pickup_master", "自动拾取总开关", GameApp.auto_pickup_enabled, _set_pickup)
+	_choice(loot, "afk_loot", "挂机过滤", ["全部", "跳过白装", "不拾取"], GameApp.afk_loot, func(i: int):
+		GameApp.set_afk_loot(i)
+		_sync_loot())
+	loot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	loot_note.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	loot.add_child(loot_note)
+	_hint(loot, "白装：未强化、无幸运、非卓越的普通装备，翅膀除外。")
+	_sync_loot()
+	var footer := HBoxContainer.new()
+	battle.add_child(footer)
+	footer.add_child(summary)
 	var history := Button.new()
-	history.text = "查看挂机收益记录"
+	history.text = "收益记录"
 	PanelSkin.chip(history, true)
 	history.pressed.connect(GameApp.request_afk.bind("history"))
-	page.add_child(history)
-	_section(page, "自动战斗")
-	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
-	_value_slider(page, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")
-	_toggle(page, "auto_use_skills", "自动技能轮转", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
+	footer.add_child(history)
 
 # ---------------------------------------------------------------- actions
 func _set_camera_preset(index: int) -> void:

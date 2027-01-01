@@ -16,7 +16,7 @@ func _ready() -> void:
 	close_button.pressed.connect(hide)
 	add_child(close_button)
 	claim.name = "Claim"
-	claim.text = "一键领取"
+	claim.text = "领取收益"
 	claim.size = Vector2(202, 50)
 	claim.add_theme_font_size_override("font_size", 20)
 	MuTheme.apply_chrome_button(claim, "primary")
@@ -55,6 +55,7 @@ func _draw() -> void:
 	var duration := "待领取   ·   累计计奖  %d 小时 %02d 分" % [minutes / 60, minutes % 60]
 	_line(MuTheme.title_font(), "离线收益", origin + Vector2(226, 36), 24, MuTheme.GOLD_HI)
 	_line(body, duration, origin + Vector2(226, 81), 18, MuTheme.TEXT_MAIN)
+	_line(body, "领取预览 · 经验与金币将立即入账", origin + Vector2(226, 100), 13, Color("b8a589"))
 	for i in 2:
 		var p := origin + Vector2(125 + 202 * i, 100)
 		var tint := Color("91e6ff") if i == 0 else Color("ffcf68")
@@ -64,5 +65,11 @@ func _draw() -> void:
 		MuTheme.draw_gold_corners(self, box, 8)
 		_line(body, "经验" if i == 0 else "金币", p + Vector2(0, 26), 16, MuTheme.TEXT_MAIN)
 		_line(body, "+%d" % int(reward.exp if i == 0 else reward.gold), p + Vector2(0, 60), 25, tint)
-	var note := "离线满 10 分钟计奖   ·   单次上限 12 小时" + ("（已触发）" if reward.capped else "")
-	_line(body, note, origin + Vector2(226, 202), 14, MuTheme.TEXT_GOLD)
+	var note := "离线满 10 分钟计奖   ·   单次上限 12 小时"
+	if reward.capped:
+		note += "   ·   已达上限，超出部分不计奖"
+	_line(body, note, origin + Vector2(226, 184), 14, Color("f3cf82") if reward.capped else MuTheme.TEXT_GOLD)
+	var exp := int(reward.exp)
+	var gold := int(reward.gold)
+	var per_hour := "约每小时 +%d 经验 · +%d 金币" % [roundi(float(exp) * 60.0 / maxi(minutes, 1)), roundi(float(gold) * 60.0 / maxi(minutes, 1))]
+	_line(body, per_hour, origin + Vector2(226, 205), 13, Color("b8a589"))

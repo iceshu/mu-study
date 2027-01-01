@@ -12,12 +12,14 @@ var tabs: Array[Button] = []
 var actions: Array[Button] = []
 var daily := false
 var handbook := false
+var route := false
 var shortcuts: Array[Button] = []
 var catch_up: Button
 const START := 6
 const GEAR := 7
 const MENTOR := 8
 const DAILY := 9
+const WEEK := 10
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -37,7 +39,8 @@ func _ready() -> void:
 	tabs.append(_button(20, 10, 132, "回归礼包"))
 	tabs.append(_button(158, 10, 132, "新手引导"))
 	tabs.append(_button(296, 10, 132, "初行手册"))
-	for i in 3: tabs[i].pressed.connect(_select.bind(i))
+	tabs.append(_button(434, 10, 132, "追赶路线"))
+	for i in 4: tabs[i].pressed.connect(_select.bind(i))
 	for i in 4:
 		var shortcut := _button(624, 79 + i * 72, 130, "")
 		shortcut.pressed.connect(_shortcut.bind(i))
@@ -51,6 +54,7 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	GameApp.journey_changed.connect(_refresh)
+	GameApp.sevenday_changed.connect(_refresh)
 	_select(0 if int(GameApp.journey.get("day", 0)) > 0 else (2 if GameApp.level <= 5 else 1))
 	GameApp.quest_state.changed.connect(_refresh)
 	GameApp.journey_action()
@@ -77,31 +81,36 @@ func show_handbook() -> void:
 func _select(index: int) -> void:
 	daily = index == 0
 	handbook = index == 2
+	route = index == 3
 	_refresh()
+	if route: GameApp.sevenday_action()
 
 func _refresh() -> void:
 	var s := GameApp.journey
 	var rows: Array = s.get("daily" if daily else "guide", [])
 	PanelSkin.chip(tabs[0], daily)
-	PanelSkin.chip(tabs[1], not daily and not handbook)
+	PanelSkin.chip(tabs[1], not daily and not handbook and not route)
 	PanelSkin.chip(tabs[2], handbook)
+	PanelSkin.chip(tabs[3], route)
 	catch_up.visible = daily and int(s.get("day", 0)) > 0
 	var labels := ["查看装备", "查看奖励" if GameApp.quest_state.is_finished(1) else "任务寻路", "打开背包", "前往师徒堂"]
+	if route: labels = ["查看礼包", "查看引导", "七日目标", "打开日常"]
 	for i in shortcuts.size():
-		shortcuts[i].visible = handbook
+		shortcuts[i].visible = handbook or route
 		shortcuts[i].text = labels[i]
 	for i in actions.size():
 		var b := actions[i]
-		b.visible = not handbook and i < rows.size()
+		b.visible = not handbook and not route and i < rows.size()
 		if not b.visible: continue
 		var r: Dictionary = rows[i]
 		b.position = Vector2(25 + i * 109, 284) if daily else Vector2(656, 66 + i * 48)
 		b.size = Vector2(88 if daily else 106, 44)
 		PanelSkin.chip(b, r.ready)
 		b.disabled = r.claimed or (not r.ready and (daily or s.level < r.level))
+		b.add_theme_color_override("font_disabled_color", JADE if r.claimed else DIM)
 		if r.claimed: b.text = "已领取"
 		elif r.ready: b.text = "领取"
-		elif daily: b.text = "已错过" if s.day > i + 1 else "未开放"
+		elif daily: b.text = "已错过" if s.day > i + 1 else ("明日开放" if s.day and s.day == i else "未开放")
 		elif b.disabled: b.text = "未解锁"
 		else: b.text = "自动寻路" if i == 0 else "前往"
 	panel.queue_redraw()
@@ -111,7 +120,10 @@ func _leave(destination: int) -> void:
 	travel.emit(destination)
 
 func _shortcut(i: int) -> void:
-	if i == 1 and GameApp.quest_state.is_finished(1):
+	if route:
+		if i < 2: _select(i)
+		else: _leave(WEEK if i == 2 else DAILY)
+	elif i == 1 and GameApp.quest_state.is_finished(1):
 		_select(1)
 	else:
 		_leave([GEAR, START, 1, MENTOR][i])
@@ -143,17 +155,60 @@ func _paint_handbook() -> void:
 		"短剑不合职业或属性？可在装备页卸下原装备，再从背包穿回。",
 		"在师徒堂匹配在线师父，确认后发送邀请。同图组队享经验加成。"
 	]
-	_text(459, 39, "前 30 分钟   ·   勇者大陆", GOLD, 18)
+	_text(583, 39, "勇者大陆", GOLD, 17)
 	for i in 4:
 		var y := 68 + i * 72
 		_card(Rect2(19, y, 753, 66), i == 1 and not quests.is_finished(1))
 		_text(34, y + 26, "0%d    %s" % [i + 1, titles[i]], GOLD, 18)
 		_text(34, y + 51, tips[i], PAPER, 16)
 
+func _guide_tip() -> String:
+	var s := GameApp.journey
+	var goals: Array = s.get("guide", [])
+	if goals.is_empty(): return "等待引导同步"
+	for goal in goals:
+		if goal.ready: return "%s已达成，领取 %d 金币。" % [goal.name, goal.gold]
+	for i in goals.size():
+		var goal: Dictionary = goals[i]
+		if goal.claimed: continue
+		if s.level < goal.level: return "先做日常升级，Lv.%d 解锁「%s」。" % [goal.level, goal.name]
+		return "%s：%s。" % [goal.name, HINTS[i]]
+	return "引导奖励已领完，继续完成七日目标。"
+
+func _paint_route() -> void:
+	var s := GameApp.journey
+	var gift := "等待礼包同步" if s.is_empty() else "礼包未开启，可直接从新手引导开始。"
+	var gift_ready := false
+	if s.get("day", 0):
+		var reward: Dictionary = s.daily[int(s.day) - 1]
+		gift_ready = reward.ready
+		gift = "今日已领，继续挑战成长目标。" if reward.claimed else "今日 %d 金币待领，过期不补。" % reward.gold
+	var week := "领齐当天四项目标再领当日奖，往日奖励可补领。"
+	var rows: Array = GameApp.sevenday.get("rows", [])
+	for r in rows:
+		if not r.claimed and int(r.id) <= 28 and int(r.day) <= int(GameApp.sevenday.day):
+			week = "第 %d 天 · %s（%d / %d），往日奖励可补领。" % [r.day, r.name, r.count, r.goal]
+			break
+	for r in rows:
+		if r.ready:
+			week = "第 %d 天有奖励可领，往日奖励也能补领。" % r.day
+			break
+	if rows.size() == 36 and rows.back().claimed: week = "七日大奖已领取！继续做日常积累资源。"
+	var tips := [gift, _guide_tip(), week, "查看日常任务，优先完成接近达标的项目。"]
+	var titles := ["确认回归奖励", "补齐成长目标", "检查首周进度", "继续今日冒险"]
+	for i in 4:
+		var y := 68 + i * 72
+		_card(Rect2(19, y, 753, 66), i == 0 and gift_ready)
+		_text(34, y + 26, "0%d    %s" % [i + 1, titles[i]], GOLD, 18)
+		_text(34, y + 51, tips[i])
+
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5, 5), panel.size - Vector2(10, 10)))
 	var s := GameApp.journey
+	if route:
+		_paint_route()
+		return
 	if handbook:
 		_paint_handbook()
 		return
@@ -172,14 +227,16 @@ func _paint() -> void:
 			_text(99, y + 28, r.name, JADE if r.claimed else PAPER, 17)
 			_text(265, y + 28, HINTS[i], DIM, 15)
 			_text(540, y + 28, "%d 金币" % r.gold, GOLD)
-		_text(448, 39, msg if msg else "勇者之路   ·   已领取 %d / 6" % count, GOLD, 16)
+		_text(574, 38, msg if msg else "已领取 %d / 6" % count, GOLD, 14)
 		return
-	_text(448, 39, msg if msg else ("欢迎归来，勇士！" if s.day else "回归活动未开启"), GOLD, 16)
+	_text(574, 38, msg if msg else ("欢迎归来，勇士！" if s.day else "回归活动未开启"), GOLD, 14)
 	if s.day:
 		_text(24, 97, "成长经验 +%d%%" % s.expPct, JADE, 23)
 		var today: Dictionary = s.daily[int(s.day) - 1]
-		_text(233, 84, "第 %d / 7 天   ·   %s" % [s.day, "今日已领取，去做日常" if today.claimed else "先领今日金币，再做日常"], GOLD)
-		_text(233, 106, "自回归起每 24 小时更新，逾期不补领", DIM, 15)
+		_text(215, 82, "第 %d / 7 天   ·   今日%s %d 金币" % [s.day, "已领" if today.claimed else "可领", today.gold], GOLD, 18)
+		var end := Time.get_datetime_dict_from_unix_time(int(s.start) + int(s.day) * 86400 + 8 * 3600)
+		var cutoff := "%02d/%02d %02d:%02d" % [end.month, end.day, end.hour, end.minute]
+		_text(215, 106, "北京时间 %s %s · 逾期不补领" % [cutoff, "活动结束" if s.day == 7 else "更新"], DIM, 15)
 	else:
 		_text(24, 95, "离线满 %d 天后登录开启七日礼包，每 %d 天可开启一次。" % [s.offlineDays, s.cooldownDays], DIM)
 	for i in s.daily.size():

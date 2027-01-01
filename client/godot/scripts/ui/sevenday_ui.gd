@@ -102,7 +102,7 @@ func _select(day: int) -> void:
 		PanelSkin.chip(b, r.ready)
 		b.disabled = not r.ready
 		b.text = "已领取" if r.claimed else ("领取" if r.ready else ("未开放" if int(r.day) > today else "进行中"))
-		if r.claimed: b.add_theme_color_override("font_disabled_color", GREEN)
+		b.add_theme_color_override("font_disabled_color", GREEN if r.claimed else DIM)
 	panel.queue_redraw()
 
 func _text(x: int, y: int, text: String, color := PAPER, px := 16) -> void:
@@ -112,6 +112,19 @@ func _card(rect: Rect2, active: bool) -> void:
 	panel.draw_rect(rect, Color("35291a") if active else Color("211e1a"))
 	panel.draw_rect(rect, Color("a67a39") if active else Color("51412d"), false, 1)
 
+func _next_goal() -> String:
+	if selected > today: return "预览 · 北京时间零点开放，往日可补领"
+	if _row(5).claimed: return "七日大奖已领取 · 首周目标全部完成"
+	if _row(5).ready: return "已领齐七份当日奖励，领取七日大奖"
+	if _row(4).ready: return "四项目标已领齐，领取右侧当日奖励"
+	if _row(4).claimed:
+		for day in today:
+			if not rows[28 + day].claimed: return "当日奖已领 · 可回第 %d 天补进度" % (day + 1)
+		return "当日奖已领 · 北京时间零点开放新目标"
+	for i in 4:
+		if _row(i).ready: return "先领目标 %02d · 领齐四项解锁当日奖" % (i + 1)
+	return "领齐四项换当日奖 · 集齐七份换大奖"
+
 func _paint() -> void:
 	PanelSkin.draw_window(panel, Rect2(Vector2.ZERO, panel.size))
 	MuTheme.draw_gold_corners(panel, Rect2(Vector2(5, 5), panel.size - Vector2(10, 10)))
@@ -120,8 +133,8 @@ func _paint() -> void:
 		_text(315, 221, GameApp.sevenday.get("msg", "等待服务器同步"), DIM)
 		return
 	_text(151, 35, "旅程第 %d 天" % today, PAPER)
-	_text(290, 35, "每日零点开放新目标  ·  奖励可补领", DIM, 15)
-	_text(586, 35, "已完成  %d / 7 天" % int(_row(5).count), GOLD)
+	_text(263, 35, _next_goal(), GREEN, 15)
+	_text(586, 35, "当日奖  %d / 7 份" % int(_row(5).count), GOLD)
 	for i in 4:
 		var r := _row(i)
 		var y := 120 + 59 * i
