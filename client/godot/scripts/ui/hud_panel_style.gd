@@ -8,7 +8,7 @@ static func frame(pad := 8) -> StyleBoxTexture:
 	return box
 
 static func strip(pad := 8) -> StyleBoxFlat:
-	var box := MU._flat_box(Color("181511f8"), Color("b38a45"), 1, 7, pad, pad)
+	var box := MU._flat_box(MU.PANEL_BG, MU.GOLD_DIM, 2, 12, pad, pad)
 	box.shadow_color = Color(0, 0, 0, 0.46)
 	box.shadow_size = 4
 	box.shadow_offset = Vector2(0, 2)
@@ -19,12 +19,12 @@ static func draw_window(canvas: Control, rect: Rect2) -> void:
 	canvas.draw_rect(Rect2(rect.position + Vector2(16, 56), Vector2(rect.size.x - 32, 1)), Color("806334"))
 
 static func face(active: bool, danger := false) -> StyleBoxFlat:
-	var fill := Color("573817") if active else Color("29231c")
-	var edge := Color("e3b758") if active else Color("705634")
+	var fill := MU.PANEL_TOP if active else MU.PANEL_BG
+	var edge := MU.GOLD_HI if active else MU.GOLD_DIM
 	if danger:
 		fill = Color("592524") if active else Color("371e19")
 		edge = Color("b56349")
-	return MU._flat_box(fill, edge, 1, 5, 6, 3)
+	return MU._flat_box(fill, edge, 2, 10, 6, 3)
 
 static func chip(b: Button, active := false, danger := false) -> void:
 	b.custom_minimum_size.x = maxf(44, b.custom_minimum_size.x)

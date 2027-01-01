@@ -107,6 +107,8 @@ func _vitals_block_rect(vp: Vector2) -> Rect2:
 	var origin = _portrait_origin()
 	return Rect2(origin, Vector2(hud.PORTRAIT_D, hud.PORTRAIT_D)).merge(_hp_bar_rect(vp)).merge(_mp_bar_rect(vp)).merge(_ag_bar_rect(vp))
 
+var _vitals_plate := MuTheme._flat_box(MuTheme.PANEL_BG, MuTheme.GOLD, 2, 14)
+
 func _draw_player_block(vp: Vector2, font: Font) -> void:
 	var origin = _portrait_origin()
 	var center = origin + Vector2(hud.PORTRAIT_D, hud.PORTRAIT_D) * 0.5
@@ -116,9 +118,7 @@ func _draw_player_block(vp: Vector2, font: Font) -> void:
 	var ag_rect = _ag_bar_rect(vp)
 	var plate = Rect2(hp_rect.position.x - 16.0, origin.y + 2.0, hp_rect.size.x + 24.0, ag_rect.end.y - origin.y + 4.0)
 	# Dark royal-navy obsidian beveled vitals plate behind HP/MP/AG bars
-	hud.draw_rect(plate, Color(0.042, 0.068, 0.155, 0.90))
-	hud.draw_rect(plate, Color(0.76, 0.58, 0.22, 0.82), false, 1.3)
-	hud.draw_line(plate.position + Vector2(2, 1), Vector2(plate.end.x - 2, plate.position.y + 1), Color(1.0, 0.92, 0.58, 0.32), 1.0)
+	_vitals_plate.draw(hud.get_canvas_item(), plate)
 	# Portrait circle backing
 	hud.draw_circle(center, radius + 2.0, Color(0.03, 0.05, 0.12, 0.96))
 	hud.draw_circle(center, radius - 2.0, Color(0.06, 0.095, 0.20, 0.96))

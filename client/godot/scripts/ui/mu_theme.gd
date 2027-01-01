@@ -61,9 +61,10 @@ const GOLD_HI := Color(1.0, 0.95, 0.62)
 const GOLD_DIM := Color(0.82, 0.58, 0.16)
 const BORDER := Color(0.82, 0.58, 0.16)
 const BORDER_HI := Color(1.0, 0.84, 0.28)
-const SLOT_BG := Color(0.055, 0.055, 0.052, 0.95)
-const PANEL_BG := Color(0.075, 0.073, 0.068, 0.90)
-const PANEL_TOP := Color(0.12, 0.105, 0.095, 0.90)
+const INK := Color("56321d")
+const SLOT_BG := Color("995831")
+const PANEL_BG := Color("85482b")
+const PANEL_TOP := Color("ad6634")
 ## Fullscreen dim behind open panels (U4 option A); keeps panel chrome readable.
 const PANEL_SHADE := Color(0.0, 0.0, 0.0, 0.55)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.45)
@@ -184,7 +185,7 @@ static func _flat_box(bg: Color, border: Color, border_w: int = 1, radius: int =
 
 static func card_style(highlight: bool = false) -> StyleBoxFlat:
 	return _flat_box(
-		Color(0.13, 0.12, 0.10, 0.90) if highlight else PANEL_BG,
+		PANEL_TOP if highlight else PANEL_BG,
 		GOLD if highlight else Color(0.66, 0.52, 0.22, 0.80),
 		1, 6, 10, 8
 	)
@@ -203,7 +204,7 @@ static func apply_widget_theme(t: Theme) -> void:
 	t.set_color("font_color", "CheckButton", TEXT_MAIN)
 	t.set_color("font_color", "CheckBox", TEXT_MAIN)
 
-	# Recessed charcoal input field with thin antique-gold rim.
+	# Inset wood with a gold focus rim.
 	var le_norm := _flat_box(SLOT_BG, Color(0.62, 0.48, 0.20, 0.85), 1, 5, 10, 7)
 	var le_focus := _flat_box(PANEL_TOP, GOLD_HI, 1, 5, 10, 7)
 	var le_ro := _flat_box(Color(0.045, 0.045, 0.042, 0.78), Color(0.42, 0.34, 0.18, 0.60), 1, 5, 10, 7)
@@ -318,7 +319,8 @@ static func _apply_slice_margins(box: StyleBoxTexture, slice: Dictionary) -> voi
 	box.texture_margin_right = float(slice["r"])
 	box.texture_margin_bottom = float(slice["b"])
 
-static func panel_style() -> StyleBoxTexture:
+## Legacy dialog content uses pale text. Reserve parchment for ink-aware forms.
+static func panel_style(parchment := false) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
 	var slice := _scaled_slice(
 		"panel_frame.png",
@@ -327,7 +329,8 @@ static func panel_style() -> StyleBoxTexture:
 	)
 	_apply_slice_margins(box, slice)
 	box.set_content_margin_all(PANEL_CONTENT_MARGIN)
-	box.modulate_color = Color(1, 1, 1, 0.90)
+	if not parchment:
+		box.modulate_color = Color("975937")
 	return box
 
 ## P2-1: apply chrome StyleBox + ≥44px height + primary gold CTA font + visible disabled state.
@@ -336,8 +339,9 @@ static func apply_chrome_button(button: Button, kind: String) -> void:
 		return
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 44.0)
-	button.add_theme_stylebox_override("normal", button_box(kind))
-	button.add_theme_stylebox_override("focus", button_box(kind))
+	var face := "gold" if kind == "primary" else kind
+	button.add_theme_stylebox_override("normal", button_box(face))
+	button.add_theme_stylebox_override("focus", button_box(face))
 	button.add_theme_stylebox_override("hover", button_box("hover"))
 	button.add_theme_stylebox_override("pressed", button_box("pressed"))
 	button.add_theme_stylebox_override("disabled", button_box("disabled"))
@@ -427,7 +431,7 @@ static func _draw_empty_glyph(canvas: Control, kind: String) -> void:
 ## kind: primary/secondary/normal → btn_normal; hover → brighten; pressed → btn_pressed; disabled → btn_disabled.
 static func button_box(kind: String) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	var file := "dark/btn_gold.png" if kind in ["primary", "gold"] else ("btn_pressed.png" if kind == "pressed" else "btn_normal.png")
+	var file := "dark/btn_gold.png" if kind == "gold" else ("btn_pressed.png" if kind == "pressed" else "btn_normal.png")
 	# Fixed pill caps, scaled to short mobile buttons before nine-slicing.
 	var screen_l := BTN_MARGIN_L * (BTN_SCREEN_T / BTN_MARGIN_T)
 	var slice := _scaled_slice(file, BTN_MARGIN_L, BTN_MARGIN_T, BTN_MARGIN_R, BTN_MARGIN_B, screen_l)
@@ -438,7 +442,7 @@ static func button_box(kind: String) -> StyleBoxTexture:
 	match kind:
 		"hover":
 			box.modulate_color = Color(1.18, 1.12, 1.02, 1.0)
-		"primary":
+		"gold":
 			box.modulate_color = Color(1.08, 1.02, 0.94, 1.0)
 		"pressed":
 			box.modulate_color = Color(0.96, 0.90, 0.84, 1.0)
@@ -447,8 +451,7 @@ static func button_box(kind: String) -> StyleBoxTexture:
 		"destructive":
 			box.modulate_color = Color(1.12, 0.72, 0.70, 1.0)
 		_:
-			# Secondary / inactive: warm weathered charcoal-bronze so primary/selected state pops cleanly
-			box.modulate_color = Color(0.76, 0.72, 0.66, 0.96)
+			box.modulate_color = Color.WHITE
 	return box
 
 static func tab_style(active: bool = false) -> StyleBoxTexture:
@@ -567,11 +570,10 @@ static func attr_divider_style() -> StyleBoxTexture:
 static func draw_panel_crest(canvas: Control, rect: Rect2) -> void:
 	if rect.size.x < 240.0 or rect.size.y < 180.0:
 		return
-	var dragon := chrome_tex("dark/panel_dragon_corner.png")
-	if dragon:
-		var h := 52.0
-		var corner := Rect2(rect.position + Vector2(-10, -12), Vector2(h * 687.0 / 401.0, h))
-		canvas.draw_texture_rect(dragon, corner, false)
+	var pin := rect.position + Vector2(12, 12)
+	canvas.draw_circle(pin, 7, INK)
+	canvas.draw_circle(pin, 5, GOLD)
+	canvas.draw_circle(pin - Vector2(1, 2), 2, GOLD_HI)
 
 static func draw_title(canvas: Control, origin: Vector2, text: String, width: float, px := FS_H2) -> void:
 	var font := title_font()
@@ -594,8 +596,8 @@ static func style_title(label: Label) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
-static func draw_panel(canvas: Control, rect: Rect2) -> void:
-	var frame := panel_style()
+static func draw_panel(canvas: Control, rect: Rect2, parchment := false) -> void:
+	var frame := panel_style(parchment)
 	frame.draw(canvas.get_canvas_item(), rect)
 	var title_tex := chrome_tex("panel_title_bar.png")
 	if title_tex != null and rect.size.x > 8.0:
@@ -605,7 +607,6 @@ static func draw_panel(canvas: Control, rect: Rect2) -> void:
 		var band_h := clampf(band_w * (TITLE_BAR_ASSET_H / TITLE_BAR_ASSET_W), 34.0, 40.0)
 		var band := Rect2(rect.position + Vector2(inset_x, inset_y), Vector2(band_w, band_h))
 		var title_box := title_bar_style(band_w)
-		title_box.modulate_color = Color(0.65, 0.16, 0.12)
 		title_box.draw(canvas.get_canvas_item(), band)
 	draw_panel_crest(canvas, rect)
 

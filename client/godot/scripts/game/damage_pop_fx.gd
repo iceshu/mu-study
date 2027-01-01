@@ -53,7 +53,7 @@ func _label(label: Label3D) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.outline_size = 9
-	label.outline_modulate = Color("170e1c")
+	label.outline_modulate = Color("362134")
 
 func _new_pop(host: Node3D) -> Pop:
 	var pop := Pop.new()
@@ -97,7 +97,7 @@ func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
 			var crit := pop_type == T_CRIT
 			pop.text = "%d!" % dmg
 			pop.font_size = 50 if crit else 48
-			pop.modulate = Color("ffb51a") if crit else Color("ffe04a")
+			pop.modulate = Color("ffb540") if crit else Color("ffe591")
 			badge.text = "暴击" if crit else "卓越"
 			badge.modulate = Color("ff5030") if crit else Color("df92ff")
 			badge.show()
@@ -107,11 +107,11 @@ func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
 		T_HURT:
 			pop.text = "-%d" % dmg
 			pop.font_size = 30
-			pop.modulate = Color("ff493e")
+			pop.modulate = Color("ff8069")
 		T_HEAL:
 			pop.text = "+%d" % dmg
 			pop.font_size = 34
-			pop.modulate = Color("41ff80")
+			pop.modulate = Color("79f9ac")
 		T_MISS:
 			pop.text = "Miss"
 			pop.font_size = 28

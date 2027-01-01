@@ -17,7 +17,10 @@ void fragment() {
 	// Windblown banks break up the edges of the exposed frozen causeway.
 	float drift = sin(p.y * 0.68 + sin(p.x)) * 0.48 + sin(p.x * 0.45 + p.y * 0.32);
 	float road = 1.0 - smoothstep(1.7, 4.2, abs(p.x - 40.0) + drift + powder);
-	vec3 snow = mix(vec3(0.52, 0.68, 0.81), vec3(0.97, 0.99, 1.0), smoothstep(0.29, 0.59, powder + drift * 0.055));
+	// Broad banks of blue shadow; the shared flat turf swatch has little luma variation.
+	float bank = smoothstep(-1.1, 1.1, drift + (powder - 0.56) * 2.0);
+	vec3 snow = mix(vec3(0.46, 0.64, 0.83), vec3(0.96, 0.96, 0.99), bank);
+	snow *= 0.94 + 0.06 * sin(p.x * 0.9 - p.y * 0.45);
 	vec3 ice = vec3(0.39, 0.63, 0.78) * (0.56 + slab * 1.35);
 	vec3 surface = mix(snow, ice, road * 0.86);
 	// Compatibility lights in sRGB; keep headroom for the blue fill on snow.

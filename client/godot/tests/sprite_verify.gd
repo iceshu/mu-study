@@ -49,7 +49,7 @@ func run() -> void:
 	await frame()
 	var height: float = me.companion.position.y
 	await frame()
-	check(me.companion.stage == 1 and me.companion.tier == 2 and me.companion.position.y != height and me.companion.creature.player.is_playing(),"hover and active tier")
+	check(me.companion.stage == 1 and me.companion.tier == 2 and me.companion.position.y != height and me.companion.creature.player != null and me.companion.creature.player.is_playing(),"hover and active tier")
 	for size in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = size
 		await frame()

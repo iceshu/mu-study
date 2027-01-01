@@ -108,7 +108,7 @@ func _highlight_class(index: int) -> void:
 	for card in _portraits.get_children():
 		var chosen: bool = card.name == "Class%d" % index
 		var frame := StyleBoxFlat.new()
-		frame.bg_color = Color("35200f") if chosen else Color("100e0d")
+		frame.bg_color = MuTheme.PANEL_TOP if chosen else MuTheme.PANEL_BG
 		frame.border_color = MuTheme.GOLD_HI if chosen else Color("98754c")
 		frame.set_border_width_all(4 if chosen else 2)
 		frame.shadow_color = Color("edaa4966") if chosen else Color("00000088")
@@ -161,7 +161,7 @@ func _apply_mu_chrome() -> void:
 		var shade := GradientTexture2D.new()
 		shade.gradient = Gradient.new()
 		shade.gradient.offsets = PackedFloat32Array([0.0, 0.38, 1.0])
-		shade.gradient.colors = PackedColorArray([Color("08081210"), Color("08081220"), Color("080812c4")])
+		shade.gradient.colors = PackedColorArray([Color("fff5cf00"), Color("fff5cf00"), Color("18575433")])
 		var veil := TextureRect.new()
 		veil.texture = shade
 		veil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -170,7 +170,7 @@ func _apply_mu_chrome() -> void:
 		grad.add_child(veil)
 	var panel := _panel_node()
 	if panel:
-		panel.add_theme_stylebox_override("panel", MuTheme.panel_style())
+		panel.add_theme_stylebox_override("panel", MuTheme.panel_style(true))
 		panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var box := _panel_vbox()
 	if box:
@@ -185,7 +185,7 @@ func _apply_mu_chrome() -> void:
 			var lbl := box.get_node_or_null(lpath) as Label
 			if lbl:
 				lbl.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
-				lbl.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+				lbl.add_theme_color_override("font_color", MuTheme.INK)
 	var title := box.get_node_or_null("Title") as Label if box else null
 	if title:
 		title.text = "Study with MU"
@@ -198,7 +198,7 @@ func _apply_mu_chrome() -> void:
 	if sub:
 		sub.text = "勇 者 大 陆   ·   账 号 登 录"
 		sub.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
-		sub.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+		sub.add_theme_color_override("font_color", MuTheme.INK)
 	_ensure_brand_divider()
 	_apply_entry_button_chrome()
 
@@ -310,10 +310,10 @@ func _build_preload_ui() -> void:
 func _arrange_form() -> void:
 	var box := _panel_vbox()
 	var inset := MuTheme.card_style()
-	inset.bg_color = Color("100e0d")
+	inset.bg_color = MuTheme.SLOT_BG
 	inset.border_color = Color("776045")
 	var focus := inset.duplicate() as StyleBoxFlat
-	focus.bg_color = Color("251c11")
+	focus.bg_color = MuTheme.PANEL_BG
 	focus.border_color = MuTheme.TEXT_GOLD
 	focus.set_border_width_all(2)
 	focus.shadow_color = Color(1, 0.65, 0.16, 0.22)
@@ -330,7 +330,7 @@ func _arrange_form() -> void:
 		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		field.add_theme_stylebox_override("normal", inset)
 		field.add_theme_stylebox_override("focus", focus)
-		field.add_theme_color_override("font_placeholder_color", MuTheme.TEXT_MUTED)
+		field.add_theme_color_override("font_placeholder_color", MuTheme.TEXT_MAIN)
 	class_option.add_theme_stylebox_override("hover", focus)
 	class_option.add_theme_stylebox_override("pressed", focus)
 	var popup := class_option.get_popup()
@@ -356,7 +356,7 @@ func _arrange_form() -> void:
 	login.add_theme_constant_override("outline_size", 0)
 	for label in [tip_label, status_label, preload_label, resource_label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+		label.add_theme_color_override("font_color", MuTheme.INK)
 	tip_label.text = ""
 	for label in [tip_label, status_label]:
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF

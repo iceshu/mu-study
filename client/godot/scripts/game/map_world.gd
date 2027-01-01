@@ -620,7 +620,7 @@ const REGION_GRADES := {
 	},
 	"dungeon": {
 		"sun": Color("a5bcdf"), "energy": 0.65, "elevation": 32.0, "blur": 1.2,
-		"ambient": Color("a4a7c4"), "bounce": 0.39, "fill": Color("ffac69"), "rim": 0.24,
+		"ambient": Color("b4beda"), "bounce": 0.51, "fill": Color("ffac69"), "rim": 0.24,
 		"sky": Color("141524"), "mist": Color("3e4259"), "density": 0.005,
 		"tint": Color("f1e5db"),
 	},
@@ -715,8 +715,8 @@ func _setup_sun() -> void:
 	var focus := Vector3(float(GameApp.my_pos.x), 2.0, float(GameApp.my_pos.y))
 	sun.position = focus - dir * 55.0
 	sun.look_at(focus, Vector3.UP)
-	sun.light_energy = 1.15 if _is_lorencia() else 0.38
-	sun.light_color = Color(1.0, 0.88, 0.72) if _is_lorencia() else Color(0.52, 0.65, 0.95)
+	sun.light_energy = 0.96
+	sun.light_color = Color("fff0cd")
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.02
 	sun.shadow_normal_bias = 0.65 if _is_lorencia() else 1.4
@@ -932,7 +932,7 @@ void fragment() {
 	vec2 uv = world_pos.xz * 0.2;
 	float n = noise(uv * 0.57);
 	float grit = noise(uv * 2.8);
-	// Grade the dark (~0.16 sRGB) source maps in a common perceptual space.
+	// Grade flat swatches in a common perceptual space.
 	vec3 g = texture(tex_grass, uv).rgb;
 	vec3 d = texture(tex_dirt, uv * 1.2).rgb;
 	vec3 c = texture(tex_cobble, uv * 1.35).rgb;
@@ -940,12 +940,12 @@ void fragment() {
 	if (!OUTPUT_IS_SRGB) {
 		g = sqrt(g); d = sqrt(d); c = sqrt(c); p = sqrt(p);
 	}
-	vec3 wild_grass = g * vec3(0.90, 1.41, 1.00) + vec3(0.058, 0.075, 0.062);
-	d = d * vec3(0.54, 0.72, 0.98) + 0.045;
-	c = c * vec3(1.26, 1.23, 1.19) + vec3(0.135, 0.135, 0.14);
-	p = p * vec3(1.48, 1.45, 1.43) + vec3(0.166, 0.164, 0.17);
+	vec3 wild_grass = g * vec3(0.74, 0.84, 0.72);
+	d *= 0.68;
+	c *= 0.94;
+	p *= vec3(1.00, 1.07, 1.14);
 	float dist = length(world_pos.xz - town_center) + (grit - 0.5) * 0.85;
-	vec3 wild = mix(wild_grass, d, smoothstep(0.42, 0.78, n) * 0.72);
+	vec3 wild = mix(wild_grass, d, smoothstep(0.60, 0.72, n) * 0.42);
 	float dirt_w = (1.0 - smoothstep(6.0, 13.0, dist)) * 0.55;
 	float road_axis = max(
 		1.0 - smoothstep(1.6, 2.5, abs(world_pos.x - town_center.x)),
@@ -956,7 +956,7 @@ void fragment() {
 	vec3 col = mix(wild, d, dirt_w);
 	col = mix(col, c, road_w);
 	col = mix(col, p, plaza_w);
-	col *= 0.84 + 0.19 * n + 0.13 * grit;
+	col *= 0.96 + 0.08 * n;
 	if (!OUTPUT_IS_SRGB) col *= col;
 	ROUGHNESS = 0.89;
 	SPECULAR = 0.19;
@@ -973,7 +973,7 @@ void fragment() {
 	smat.shader = shader
 	smat.set_shader_parameter("town_center", Vector2(sx, sz))
 	smat.set_shader_parameter("map_size", Vector2(float(_map_w), float(_map_h)))
-	# Dark-fantasy weathered moorland, obsidian flagstones & gothic cobble (fallback safely).
+	# Broad turf patches and sandstone blocks share the region splat masks.
 	if ResourceLoader.exists("res://assets/textures/lorencia_turf.png"):
 		smat.set_shader_parameter("tex_grass", load("res://assets/textures/lorencia_turf.png"))
 	elif ResourceLoader.exists("res://assets/textures/grass.png"):
@@ -1049,14 +1049,14 @@ func _map_zone_labels(mid: String) -> Array:
 		]
 	return []
 
-## 核心改造：开启 ACES 电影级色调 + SSAO 环境光遮蔽 + 奇迹灵魂 Glow 辉光 + 明亮迷雾
+## Clear daylight by default; region grades retain their local light and haze.
 func _setup_sky_env() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	var is_lorencia := _is_lorencia()
-	sky_mat.sky_top_color = Color(0.18, 0.31, 0.48) if is_lorencia else Color(0.11, 0.22, 0.44)
-	sky_mat.sky_horizon_color = Color(0.86, 0.61, 0.40) if is_lorencia else Color(0.34, 0.46, 0.66)
-	sky_mat.ground_bottom_color = Color(0.14, 0.11, 0.085) if is_lorencia else Color(0.14, 0.18, 0.16)
-	sky_mat.ground_horizon_color = Color(0.56, 0.43, 0.35) if is_lorencia else Color(0.28, 0.34, 0.42)
+	sky_mat.sky_top_color = Color("49acef")
+	sky_mat.sky_horizon_color = Color("fff4cb")
+	sky_mat.ground_bottom_color = Color("86b778")
+	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
 	if not _grade.is_empty():
 		sky_mat.sky_top_color = _grade.sky
 		sky_mat.sky_horizon_color = _grade.mist
@@ -1069,10 +1069,10 @@ func _setup_sky_env() -> void:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.78, 0.79, 0.84) if is_lorencia else Color(0.86, 0.88, 0.96)
-	e.ambient_light_energy = 0.57 if is_lorencia else 0.84
+	e.ambient_light_color = Color("e1edff")
+	e.ambient_light_energy = 0.66
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.97 if is_lorencia else 1.10
+	e.tonemap_exposure = 1.05
 	
 	# 开启 SSAO，让所有树底、建筑墙角、角色脚下产生真实体积暗影
 	# Enabled only by apply_graphics_quality after renderer detection.
@@ -1085,14 +1085,13 @@ func _setup_sky_env() -> void:
 	e.glow_bloom = 0.06 if is_lorencia else 0.32
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	
-	# Amber haze for Lorencia; cool mist for other regions
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.67, 0.49, 0.36) if is_lorencia else Color(0.46, 0.56, 0.72)
-	e.fog_density = 0.0026 if is_lorencia else 0.0022
+	e.fog_light_color = Color("bfe8fa")
+	e.fog_density = 0.0022
 	e.fog_aerial_perspective = 0.0
 	if not _grade.is_empty():
 		e.ambient_light_color = _grade.ambient
-		e.ambient_light_energy = _grade.bounce
+		e.ambient_light_energy = _grade.bounce + 0.13
 		e.tonemap_exposure = 0.98
 		e.glow_intensity = 0.82
 		e.glow_bloom = 0.05

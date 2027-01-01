@@ -1532,12 +1532,12 @@ func _build_label() -> void:
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.outline_size = 9
-	_label.outline_modulate = Color("100c14")
-	_label.modulate = Color("fff6dc")
+	_label.outline_modulate = Color("362134")
+	_label.modulate = Color("fff7dc")
 	if kind == 2:
-		_label.modulate = Color("ffda78")
+		_label.modulate = Color("ffe591")
 	elif kind == 1:
-		_label.modulate = Color("ff9283")
+		_label.modulate = Color("ff9984")
 		var rank := str(get_meta("rank", spec.get("rank", "")))
 		if rank == "boss" or get_meta("boss", spec.get("boss", false)):
 			_label.modulate = Color("ffad46")

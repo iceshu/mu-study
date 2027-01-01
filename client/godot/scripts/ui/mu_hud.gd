@@ -1325,7 +1325,7 @@ func _build_touch_ui_core() -> void:
 	if dash_icon:
 		_dash_button.icon = dash_icon
 	var dash_style := StyleBoxFlat.new()
-	dash_style.bg_color = Color(0.10, 0.075, 0.062, 0.94)
+	dash_style.bg_color = MuTheme.PANEL_BG
 	dash_style.border_color = MuTheme.GOLD
 	dash_style.set_border_width_all(2)
 	dash_style.set_corner_radius_all(24)
@@ -1334,10 +1334,10 @@ func _build_touch_ui_core() -> void:
 	dash_style.content_margin_top = 6
 	dash_style.content_margin_bottom = 6
 	var dash_hover := dash_style.duplicate()
-	dash_hover.bg_color = Color(0.19, 0.13, 0.09, 0.96)
+	dash_hover.bg_color = MuTheme.PANEL_TOP
 	dash_hover.border_color = MuTheme.GOLD_HI
 	var dash_pressed := dash_style.duplicate()
-	dash_pressed.bg_color = Color(0.065, 0.05, 0.042, 0.96)
+	dash_pressed.bg_color = MuTheme.INK
 	_dash_button.add_theme_stylebox_override("normal", dash_style)
 	_dash_button.add_theme_stylebox_override("hover", dash_hover)
 	_dash_button.add_theme_stylebox_override("pressed", dash_pressed)
@@ -1656,12 +1656,12 @@ func _build_touch_ui_secondary() -> void:
 
 	# --- 底部中央快捷栏：角色 / 背包 / 任务 / 技能 / 系统（参考 MU 手游底栏） ---
 	var qb_norm := StyleBoxFlat.new()
-	qb_norm.bg_color = Color(0.055, 0.095, 0.22, 0.92)
+	qb_norm.bg_color = MuTheme.PANEL_BG
 	qb_norm.border_color = MuTheme.GOLD_DIM
 	qb_norm.set_border_width_all(2)
 	qb_norm.set_corner_radius_all(22)
 	var qb_hov := qb_norm.duplicate()
-	qb_hov.bg_color = Color(0.11, 0.19, 0.40, 0.96)
+	qb_hov.bg_color = MuTheme.PANEL_TOP
 	qb_hov.border_color = MuTheme.GOLD_HI
 	var qb_defs := [
 		["角色", "equip"],
@@ -2734,7 +2734,7 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 		PanelSkin.draw_window(canvas, rect)
 		MuTheme.draw_title(canvas, rect.position + Vector2(20, 37), "菜单", rect.size.x - 76)
 		return
-	MuTheme.draw_panel(canvas, rect)
+	MuTheme.draw_panel(canvas, rect, _panel == "bag")
 	canvas.draw_rect(Rect2(rect.position + Vector2(10, 44), Vector2(rect.size.x - 20, 1)), MuTheme.GOLD, true)
 	var title := "背包"
 	if _panel == "equip":

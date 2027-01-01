@@ -476,6 +476,30 @@ if [[ "${RESUME}" -eq 1 ]]; then
 fi
 echo
 
+# A cold --import can take longer than the test timeout. Interrupted imports
+# leave a valid class cache but only a subset of the GLBs loadable. Check both
+# halves of the scene remap before running the rig/companion tests.
+monster_imports_ready() {
+	local model
+	for model in "${GODOT_PATH}"/assets/models/monsters/*.glb; do
+		[[ -s "$model.import" ]] || return 1
+		compgen -G "${GODOT_PATH}/.godot/imported/${model##*/}-*.scn" >/dev/null || return 1
+	done
+}
+for t in "${TESTS[@]}"; do
+	case "${t%.gd}" in
+		monster_models_verify|mount_verify|sprite_verify|cc0_props_verify)
+			if ! monster_imports_ready; then
+				echo 'Completing Godot imports before rig tests...'
+				if ! "${GODOT}" --headless --rendering-method gl_compatibility --path "${GODOT_PATH}" --import >"${LOG_DIR}/import.log" 2>&1 || ! monster_imports_ready; then
+					echo "Incomplete monster import; see ${LOG_DIR}/import.log" >&2
+					exit 1
+				fi
+			fi
+			break ;;
+	esac
+done
+
 STARTED_AT="$(date +%s)"
 for t in "${TESTS[@]}"; do
 	stem="${t%.gd}"
