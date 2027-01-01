@@ -401,8 +401,8 @@ func _process(delta: float) -> void:
 		_follow_merc(delta)
 	if _mount and _model:
 		_mount.rotation.y = _model.rotation.y
-		_model.position.y = _seat_height
 		_mount.update_pose(_model, _moving, delta)
+		_model.position.y = _mount.seat_height
 	# 让脚底光环轻微呼吸旋转
 	if _foot_ring:
 		_foot_ring.rotation.y += delta * 1.2
@@ -1441,8 +1441,7 @@ func _sync_pet(data: Dictionary) -> void:
 		pet.queue_free()
 		pet = null
 	if tier in [1, 2, 3, 4]:
-		pet = Companion.new(tier)
-		pet.is_pet = true
+		pet = Companion.new(tier, 0, true)
 		add_child(pet)
 
 func _on_companion(id: int, tier: int, stage: int) -> void:
@@ -1458,7 +1457,6 @@ func set_companion(tier: int, stage := 0) -> void:
 		add_child(companion)
 
 var _mount: WarWolf
-var _seat_height := 0.0
 
 var mount_star := 0
 var mount_tint := ""
@@ -1479,17 +1477,11 @@ func set_mount(tier: int, star := 0, dye := "") -> void:
 		_mount = null
 		var skeleton := _weapon_skeleton(_model) if _model else null
 		if skeleton: skeleton.clear_bones_global_pose_override()
-	_seat_height = 0.0
 	if tier:
-		_mount = WarWolf.new()
+		_mount = WarWolf.new(tier, ceili(mount_star / 3.0))
 		add_child(_mount)
-		_hide_tripo_helpers(_mount)
-		var band := ceili(mount_star / 3.0)
-		var factor := 3.15 + tier * 0.16 + band * 0.11
-		_mount.scale = Vector3.ONE * factor
-		_seat_height = factor * 0.46 - 1.05
 		_apply_mount_tint()
-	if _model: _model.position.y = _seat_height
+	if _model: _model.position.y = _mount.seat_height if _mount else 0.0
 	if _anim:
 		if _moving: _play_walk()
 		else: _play_idle()
@@ -1503,13 +1495,17 @@ func _apply_mount_tint() -> void:
 		aura = tint
 	for mesh in _mount.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
+			# Dye the coat, not eyes, horns, mane or hooves. Stag has two meshes
+			# and its unnamed body material is the second surface of the larger one.
+			var coat: bool = (i == 1 and mesh.mesh.get_surface_count() > 1) if mount_tier == 2 else i == 0
+			if not coat: continue
+			var original := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+			if not original: continue
 			var mat := mesh.get_surface_override_material(i) as StandardMaterial3D
 			if not mat:
-				var source := mesh.get_active_material(i) as StandardMaterial3D
-				if not source: continue
-				mat = source.duplicate()
+				mat = original.duplicate()
 				mesh.set_surface_override_material(i, mat)
-			mat.albedo_color = tint.lerp(aura, 0.4)
+			mat.albedo_color = original.albedo_color if mount_tint.is_empty() else tint
 			mat.emission_enabled = true
 			mat.emission = aura * (0.055 + band * 0.065)
 

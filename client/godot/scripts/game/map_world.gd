@@ -1164,8 +1164,32 @@ func _setup_town_torches() -> void:
 ## PackedScene alive, so without this every load() re-parses the GLB (~190ms each).
 var _env_scenes: Dictionary = {}
 
+# Keep placement IDs, transforms and grading keys stable. The inner scale converts
+# KayKit's strategy tiles / dungeon modules to the authored prop units.
+const TOWN_SKINS := {
+	"house_a": ["building_home_A_red.gltf", 2.0], "house_b": ["building_home_B_blue.gltf", 1.65],
+	"house_tavern": ["building_tavern_red.gltf", 2.0],
+	"mu_house_a": ["building_home_A_red.gltf", .95], "mu_house_b": ["building_home_B_blue.gltf", .77],
+	"mu_house2": ["building_blacksmith_blue.gltf", .9], "mu_house3": ["building_home_B_blue.gltf", .77],
+	"mu_tavern": ["building_tavern_red.gltf", .71], "mu_windmill": ["building_windmill_red.gltf", .57],
+	"mu_stall": ["building_market_red.gltf", .73], "mu_stall_green": ["building_market_green.gltf", .73],
+	"mu_stall_plain": ["building_market_yellow.gltf", .73], "fence_simple": ["fence_wood_straight.gltf", 1.6],
+	"mu_prop_barrel": ["barrel_large.glb", .48], "mu_prop_crate": ["crates_stacked.glb", .4],
+	"mu_tree": ["tree_single_B.gltf", .88], "mu_tree_round": ["tree_single_B.gltf", .88],
+	"mu_tree_pine": ["tree_single_A.gltf", .9], "mu_stone_a": ["rock_single_C.gltf", 4.6],
+	"mu_stone_b": ["rock_single_A.gltf", 5.5],
+}
+const DUNGEON_SKINS := {
+	"mu_pillar": ["pillar_decorated.glb", 1.0], "mu_chest": ["chest_gold.glb", .72],
+	"mu_stone_a": ["rubble_large.glb", .23], "mu_deadtree": ["crates_stacked.glb", .15],
+}
+
 func _instance_env(name_: String, x: float, z: float, yaw_deg: float = 0.0, scl: float = 1.0) -> void:
-	var path := ENV_DIR + name_
+	var base := name_.get_file().get_basename()
+	var skin: Array = TOWN_SKINS.get(base, [])
+	if GameApp.map_id in ["dungeon", "bloodcastle", "devilsquare"]:
+		skin = DUNGEON_SKINS.get(base, skin)
+	var path := ENV_DIR + (name_ if skin.is_empty() else "kaykit/" + str(skin[0]))
 	var packed: PackedScene = _env_scenes.get(path)
 	if packed == null:
 		if not ResourceLoader.exists(path):
@@ -1179,7 +1203,15 @@ func _instance_env(name_: String, x: float, z: float, yaw_deg: float = 0.0, scl:
 		return
 	# 同一个 GLB 多次实例化时 Godot 会把重名节点改成 @Node3D@N 这种不可读名，
 	# 这里统一改成 “文件名_序号”，方便在编辑器/测试里定位。
-	var base := name_.get_file().get_basename()
+	if not skin.is_empty():
+		var art := n as Node3D
+		n = Node3D.new()
+		n.add_child(art)
+		art.scale *= float(skin[1])
+		if base == "fence_simple":
+			# Hexagon edge is authored at local x = -1, along Z.
+			art.rotation.y = PI / 2
+			art.position.z = -float(skin[1])
 	var final_name := base
 	var idx := 2
 	while _props_root.has_node(NodePath(final_name)):

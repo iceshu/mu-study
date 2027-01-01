@@ -1,5 +1,14 @@
 # 美术素材来源与许可证
 
+## G161 · 场景、坐骑与随从（2027-01-01）
+
+以下四包均逐包核对 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。KayKit 选件位于 `client/godot/assets/models/env/kaykit/`，取作者仓 `Assets/gltf`，简化部分文件后缀；各包许可见链接。
+
+- Kay Lousberg — [KayKit Medieval Hexagon Pack 1.0 · LICENSE](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/blob/84fa4e91af6a88989be7c99e0891cede11f2ca38/LICENSE.txt)：两栋民房、铁匠铺、酒馆、风车、三色市场、木栅栏、树 A/B、岩石 A/C 与共享图集。
+- Kay Lousberg — [KayKit Dungeon Remastered 1.0 · LICENSE](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/blob/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/LICENSE.txt)：木桶、箱堆、壁柱、碎石、金宝箱。
+- Quaternius — [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html)：坐骑 horse、stag、bull、wolf，地面宠物 fox、husky、shiba_inu、alpaca。
+- Quaternius — [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html)：悬浮精灵 birb、ghost、armabee、dragon。两套 Quaternius 模型均复用 G159 已归一化 GLB 及原包 Idle/Walk，逐件作者 Poly Pizza 链接见下方 G159。角色翅膀未替换。
+
 ## G160 · NPC 与职业（2027-01-01）
 
 - Kay Lousberg — [KayKit: Adventurers Character Pack 1.0 免费版](https://kaylousberg.itch.io/kaykit-adventurers)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。已核对作者包页与 [GitHub 源包 LICENSE.txt](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/blob/main/addons/kaykit_character_pack_adventures/LICENSE.txt)。下载 main.zip SHA-256 `e19176d799036452bc783c00dd1036e158c66c5a43b7285ccbfea3466d6f57bf`。

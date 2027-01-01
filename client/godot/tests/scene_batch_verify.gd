@@ -65,7 +65,7 @@ func _run() -> void:
 
 	var tree_count := 0
 	for p in props:
-		if p.scene_file_path == "res://assets/models/env/mu_gen/mu_tree.glb":
+		if _matches_prop(p, "mu_tree"):
 			tree_count += 1
 	if tree_count == 6:
 		print("CHECK: mu_tree 数量 = 6（内圈 3 + 外圈 3）")
@@ -285,11 +285,25 @@ func _render_weights(ground: MeshInstance3D, mat: ShaderMaterial, sx: float, sz:
 	return image
 
 ## Match the actual GLB, not generated node names or similarly named variants.
+# G161 keeps the original placement anchor and scales KayKit art inside it.
+const KAYKIT := {
+	"mu_tavern": "building_tavern_red", "mu_windmill": "building_windmill_red",
+	"mu_stall": "building_market_red", "mu_stall_green": "building_market_green",
+	"mu_stall_plain": "building_market_yellow", "mu_tree": "tree_single_B",
+}
+
+func _matches_prop(p: Node3D, key: String) -> bool:
+	if not KAYKIT.has(key):
+		return p.scene_file_path == "res://assets/models/env/mu_gen/%s.glb" % key
+	var id := str(p.name)
+	if id != key and not id.trim_prefix(key + "_").is_valid_int(): return false
+	return p.get_child_count() > 0 and p.get_child(0).scene_file_path == "res://assets/models/env/kaykit/%s.gltf" % KAYKIT[key]
+
 func _find_prop(props: Array, key: String, x: float, z: float) -> Node3D:
 	var best: Node3D = null
 	var best_d := 1e9
 	for p in props:
-		if p.scene_file_path != "res://assets/models/env/mu_gen/%s.glb" % key:
+		if not _matches_prop(p, key):
 			continue
 		var d := Vector2(p.position.x - x, p.position.z - z).length()
 		if d < best_d:

@@ -1,44 +1,40 @@
-extends Node3D
+extends "res://scripts/game/animal_view.gd"
 
-# The imported walk/idle rotate the spine vertically. Keep the horizontal
-# bind pose and articulate its four limbs in opposing diagonal pairs.
-var phase := 0.0
-var stride := 0.0
-var rig: Skeleton3D
+# Body, scale, measured skinned back Y at |Z| < .075 for Idle and Walk.
+const TIERS := [
+	["horse_1074", 2.08, .727, .672], ["stag_1076", 2.18, .758, .700],
+	["bull_1082", 2.15, .812, .785], ["wolf_1078", 2.68, .628, .581],
+]
+const RIDER_HIP := .43 # KayKit hips .39–.41, slight overlap with saddle.
+var walk_height: float
+var idle_height: float
 var rider: Skeleton3D
-var limbs: Dictionary = {}
+var seat_height: float
 
-func _ready() -> void:
-	var wolf: Node3D = load("res://assets/models/characters/mu_gen/mu_raklion_hound.glb").instantiate()
-	add_child(wolf)
-	rig = wolf.find_children("*", "Skeleton3D")[0]
-	rig.reset_bone_poses()
-	for side in ["Left", "Right"]:
-		var sign_x := 1 if side == "Left" else -1
-		for limb in ["UpLeg", "Arm"]:
-			var index := rig.find_bone("mixamorig_" + side + limb)
-			if index >= 0: limbs[index] = sign_x if limb == "Arm" else -sign_x
+func _init(tier: int, band: int) -> void:
+	var spec: Array = TIERS[tier - 1]
+	super(spec[0])
+	scale = Vector3.ONE * (float(spec[1]) + .06 * band)
+	idle_height = scale.y * float(spec[2]) - RIDER_HIP
+	walk_height = scale.y * float(spec[3]) - RIDER_HIP
+	seat_height = idle_height
 
 func update_pose(model: Node3D, moving: bool, delta: float) -> void:
-	stride = move_toward(stride, 1.0 if moving else 0.0, delta * 6.0)
-	phase = fmod(phase + delta * (13.0 if moving else 2.5), TAU)
-	position.y = absf(sin(phase)) * 0.07 * stride
-	for index in limbs:
-		var pose := rig.get_bone_global_rest(index)
-		pose.basis = pose.basis.rotated(Vector3.RIGHT, sin(phase) * stride * 0.46 * limbs[index])
-		rig.set_bone_global_pose_override(index, pose, 1.0, true)
+	walk(moving)
+	seat_height = move_toward(seat_height, walk_height if moving else idle_height, (idle_height - walk_height) * delta / .15)
 	if rider: return
 	var skeletons := model.find_children("*", "Skeleton3D", true, false)
 	if skeletons.is_empty(): return
 	rider = skeletons[0]
-	# Bend and spread the thighs, with lower legs hanging beside the saddle.
-	for side in ["Left", "Right"]:
-		var thigh := rider.find_bone("mixamorig_" + side + "UpLeg")
-		var knee := rider.find_bone("mixamorig_" + side + "Leg")
+	# KayKit legs: spread away from the spine and swing forward (+Z).
+	for side in [".l", ".r"]:
+		var thigh := rider.find_bone("upperleg" + side)
+		var knee := rider.find_bone("lowerleg" + side)
 		if thigh < 0 or knee < 0: continue
 		var upper := rider.get_bone_global_rest(thigh)
 		var lower := rider.get_bone_global_rest(knee)
-		var bend := Basis(Vector3.FORWARD, -0.86 if side == "Left" else 0.86) * Basis(Vector3.RIGHT, -0.75)
+		var spread := signf(upper.origin.x) * 1.0
+		var bend := Basis(Vector3.BACK, spread) * Basis(Vector3.RIGHT, -.68)
 		lower.origin = upper.origin + bend * (lower.origin - upper.origin)
 		upper.basis = bend * upper.basis
 		rider.set_bone_global_pose_override(thigh, upper, 1.0, true)

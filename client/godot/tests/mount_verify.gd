@@ -44,7 +44,7 @@ func run() -> void:
 	camera.global_position = focus + Vector3(-6,3,3)
 	camera.look_at(focus)
 	await frame()
-	check(me.mount_tier == 2 and me._model.position.y > 0 and me._mount.limbs.size() == 4 and me._mount.rider != null and app.walk_speed() == 9.6,"mounted rider and authoritative speed")
+	check(me.mount_tier == 2 and me._model.position.y > 0 and me._mount.player.current_animation == "Idle" and me._mount.player.has_animation("Walk") and me._mount.rider != null and app.walk_speed() == 9.6,"mounted rider and authoritative speed")
 	for size in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = size
 		await frame()
