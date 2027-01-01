@@ -6,8 +6,24 @@ var refresh := Timer.new()
 var snapshot: Dictionary
 var last_cell := Vector2i(-1,-1)
 
+var received := 0
+var elapsed := 0
+
+static func distance_to_spot(cell: Vector2i, p: Dictionary) -> int:
+	return maxi(absi(cell.x-int(p.x)), absi(cell.y-int(p.y)))
+
+static func status(data: Dictionary, p: Dictionary, distance: int, seconds: int) -> String:
+	var wait := int(p.wait) - seconds
+	if wait > 0: return "%d 秒刷新" % wait
+	if p.tier > data.pick: return "需 %d 阶镐" % p.tier
+	if data.left <= 0: return "体力不足"
+	if distance > 2: return "再走 %d 格" % (distance-2)
+	return "采集"
+
 func _process(_delta: float) -> void:
-	if last_cell!=GameApp.my_pos:
+	var seconds := floori((Time.get_ticks_msec()-received)/1000.0)
+	if last_cell != GameApp.my_pos or seconds != elapsed:
+		elapsed = seconds
 		_update_labels()
 
 func _update_labels() -> void:
@@ -15,13 +31,15 @@ func _update_labels() -> void:
 	for p in snapshot.get("nodes",[]):
 		var marker: Node3D = markers[int(p.id)]
 		var label: Label3D = marker.get_node("Guide")
-		var distance := maxi(absi(last_cell.x-int(p.x)),absi(last_cell.y-int(p.y)))
-		var hint := "可采 · 日常 → 挖矿" if distance<=2 else "%d 格" % distance
-		if int(p.wait) > 0: hint = "不可用 · %d秒后刷新" % int(p.wait)
-		elif p.tier>snapshot.pick: hint = "不可用 · 需 %d 阶镐" % p.tier
-		elif snapshot.left<=0: hint = "不可用 · 体力不足"
+		var distance := distance_to_spot(last_cell,p)
+		var hint := status(snapshot,p,distance,elapsed)
+		var ready := hint == "采集"
+		var depleted := int(p.wait) > elapsed
+		if ready: hint = "可采 · 日常 → 挖矿"
 		label.text = "%s · %d阶\n%s" % [snapshot.recipes[int(p.tier)-1].name,p.tier,hint]
-		marker.get_node("ReadyRing").visible = int(p.wait)<=0 and distance<=2 and p.tier<=snapshot.pick and snapshot.left>0
+		label.modulate = Color("bbc2cc") if depleted else COLORS[int(p.tier)-1]
+		marker.get_node("Crystals").visible = not depleted
+		marker.get_node("ReadyRing").visible = ready
 
 func _ready() -> void:
 	name = "MiningMarkers"
@@ -42,6 +60,8 @@ func _request() -> void:
 
 func _sync(data: Dictionary) -> void:
 	snapshot = data
+	received = Time.get_ticks_msec()
+	elapsed = 0
 	for marker in markers.values(): marker.hide()
 	if data.nodes.is_empty():
 		refresh.stop()
@@ -60,6 +80,9 @@ func _sync(data: Dictionary) -> void:
 			mat.albedo_color = COLORS[int(p.tier)-1]
 			mat.emission_enabled = true
 			mat.emission = mat.albedo_color * 0.55
+			var crystals := Node3D.new()
+			crystals.name = "Crystals"
+			marker.add_child(crystals)
 			for i in [-1,0,1]:
 				var shard := MeshInstance3D.new()
 				var crystal := PrismMesh.new()
@@ -68,7 +91,7 @@ func _sync(data: Dictionary) -> void:
 				shard.material_override = mat
 				shard.position = Vector3(i*0.29,crystal.size.y/2,absf(i)*0.14)
 				shard.rotation.z = -0.45*i
-				marker.add_child(shard)
+				crystals.add_child(shard)
 			var title := Label3D.new()
 			title.name = "Guide"
 			title.outline_size = 10
@@ -88,9 +111,7 @@ func _sync(data: Dictionary) -> void:
 			ring.position.y = 0.08
 			ring.material_override = mat
 			marker.add_child(ring)
-		# Preserve the established hidden depleted-crystal presentation; the UI and
-		# nearby marker label still carry the exact respawn hint when visible.
-		markers[id].visible = p.wait <= 0
+		markers[id].show()
 		if p.wait > 0: interval = minf(interval,p.wait)
 	_update_labels()
 	refresh.start(interval)

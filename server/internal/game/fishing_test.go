@@ -10,6 +10,22 @@ import (
 	gamemap "mirserver/internal/game/map"
 )
 
+func TestCatchOdds(t *testing.T) {
+	r := FishingConfig{Levelup: 4, ChestPct: 4}
+	f := Entity{}.ach.Fishing
+	if got := r.catchOdds(f); got != [4]int{5280, 2880, 1248, 192} {
+		t.Fatalf("base odds: %v", got)
+	}
+	f.Catches, f.Rod = 4, 1
+	if got := r.catchOdds(f); got != [4]int{4896, 2880, 1248, 576} {
+		t.Fatalf("boosted odds: %v", got)
+	}
+	r.ChestPct = 100
+	if got := r.catchOdds(f); got != [4]int{} {
+		t.Fatalf("chest only: %v", got)
+	}
+}
+
 func TestFishingHint(t *testing.T) {
 	w := newWorld("karutan", loadNewbie(t), nil, discardLog(), new(atomic.Int64))
 	w.content = loadTestContent(t)

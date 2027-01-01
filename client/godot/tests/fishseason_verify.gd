@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/fish-g214/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/fishing2-g271/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:

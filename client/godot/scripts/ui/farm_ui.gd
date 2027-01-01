@@ -10,6 +10,7 @@ var actions: Array[String] = []
 var harvest_all: Button
 var harvest_queue: Array[int] = []
 var harvest_total := 0
+var starting_herbs := 0
 var buy: Button
 var seed: Button
 var potion: Button
@@ -49,7 +50,7 @@ func _ready() -> void:
 		b.draw.connect(_plot.bind(i))
 		tiles.append(b)
 		actions.append("")
-	harvest_all = _button("", 384, 315, 165, _harvest_all)
+	harvest_all = _button("", 339, 315, 209, _harvest_all)
 	seed = _button("", 566, 67, 214, _cycle)
 	buy = _button("", 566, 118, 214, _request.bind("buy"))
 	potion = _button("", 566, 211, 214, _request.bind("potion"))
@@ -113,6 +114,7 @@ func _harvest_all() -> void:
 	if busy or state.is_empty() or state.peer != "" or season_open: return
 	for i in actions.size():
 		if actions[i] == "harvest": harvest_queue.append(i)
+	starting_herbs = int(state.herbs)
 	harvest_total = harvest_queue.size()
 	if harvest_total > 0: _request("harvest", harvest_queue[0])
 
@@ -140,7 +142,7 @@ func _reply(data: Dictionary) -> void:
 			if not harvest_queue.is_empty():
 				_request("harvest", harvest_queue[0])
 				return
-			message = "已收获 %d 块田地" % harvest_total
+			message = "已收获 %d 块 · 药草 +%d" % [harvest_total, int(state.herbs) - starting_herbs]
 	_refresh()
 
 func _process(_delta: float) -> void:
@@ -161,6 +163,20 @@ func _action(i: int) -> String:
 		return "help" if p.get("helper", "") == "" and state.get("helpLeft", 0) > 0 else ""
 	if own: return "harvest"
 	return "steal" if p.thief == "" and state.left > 0 else ""
+
+func _net_yield(plot: Dictionary) -> int:
+	return int(state.crops[int(plot.seed) - 1].yield) - (1 if plot.thief != "" else 0)
+
+func _plant_hint() -> String:
+	if state.level <= selected: return "收获提升家园等级，或点「换种」"
+	if state.seeds[selected] == 0:
+		if selected == 0: return "每击杀 %d 只怪得 1 粒%s种子" % [state.drop, state.crops[0].name]
+		return "购买种子或点「换种」选择其他作物"
+	var empty := actions.count("plant")
+	if empty: return "点空地种%s · 可种 %d 块" % [state.crops[selected].name, mini(empty, int(state.seeds[selected]))]
+	if actions.has("harvest"): return "收获成熟作物，腾出空地再种植"
+	if actions.has("water"): return "点「浇水」缩短生长期 · 每株一次"
+	return "暂无空地，等待作物成熟后收获"
 
 func _refresh() -> void:
 	panel.queue_redraw()
@@ -190,7 +206,10 @@ func _refresh() -> void:
 	if harvest_all.visible:
 		var mature := actions.count("harvest")
 		harvest_all.disabled = busy or mature == 0
-		harvest_all.text = "一键收获 · %d 块" % mature if mature else "暂无成熟作物"
+		var herbs := 0
+		for i in state.plots.size():
+			if actions[i] == "harvest": herbs += _net_yield(state.plots[i])
+		harvest_all.text = "收获 %d 块 · 预计 +%d 药草" % [mature, herbs] if mature else "暂无成熟作物"
 		if not harvest_queue.is_empty():
 			harvest_all.text = "收获中 %d / %d" % [harvest_total - harvest_queue.size() + 1, harvest_total]
 	if state.is_empty(): return
@@ -198,6 +217,8 @@ func _refresh() -> void:
 	seed.text = "换种  ·  %s ×%d  ›" % [c.name, state.seeds[selected]]
 	seed.disabled = busy
 	buy.text = "购买种子  /  %d 金币" % c.price if state.level > selected else "家园 Lv.%d 解锁" % (selected + 1)
+	if state.level > selected and state.gold < c.price:
+		buy.text = "购买还差 %d 金币" % (c.price - state.gold)
 	buy.disabled = busy or state.level <= selected or state.gold < c.price
 	potion.text = "调制药水  /  药草 %d" % state.potion
 	potion.disabled = busy or state.herbs < state.potion
@@ -223,7 +244,9 @@ func _plot(i: int) -> void:
 	if i < state.plots.size():
 		var p: Dictionary = state.plots[i]
 		caption = "空地"
-		hint = "种植" if actions[i] == "plant" else ("请备种" if state.peer == "" else "休耕")
+		hint = "休耕"
+		if state.peer == "":
+			hint = "种植 · " + state.crops[selected].name if actions[i] == "plant" else ("未解锁" if state.level <= selected else "缺少种子")
 		ink = MU.GOLD_HI
 		if p.seed > 0:
 			var c: Dictionary = state.crops[int(p.seed) - 1]
@@ -241,7 +264,7 @@ func _plot(i: int) -> void:
 				elif state.peer == "": verb = "已浇水"
 				elif state.has("helpLeft"): verb = "已达限"
 				hint = "剩余 " + _duration(left)
-			elif state.peer == "": hint = "收获 +%d" % (c.yield - (1 if p.thief != "" else 0))
+			elif state.peer == "": hint = ("已被摘 · +%d" if p.thief != "" else "收获 · 药草 +%d") % _net_yield(p)
 			else: hint = "偷摘 +1" if actions[i] == "steal" else "不可采摘"
 	elif actions[i] == "expand":
 		caption = "开垦"
@@ -253,8 +276,11 @@ func _plot(i: int) -> void:
 	else:
 		_text(b, 10, 24, "%02d" % (i + 1), 13, MU.GOLD_DIM)
 		_text(b, 46, 25, caption, 17, ink)
-	b.draw_rect(Rect2(11, 35, 106, 5), Color("120f0d"))
-	b.draw_rect(Rect2(11, 35, 106 * ratio, 5), ink)
+	if verb != "" or ratio > 0:
+		b.draw_rect(Rect2(11, 35, 106, 5), Color("120f0d"))
+		b.draw_rect(Rect2(11, 35, 106 * ratio, 5), ink)
+	else:
+		b.draw_line(Vector2(21, 37), Vector2(107, 37), MU.GOLD_DIM)
 	b.draw_string(MU.body_font(), Vector2(5, 63), hint, HORIZONTAL_ALIGNMENT_CENTER, 118, 15, ink)
 
 func _paint_season(s: Dictionary) -> void:
@@ -308,6 +334,10 @@ func _paint() -> void:
 			panel.draw_line(Vector2(575, 203), Vector2(770, 203), MU.GOLD_DIM)
 			_text(panel, 575, 239, "我的友情点    %d" % state.friendship, 19, MU.GOLD_HI, 200)
 	var tip := message if message != "" else str(state.notice)
-	if tip == "":
-		tip = "击杀 %d 怪得种子 · 药膳 +%d%% / %ds" % [state.drop, state.bonus, state.seconds] if state.peer == "" else "每株限帮浇一次 · 成熟后可采摘 · 操作会通知主人"
-	_text(panel, 23, 341, tip, 16, MU.GOLD_HI, 360 if state.peer == "" else 525)
+	if harvest_all.visible:
+		_text(panel, 23, 333, _plant_hint(), 16, MU.GOLD_HI, 310)
+		if tip == "": tip = "可浇水 %d 块 · 药膳 +%d%% / %ds" % [actions.count("water"), state.bonus, state.seconds]
+		_text(panel, 23, 353, tip, 14, MU.TEXT_SUB, 310)
+	else:
+		if tip == "" and state.peer != "": tip = "每株限帮浇一次 · 成熟后可采摘 · 操作会通知主人"
+		_text(panel, 23, 341, tip, 16, MU.GOLD_HI, 525)

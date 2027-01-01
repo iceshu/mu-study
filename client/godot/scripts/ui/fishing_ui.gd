@@ -15,6 +15,8 @@ var info: Label
 var note: Label
 var spot: Label
 var food: Label
+var quota: Label
+var chest: Label
 var guidance: Label
 var collection: Label
 var ranges: Array[Label] = []
@@ -97,15 +99,16 @@ func _ready() -> void:
 	upgrade = _button("升级鱼竿",177,155,183,GameApp.fishing_action.bind("upgrade"))
 	cast.disabled = true
 	upgrade.disabled = true
-	_text("鱼王榜   /   单尾最重",22,208,205,16,GOLD)
-	_text("每 5 分钟更新",254,208,110,13,SOFT)
+	quota = _text("",22,201,350,14,GOLD)
+	_text("鱼王榜   /   单尾最重",22,228,205,15,GOLD)
+	_text("每 5 分钟更新",254,228,110,13,SOFT)
 	for i in 5:
-		ranks.append(_text("",24,233+i*21,335,14, TEXT if i else GOLD))
+		ranks.append(_text("",24,249+i*18,335,14, TEXT if i else GOLD))
 	var first := panel.get_child_count()
 	collection = _text("",402,65,186,17,GOLD)
-	_text("最佳重量  /  库存",620,65,150,14,SOFT)
+	_text("纪录 / 库存 · 成功收竿概率",585,65,190,14,SOFT)
 	for i in 4:
-		var y := 100+i*52
+		var y := 94+i*49
 		_bar(Rect2(400,y,370,46),Color("30271b" if i%2==0 else "241f18"))
 		records.append(_text("",409,y,180,14))
 		ranges.append(_text("",409,y+20,180,12,SOFT))
@@ -113,7 +116,8 @@ func _ready() -> void:
 		meals.append(_button("烹饪",697,y+1,73,GameApp.fishing_action.bind("cook",i+1)))
 		sales[i].disabled = true
 		meals[i].disabled = true
-	food = _text("",402,312,370,14,MINT)
+	chest = _text("",402,290,370,14,GOLD)
+	food = _text("",402,314,370,14,MINT)
 	handbook = panel.get_children().slice(first)
 	first = panel.get_child_count()
 	board_title = _text("钓鱼大赛",402,65,110,18,GOLD)
@@ -159,7 +163,7 @@ func _draw_board() -> void:
 	board_title.text = "钓鱼赛季" if showing_season else "钓鱼大赛"
 	countdown.text = "%s   ·   北京时间自然月" % c.get("month", "") if showing_season else ""
 	var active := showing_season or bool(c.get("active", false))
-	rules.text = "本月收竿自动参赛 · 只计最重单尾" if showing_season else "赛时收竿自动参赛 · 只计最重单尾，宝箱不计"
+	rules.text = "本月收竿自动参赛 · 只计最重单尾" if showing_season else "整点起 %d 分钟 · 收竿自动参赛 · 最重单尾，宝箱不计" % c.get("minutes",0)
 	for i in 3:
 		contest_rows[i].text = "虚位以待" if active else "等待开赛"
 		if i < c.get("top", []).size():
@@ -184,11 +188,15 @@ func _cast() -> void:
 func _reply(data: Dictionary) -> void:
 	state = data
 	received = Time.get_ticks_msec()
-	info.text = "钓鱼 Lv.%d   %s       鱼竿 +%d       今日剩余  %d  竿" % [data.level, "满级" if data.level >= 10 else "(%d/%d)" % [data.progress,data.goal],data.rod,data.left]
+	var balance := "%d / %d" % [data.left,data.cap] if data.has("cap") else str(data.left)
+	info.text = "钓鱼 Lv.%d  %s     鱼竿 +%d     今日剩余 %s 竿" % [data.level, "满级" if data.level >= 10 else "(%d/%d)" % [data.progress,data.goal],data.rod,balance]
+	quota.text = "抛竿扣 1 次，脱钩不退  ·  北京时间零点重置"
+	if data.left <= 0:
+		quota.text = ("最后一竿 · 仍可收竿" if data.end > 0 else "今日已用完") + "  ·  北京时间零点重置"
 	var distance := int(data.get("distance", -2))
 	var radius := int(data.get("radius", 2))
 	spot.text = data.spot + ("   ·   可垂钓" if data.near else "   ·   请靠近")
-	guidance.text = "抛竿消耗 1 次 · 升竿延长收竿时间 0.1 秒" if data.rod < 4 else "鱼竿已满级 · 抛竿消耗 1 次"
+	guidance.text = "升竿提高稀有鱼概率 · 收竿窗口延长 0.1 秒" if data.rod < 4 else "鱼竿已满级 · 钓鱼升级提高稀有鱼概率"
 	if not data.near:
 		var where := "请先换地图" if distance == -1 else ("相距 %d 格" % distance if distance >= 0 else "前往钓点")
 		guidance.text = "%s · 靠近至 %d 格内再刷新" % [where,radius]
@@ -200,7 +208,7 @@ func _reply(data: Dictionary) -> void:
 		cast.text = "收竿"
 		cast.disabled = not data.near
 	else:
-		cast.text = "抛竿" if data.near else "刷新钓点"
+		cast.text = ("抛竿" if data.left > 0 else "次数用完") if data.near else "刷新钓点"
 		cast.disabled = data.near and data.left <= 0
 	upgrade.disabled = data.rod >= 4 or data.rod >= data.level or data.end > 0
 	upgrade.text = "鱼竿已满级" if data.rod >= 4 else ("Lv.%d 可升竿" % (data.rod+1) if data.rod >= data.level else "升竿 · %d 金币" % data.cost)
@@ -223,9 +231,12 @@ func _reply(data: Dictionary) -> void:
 		records[i].text = "%s   %s   ×%d" % [s.Name,"%d g" % data.best[i] if data.best[i] else "未收集",data.stock[i]]
 		records[i].add_theme_color_override("font_color", TEXT if data.best[i] else SOFT)
 		ranges[i].text = "体重 %d – %d g" % [s.Min,s.Max] if s.has("Min") and s.has("Max") else "出售或烹饪保留纪录"
+		if data.get("odds", []).size() == 4:
+			ranges[i].text = "%.2f%%   ·   %d–%d g" % [data.odds[i]/100.0,s.Min,s.Max]
 		sales[i].text = "售 %d 金" % s.Price
 		sales[i].disabled = data.stock[i] <= 0 or cursor.visible
-	collection.text = "渔获手册   %d / 4" % discovered
+	collection.text = "渔获预览   %d / 4" % discovered
+	chest.text = "沉没宝箱   %d%%   ·   +%d 金币   ·   不计入比赛" % [data.chestPct,data.chestGold] if data.has("chestPct") else "出售或烹饪不影响收集纪录"
 	refresh_sent = false
 	switch_tab.visible = data.get("contest") is Dictionary
 	season_tab.visible = data.get("season") is Dictionary
@@ -240,12 +251,17 @@ func _reply(data: Dictionary) -> void:
 func _process(_dt: float) -> void:
 	if state.is_empty(): return
 	var ms := Time.get_ticks_msec()-received
-	if showing_contest:
+	var refresh_due: bool = state.has("resetIn") and ms >= state.resetIn*1000
+	if switch_tab.visible:
 		var remain := maxi(0,int(state.contest.remaining)-floori(ms/1000.0))
-		countdown.text = "%s   %02d:%02d" % ["进行中 · 距结束" if state.contest.active else "休赛中 · 距开赛",floori(remain/60.0),remain%60]
-		if remain == 0 and not refresh_sent and not cursor.visible:
-			refresh_sent = true
-			GameApp.fishing_action("info")
+		if not showing_contest:
+			switch_tab.text = "大赛进行中" if state.contest.active else "钓鱼大赛"
+		if showing_contest:
+			countdown.text = "%s   %02d:%02d" % ["进行中 · 距结束" if state.contest.active else "休赛中 · 距开赛",floori(remain/60.0),remain%60]
+		refresh_due = refresh_due or remain == 0
+	if refresh_due and not refresh_sent and not cursor.visible:
+		refresh_sent = true
+		GameApp.fishing_action("info")
 	var left := maxi(0,int(state.food)-floori(ms/1000.0))
 	food.text = "料理生效中   ·   伤害 +%d%%   剩余 %d 秒" % [state.bonus,left] if left else "烹饪即食用   ·   伤害 +%d%%   持续 %d 秒" % [state.bonus,state.seconds]
 	for i in 4:

@@ -107,14 +107,21 @@ func _refresh() -> void:
 	if tier < state.tiers.size():
 		var next: Dictionary = state.tiers[tier]
 		buy.text = "%s%s   /   %d 金币" % ["升级" if tier else "购置", next.name, next.price]
+		if state.gold < next.price:
+			buy.text = "%s · 还差 %d 金币" % [next.name, next.price - state.gold]
 		buy.disabled = busy or state.gold < next.price
 	rest.text = "休息   ·   持续 %d 秒" % state.seconds if not left else "休息中  +%d%%    %02d:%02d" % [state.bonus, left / 60, left % 60]
+	if not tier: rest.text = "入住后可休息"
 	rest.disabled = busy or not tier or left > 0
 	for i in items.size():
 		var owned := (int(state.house.owned) & (1 << i)) != 0
 		var price := int(state.furniture[i].price)
 		var b := items[i]
 		b.text = "收起" if _placed(i) else ("摆放" if owned else "购置摆放  /  %d" % price)
+		if not _placed(i):
+			if not tier: b.text = "入住后可摆放"
+			elif full: b.text = "请先收起一件"
+			elif not owned and state.gold < price: b.text = "还差 %d 金币" % (price - state.gold)
 		b.disabled = busy or (not _placed(i) and (full or (not owned and state.gold < price)))
 		PanelSkin.chip(b, not _placed(i))
 
@@ -157,8 +164,14 @@ func _paint() -> void:
 	_text(25,193,current.name,21,MU.GOLD_HI)
 	_text(218,191,"家具摆放   %d / %d" % [_count(), current.slots],16,MU.TEXT_MAIN)
 	if own:
-		_text(30,274,"休息加成   ·   物理与魔法倍率 +%d%%" % (current.bonus + _count()),16,MU.TEXT_OK)
-		_text(26,351,message if message else "每件摆放家具 +1%  ·  收起后可免费再摆",15,MU.TEXT_SUB,333)
+		if tier < state.tiers.size():
+			var next: Dictionary = state.tiers[tier]
+			_text(285,35,"%s · %d 个摆位 / 基础 +%d%%" % ["升级" if tier else "入住", next.slots, next.bonus],14,MU.GOLD_HI,200)
+		var label := "下次休息" if left else "休息加成"
+		_text(30,274,"%s   ·   物理与魔法倍率 +%d%%" % [label, current.bonus + _count()] if tier else "先购置住宅，再摆放家具提高休息加成",16,MU.TEXT_OK)
+		var hint := "每件摆放家具 +1%  ·  收起后可免费再摆"
+		if left: hint = "休息中调整家具或升级，下次休息才生效"
+		_text(26,351,message if message else hint,15,MU.TEXT_SUB,333)
 	else:
 		_text(26,252,"访客模式   /   仅可参观",18,MU.TEXT_SUB)
 		_text(26,285,"返回我的住宅可布置家具、休息",16,MU.TEXT_MUTED)
@@ -167,5 +180,6 @@ func _paint() -> void:
 		var y := 96 + i * 49
 		_text(390,y,"%02d" % (i + 1),15,MU.GOLD_DIM)
 		_text(431,y,state.furniture[i].name,18,MU.TEXT_MAIN,105)
-		_text(537,y,"已摆放" if _placed(i) else "—",15,MU.TEXT_OK if _placed(i) else MU.TEXT_MUTED)
+		var stored := own and (int(state.house.owned) & (1 << i)) != 0
+		_text(537,y,"已摆放" if _placed(i) else ("已收起" if stored else "—"),15,MU.TEXT_OK if _placed(i) else MU.TEXT_MUTED)
 		if i < 5: panel.draw_line(Vector2(390,y+18), Vector2(776,y+18),Color("504029"))

@@ -48,6 +48,11 @@ func run() -> void:
 		data.furniture.append({"name":title,"price":1200})
 	app._on_frame(1237,0,data.duplicate(true))
 	check(not ui.buy.disabled and ui.rest.disabled and ui.items[0].disabled,"purchase first")
+	check(ui.rest.text.contains("入住"), "explain rest prerequisite")
+	data.gold = 500
+	app._on_frame(1237,0,data.duplicate(true))
+	check(ui.buy.disabled and ui.buy.text.contains("2500"), "purchase shortfall")
+	data.gold = 25480
 	data.house = {"tier":2,"owned":15,"placed":7}
 	app._on_frame(1237,0,data.duplicate(true))
 	check(ui.items[0].text == "收起" and ui.items[3].text == "摆放" and not ui.rest.disabled,"placed and stored")
@@ -57,6 +62,11 @@ func run() -> void:
 	data.bonus = 8
 	app._on_frame(1237,0,data.duplicate(true))
 	check(ui.items[4].disabled and ui.rest.disabled,"capacity and rest")
+	check(ui.items[4].text.contains("收起"), "explain capacity limit")
+	data.house.placed = 7
+	app._on_frame(1237,0,data.duplicate(true))
+	check(ui.rest.text.contains("+8%") and ui._count() == 3, "current bonus stays locked after removal")
+	await capture(ui,"rest")
 	data.peer = "月影游侠"
 	data.house = {"tier":3,"owned":63,"placed":63}
 	app._on_frame(1237,0,data)

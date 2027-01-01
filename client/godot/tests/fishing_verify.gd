@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/fish-g214/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/fishing2-g271/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -27,6 +27,7 @@ func run() -> void:
 	daily.panel.get_node("Fishing").pressed.emit()
 	var ui = daily.get_node("FishingUI")
 	var data := {"msg":"","near":true,"spot":"勇者大陆·喷泉  (52, 55)","left":13,"level":5,"rod":2,"progress":2,"goal":4,"cost":3000,"elapsed":0,"open":0,"end":0,"bonus":10,"seconds":600,"food":0,"best":[780,2248,5010,12170],"stock":[4,2,0,1],"species":[{"Name":"银鳞鲫","Price":150},{"Name":"蓝尾鳟","Price":320},{"Name":"赤金鲤","Price":600},{"Name":"星辉鲟","Price":1200}],"board":[{"rank":1,"name":"霜月","best":13270},{"rank":2,"name":"星河","best":12170},{"rank":3,"name":"风之旅人","best":9370}]}
+	data.merge({"cap":20,"odds":[4608,2880,1248,864],"chestPct":4,"chestGold":5000})
 	for i in 4:
 		data.species[i].Min = [150,600,1800,4200][i]
 		data.species[i].Max = [850,2400,5800,13500][i]
@@ -45,7 +46,12 @@ func run() -> void:
 		check(ui.guidance.text.contains("17 格") and ui.guidance.text.contains("2 格"),"distance and cast radius")
 		check(ui.collection.text.contains("3 / 4") and ui.records[0].text.contains("未收集") and ui.ranges[0].text.contains("850"),"collection counts sold-out records, not stock")
 		check(root.get_texture().get_image().save_png(OUT+"spot_%dx%d.png" % [dims.x,dims.y])==OK,"spot capture")
+		var empty := data.duplicate(true)
+		empty.merge({"left":0,"end":0,"msg":"钓到银鳞鲫"},true)
+		app._dispatch_frame(1172,1,empty)
+		check(ui.cast.disabled and ui.quota.text.contains("零点") and ui.note.text.contains("银鳞鲫"),"limit remains visible alongside result")
 		for active in [false,true]:
+			data.left = 0 if active else 13
 			data.open = 1550 if active else 0
 			data.end = 2300 if active else 0
 			data.elapsed = 1560 if active else 0
@@ -53,6 +59,8 @@ func run() -> void:
 			await process_frame
 			await RenderingServer.frame_post_draw
 			check(Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()),"fits viewport")
+			check(ui.info.text.contains("/ 20") and (not active or ui.quota.text.contains("最后")),"server cap and last reel")
+			check(ui.ranges[3].text.contains("8.64%") and ui.chest.text.contains("5000"),"catch and chest preview")
 			check(ui.ranks[0].text.contains("霜月") and ui.records[3].text.contains("12170"),"records and leaderboard")
 			check(ui.sales[2].disabled and ui.meals[1].disabled==active and ui.upgrade.disabled==active,"stock and cast gates")
 			check(ui.cursor.visible==active and not ui.cast.disabled and (not active or ui.note.text.contains("咬钩")),"timing window")

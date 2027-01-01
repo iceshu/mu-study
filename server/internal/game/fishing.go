@@ -87,16 +87,30 @@ func (w *World) fishingSpot(e *Entity) int {
 	}
 	return -1
 }
-func (w *World) rollFish(f store.Fishing) (int, int) {
-	r := w.content.Fishing
-	// Each level and rod improves the odds of rarer species.
-	roll := w.rollIntn(100) + r.level(f) - 1 + 3*f.Rod
+
+func (r FishingConfig) fishSpecies(f store.Fishing, roll int) int {
+	roll += r.level(f) - 1 + 3*f.Rod
 	i := 0
 	for _, threshold := range []int{55, 85, 98} {
 		if roll >= threshold {
 			i++
 		}
 	}
+	return i
+}
+
+// Basis points per successful reel, including the chest roll before species.
+func (r FishingConfig) catchOdds(f store.Fishing) [4]int {
+	var odds [4]int
+	for roll := range 100 {
+		odds[r.fishSpecies(f, roll)] += 100 - r.ChestPct
+	}
+	return odds
+}
+
+func (w *World) rollFish(f store.Fishing) (int, int) {
+	r := w.content.Fishing
+	i := r.fishSpecies(f, w.rollIntn(100))
 	s := r.Species[i]
 	return i, s.Min + w.rollIntn(s.Max-s.Min+1)
 }
@@ -228,6 +242,8 @@ func (w *World) onFishing(s *net.Session, frame proto.Frame) {
 		}
 		r, f, c := w.content.Fishing, e.ach.Fishing, e.cast
 		now := time.Now()
+		local := now.In(shanghai)
+		reset := time.Date(local.Year(), local.Month(), local.Day()+1, 0, 0, 0, 0, shanghai)
 		left := r.Cap
 		if f.Day == dailyDate(now) {
 			left -= f.Used
@@ -250,6 +266,7 @@ func (w *World) onFishing(s *net.Session, frame proto.Frame) {
 			"spot": fmt.Sprintf("%s  (%d, %d)", p.Name, p.X, p.Y), "left": left, "level": r.level(f), "rod": f.Rod + 1, "cost": r.Upgrade * (1 + f.Rod), "progress": f.Catches % r.Levelup, "goal": r.Levelup,
 			"elapsed": elapsed, "open": c.open.Sub(c.start).Milliseconds(), "end": c.end.Sub(c.start).Milliseconds(),
 			"bonus": w.content.Farm.Bonus, "seconds": w.content.Farm.Seconds, "food": max(0, e.ach.Garden.FoodUntil-now.Unix()), "stock": f.Stock, "best": f.Best, "species": r.Species, "board": board,
+			"cap": r.Cap, "resetIn": reset.Unix() - now.Unix(), "odds": r.catchOdds(f), "chestPct": r.ChestPct, "chestGold": r.ChestGold,
 			"contest": w.fishContest(e.AccountID, now),
 			"season":  w.fishSeasonBoard(e.AccountID, now),
 		})

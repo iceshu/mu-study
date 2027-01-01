@@ -1,7 +1,13 @@
 extends Control
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
-const COLORS = preload("res://scripts/game/mining_markers.gd").COLORS
+const Spots = preload("res://scripts/game/mining_markers.gd")
+const COLORS = Spots.COLORS
+var previews: Array[Label] = []
+var costs: Array[Label] = []
+var stamina: Label
+var last_cell: Vector2i
+var elapsed := -1
 const GOLD := Color("f5ca79")
 const SOFT := Color("c9b894")
 const MINT := Color("80e5c8")
@@ -64,9 +70,9 @@ func _ready() -> void:
 	season_tab.hide()
 	_button("×",738,6,44,queue_free)
 	_text("本地矿脉",22,62,100,17,GOLD)
-	_text("靠近 2 格  ·  先采先得",189,62,182,14)
+	_text("2 格内可采  ·  先采先得",188,62,182,14)
 	recipe_headers.append(_text("矿料精炼",408,62,100,17,GOLD))
-	recipe_headers.append(_text("库存 / 消耗                 成品 × 1",547,62,226,14))
+	recipe_headers.append(_text("库存 / 单次用量          本次产出",529,62,240,14))
 	month = _text("",408,62,365,16,GOLD)
 	for i in 3:
 		places.append(_text("",446,106+i*52,201,16))
@@ -76,7 +82,8 @@ func _ready() -> void:
 	refresh = _button("刷新",680,253,86,GameApp.mining_action.bind("info"))
 	for i in 3:
 		var y := 96+i*52
-		veins.append(_text("",31,y+10,223,16))
+		veins.append(_text("",31,y-2,223,16))
+		previews.append(_text("",31,y+19,223,14))
 		mines.append(_button("",258,y+1,109,_mine.bind(i)))
 		mines[i].hide()
 	tool = _text("",24,267,164,16,GOLD)
@@ -84,10 +91,13 @@ func _ready() -> void:
 	upgrade.disabled = true
 	for i in 4:
 		var y := 96+i*52
-		stock.append(_text("",449,y+10,174,16,COLORS[i] if i<3 else Color("d4abff")))
+		stock.append(_text("",446,y-2,174,16,COLORS[i] if i<3 else Color("d4abff")))
+		costs.append(_text("",446,y+19,174,14))
 		refine.append(_button("精炼",623,y+1,143,_refine.bind(i)))
 		refine[i].disabled = true
-	note = _text("每次采集消耗 1 体力   ·   北京时间 0 点恢复",22,313,740,15,MINT)
+	note = _text("",22,313,360,15,MINT)
+	stamina = _text("",405,313,365,15,MINT)
+	stamina.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_paint_season()
 	GameApp.mining_changed.connect(_reply)
 	GameApp.mining_action("info")
@@ -129,7 +139,7 @@ func _paint_season() -> void:
 	season_tab.visible = state.get("season") is Dictionary
 	season_open = season_open and season_tab.visible
 	season_tab.text = "返回精炼" if season_open else "赛季榜"
-	for c in recipe_headers + stock: c.visible = not season_open
+	for c in recipe_headers + stock + costs: c.visible = not season_open
 	for b in refine: b.visible = not season_open
 	for c in places + prizes + [month,personal,refresh]: c.visible = season_open
 	panel.queue_redraw()
@@ -147,42 +157,46 @@ func _reply(data: Dictionary) -> void:
 	state = data
 	_paint_season()
 	received = Time.get_ticks_msec()
+	elapsed = -1
 	info.text = "挖矿 Lv.%d  %s       体力  %d / %d       稀有晶核  %d%%" % [data.level,"满级" if data.level>=10 else "(%d/%d)" % [data.progress,data.goal],data.left,data.cap,data.chance]
 	tool.text = "%d 阶矿镐   ·   产量 %d–%d" % [data.pick,data.pick,data.pick+2]
 	upgrade.disabled = data.pick>=3 or data.level<=data.pick
 	upgrade.text = "已满阶" if data.pick>=3 else ("Lv.%d 解锁" % (data.pick+1) if upgrade.disabled else "升级   %d 金币" % data.cost)
-	if not data.msg.is_empty(): note.text = data.msg
+	stamina.text = "每次消耗 1 体力  ·  今日还可采 %d 次  ·  北京时间 0 点恢复" % data.left
+	stamina.add_theme_color_override("font_color", MINT if data.left > 1 else Color("ff976b"))
+	note.text = data.msg if not data.msg.is_empty() else ("今日体力已耗尽，仍可精炼库存" if data.left <= 0 else "每次采集有 %d%% 概率额外获得 %s ×1" % [data.chance,data.recipes[3].name])
 	for i in 4:
 		var recipe: Dictionary = data.recipes[i]
 		var batch := int(recipe.get("batch", min(10, int(data.stock[i]) / int(recipe.need))))
 		var total := int(recipe.get("total", batch * int(recipe.need)))
 		var output := int(recipe.get("output", batch))
-		var status: String = "可做 %d 批 · 需 %d" % [batch,total] if batch > 0 else "缺 %d" % max(0, int(recipe.need)-int(data.stock[i]))
-		stock[i].text = "%s  %d/%d  · %s → %s ×%d" % [recipe.name,data.stock[i],recipe.need,status,recipe.reward,output]
-		refine[i].text = "炼制 ×%d" % batch if batch > 1 else "炼制  "+recipe.reward
+		var missing := int(recipe.need)-int(data.stock[i])
+		stock[i].text = "%s    %d / %d" % [recipe.name,data.stock[i],recipe.need]
+		costs[i].text = "消耗 %d  ·  剩余 %d" % [total,int(data.stock[i])-total] if batch > 0 else ("还缺 %d 份" % missing if missing > 0 else "背包空间不足")
+		refine[i].text = "炼制 %s ×%d" % [recipe.reward,output] if batch > 0 else recipe.reward
 		refine[i].disabled = batch < 1
 	for i in 3:
 		mines[i].visible = i<data.nodes.size()
+		previews[i].visible = mines[i].visible
 		if not mines[i].visible:
 			veins[i].text = "此地无矿，请前往勇者大陆" if i==0 else ""
-			continue
-		var p: Dictionary = data.nodes[i]
-		veins[i].text = "%d阶  %s    (%d, %d)" % [p.tier,data.recipes[int(p.tier)-1].name,p.x,p.y]
-		if int(p.wait) > 0: veins[i].text += "  · %d秒后刷新" % int(p.wait)
-		veins[i].modulate = Color.WHITE if p.wait==0 else Color("999999")
 	_process(0)
 
 func _process(_delta: float) -> void:
 	if state.is_empty(): return
+	var seconds := floori((Time.get_ticks_msec()-received)/1000.0)
+	if seconds == elapsed and last_cell == GameApp.my_pos: return
+	elapsed = seconds
+	last_cell = GameApp.my_pos
 	for i in state.nodes.size():
 		var p: Dictionary = state.nodes[i]
-		var wait := int(p.wait)-floori((Time.get_ticks_msec()-received)/1000.0)
-		var dx := absi(GameApp.my_pos.x-int(p.x))
-		var dy := absi(GameApp.my_pos.y-int(p.y))
-		var label := "采集"
-		if wait>0: label = "%d 秒刷新" % wait
-		elif p.tier>state.pick: label = "需 %d 阶镐" % p.tier
-		elif state.left<=0: label = "体力不足"
-		elif maxi(dx,dy)>2: label = "距离过远"
+		var tier := int(p.tier)
+		var distance := Spots.distance_to_spot(last_cell,p)
+		var label := Spots.status(state,p,distance,elapsed)
+		veins[i].text = "%d阶  %s   (%d, %d)" % [tier,state.recipes[tier-1].name,p.x,p.y]
+		veins[i].add_theme_color_override("font_color", SOFT if p.wait > elapsed else COLORS[tier-1])
+		var pick := maxi(tier,int(state.pick))
+		previews[i].text = "距离 %d 格  ·  %s %d–%d 份" % [distance,"升级后" if tier > state.pick else "预计",pick,pick+2]
+		previews[i].add_theme_color_override("font_color", MINT if label == "采集" else SOFT)
 		mines[i].text = label
 		mines[i].disabled = label!="采集"

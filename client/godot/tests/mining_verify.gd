@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/craft-g194/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/mining2-g272/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -32,7 +32,9 @@ func run() -> void:
 		"nodes":[{"id":1,"x":46,"y":57,"tier":1,"wait":0},{"id":2,"x":56,"y":60,"tier":1,"wait":39},{"id":3,"x":52,"y":65,"tier":2,"wait":0}]}
 	app._dispatch_frame(1174,1,JSON.parse_string(JSON.stringify(data)))
 	var markers = world.get_node("MiningMarkers").markers
-	check(markers.size()==3 and markers[1].visible and not markers[2].visible,"marker spawn and depletion")
+	check(markers.size()==3 and markers[1].visible and markers[2].visible and not markers[2].get_node("Crystals").visible and markers[2].get_node("Guide").text.contains("刷新"),"depleted spot keeps countdown but hides crystals")
+	check(ui.previews[0].text.contains("1–3") and ui.previews[2].text.contains("升级后 2–4") and ui.stamina.text.contains("13 次"),"yield and stamina previews")
+	check(ui.refine[0].text.contains("祝福宝石 ×2") and ui.costs[0].text.contains("消耗 12"),"refine output and total cost")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
@@ -46,6 +48,14 @@ func run() -> void:
 		var img := root.get_texture().get_image()
 		check(img.get_size()==dims and img.save_png(OUT+"mining_%dx%d.png" % [dims.x,dims.y])==OK,"capture")
 	check(markers[1].get_node("ReadyRing").visible and markers[3].get_node("Guide").text.contains("需 2 阶镐"),"nearby harvest and pick tier guidance")
+	app.my_pos = Vector2i(49,60)
+	await process_frame
+	await process_frame
+	check(ui.mines[0].text == "再走 1 格" and not markers[1].get_node("ReadyRing").visible,"three diagonal tiles away")
+	app.my_pos = Vector2i(48,59)
+	await process_frame
+	await process_frame
+	check(not ui.mines[0].disabled and markers[1].get_node("ReadyRing").visible,"two diagonal tiles in range")
 	ui.hide()
 	daily.hide()
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
@@ -58,7 +68,7 @@ func run() -> void:
 	data.nodes[1].wait = 0
 	data.msg = "今日体力已耗尽"
 	app._dispatch_frame(1174,2,data)
-	check(markers[2].visible and ui.mines[0].disabled and ui.note.text==data.msg,"respawn and daily limit")
+	check(markers[2].get_node("Crystals").visible and ui.mines[0].disabled and ui.note.text==data.msg and ui.stamina.text.contains("0 点恢复"),"respawn and daily limit")
 	check(not markers[1].get_node("ReadyRing").visible and markers[1].get_node("Guide").text.contains("体力不足"),"stamina guidance")
 	ui.queue_free()
 	await process_frame
