@@ -23,11 +23,22 @@ func TestMercContract(t *testing.T) {
 			t.Fatalf("%s fee %d: %s, gold %d -> %d", a, fee, msg, gold, e.Gold)
 		}
 	}
+	offers := w.mercState(e, now).(map[string]any)["hireAttack"].([]int)
+	for i, row := range w.content.Merc {
+		if offers[i] != row.Attack*110/100 {
+			t.Fatalf("incorrect starting assist for tier %d", i+1)
+		}
+	}
 	e.Gold = r.Hire - 1
 	action("hire", r.Hire, false)
 	e.Gold = 2*r.Hire + r.Wage + r.Revive
 	action("hire", 0, false)
 	action("hire", r.Hire, true)
+	before := e.merc
+	preview := w.mercState(e, now).(map[string]any)
+	if e.merc != before || preview["attack"] != offers[0] {
+		t.Fatal("hire preview mismatch or mutation")
+	}
 	action("hire", r.Hire, false)
 	action("wage", r.Wage, false)
 	if w.snapshots([]int64{1})[0].MercTier != 1 {
@@ -53,7 +64,7 @@ func TestMercContract(t *testing.T) {
 			t.Fatal("assist / cooldown")
 		}
 	}
-	if e.merc.Level != 2 || e.merc.Loyalty != 52 {
+	if e.merc.Level != 2 || e.merc.Loyalty != 52 || preview["nextAttack"] != w.mercAttack(e.merc) {
 		t.Fatal(e.merc)
 	}
 	now = now.AddDate(0, 0, 1)

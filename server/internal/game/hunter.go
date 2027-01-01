@@ -77,7 +77,7 @@ func (w *World) hunterState(e *Entity, msg string) map[string]any {
 		next = (tier + 1) * b.Step
 	}
 	return map[string]any{"week": p.Week, "kills": p.Kills, "tokens": p.Tokens, "claimed": p.Claimed, "bought": p.Bought,
-		"hunts": h.Hunts, "shop": h.Shop, "points": e.bounty.Points, "rank": b.Ranks[tier], "tier": tier, "next": next, "msg": msg}
+		"hunts": h.Hunts, "shop": h.Shop, "ranks": b.Ranks, "points": e.bounty.Points, "rank": b.Ranks[tier], "tier": tier, "next": next, "msg": msg}
 }
 func (w *World) hunterKill(e *Entity, now time.Time) {
 	hunts := w.content.Hunter.Hunts

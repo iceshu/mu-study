@@ -33,7 +33,7 @@ func run() -> void:
 	var panel = world._hud.get_node("CharacterPanel")
 	var m := {"tier":0,"level":6,"loyalty":80,"xp":7,"fallen":false}
 	app.inventory.gold = 26300
-	var s := {"contract":m,"active":0,"due":false,"attack":59,"rows":[
+	var s := {"contract":m,"active":0,"due":false,"attack":59,"hireAttack":[19,46,93],"nextAttack":61,"rows":[
 		{"name":"铁卫","hire":3000,"wage":300,"revive":150,"attack":18},
 		{"name":"星术师","hire":12000,"wage":850,"revive":400,"attack":42},
 		{"name":"苍羽猎手","hire":36000,"wage":1800,"revive":900,"attack":85}]}
@@ -56,12 +56,20 @@ func run() -> void:
 			check(world._me.merc_tier == tier,"owner sync")
 			if not tier:
 				check(panel.merc_buttons[2].disabled and not panel.merc_buttons[0].disabled,"prices")
+				check(panel._merc_balance(3000) == "余 23300" and panel._merc_balance(36000) == "缺 9700" and panel._merc_balance(26300) == "余 0", "hire balances")
+				for i in 3:
+					var b: Button = panel.merc_buttons[i]
+					check(b.text.contains(str(s.rows[i].hire)) and panel.get_global_rect().encloses(b.get_global_rect()), "offer %d" % i)
 			else:
 				check(panel.action.visible and not panel.merc_buttons[0].visible,"contract")
 			var img := root.get_texture().get_image()
 			check(img.get_size() == vp and img.save_png(out.path_join("merc-%d-%dx%d.png" % [tier,vp.x,vp.y])) == OK,"capture")
-	s.due = true
+	s.away = true
 	s.active = 0
+	app._dispatch_frame(1024,0,attrs)
+	check(panel.action.disabled, "away locks dismissal")
+	s.away = false
+	s.due = true
 	app._dispatch_frame(1024,0,attrs)
 	check(panel.merc_buttons[0].text.contains("续薪") and not world._me._merc,"expired")
 	s.due = false

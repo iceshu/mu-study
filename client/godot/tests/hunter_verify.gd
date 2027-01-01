@@ -7,6 +7,11 @@ func check(ok: bool, message: String) -> void:
 	print("PASS " if ok else "FAIL ", message)
 	if not ok: failures += 1
 
+func shows(panel: Control, text: String) -> bool:
+	for child in panel.get_children():
+		if child is Label and text in child.text: return true
+	return false
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -38,6 +43,9 @@ func run() -> void:
 	var p = ui.panel
 	check(not board.panel.visible and p.get_node("claim_0").disabled and not p.get_node("claim_1").disabled and p.get_node("claim_2").disabled, "claimed, available and incomplete hunts")
 	check(not p.get_node("buy_0").disabled and not p.get_node("buy_1").disabled and p.get_node("buy_2").disabled, "rank gate")
+	check(shows(p, "距黄金猎人差 55") and is_equal_approx(ui._rank_progress(data.hunter), 0.45), "progress within current rank")
+	check(shows(p, "猎印 45    声望 175    距黄金猎人差 25") and shows(p, "兑后余 15"), "pending claim and exchange balances")
+	check(p.get_node("claim_2").text == "还差 4 只" and not p.has_node("preview_0"), "kill gap and no duplicate rewards")
 	var out := OS.get_environment("HUNTER_OUT")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
@@ -49,10 +57,22 @@ func run() -> void:
 		if out:
 			var filename := "hunter-%dx%d.png" % [dims.x,dims.y]
 			check(root.get_texture().get_image().save_png(out.path_join(filename)) == OK, filename)
+	p.get_node("preview_2").pressed.emit()
+	check(shows(p, "猎印 55    声望 195    距黄金猎人差 5") and data.hunter.tokens == 25 and p.get_node("claim_2").disabled, "single future claim preview without state change")
+	data.hunter.points = 170
+	app._on_frame(1263, 0, data.hunter)
+	check(shows(p, "声望 200    升至黄金猎人"), "new snapshot selects pending claim at exact promotion threshold")
+	data.hunter.erase("ranks")
+	app._on_frame(1263, 0, data.hunter)
+	check(shows(p, "距下阶差 30") and shows(p, "可晋阶"), "legacy snapshot")
 	data.hunter.bought[0] = 3
 	data.hunter.tokens = 10
 	app._on_frame(1263, 0, data.hunter)
 	check(p.get_node("buy_0").disabled and p.get_node("buy_1").disabled, "quota and balance gates")
+	check(shows(p, "还缺 5"), "exchange shortfall")
+	data.hunter.merge({"next":0, "rank":"传奇猎人", "tier":3, "points":310, "kills":10, "claimed":[true,true,true]}, true)
+	app._on_frame(1263, 0, data.hunter)
+	check(shows(p, "已满阶") and shows(p, "全部领取") and ui._rank_progress(data.hunter) == 1.0, "max rank and completed week")
 	p.get_node("close").pressed.emit()
 	await process_frame
 	check(board.panel.visible, "return to board")

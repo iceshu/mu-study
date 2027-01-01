@@ -44,6 +44,19 @@ func (w *World) activeMerc(e *Entity, now time.Time) int {
 	}
 	return m.Tier
 }
+
+const mercMaxLevel = 20
+
+func newMercContract(tier int) store.Mercenary {
+	return store.Mercenary{Tier: tier, Level: 1, Loyalty: 50}
+}
+
+func levelMerc(m *store.Mercenary) {
+	m.XP = 0
+	m.Level++
+	m.Loyalty = min(100, m.Loyalty+2)
+}
+
 func (w *World) mercAttack(m store.Mercenary) int {
 	return w.content.Merc[m.Tier-1].Attack * (100 + 5*(m.Level-1) + m.Loyalty/5) / 100
 }
@@ -55,11 +68,25 @@ func (w *World) mercState(e *Entity, now time.Time) any {
 	if m.Tier < 0 || m.Tier > len(w.content.Merc) {
 		return nil
 	}
-	attack := 0
-	if m.Tier > 0 {
-		attack = w.mercAttack(m)
+	state := map[string]any{
+		"rows": w.content.Merc, "contract": m, "active": w.activeMerc(e, now),
+		"due": m.Tier > 0 && m.Paid != dailyDate(now), "attack": 0,
 	}
-	return map[string]any{"rows": w.content.Merc, "contract": m, "active": w.activeMerc(e, now), "due": m.Tier > 0 && m.Paid != dailyDate(now), "attack": attack}
+	if m.Tier == 0 {
+		preview := make([]int, len(w.content.Merc))
+		for i := range preview {
+			preview[i] = w.mercAttack(newMercContract(i + 1))
+		}
+		state["hireAttack"] = preview
+	} else {
+		state["away"] = e.away(mercAgent)
+		state["attack"] = w.mercAttack(m)
+		if m.Level < mercMaxLevel {
+			levelMerc(&m) // Preview on a copy, including the loyalty gain.
+			state["nextAttack"] = w.mercAttack(m)
+		}
+	}
+	return state
 }
 func (w *World) mercAOI(e *Entity, now time.Time, target *Entity) {
 	msg := map[string]any{"id": e.ID, "tier": w.activeMerc(e, now)}
@@ -102,7 +129,8 @@ func (w *World) mercAction(e *Entity, action string, tier, fee int, now time.Tim
 		if m.Tier != 0 {
 			return "请先解雇当前佣兵"
 		}
-		*m = store.Mercenary{Tier: tier, Level: 1, Loyalty: 50, Paid: day}
+		*m = newMercContract(tier)
+		m.Paid = day
 		cost = row.Hire
 	case "wage":
 		if m.Paid == day {
@@ -178,12 +206,10 @@ func (w *World) mercAssist(e, target *Entity, now time.Time) int {
 	e.mercNext = now.Add(2 * time.Second)
 	m := &e.merc
 	damage := w.mercAttack(*m)
-	if m.Level < 20 {
+	if m.Level < mercMaxLevel {
 		m.XP++
 		if m.XP >= 10 {
-			m.XP = 0
-			m.Level++
-			m.Loyalty = min(100, m.Loyalty+2)
+			levelMerc(m)
 		}
 		e.dirty = true
 		w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncAt(e, now))

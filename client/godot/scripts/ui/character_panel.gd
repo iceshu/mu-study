@@ -59,8 +59,8 @@ func _ready() -> void:
 	merc_entry = _button("Merc", "佣兵", Vector2(174, 292))
 	merc_entry.pressed.connect(_show_merc)
 	for i in 3:
-		var hire := _button("Hire%d" % i, "招募", Vector2(355, 79 + 64 * i))
-		hire.custom_minimum_size.x = 128
+		var hire := _button("Hire%d" % i, "招募", Vector2(346, 71 + 64 * i))
+		hire.custom_minimum_size.x = 136
 		hire.add_theme_font_size_override("font_size", 16)
 		hire.pressed.connect(_merc_action.bind(i))
 		merc_buttons.append(hire)
@@ -486,9 +486,10 @@ func _refresh_merc(s: Dictionary) -> void:
 	back.text = "返回属性"
 	var hired := int(s.contract.tier) > 0
 	action.visible = hired
-	action.disabled = false
+	action.disabled = s.get("away", false)
+	if not hired or action.disabled: confirming = false
 	action.text = "确认解雇 · 清空进度" if confirming else "解雇佣兵"
-	if not hired: confirming = false
+	if action.disabled: action.text = "远征归队后可解雇"
 	for i in 3:
 		var b := merc_buttons[i]
 		b.visible = not hired or (i == 0 and (s.due or s.contract.fallen))
@@ -510,25 +511,45 @@ func _merc_action(i: int) -> void:
 	elif s.contract.fallen:
 		GameApp.request_merc("revive", n, int(s.rows[n - 1].revive))
 
+func _merc_balance(fee: int) -> String:
+	var left := int(GameApp.inventory.gold) - fee
+	return "余 %d" % left if left >= 0 else "缺 %d" % -left
+
 func _draw_merc(s: Dictionary) -> void:
 	var m: Dictionary = s.contract
-	_text(22, 37, 160, "佣兵伙伴", GOLD, 22)
+	_text(22, 37, 178, "佣兵契约" if int(m.tier) else "佣兵招募 · 限一名", GOLD, 20)
 	_text(200, 36, 236, "金币   %d" % GameApp.inventory.gold, IVORY, 17, true)
 	if not int(m.tier):
+		var attacks: Array = s.get("hireAttack", [])
 		for i in 3:
 			var r: Dictionary = s.rows[i]
-			var y := 72 + 64 * i
+			var y := 64 + 64 * i
 			draw_style_box(PanelSkin.face(false), Rect2(18, y, 472, 58))
-			_text(30, y + 36, 122, ["Ⅰ", "Ⅱ", "Ⅲ"][i] + "   " + str(r.name), GOLD, 18)
-			_text(166, y + 35, 185, "基础 +%d    日薪 %d" % [r.attack, r.wage], IVORY, 16)
-		_text(24, 277, 460, "招募含当日薪酬 · 每日零点到期，手动续薪后出战。", SUB, 15)
+			_text(30, y + 24, 140, ["Ⅰ", "Ⅱ", "Ⅲ"][i] + "  " + str(r.name), GOLD, 18)
+			var skill: String = "初始协击 +%d" % attacks[i] if i < attacks.size() else "基础攻击 +%d" % r.attack
+			_text(174, y + 24, 158, skill, IVORY, 17, true)
+			_text(30, y + 47, 194, "日薪 %d  ·  复活 %d" % [r.wage, r.revive], SUB, 14)
+			_text(224, y + 47, 108, _merc_balance(int(r.hire)), Color("ff9384") if merc_buttons[i].disabled else Color("91e3bb"), 15, true)
+		_text(24, 274, 460, "被动协击  ·  命中怪物时追加伤害，每 2 秒最多一次。", IVORY, 16)
+		_text(250, 307, 238, "招募费含今日薪酬", GOLD, 16, true)
+		_text(250, 330, 238, "北京零点到期，需手动续薪", SUB, 15, true)
 		return
 	var row: Dictionary = s.rows[int(m.tier) - 1]
-	draw_style_box(PanelSkin.face(true), Rect2(18, 72, 472, 58))
-	_text(32, 108, 186, "%s   Lv.%d" % [row.name, m.level], GOLD, 20)
-	_text(218, 107, 120, "待续薪" if s.due else ("已阵亡" if m.fallen else "跟随中"), IVORY, 17)
-	_text(26, 161, 220, "对怪协击   +%d" % s.attack, GOLD, 18)
-	_text(266, 161, 210, "日薪   %d 金币" % row.wage, IVORY, 17)
+	draw_style_box(PanelSkin.face(true), Rect2(18, 64, 472, 58))
+	_text(32, 99, 172, "%s   Lv.%d" % [row.name, m.level], GOLD, 19)
+	var status := "跟随中" if int(s.active) else "未出战"
+	if s.get("away", false): status = "远征中"
+	elif m.fallen: status = "已阵亡"
+	elif s.due: status = "待续薪"
+	if s.due or m.fallen:
+		var fee := int(row.wage if s.due else row.revive)
+		_text(204, 88, 132, status, IVORY, 16, true)
+		_text(204, 110, 132, _merc_balance(fee), Color("ff9384") if merc_buttons[0].disabled else SUB, 15, true)
+	else:
+		_text(292, 99, 176, status, IVORY, 17, true)
+	_text(26, 157, 210, "对怪协击   +%d" % s.attack, GOLD, 18)
+	if s.has("nextAttack") and int(m.level) < 20:
+		_text(230, 157, 250, "再协击 %d 次  →  下级 +%d" % [10 - int(m.xp), s.nextAttack], IVORY, 16, true)
 	for i in 2:
 		var x := 26 + 240 * i
 		var v := int(m.loyalty if i else m.xp)
@@ -537,8 +558,8 @@ func _draw_merc(s: Dictionary) -> void:
 		_text(x, 199, 210, ("忠诚" if i else "历练") + ("   已满级" if full else "   %d / %d" % [v, cap]), IVORY, 16)
 		draw_rect(Rect2(x, 209, 210, 5), LINE)
 		draw_rect(Rect2(x, 209, 210 if full else 210.0 * v / cap, 5), GOLD)
-	_text(26, 244, 460, "每 2 秒可协击一次，等级和忠诚提升伤害。", SUB, 15)
-	_text(26, 268, 460, "每日零点续薪 · 随主人阵亡，复活需 %d 金币。" % row.revive, SUB, 15)
+	_text(26, 244, 460, "命中怪物时自动协击，每 2 秒最多一次。等级与忠诚增伤。", SUB, 15)
+	_text(26, 268, 460, "北京零点续薪 %d  ·  忠诚 +10  ·  阵亡复活 %d" % [row.wage, row.revive], SUB, 15)
 
 func _draw() -> void:
 	PanelSkin.draw_window(self, Rect2(Vector2.ZERO, size))
