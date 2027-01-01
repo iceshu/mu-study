@@ -4,6 +4,9 @@ signal navigate(goal: Dictionary)
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
 
+const Progress = preload("res://scripts/ui/boss_progress.gd")
+var tiers: Array[Label] = []
+var prizes: Array = []
 var board_id := ""
 var preview := false
 var rushing := false
@@ -91,6 +94,8 @@ func _ready() -> void:
 		# rebuild buttons on every subsequent damage push.
 		if board_id != GameApp.boss_contest.get("id", ""):
 			_refresh()
+		else:
+			_mark_tier()
 	)
 	GameApp.boss_alerts_changed.connect(_refresh)
 	GameApp.request_boss_alert()
@@ -109,6 +114,8 @@ func _label(text: String, color: Color, pixels: int) -> Label:
 
 func _clear_rows() -> void:
 	clocks.clear()
+	tiers.clear()
+	prizes = []
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
@@ -176,7 +183,7 @@ func _refresh() -> void:
 	var sec := GameApp.boss_warning_sec
 	hint.visible = sec > 0
 	var lead := "%d 分钟" % (sec / 60) if sec % 60 == 0 else "%d 秒" % sec
-	hint.text = "刷新订阅   ·   提前 %s 提醒，离线发邮件   ·   已订阅 %d" % [lead, GameApp.boss_alert_ids.size()]
+	hint.text = "提前 %s   ·   在线通知 / 离线邮件   ·   错过提醒从下轮生效   ·   已订阅 %d" % [lead, GameApp.boss_alert_ids.size()]
 	_clear_rows()
 	var live := 0
 	for row in GameApp.boss_schedule:
@@ -235,7 +242,7 @@ func _add_row(row: Dictionary) -> void:
 		var subscribed := GameApp.boss_alert_ids.has(row.id)
 		var alert := Button.new()
 		alert.name = "Subscribe"
-		alert.text = "取消订阅" if subscribed else "订阅"
+		alert.text = "已订阅 · 取消" if subscribed else "订阅提醒"
 		alert.custom_minimum_size.x = 96
 		alert.size_flags_vertical = SIZE_SHRINK_CENTER
 		PanelSkin.chip(alert, subscribed)
@@ -285,17 +292,17 @@ func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
 	var daily := _label("每日  ·  北京时间     " + "     /     ".join(cal.windows), MU.TEXT_GOLD, 16)
 	daily.size_flags_horizontal = SIZE_EXPAND_FILL
 	times.add_child(daily)
-	var next := _label("", Color("85e6ad"), 16)
+	var next := _label("", Color("85e6ad") if row.alive else Color("ffb575"), 17)
 	times.add_child(next)
-	next.set_meta("deadline", int(cal.endMs if row.alive else row.nextMs) - GameApp.boss_clock_offset_ms)
-	next.set_meta("phase", "撤离" if row.alive else "降临")
+	next.set_meta("deadline", int(cal.endMs if row.alive else row.nextMs))
+	next.set_meta("phase", "距撤离" if row.alive else "距刷新")
 	clocks.append(next)
 	if not preview: return
 	stack.add_child(_label("击败后邮寄  ·  伤害满 %d 入围     /     最后一击额外 %d 金币" % [cal.minDamage, cal.lastHitGold], MU.TEXT_SUB, 15))
 	var low := 1
 	for reward in cal.rewards:
 		var high := int(reward.rank)
-		var band := "参与奖" if not high else ("第 %d 名" % high if low == high else "第 %d–%d 名" % [low, high])
+		var band := Progress.band(low, high)
 		var line := HBoxContainer.new()
 		stack.add_child(line)
 		var rank := _label(band, MU.GOLD_HI, 16)
@@ -305,14 +312,29 @@ func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
 		gold.custom_minimum_size.x = 130
 		line.add_child(gold)
 		line.add_child(_label("   ·   ".join(reward.get("items", [])), Color("85e6ad"), 16))
+		if row.id == board_id:
+			var marker := _label("", MU.GOLD_HI, 16)
+			marker.size_flags_horizontal = SIZE_EXPAND_FILL
+			marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			line.add_child(marker)
+			tiers.append(marker)
 		low = high + 1
+	if row.id == board_id:
+		prizes = cal.rewards
+		_mark_tier()
+
+func _mark_tier() -> void:
+	if tiers.is_empty(): return
+	var data := GameApp.boss_contest
+	var index := Progress.tier(data, prizes)
+	for i in tiers.size():
+		tiers[i].text = ("◆ 当前档" if data.live else "◆ 上轮档") if i == index else ""
 
 func _tick() -> void:
 	var now := Time.get_ticks_msec()
 	for label in clocks:
-		var left := maxi(0, ceili((int(label.get_meta("deadline")) - now) / 1000.0))
-		# Never promote to live until the server actually spawns the entity.
 		if label.has_meta("phase"):
-			label.text = "%02d:%02d:%02d 后%s" % [left / 3600, left / 60 % 60, left % 60, label.get_meta("phase")]
+			label.text = Progress.countdown(label.get_meta("deadline"), label.get_meta("phase"))
 		else:
-			label.text = "倒计时 %02d:%02d" % [left / 60, left % 60]
+			var left := maxi(0, ceili((int(label.get_meta("deadline")) - now) / 1000.0))
+			label.text = "倒计时 %02d:%02d" % [left / 60, left % 60] if left else "等待刷新"

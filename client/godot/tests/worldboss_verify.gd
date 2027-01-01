@@ -54,6 +54,17 @@ func run() -> void:
 		data.guilds.append({"rank":i+1,"name":guilds[i],"damage": data.players[i].damage})
 	data.me = data.players[2]
 	app._on_frame(1154, 0, data)
+	var progress = load("res://scripts/ui/boss_progress.gd")
+	var sample := data.duplicate(true)
+	sample.me = {"rank":11,"damage":499}
+	check(progress.contribution(sample, boss.calendar.rewards).contains("还差 1 伤害"), "below minimum")
+	sample.me.damage = 500
+	for rank in [1, 3, 10, 11]:
+		sample.me.rank = rank
+		check(progress.tier(sample, boss.calendar.rewards) == [1, 3, 10, 11].find(rank), "inclusive tier %d" % rank)
+	sample.live = false
+	check(progress.tier(sample, boss.calendar.rewards) == -1, "withdrawal gives no tier")
+	check(progress.countdown(epoch, "距刷新").contains("等待"), "expired deadline waits for server")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		await shot("hud")
@@ -63,6 +74,7 @@ func run() -> void:
 		await shot("panel")
 		check(rect.encloses(bar.panel.get_global_rect()) and bar.panel.get_global_rect().encloses(bar.go.get_global_rect()), "panel and travel fit")
 		check(bar.columns.get_child_count() == 2 and bar.personal.text.contains("11400") and bar.banner.text.contains(data.champion), "personal and guild scores, title")
+		check(bar.personal.text.contains("30000") and bar.personal.text.contains("8701") and bar.banner.text.contains("距撤离"), "live tier, damage to overtake, withdrawal")
 		data.me.damage += 1
 		app._on_frame(1154, 0, data)
 		check(bar.personal.text.contains("11401") and bar.go.text.contains("传送"), "live contribution refresh and warp")
@@ -71,7 +83,12 @@ func run() -> void:
 		await process_frame
 		var ui = hud.open_bosses()
 		ui.find_child("Loot", true, false).pressed.emit()
+		app._on_frame(1213, 0, {"warningSec":300,"ids":[boss.id]})
 		await shot("calendar")
+		check(ui.find_child("Subscribe", true, false).text.contains("取消") and ui.hint.text.contains("已订阅 1"), "confirmed subscription and cancel action")
+		check(ui.tiers[1].text.contains("当前档"), "preview marks live tier")
+		app._on_frame(1213, 0, {"warningSec":300,"ids":[]})
+		check(ui.find_child("Subscribe", true, false).text == "订阅提醒", "confirmed unsubscribe")
 		check(ui.preview and rect.encloses(ui.find_child("Travel", true, false).get_global_rect()), "loot and warp fit")
 		ui.queue_free()
 		await process_frame
@@ -88,9 +105,17 @@ func run() -> void:
 	boss.calendar.endMs = 0
 	app._on_frame(1113, 0, {"serverMs":epoch+100000,"bosses":[boss]})
 	check(not bar.visible, "end hides HP")
-	var schedule = hud.open_bosses()
-	schedule.find_child("Contribution", true, false).pressed.emit()
-	await process_frame
+	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		var schedule = hud.open_bosses()
+		await shot("respawn")
+		check(schedule.clocks[0].text.contains("距刷新  07:") and schedule.find_child("Travel", true, false).text == "前往", "server respawn countdown and navigation only")
+		schedule.find_child("Contribution", true, false).pressed.emit()
+		await shot("settlement")
+		check(bar.banner.text.contains("距刷新") and bar.personal.text.contains("上轮"), "previous tier and respawn on board")
+		if dims.x == 1280:
+			bar.overlay.queue_free()
+			await process_frame
 	check(bar.status.text.contains("星落"), "last hit from schedule")
 	bar.go.pressed.emit()
 	check(world._adventure.navigation_goal.get("tile") == Vector2i(50,35), "server destination")

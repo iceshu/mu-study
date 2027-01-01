@@ -2,6 +2,7 @@ extends Button
 
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
+const Progress = preload("res://scripts/ui/boss_progress.gd")
 var chrome := true
 var hp := ProgressBar.new()
 var overlay: ColorRect
@@ -91,6 +92,11 @@ func open() -> void:
 	close.text = "✕"
 	close.pressed.connect(overlay.queue_free)
 	header.add_child(close)
+	var timer := Timer.new()
+	timer.wait_time = 0.25
+	timer.timeout.connect(_clock)
+	panel.add_child(timer)
+	timer.start()
 	banner = _label("", MU.GOLD_HI, 17)
 	banner.add_theme_stylebox_override("normal", PanelSkin.face(true))
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -129,6 +135,14 @@ func open() -> void:
 	_fit()
 	refresh()
 
+func _clock() -> void:
+	if boss.is_empty() or not is_instance_valid(banner): return
+	var d := GameApp.boss_contest
+	banner.text = "屠魔战盟   ◆   " + (d.champion if not d.champion.is_empty() else "虚位以待")
+	if boss.has("calendar"):
+		var clock := Progress.countdown(boss.calendar.endMs, "距撤离") if boss.alive else Progress.countdown(boss.nextMs, "距刷新")
+		banner.text = clock + "      /      " + banner.text
+
 func refresh() -> void:
 	var d := GameApp.boss_contest
 	boss = {}
@@ -145,16 +159,14 @@ func refresh() -> void:
 	text = "%s   %d / %d    ·    战榜  ›" % [boss.name, d.hp, d.maxHp]
 	if not is_instance_valid(panel): return
 	status.text = "生命  %d / %d" % [d.hp, d.maxHp] if d.live else ("最后一击 · " + d.killer if not d.killer.is_empty() else "已撤离")
-	banner.text = "屠魔战盟   ◆   " + (d.champion if not d.champion.is_empty() else "虚位以待")
+	_clock()
 	var warp: bool = boss.has("calendar") and boss.alive and d.live
 	go.text = ("传送" if warp else "前往") + "  ·  " + str(boss.mapName)
 	if warp and boss.map != GameApp.map_id and int(boss.calendar.fee) > 0:
 		go.text += "\n%d 金币" % boss.calendar.fee
 	var rank: String = "第 %d 名" % d.me.rank if d.me.rank else "未上榜"
-	var missing := maxi(0, int(d.minDamage) - int(d.me.damage))
-	var progress := "还差 %d 伤害入围" % missing if missing else "已达标"
-	if not d.live: progress = "上轮结算"
-	personal.text = "我的伤害   %d    ·    %s    ·    %s\n击败后满 %d 伤害按排名邮寄奖励，最后一击另奖" % [d.me.damage, rank, progress, d.minDamage]
+	var progress := Progress.contribution(d, boss.get("calendar", {}).get("rewards", []))
+	personal.text = "我的伤害   %d   ·   %s   /   满 %d 入围，击败后邮寄\n%s" % [d.me.damage, rank, d.minDamage, progress]
 	for child in columns.get_children():
 		columns.remove_child(child)
 		child.queue_free()

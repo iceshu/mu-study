@@ -209,6 +209,15 @@ func _update(data: Dictionary) -> void:
 		else:
 			action = "decline" if ready else "confirm"
 			primary.text = "取消确认" if ready else "确认参加 · " + cost
+		if raid:
+			if phase == "lobby" and members.size() < 4:
+				primary.text = "还需 %d 人组队" % (4 - members.size()) if not members.is_empty() else "请先找队伍"
+			elif phase == "check":
+				if leader:
+					var signed := _signed_up(members)
+					primary.text = "%d 人出发 · %s" % [signed, cost] if signed >= 4 else "还差 %d 人确认" % (4 - signed)
+				else:
+					primary.text = "撤回报名" if ready else "确认报名 · " + cost
 		if data.get("locked", false):
 			primary.disabled = true
 			primary.text = "不可参加"
@@ -249,7 +258,7 @@ func _paint() -> void:
 	if speed_open:
 		_draw_speed()
 		return
-	if state.phase == "check":
+	if state.phase == "check" and not state.get("raid", false):
 		var team: Array = state.get("members", [])
 		var count := _signed_up(team)
 		var baseline := int(panel.size.y) - 36
@@ -270,6 +279,10 @@ func _paint() -> void:
 	_text(365, 37, "战利品 · " + loot if not loot.is_empty() else "战利品 · 每人一份", 15, MU.GOLD_HI, 168)
 	Affix.draw_strip(panel, state, 57)
 	var members: Array = state.get("members", [])
+	# Make the ordinary entry decision explicit: players should not have to infer
+	# readiness from the member rows or from a disabled button alone.
+	if phase == "lobby":
+		_draw_entry_checklist(members)
 	var compact := members.size() > 5
 	for i in (8 if compact else 5):
 		var y := 91 + (i % 4) * 39 if compact else 91 + 32*i
@@ -296,6 +309,30 @@ func _paint() -> void:
 	_text(25, 271, hint if hint else "2–5 人出发 · 清波复活 · 通关经验、金币和物品每人一份", 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 510)
 	_text(25, 300, "战利品预览：" + (loot if not loot.is_empty() else "通关后按队伍规则结算"), 15, MU.TEXT_MAIN, 510)
 	_text(212, 316, "免费 %d 次" % state.free, 15, MU.GOLD_HI)
+
+func _draw_entry_checklist(members: Array) -> void:
+	var count := members.size()
+	var enough := count >= 2 and count <= 5
+	var level := int(GameApp.level)
+	var min_level := int(state.get("minLevel", 30))
+	var level_ok := level >= min_level
+	var fee := int(state.get("fee", 0))
+	var free := int(state.get("free", 0))
+	var paid := fee == 0 or free > 0
+	var checks := [
+		["队伍", "%d/2–5 人" % count, enough],
+		["等级", "Lv.%d / %d" % [level, min_level], level_ok],
+		["费用", "免费次数" if free > 0 else ("免费" if fee == 0 else "%d 金币" % fee), paid]
+	]
+	panel.draw_rect(Rect2(22, 238, 516, 35), Color("211b16"))
+	panel.draw_rect(Rect2(22, 238, 516, 35), MU.GOLD_DIM, false, 1)
+	_text(32, 260, "入场清单", 15, MU.GOLD_HI, -1, true)
+	for i in checks.size():
+		var x := 130 + i * 136
+		var ok: bool = checks[i][2]
+		panel.draw_circle(Vector2(x, 254), 6, MU.TEXT_OK if ok else MU.TEXT_WARN)
+		_text(x + 12, 251, str(checks[i][0]), 13, MU.TEXT_SUB)
+		_text(x + 12, 266, str(checks[i][1]), 13, MU.TEXT_OK if ok else MU.TEXT_WARN)
 
 func _speed_time(ms: int) -> String:
 	return "%02d:%02d.%03d" % [ms / 60000, ms / 1000 % 60, ms % 1000]
@@ -341,7 +378,10 @@ func _slot(members: Array, i: int, x: int, y: int, w: int) -> void:
 		_text(x+41, y+23, "空位", 15, MU.TEXT_MUTED)
 		return
 	Badge.draw(panel, Vector2(x+20, y+17), int(m.get("class", 0)))
-	_text(x+41, y+23, str(m.name), 16, MU.GOLD_HI if lead else MU.TEXT_MAIN, w-175)
+	var raid := bool(state.get("raid", false))
+	if raid:
+		_text(x+39, y+23, _raid_role(m), 14, MU.TEXT_SUB)
+	_text(x+76 if raid else x+41, y+23, str(m.name), 16, MU.GOLD_HI if lead else MU.TEXT_MAIN, w-210 if raid else w-175)
 	_text(x+w-128, y+23, "Lv. %d" % m.level, 14, MU.TEXT_SUB)
 	_text(x+w-62, y+23, "队长" if lead else ("已确认" if ready else ("待确认" if state.phase == "check" else "队员")), 15, ink)
 
@@ -362,30 +402,52 @@ func _couple_lobby(clock: String) -> void:
 	if state.phase == "lobby":
 		_text(25, 316, "仅限伴侣  ·  双人同图组队", 16, MU.TEXT_SUB)
 
+# Suggested coverage only: the server checks headcount, not professions.
+func _raid_role(member: Dictionary) -> String:
+	match int(member.get("class", 0)):
+		1, 4, 7, 8: return "前排"
+		2, 5: return "法攻"
+		3, 6: return "治疗"
+	return "未知"
+
+func _raid_needs(members: Array, checking: bool) -> String:
+	var needs := ["前排", "治疗", "法攻"]
+	for m in members:
+		if not checking or m.get("leader", false) or m.get("ready", false):
+			needs.erase(_raid_role(m))
+	return "前排、治疗、法攻齐备" if needs.is_empty() else "建议补充：" + "、".join(needs)
+
 func _raid_lobby(clock: String) -> void:
 	var members: Array = state.get("members", [])
-	_text(24, 39, "团本报名板", 25, MU.GOLD_HI, -1, true)
-	_text(172, 37, "%s   /   三阶段   /   %s" % [state.boss, clock], 17, MU.TEXT_MAIN, 304)
-	if not finder.visible:
-		_text(480, 37, "报名确认中", 16, MU.GOLD_HI)
-	panel.draw_rect(Rect2(24, 55, 596, 1), Color("806336"))
-	_text(25, 79, "每人邮件   ·   " + str(state.loot), 16, MU.GOLD_HI)
-	_text(440, 79, "每周一 00:00 重置", 15, MU.TEXT_SUB)
-	for i in 8:
-		_slot(members, i, 24 + (i / 4) * 302, 91 + (i % 4) * 40, 294)
-	var hint := str(state.get("msg", ""))
 	var checking: bool = state.phase == "check"
 	var count := _signed_up(members) if checking else members.size()
-	var missing := maxi(0, 4 - count)
-	var ink := MU.TEXT_WARN if missing else MU.TEXT_OK
+	_text(24, 39, "团本确认" if checking else "团本报名", 25, MU.GOLD_HI, -1, true)
+	_text(150, 37, "%s   /   %d 阶段   /   %s" % [state.boss, int(state.get("waves", 3)), clock], 17, MU.TEXT_MAIN, 316)
+	if checking:
+		var badge := "你是队长" if state.get("leader", false) else ("已报名" if state.get("ready", false) else "待你确认")
+		_text(488, 37, badge, 17, MU.GOLD_HI)
+	panel.draw_rect(Rect2(24, 55, 596, 1), Color("806336"))
+	_text(25, 79, "通关邮件 / 每人   ·   " + str(state.loot), 16, MU.GOLD_HI, 388)
+	_text(419, 79, "每周一次 · 周一 00:00 重置", 15, MU.TEXT_SUB)
 	for i in 8:
-		panel.draw_rect(Rect2(25 + i*17, 259, 14, 9), ink if i < count else Color("514432"))
-	var status := "还差 %d 人" % missing if missing else "人数达标"
-	_text(174, 270, "%s %d/8   ·   %s" % ["报名" if checking else "在队", count, status], 16, ink)
-	_text(400, 270, "4–8 人同图   ·   转阶段复活", 15, MU.TEXT_SUB)
-	var tip := "队长发起集结，队员确认报名。每周通关一次，失败不扣次数。"
+		_slot(members, i, 24 + (i / 4) * 302, 91 + (i % 4) * 40, 294)
+	var ink := MU.TEXT_WARN if count < 4 else MU.TEXT_OK
+	for i in 8:
+		panel.draw_rect(Rect2(25 + i*14, 259, 11, 9), ink if i < count else Color("514432"))
+	_text(150, 270, "%s %d/8 · 至少 4 人" % ["已报名" if checking else "在队", count], 16, ink)
+	_text(365, 270, _raid_needs(members, checking), 16, MU.TEXT_MAIN)
+	var hint := str(state.get("msg", ""))
+	var tip := "4–8 人同图 · 队长集结后，队员确认报名 · 失败不扣次数"
 	if checking:
-		tip = "仅队长和已确认队员出发。关闭将取消集结。" if state.get("leader", false) else "确认后等待队长出发，关闭将撤回报名。"
+		if state.get("leader", false):
+			tip = "仅你和已确认队员出发。关闭窗口将取消全队集结。"
+		elif state.get("ready", false):
+			tip = "已报名，等待队长出发。关闭窗口将撤回报名。"
+		else:
+			tip = "请到队长所在地图确认报名，未确认将不会随队出发。"
+		var tint := MU.TEXT_WARN if check_left <= 10 else MU.GOLD_HI
+		_text(25, 338, "%02d 秒后取消集结" % check_left, 16, tint)
+		panel.draw_rect(Rect2(25, 347, 148, 3), Color("453929"))
+		panel.draw_rect(Rect2(25, 347, 148 * check_left / 60.0, 3), tint)
+		_text(203, 338, "同图出发 · 转阶段复活", 15, MU.TEXT_SUB)
 	_text(25, 296, hint if hint else tip, 16, MU.TEXT_WARN if hint else MU.TEXT_SUB, 590)
-	if checking:
-		_text(217, 338, "至少 4 人出发", 16, MU.TEXT_SUB)

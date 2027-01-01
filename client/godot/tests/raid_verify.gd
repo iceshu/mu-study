@@ -27,12 +27,15 @@ func run() -> void:
 		data.members.append({"class":i+1, "name":["苍穹", "寒霜之刃", "星夜", "流火", "银月", "暮色游侠", "风之歌", "凛冬"][i], "level":97-i*3, "leader":i==0, "ready":i in [1,3,4,6]})
 		app._on_frame(1122, 0, data)
 		check(ui.primary.disabled == (i < 3), "roster %d" % (i+1))
+	check(ui._raid_needs(data.members, false).contains("齐备"), "lobby counts all professions")
 	data.locked = true
 	app._on_frame(1122, 0, data)
 	check(ui.primary.disabled, "weekly lock")
 	data.locked = false
 	data.phase = "check"
 	app._on_frame(1122, 0, data)
+	check(ui._raid_needs(data.members, true) == "建议补充：治疗", "pending healers do not cover signed roster")
+	check(ui.primary.text.begins_with("5 人出发"), "actual departure count; missing role advisory only")
 	var out := OS.get_environment("RAID_OUT")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
@@ -43,6 +46,14 @@ func run() -> void:
 		check(ui.primary.size.y >= 44 and not ui.primary.disabled and ui.action == "start", "leader start")
 		if not out.is_empty():
 			check(root.get_texture().get_image().save_png(out.path_join("raid-%dx%d.png" % [dims.x,dims.y])) == OK, "screenshot")
+			var lobby := data.duplicate(true)
+			lobby.phase = "lobby"
+			lobby.members.resize(2)
+			lobby.members[1].ready = false
+			app._on_frame(1122, 0, lobby)
+			await RenderingServer.frame_post_draw
+			check(root.get_texture().get_image().save_png(out.path_join("signup-%dx%d.png" % [dims.x,dims.y])) == OK, "lobby screenshot")
+			app._on_frame(1122, 0, data)
 	data.members[0].ready = true
 	data.members[4].ready = false
 	data.members[6].ready = false
@@ -50,7 +61,10 @@ func run() -> void:
 	check(ui.primary.disabled, "three signups cannot depart even if leader marked ready")
 	data.leader = false
 	app._on_frame(1122, 0, data)
-	check(ui.action == "confirm", "member consent")
+	check(ui.action == "confirm" and ui.primary.text.contains("确认报名"), "member consent")
+	data.ready = true
+	app._on_frame(1122, 0, data)
+	check(ui.action == "decline" and ui.primary.text == "撤回报名", "member withdrawal")
 	app._on_frame(1122, 0, {"phase":"run", "raid":true, "form":"狂怒", "wave":3, "waves":3, "seconds":108, "dead":true})
 	await process_frame
 	check(ui.visible and ui.action == "leave" and not ui.shade.visible, "spectate HUD")
