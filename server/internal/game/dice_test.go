@@ -43,6 +43,24 @@ func TestDiceRollStreak(t *testing.T) {
 	}
 }
 
+func TestDiceRecent(t *testing.T) {
+	w := &World{content: loadTestContent(t)}
+	e := &Entity{Gold: 5000}
+	var rounds []store.DiceRound
+	for i := 1; i <= 4; i++ {
+		out := w.playDice(e, diceRequest{"roll", "today", i, 500}, "today")
+		rounds = append(rounds, store.DiceRound{Round: i, Mine: out["mine"].(int), NPC: out["npc"].(int), Wager: 500, Delta: out["delta"].(int)})
+	}
+	info := diceRequest{Action: "info"}
+	got := w.playDice(e, info, "today")["recent"].([]store.DiceRound)
+	if len(got) != 3 || got[0] != rounds[3] || got[1] != rounds[2] || got[2] != rounds[1] {
+		t.Fatal(got)
+	}
+	if out := w.playDice(e, info, "tomorrow"); len(out["recent"].([]store.DiceRound)) != 0 || out["played"] != 0 {
+		t.Fatal(out)
+	}
+}
+
 func TestDiceWagerReplayResetAndSave(t *testing.T) {
 	w := &World{content: loadTestContent(t)}
 	e := &Entity{Gold: 500}

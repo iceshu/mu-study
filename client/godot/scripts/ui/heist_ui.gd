@@ -46,13 +46,13 @@ func _ready() -> void:
 	score = _label("", Rect2(42,119,126,46), 21, GOLD)
 	trap = _label("", Rect2(194,75,268,40), 22, GOLD)
 	result = _label("", Rect2(178,121,300,81), 16, MU.TEXT_MAIN)
-	_label("战利品   /   金币", Rect2(496,67,224,32), 17, GOLD)
+	_label("宝箱   /   含周奖总金币", Rect2(496,67,224,32), 17, GOLD)
 	for i in 3:
 		rewards.append(_label("", Rect2(496,102+i*35,224,33), 16, MU.TEXT_MAIN))
 	start = _button("start", Rect2(183,232,382,52))
 	bypass = _button("bypass", Rect2(24,232,343,52))
 	disarm = _button("disarm", Rect2(381,232,343,52))
-	_label("单人潜入  ·  三关后自动结算，本周最高档另奖等额金币（升档补差）\n北京时间每日零点重置次数并结束未完成的潜入，周一零点重置周奖", Rect2(16,291,716,50), 14, MU.TEXT_SUB)
+	_label("无需钥匙  ·  三关后自动结算，本周最高档另奖等额金币（升档补差）\n北京时间每日零点重置次数并结束未完成的潜入，周一零点重置周奖", Rect2(16,291,716,50), 14, MU.TEXT_SUB)
 	GameApp.heist_changed.connect(_refresh)
 	_refresh({"msg":"等待服务器…"})
 	GameApp.heist_action("info")
@@ -116,7 +116,7 @@ func _refresh(data: Dictionary) -> void:
 	var valid := int(data.get("daily",0)) > 0
 	var step := int(data.get("step",0))
 	var active := valid and step > 0
-	progress.text = "今日 %d / %d    本周已奖 %d    金币 %d" % [data.played,data.daily,data.best,data.gold] if valid else ""
+	progress.text = "今日已用 %d / %d    本周已奖 %d    金币 %d" % [data.played,data.daily,data.best,data.gold] if valid else ""
 	score.text = "%d 分" % data.get("score",0)
 	trap.text = "第 %d 关   ·   %s" % [step,TRAPS[step-1]] if active else "金库入口"
 	result.text = data.get("msg","")
@@ -124,11 +124,23 @@ func _refresh(data: Dictionary) -> void:
 		trap.text = "%s宝箱   ·   +%d 金币" % [TIERS[int(data.tier)-1],data.gain]
 		result.text += "\n含周奖  +%d 金币" % data.bonus
 	elif active:
-		result.text += "\n绕行必得 1 分\n拆解成功得 2 分，失败得 0 分"
+		var points := int(data.score)
+		var ceiling := points + (4-step)*2
+		var target := 4 if points < 4 else 6
+		var goal := "最高可得青铜宝箱" if ceiling < 4 else "已保底秘银宝箱"
+		if ceiling >= target:
+			goal = "距%s还差 %d 分" % ["秘银" if target == 4 else "黄金", target-points]
+		result.text = (result.text + "\n" + goal + "\n剩余 %d 关  ·  拆解失败得 0 分" % (4-step)).strip_edges()
 	elif result.text.is_empty():
 		result.text = "潜入消耗一次机会\n中途退出可在当天继续"
 	for i in 3:
-		rewards[i].text = "%s    %s 分    +%d" % [TIERS[i],["0–3","4–5","6"][i],data.loot[i]] if valid else "—"
+		var total := 0
+		if valid:
+			var base := int(data.loot[i])
+			total = base + maxi(0, base-int(data.best))
+			if data.get("tier",0) == i+1:
+				total = int(data.gain)
+		rewards[i].text = "%s    %s 分    +%d" % [TIERS[i],["0–3","4–5","6"][i],total] if valid else "—"
 		rewards[i].add_theme_color_override("font_color", GOLD if data.get("tier",0)==i+1 else MU.TEXT_MAIN)
 	start.visible = not active
 	start.disabled = not valid or active or data.played >= data.daily

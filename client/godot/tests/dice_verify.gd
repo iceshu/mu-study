@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/minigame-g99/after"
+const OUT := "/home/hatch/workspace/mu-game-work/dice-g248/after"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -29,13 +29,21 @@ func run() -> void:
 	check(ui.roll.disabled, "offline")
 	var s := {"day":"2026-04-02", "daily":10, "played":0, "bonus":20, "wagers":[100,500,1000], "gold":500, "streak":0}
 	app._dispatch_frame(1242, 1, s)
-	check(not ui.roll.disabled, "ready")
+	check(not ui.roll.disabled and ui.progress.text.contains("10 / 10"), "ready with full daily attempts")
+	check(ui.preview.text.contains("+100") and ui.history[0].text == "暂无记录", "base payout and empty history")
 	ui.bets[2].pressed.emit()
 	check(ui.roll.disabled, "insufficient gold")
 	ui.bets[1].pressed.emit()
 	check(not ui.roll.disabled and ui.roll.text.contains("500"), "wager selection")
 	s.merge({"played":4,"gold":12600,"streak":3,"mine":6,"npc":3,"delta":600}, true)
+	s.recent = [
+		{"round":4,"mine":6,"npc":3,"wager":500,"delta":600},
+		{"round":3,"mine":2,"npc":2,"wager":100,"delta":0},
+		{"round":2,"mine":4,"npc":1,"wager":1000,"delta":1200},
+	]
 	app._dispatch_frame(1242, 2, s)
+	check(ui.preview.text.contains("+600") and ui.preview.text.contains("-500"), "streak net payouts")
+	check(ui.progress.text.contains("6 / 10") and ui.history[0].text.contains("6:3") and ui.history[1].text.contains("平"), "remaining and recent rolls")
 	check(ui.result.text.contains("+600"), "server result")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
@@ -50,7 +58,9 @@ func run() -> void:
 		check(img.get_size() == dims and img.save_png(OUT + "/dice_%dx%d.png" % [dims.x,dims.y]) == OK, "saved " + str(dims))
 	s.played = 10
 	app._dispatch_frame(1242, 3, s)
-	check(ui.roll.disabled, "daily cap")
+	check(ui.roll.disabled and ui.progress.text.contains("0 / 10") and ui.preview.text.contains("零点"), "daily cap")
+	app._dispatch_frame(1242, 4, {"day":"2026-04-03", "daily":10, "played":0, "bonus":20, "wagers":[100,500,1000], "gold":500, "streak":0, "recent":[]})
+	check(not ui.roll.disabled and ui.history[0].text == "暂无记录" and ui.preview.text.contains("+500"), "new day clears history and bonus")
 	ui.queue_free()
 	await process_frame
 	check(daily.panel.visible, "return to daily")

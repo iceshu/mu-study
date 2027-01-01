@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/treasure-g37/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/vault-g249/after/"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -30,7 +30,7 @@ func run() -> void:
 	app.send_use_item(208)
 	app.send_use_item(209)
 	check(sent == [[1023,{"tplId":208}],[1023,{"tplId":209}]], "both catalog items send use")
-	var spot := {"stage":1,"stages":3,"x":72,"y":40,"mapId":"lorencia","left":7,"msg":"","revealed":true}
+	var spot := {"stage":1,"stages":3,"x":72,"y":40,"mapId":"lorencia","left":7,"msg":"","revealed":true,"baseGold":2500,"ambushPct":25,"advancedPct":6}
 	app._dispatch_frame(1164, 1, spot)
 	check(not world._adventure.navigation_goal.is_empty(), "reveal starts route")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
@@ -49,6 +49,7 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var bounds := Rect2(Vector2.ZERO, Vector2(dims))
 			if mode == "marker":
+				check("5000 金币" in ui.hint.text and "25% 伏击" in ui.hint.text and "72,40" in ui.hint.text, "target, scaled loot and risk")
 				check(ui.hint.visible and bounds.encloses(ui.hint.get_global_rect()) and ui.hint.text.contains("格"), "distance and marker")
 			else:
 				check(not ui.hint.visible, "panel hides route button")
@@ -59,7 +60,11 @@ func run() -> void:
 	ui.confirm.pressed.emit()
 	ui._process(0)
 	check(ui.near and ui.hint.text.contains("挖宝"), "near dig")
-	app._dispatch_frame(1164, 3, {"stage":0,"stages":0,"x":0,"y":0,"mapId":"","left":0,"msg":"金币 +10000"})
+	check("7500 金币" in ui.hint.text, "stage two preview")
+	spot.merge({"revealed":false, "stages":1, "left":0}, true)
+	app._dispatch_frame(1164, 3, spot)
+	check("明日续挖" in ui.hint.text and "6% 高级图" in ui.hint.text and not "挖宝" in ui.hint.text, "cap refresh and normal chart chance")
+	app._dispatch_frame(1164, 4, {"stage":0,"stages":0,"x":0,"y":0,"mapId":"","left":0,"msg":"金币 +10000"})
 	ui.confirm.pressed.emit()
 	check(not ui.hint.visible and not ui.panel.visible, "completion clears marker")
 	print("treasure_verify: ", "PASS" if failures == 0 else "FAIL")

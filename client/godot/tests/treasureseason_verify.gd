@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/treasure2-g133/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/vault-g249/after/"
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -26,13 +26,14 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var daily = world._hud.open_daily()
-	var state := {"stage":0,"stages":0,"mapId":"","x":0,"y":0,"left":3,"msg":""}
+	daily.panel.get_node("Activities").pressed.emit()
+	var state := {"stage":0,"stages":0,"mapId":"","x":0,"y":0,"left":3,"msg":"","baseGold":2500}
 	var top := [{"rank":1,"name":"霜月","count":81},{"rank":2,"name":"星河","count":75},{"rank":3,"name":"风之旅人","count":62}]
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
 		var entry: Button = daily.panel.get_node("TreasureSeason")
-		check(entry.is_visible_in_tree() and entry.position.x + entry.size.x <= 744, "daily entry fits")
+		check(entry.is_visible_in_tree() and entry.position.x + entry.size.x <= daily.panel.size.x, "daily entry fits")
 		entry.pressed.emit()
 		var ui: Panel = daily.get_node("TreasureBoard")
 		for mode in ["season", "empty"]:
@@ -45,6 +46,7 @@ func run() -> void:
 			for child in ui.get_children():
 				if not ui.get_global_rect().encloses(child.get_global_rect()) or (child is Button and child.size.y < 44):
 					check(false, child.name + " bounds")
+			check("无需钥匙" in ui.hunt_guide.text and "2500" in ui.hunt_guide.text and "余 3 次" in ui.month.text, "guide, cost and preview")
 			if mode == "season":
 				check(ui.personal.text.contains("第 2 名") and ui.rows[2].text == "81" and ui.rows[11].text == "30000", "personal rank, digs and gold")
 				ui.reload_board.pressed.emit()

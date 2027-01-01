@@ -9,6 +9,7 @@ var remaining := Label.new()
 var confirm := Button.new()
 var tile := Vector2i.ZERO
 var near := false
+var preview := ""
 
 func _ready() -> void:
 	name = "Treasure"
@@ -20,6 +21,10 @@ func _ready() -> void:
 	GameApp.treasure_action("info")
 	add_child(hint)
 	PanelSkin.chip(hint, true)
+	for mode in ["normal", "hover", "pressed"]:
+		var face := PanelSkin.face(true)
+		face.bg_color = Color("251b14") if mode == "normal" else Color("533221")
+		hint.add_theme_stylebox_override(mode, face)
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.pressed.connect(_act)
 	hint.hide()
@@ -57,6 +62,14 @@ func _ready() -> void:
 
 func _update(state: Dictionary) -> void:
 	tile = Vector2i(int(state.x), int(state.y))
+	var mult := int(state.stage) + 1 if state.stages == 3 else 1
+	preview = "祝福宝石、药水各%d" % mult
+	if state.has("baseGold"):
+		preview = "%d 金币 · " % (int(state.baseGold) * mult) + preview
+	if state.stages == 1 and state.get("advancedPct", 0) > 0:
+		preview += " · %d%% 高级图" % state.advancedPct
+	elif state.get("ambushPct", 0) > 0:
+		preview += " · %d%% 伏击" % state.ambushPct
 	hint.visible = int(state.stage) > 0
 	panel.visible = not str(state.get("msg", "")).is_empty()
 	if hint.visible or panel.visible:
@@ -68,6 +81,8 @@ func _update(state: Dictionary) -> void:
 		title.add_theme_color_override("font_color", Color("ff9066") if attack else Color("ffdb8c"))
 		loot.text = state.msg
 		remaining.text = "今日剩余  %d  次" % state.left
+		if hint.visible:
+			remaining.text += "   ·   第 %d/%d 段  (%d, %d)" % [state.stage, state.stages, tile.x, tile.y] if state.left > 0 else "   ·   明日可续挖"
 		confirm.text = "继续寻宝" if hint.visible and state.left > 0 else "知道了"
 		hint.hide()
 	elif hint.visible and state.left > 0 and state.mapId == GameApp.map_id and state.get("revealed", false):
@@ -83,7 +98,9 @@ func _route() -> void:
 		world._adventure.navigate_to({"map": GameApp.treasure.mapId, "tile": tile, "map_click": true, "treasure": true})
 
 func _act() -> void:
-	if near:
+	if GameApp.treasure.left <= 0:
+		GameApp.treasure_action("info")
+	elif near:
 		GameApp.treasure_action("dig")
 	else:
 		_route()
@@ -99,7 +116,11 @@ func _process(_delta: float) -> void:
 	var distance := maxi(offset.x, offset.y)
 	var local: bool = state.mapId == GameApp.map_id
 	near = local and distance <= 1
+	if near and world and world.PVP_SAFE.has(GameApp.map_id) and world._in_pvp_safe(here):
+		near = false
 	var route := "挖宝" if near else ("寻路  %d 格" % distance if local else "返回 " + str(state.mapId))
-	hint.text = "藏宝图  %d/%d   |   %s" % [state.stage, state.stages, route]
-	hint.size = Vector2(206, 44)
+	if state.left <= 0:
+		route = "明日续挖 · 刷新"
+	hint.text = "%s %d/%d (%d,%d) · 余%d次 | %s\n%s" % ["高级图" if state.stages == 3 else "藏宝图", state.stage, state.stages, tile.x, tile.y, state.left, route, preview]
+	hint.size = Vector2(322, 54)
 	hint.position = Vector2(roundf((size.x - hint.size.x) / 2), 60)

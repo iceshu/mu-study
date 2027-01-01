@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/treasure-g100/after"
+const OUT := "/home/hatch/workspace/mu-game-work/vault-g249/after"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -29,9 +29,11 @@ func run() -> void:
 	check(ui.start.disabled, "offline")
 	var s := {"day":"2027-01-02", "daily":2, "played":0, "step":0, "chance":[80,65,50], "loot":[300,900,2400], "score":0, "gold":12600, "best":0}
 	app._dispatch_frame(1244,1,s)
+	check("+4800" in ui.rewards[2].text, "first weekly payout")
 	check(not ui.start.disabled and not ui.bypass.visible, "ready")
 	s.merge({"played":2,"best":300,"step":2,"score":2,"msg":"拆解成功  +2"},true)
 	app._dispatch_frame(1244,2,s)
+	check("+1500" in ui.rewards[1].text and "秘银还差 2 分" in ui.result.text, "weekly difference and score gap")
 	check(not ui.start.visible and not ui.bypass.disabled and not ui.disarm.disabled and ui.disarm.text.contains("65%"), "continue final attempt")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
@@ -44,6 +46,9 @@ func run() -> void:
 				check(ui.panel.get_global_rect().encloses(c.get_global_rect()) and (not c is Button or c.get_global_rect().size.y >= 44), c.text)
 		var img := root.get_texture().get_image()
 		check(img.get_size()==dims and img.save_png(OUT+"/vault_%dx%d.png" % [dims.x,dims.y])==OK, "saved " + str(dims))
+	s.merge({"step":3,"score":1},true)
+	app._dispatch_frame(1244,3,s)
+	check("最高可得青铜" in ui.result.text, "unreachable next tier")
 	s.merge({"step":0,"score":6,"best":2400,"tier":3,"gain":4500,"bonus":2100},true)
 	app._dispatch_frame(1244,3,s)
 	check(ui.start.visible and ui.start.disabled and ui.trap.text.contains("4500") and ui.result.text.contains("2100"), "weekly bonus, loot and cap")

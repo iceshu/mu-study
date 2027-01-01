@@ -56,6 +56,11 @@ func (w *World) playDice(e *Entity, q diceRequest, day string) map[string]any {
 	out := map[string]any{"day": day, "daily": c.Daily, "wagers": c.Wagers, "bonus": c.Bonus}
 	reply := func(msg string) map[string]any {
 		out["msg"], out["played"], out["streak"], out["gold"] = msg, p.Played, p.Streak, e.Gold
+		n := 0
+		for n < len(p.Recent) && p.Recent[n].Round != 0 {
+			n++
+		}
+		out["recent"] = p.Recent[:n]
 		return out
 	}
 	switch {
@@ -96,6 +101,9 @@ func (w *World) playDice(e *Entity, q diceRequest, day string) map[string]any {
 		next.ach.Dice.Streak = 0
 	}
 	next.Gold += delta
+	d := &next.ach.Dice
+	copy(d.Recent[1:], d.Recent[:])
+	d.Recent[0] = store.DiceRound{Round: d.Played, Mine: mine, NPC: npc, Wager: q.Wager, Delta: delta}
 	if err := w.persistDice(&next, day, mine > npc); err != nil {
 		return reply("保存失败，请重试")
 	}

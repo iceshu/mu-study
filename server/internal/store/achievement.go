@@ -53,9 +53,18 @@ type Heist struct {
 	Played, Step, Score, Best int
 }
 
+type DiceRound struct {
+	Round int `json:"round"`
+	Mine  int `json:"mine"`
+	NPC   int `json:"npc"`
+	Wager int `json:"wager"`
+	Delta int `json:"delta"`
+}
+
 type Dice struct {
 	Day            string
 	Played, Streak int
+	Recent         [3]DiceRound
 }
 
 type Quiz struct {

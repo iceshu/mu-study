@@ -143,7 +143,7 @@ func _paint() -> void:
 	_text(panel,447,77,"精英奖励",GOLD,17)
 	_text(panel,203,76,"到期未领作废",Color("ffad88"),14)
 	_text(panel,543,76,"到期仅补发已解锁可领项至邮箱",DIM,14)
-	var goal := "已达满阶" if s.tier >= 30 else "距下一阶还差 %d 经验" % (s.step-progress)
+	var goal: String = "已达满阶" if s.tier >= 30 else "距下一阶还差 %d 经验" % (s.step-progress)
 	_text(panel,390,278,goal,GOLD)
 	_text(panel,390,299,"每日活跃、万魔塔、竞技场、组队副本及活动获取经验",DIM,14)
 	_text(panel,23,332,"30 阶免费称号  ·  %s" % rows[29].free.title,GOLD)

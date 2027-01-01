@@ -9,6 +9,7 @@ var month: Label
 var personal: Label
 var rows: Array[Label] = []
 var reload_board := Button.new()
+var hunt_guide: Label
 
 func _label(x: int, y: int, width: int, text: String, px: int, tint: Color) -> Label:
 	var l := Label.new()
@@ -28,7 +29,7 @@ var daily_war := false
 func _ready() -> void:
 	daily_war = kind == Kind.SIEGE and int(GameApp.war_state.get("slots", 0)) == 0
 	name = ["TreasureBoard", "BountyBoard", "DuelBoard", "VaultBoard", "TrialBoard", "RealmBoard", "WheelBoard", "QuizBoard", "DiceBoard", "SpriteBoard", "BeastBoard", "FashionBoard", "WallBoard", "PacketBoard", "RaidBoard", "WarBoard" if daily_war else "SiegeBoard", "ExpeditionBoard", "ChainSeasonBoard", "TrustSeasonBoard"][kind]
-	size = Vector2(536, 348)
+	size = Vector2(536, 380 if kind == Kind.TREASURE else 348)
 	set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	draw.connect(func(): MuTheme.draw_panel(self, Rect2(Vector2.ZERO, size)))
@@ -58,6 +59,11 @@ func _ready() -> void:
 	back.pressed.connect(queue_free)
 	reload_board.text = "刷新榜单"
 	reload_board.position = Vector2(278, 282)
+	if kind == Kind.TREASURE:
+		back.position.y = 319
+		reload_board.position.y = 319
+		hunt_guide = _label(12, 267, 512, "", 14, IVORY)
+		hunt_guide.size.y = 48
 	if kind == Kind.SIEGE:
 		reload_board.pressed.connect(GameApp.send_war.bind("season"))
 		GameApp.siege_season_changed.connect(_update)
@@ -159,8 +165,16 @@ func _refresh_bounty() -> void:
 
 func _update(state: Dictionary) -> void:
 	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季", "留言赛季", "红包赛季", "团本赛季", "盟战赛季" if daily_war else "攻城赛季", "远征赛季", "任务链赛季", "托管赛季"][kind]
+	if kind == Kind.TREASURE:
+		var intro := "精英 / 首领掉图 → 背包使用  ·  无需钥匙  ·  每挖一段扣 1 次"
+		var preview := "普通图 1 段  ·  高级图 3 段，奖励依次为普通图的 2 / 3 / 4 倍"
+		if state.has("baseGold"):
+			preview = "普通：%d 金币、祝福宝石和治疗药水各 1  ·  高级三段 ×2 / ×3 / ×4" % state.baseGold
+		hunt_guide.text = intro + "\n" + preview
 	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else title + "暂未开放"}
 	month.text = title + ("    ·    " + s.month if s.has("month") else "")
+	if kind == Kind.TREASURE and state.has("left"):
+		month.text += "    ·    今日余 %d 次" % state.left
 	var me: Dictionary = s.get("me", {})
 	var score: String = {Kind.TRIAL: "wave", Kind.REALM: "tier"}.get(kind, "count")
 	var unit: String = {Kind.TRIAL: "波", Kind.REALM: "层", Kind.QUIZ: "分", Kind.DICE: "场", Kind.SPRITE: "场", Kind.BEAST: "场", Kind.FASHION: "票", Kind.WALL: "赞", Kind.PACKET: "金币", Kind.TRUST: "项"}.get(kind, "次")

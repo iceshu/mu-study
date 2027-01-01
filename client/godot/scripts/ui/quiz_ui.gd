@@ -10,6 +10,7 @@ var state := {}
 var busy := false
 var received := 0
 var left := 0
+var reset_in := -1
 
 func _ready() -> void:
 	name = "QuizUI"
@@ -72,6 +73,7 @@ func _reply(data: Dictionary) -> void:
 	busy = false
 	received = Time.get_ticks_msec()
 	left = int(data.get("left", 0))
+	reset_in = int(data.get("resetIn", -1))
 	var options: Array = data.get("options", [])
 	for i in 4:
 		choices[i].visible = i < options.size()
@@ -83,10 +85,16 @@ func _reply(data: Dictionary) -> void:
 	panel.queue_redraw()
 
 func _process(_delta: float) -> void:
-	if left <= 0: return
-	var value := maxi(0, int(state.left) - floori((Time.get_ticks_msec() - received) / 1000.0))
-	if value != left:
-		left = value
+	if reset_in == 0 and not busy:
+		_ask("info")
+		return
+	if left <= 0 and reset_in <= 0: return
+	var elapsed := floori((Time.get_ticks_msec() - received) / 1000.0)
+	var speed := maxi(0, int(state.get("left", 0)) - elapsed)
+	var reset := maxi(0, int(state.resetIn) - elapsed) if state.has("resetIn") else -1
+	if speed != left or reset != reset_in:
+		left = speed
+		reset_in = reset
 		panel.queue_redraw()
 
 func _text(x: int, y: int, text: String, px: int, ink: Color, width := -1) -> void:
@@ -97,7 +105,9 @@ func _paint() -> void:
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	panel.draw_string(MU.title_font(), Vector2(27, 39), "每日答题", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, MU.GOLD_HI)
-	_text(167, 36, "世界见闻   /   北京时间 00:00 刷新", 15, MU.TEXT_SUB)
+	_text(164, 36, "北京时间 0 点刷新", 15, MU.TEXT_SUB)
+	if reset_in >= 0:
+		_text(287, 36, "剩 %02d:%02d:%02d" % [reset_in / 3600, reset_in / 60 % 60, reset_in % 60], 16, Color("ff987b") if reset_in < 600 else MU.GOLD_HI)
 	_text(574, 37, "本周积分   %d" % state.get("weekly", 0), 17, MU.GOLD_HI)
 	panel.draw_rect(Rect2(552, 60, 230, 288), Color("17130f"))
 	panel.draw_rect(Rect2(552, 60, 230, 288), Color("73552d"), false)
@@ -114,19 +124,31 @@ func _paint() -> void:
 		_text(719, y + 3, str(row.get("best", "—")), 16, ink)
 	_text(574, 327, "周一重置 · 每 5 分钟更新", 14, MU.TEXT_SUB)
 	var index := int(state.get("index", 1))
-	_text(29, 86, "第 %d / 5 题" % mini(index, 5), 18, MU.GOLD_HI)
-	_text(167, 86, "积分  %d" % state.get("score", 0), 17, MU.TEXT_MAIN)
-	_text(286, 86, "连对  %d" % state.get("streak", 0), 17, MU.TEXT_MAIN)
+	var streak := int(state.get("streak", 0))
+	_text(29, 86, "今日完成" if index > 5 else "第 %d / 5 题" % index, 18, MU.GOLD_HI)
+	_text(143, 86, "积分  %d" % state.get("score", 0), 17, MU.TEXT_MAIN)
 	if state.has("text"):
-		_text(413, 86, "速答 +%d" % left, 17, MU.GOLD_HI)
+		_text(245, 86, "%d 连对 · 本题 +%d" % [streak, state.get("streakBonus", streak * 10)], 16, Color("95e4ba") if streak else MU.TEXT_SUB)
+		_text(419, 86, "速答 +%d" % left if left else "仍可作答", 17, MU.GOLD_HI)
 		panel.draw_rect(Rect2(28, 100, 496, 3), Color("523b23"))
 		panel.draw_rect(Rect2(28, 100, 496.0 * left / state.seconds, 3), MU.GOLD_HI)
 		_text(29, 137, state.text, 20, MU.TEXT_MAIN)
 	elif index > 5:
-		_text(121, 151, "今日完成   ·   答对 %d 题   /   %d 分" % [state.correct, state.score], 21, MU.GOLD_HI)
+		_text(242, 86, "最终连对  %d" % streak, 17, MU.TEXT_MAIN)
+		_text(125, 135, "答对 %d / 5 题   ·   金币与经验各 +%d" % [state.correct, state.score], 20, MU.GOLD_HI)
+		_text(159, 171, "明日零点开放下一轮" if state.get("claimed", false) else "请在零点刷新前领取，逾期失效", 16, MU.TEXT_SUB)
 	else:
-		_text(54, 132, "答对得 100 分，每次连对再多得 10 分。", 18, MU.TEXT_MAIN)
-		_text(54, 166, "每题前 %d 秒，剩余每秒加 1 分，超时仍可作答。" % state.get("seconds", 15), 16, MU.TEXT_SUB)
-	_text(29, 297, state.get("msg", "") if state.get("msg", "") else "完成五题后领取，积分越高奖励越多。", 16, MU.GOLD_HI)
+		_text(245, 86, "每天一轮  ·  答完五题即可领奖", 16, MU.TEXT_SUB)
+		_text(36, 125, "答对得 100 分   ·   连对加分  +0 / +10 / +20 / +30 / +40", 17, MU.GOLD_HI)
+		_text(36, 157, "每题速答 %d 秒，剩几秒加几分。超时仍可答，关闭不停表。" % state.get("seconds", 15), 16, MU.TEXT_MAIN)
+		_text(36, 184, "答错只断连对，不扣分。每得 1 分，金币和经验各加 1。", 16, MU.TEXT_SUB)
+	var msg := str(state.get("msg", ""))
+	var ink := MU.GOLD_HI
+	if msg.begins_with("答对了"): ink = Color("95e4ba")
+	elif msg.begins_with("答错了"): ink = Color("ffab8a")
+	if msg.is_empty():
+		msg = "每分增加 1 金币和 1 经验  ·  答错不扣分，只断连对" if state.has("text") else "每日零点更换题目，未领取的奖励将失效。"
+	panel.draw_rect(Rect2(28, 271, 496, 36), Color(ink, 0.08))
+	_text(39, 295, msg, 16, ink, 476)
 	panel.draw_line(Vector2(28, 309), Vector2(524, 309), Color("73552d"))
-	_text(29, 337, "今日奖励       金币 +%d        经验 +%d" % [state.get("gold", 0), state.get("exp", 0)], 17, MU.TEXT_MAIN)
+	_text(29, 337, "奖励合计       金币 +%d        经验 +%d" % [state.get("gold", 0), state.get("exp", 0)], 17, MU.TEXT_MAIN)

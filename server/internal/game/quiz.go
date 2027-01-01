@@ -89,6 +89,13 @@ func (c QuizConfig) remaining(p store.Quiz, now time.Time) int {
 	return max(0, c.Seconds-int(max(int64(0), now.UnixMilli()-p.StartedMS)/1000))
 }
 
+func quizResetIn(now time.Time) int {
+	t := now.In(shanghai)
+	return 86400 - (t.Hour()*3600 + t.Minute()*60 + t.Second())
+}
+
+func quizBonus(streak int) int { return 10 * streak }
+
 func (w *World) runQuiz(e *Entity, q quizRequest, now time.Time) string {
 	c := w.content.Quiz
 	if len(c.Questions) == 0 {
@@ -121,14 +128,15 @@ func (w *World) runQuiz(e *Entity, q quizRequest, now time.Time) string {
 		r := c.question(now, p.Answered)
 		if q.Choice == r.Answer {
 			p.Correct++
+			speed, bonus := c.remaining(p, now), quizBonus(p.Streak)
 			p.Streak++
-			points = 100 + c.remaining(p, now) + 10*(p.Streak-1)
+			points = 100 + speed + bonus
 			p.Score += points
 			p.Weekly += points
-			msg = fmt.Sprintf("答对了！ +%d 分", points)
+			msg = fmt.Sprintf("答对了！第%d题 +%d 分  ·  基础 100 + 速答 %d + 连对 %d", q.Index, points, speed, bonus)
 		} else {
 			p.Streak = 0
-			msg = "答错了 · 正解：" + r.Options[r.Answer-1]
+			msg = fmt.Sprintf("答错了！第%d题选了 %c  ·  正解 %c %s  ·  连对清零", q.Index, 'A'+q.Choice-1, 'A'+r.Answer-1, r.Options[r.Answer-1])
 		}
 		p.Answered++
 		p.StartedMS = now.UnixMilli()
@@ -184,13 +192,14 @@ func (w *World) onQuiz(s *net.Session, f proto.Frame) {
 			"day": p.Day, "index": p.Answered + 1, "correct": p.Correct,
 			"score": p.Score, "streak": p.Streak, "weekly": p.Weekly,
 			"claimed": p.Claimed, "gold": c.Gold + p.Score, "exp": c.Exp + p.Score,
-			"seconds": c.Seconds, "msg": msg,
+			"seconds": c.Seconds, "msg": msg, "resetIn": quizResetIn(now),
 		}
 		if len(c.Questions) > 0 && p.StartedMS != 0 && p.Answered < quizSize {
 			r := c.question(now, p.Answered)
 			state["text"] = r.Text
 			state["options"] = r.Options
 			state["left"] = c.remaining(p, now)
+			state["streakBonus"] = quizBonus(p.Streak)
 		}
 		if w.realm != nil && w.realm.ranks != nil {
 			b := w.realm.ranks

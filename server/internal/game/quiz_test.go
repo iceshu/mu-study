@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,9 @@ import (
 func TestQuizRotation(t *testing.T) {
 	c := loadTestContent(t).Quiz
 	now := time.Date(2026, 3, 1, 23, 59, 59, 0, shanghai)
+	if quizResetIn(now.UTC()) != 1 || quizResetIn(now.Add(time.Second)) != 86400 {
+		t.Fatal("expected midnight reset in Beijing")
+	}
 	seen := map[string]bool{}
 	for i := 0; i < quizSize; i++ {
 		r := c.question(now, i)
@@ -49,11 +53,17 @@ func TestQuizScoreStreakClaim(t *testing.T) {
 			now = now.Add(time.Minute)
 		}
 		q.Index = i + 1
-		q.Choice = w.content.Quiz.question(now, i).Answer
+		r := w.content.Quiz.question(now, i)
+		q.Choice = r.Answer
 		if i == 2 {
 			q.Choice = q.Choice%4 + 1
 		}
-		w.runQuiz(e, q, now)
+		msg := w.runQuiz(e, q, now)
+		if i == 1 && !strings.Contains(msg, "第2题 +125 分  ·  基础 100 + 速答 15 + 连对 10") ||
+			i == 2 && (!strings.Contains(msg, r.Options[r.Answer-1]) || !strings.Contains(msg, "连对清零")) ||
+			i == 3 && !strings.Contains(msg, "速答 0 + 连对 0") {
+			t.Fatal(msg)
+		}
 		w.runQuiz(e, q, now)
 		p := e.ach.Quiz
 		if p.Answered != i+1 || p.Score != want || p.Weekly != want || p.Streak != []int{1, 2, 0, 1, 2}[i] {
