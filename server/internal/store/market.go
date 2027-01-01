@@ -56,6 +56,9 @@ func (s *SQLiteStore) BrowseMarket(ctx context.Context, owner int64, category, s
 		}
 	}
 	order := map[string]string{"seller": "seller", "price": "price", "expensive": "price DESC", "level": "coalesce(json_extract(item,'$.level'),0) DESC"}[sort]
+	if sort == "ending" && (scope == "auction" || scope == "bids" || scope == "watch") {
+		order = "expires ASC"
+	}
 	if order == "" {
 		order = "id DESC"
 	}
@@ -157,6 +160,7 @@ func (s *SQLiteStore) replaceListing(ctx context.Context, id int64, l Listing, l
 }
 
 type Settlement struct {
+	SaleTax   int
 	Sold      bool
 	SaleMonth string // empty when market season is disabled
 	Player    *PlayerData
@@ -183,6 +187,11 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 		return nil, err
 	}
 	if st.Sold {
+		if l.Stall {
+			if err = recordStallSale(ctx, tx, l, st.SaleTax); err != nil {
+				return nil, err
+			}
+		}
 		if err = recordSale(ctx, tx, l, st.SaleMonth); err != nil {
 			return nil, err
 		}
@@ -207,7 +216,7 @@ func commitMarket(ctx context.Context, tx *sql.Tx, st Settlement) ([]Mail, error
 		if err != nil {
 			return nil, err
 		}
-		sent = append(sent, Mail{ID: mid, AccountID: m.AccountID, Title: m.Title})
+		sent = append(sent, Mail{ID: mid, AccountID: m.AccountID, Title: m.Title, Body: m.Body})
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

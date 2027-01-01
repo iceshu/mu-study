@@ -6,7 +6,7 @@ const MUTED := Color("b4a996")
 const LINE := Color("584329")
 const JADE := Color("82deae")
 const CATEGORIES := ["全部", "武器", "防具", "宝石", "消耗", "其他"]
-const SORTS := ["", "price", "expensive", "level"]
+const SORTS := ["", "price", "expensive", "level", "ending"]
 var initial_slot := -1
 var panel: PanelContainer
 var layout: VBoxContainer
@@ -20,6 +20,9 @@ var query := ""
 var tab := 0
 var season_open := false
 var season: Dictionary = {}
+const StallUI = preload("res://scripts/ui/stall_ui.gd")
+var suggestions: HBoxContainer
+var receipts := []
 var stall := false
 var stall_id := 0
 var stall_name := ""
@@ -72,6 +75,7 @@ func _ready() -> void:
 	layout.add_theme_constant_override("separation", 7)
 	resized.connect(_fit)
 	GameApp.market_reply.connect(_reply)
+	GameApp.mail_notify.connect(_auction_alert)
 	GameApp.pricewatch_reply.connect(_prices)
 	if initial_slot >= 0:
 		tab = 2
@@ -144,7 +148,11 @@ func _refresh() -> void:
 		message = "查询中…" if request_seq >= 0 else "未连接服务器"
 		_render()
 		return
-	if tab != 2 or rules.is_empty():
+	if stall and tab == 3:
+		receipts = []
+		request_seq = GameApp.send_market({"scope":"stall", "action":"stallSales"})
+		message = "查询中…" if request_seq >= 0 else "未连接服务器"
+	elif tab != 2 or rules.is_empty():
 		request_seq = GameApp.send_market({"action":"browse", "mine":tab == 1, "scope":"stall" if stall else SCOPES[tab], "stallId":stall_id, "page":page, "category":"" if category == 0 else CATEGORIES[category], "search":query, "sort":SORTS[sorting]})
 		message = "查询中…" if request_seq >= 0 else "未连接服务器"
 	_render()
@@ -164,6 +172,11 @@ func _reply(seq: int, data: Dictionary) -> void:
 		_render()
 		return
 	rules = data.config
+	if stall and data.action == "stallSales":
+		receipts = data.get("sales", [])
+		message = ""
+		_render()
+		return
 	if data.action != "browse":
 		GameApp.toast.emit(str(data.msg))
 		if data.action in ["list", "relist"]:
@@ -176,6 +189,12 @@ func _reply(seq: int, data: Dictionary) -> void:
 	offset = int(data.now) - int(Time.get_ticks_msec() / 1000)
 	message = ""
 	_render()
+
+func _auction_alert(note: Dictionary) -> void:
+	if tab < 3 or season_open or note.get("title") != "拍卖 · 出价被超越":
+		return
+	status.text = str(note.get("msg", "出价被超越，退款请查邮箱")) + "  ·  请刷新"
+	status.add_theme_color_override("font_color", Color("ff9871"))
 
 func _toggle_stall() -> void:
 	if committing:
@@ -261,8 +280,8 @@ func _render() -> void:
 	var title := _text(top, " 玩家摆摊  " if stall else " 交易行 ", GOLD, 24)
 	title.add_theme_font_override("font", MuTheme.title_font())
 	if stall:
-		for i in 3:
-			_button(top, ["全部摊位", "我的摊位", "摆摊上架"][i], _change_tab.bind(i), tab == i and stall_id == 0, 92)
+		for i in 4:
+			_button(top, ["全部摊位", "我的摊位", "摆摊上架", "成交记录"][i], _change_tab.bind(i), tab == i and stall_id == 0, 92)
 		_button(top, "返回交易行", _toggle_stall)
 	else:
 		for i in [0, 3, 4, 5, 1, 2]:
@@ -274,7 +293,8 @@ func _render() -> void:
 	wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_button(top, "✕", queue_free, false, 42)
 	layout.add_child(HSeparator.new())
-	if tab != 2:
+	var ledger := stall and tab == 3
+	if tab != 2 and not ledger:
 		var filters := _line(layout, 5)
 		for i in CATEGORIES.size():
 			_button(filters, CATEGORIES[i], _filter.bind(i), category == i, 55)
@@ -286,6 +306,8 @@ func _render() -> void:
 		var sort := OptionButton.new()
 		for s in ["按摊主排列" if stall else "最新上架", "价格从低到高", "价格从高到低", "强化从高到低"]:
 			sort.add_item(s)
+		if tab >= 3:
+			sort.add_item("即将结束优先")
 		sort.select(sorting)
 		sort.item_selected.connect(func(i): sorting = i; _filter(category))
 		filters.add_child(sort)
@@ -297,7 +319,9 @@ func _render() -> void:
 	rows.size_flags_horizontal = SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 5)
 	scroll.add_child(rows)
-	if tab == 2:
+	if ledger:
+		StallUI.ledger(self, receipts)
+	elif tab == 2:
 		_sell()
 	else:
 		for listing in listings:
@@ -311,11 +335,15 @@ func _render() -> void:
 		if stall:
 			var heading := stall_name + " 的摊位" if stall_id else "离线营业"
 			status.text = "%s   ·   限 %d 组   ·   成交税 %d%%   ·   收款及退货请查邮件" % [heading, rules.limit, rules.tax]
-	if tab >= 3 and message.is_empty() and rules.has("increment"):
+	if not stall and tab >= 3 and message.is_empty() and rules.has("increment"):
 		status.text = "加价 ≥ %d%%   ·   最后 %d 分钟出价延时 %d 分钟（限 %d 次）" % [rules.increment, rules.extensionMinutes, rules.extensionMinutes, rules.extensionCap]
 	if not stall:
 		_button(foot, "赛季榜", _toggle_season, true, 86).name = "Season"
-	if tab != 2:
+	if ledger:
+		if message.is_empty():
+			status.text = "仅保留本角色最近 20 笔摆摊成交   ·   不代表未领余额"
+		_button(foot, "刷新", _refresh)
+	elif tab != 2:
 		_button(foot, "刷新", _refresh)
 		_button(foot, "上一页", _go.bind(-1)).disabled = page == 0
 		_text(foot, " 第 %d 页 " % (page + 1), GOLD)
@@ -426,16 +454,22 @@ func _listing(l: Dictionary) -> void:
 	clocks.append(remaining)
 	if l.get("increment", 0) > 0:
 		row.add_theme_constant_override("separation", 8)
-		info.custom_minimum_size.x = 112
+		info.custom_minimum_size.x = 136
 		var amounts := VBoxContainer.new()
 		amounts.custom_minimum_size.x = 176
 		row.add_child(amounts)
 		var leading := bool(l.get("leading", false))
-		var caption := "领先" if leading else ("被超越" if l.has("myBid") else "当前")
-		_text(amounts, caption + "  " + _amount(int(l.price)), JADE if leading else GOLD, 16)
+		var outbid := l.has("myBid") and not leading
+		var caption := "领先" if leading else ("被超越" if outbid else "当前")
+		var tint := Color("ff9871") if outbid else (JADE if leading else GOLD)
+		_text(amounts, caption + "  " + _amount(int(l.price)), tint, 16)
 		var detail := "一口价  " + _amount(int(l.buyout)) if l.has("buyout") else "无一口价"
-		if tab == 4:
-			detail = "我出价  " + _amount(int(l.myBid))
+		if outbid:
+			detail = "我出 %s · 已退邮箱" % _amount(int(l.myBid))
+		elif leading and not l.has("buyout"):
+			detail = "金币已托管"
+		elif not leading and not l.mine and not l.has("buyout") and l.has("minimum"):
+			detail = "最低出价  " + _amount(int(l.minimum))
 		_text(amounts, detail, MUTED, 13)
 		var watched := bool(l.get("watching", false))
 		_button(row, "已关注" if watched else "关注", _submit.bind({"action":"watch", "id":int(l.id), "watching":not watched}), false, 72)
@@ -444,10 +478,12 @@ func _listing(l: Dictionary) -> void:
 			_button(row, "竞拍中" if locked else "下架", _confirm_listing.bind(l), false, 78).disabled = locked
 		else:
 			var locked := (leading and not l.has("buyout")) or not l.has("minimum")
-			var action := "一口价" if leading else "出价"
+			var action := "一口价" if leading else ("再出价" if outbid else "出价")
 			if locked:
 				action = "领先中" if leading else "已封顶"
-			_button(row, action, _bid_dialog.bind(l), not locked, 78).disabled = locked
+			var bid := _button(row, action, _bid_dialog.bind(l), not locked, 78)
+			bid.disabled = locked
+			remaining.set_meta("bid", bid)
 		return
 	var prices := VBoxContainer.new()
 	prices.custom_minimum_size.x = 132
@@ -467,8 +503,15 @@ func _process(_dt: float) -> void:
 	last_second = second
 	for label in clocks:
 		var secs := maxi(0, int(label.get_meta("expires")) - offset - second)
+		if label.has_meta("bid") and secs == 0:
+			label.get_meta("bid").disabled = true
+			label.text = "已到期 · 请刷新"
+			continue
 		if secs < 300:
 			label.add_theme_color_override("font_color", Color("ff9871"))
+			if tab >= 3 and secs > 0:
+				label.text = "剩余 %02d:%02d · 即将结束" % [secs / 60, secs % 60]
+				continue
 		label.text = "剩余 %02d 时 %02d 分" % [secs / 3600, secs / 60 % 60] if secs >= 60 else "剩余 %d 秒" % secs
 
 func _relist(listing: Dictionary) -> void:
@@ -494,6 +537,8 @@ func _prices(data: Dictionary) -> void:
 	floor_price = int(data.get("floor", 0))
 	history = data.get("history", [])
 	if is_instance_valid(reference) and reference.is_visible_in_tree():
+		if stall:
+			StallUI.suggest(self, suggestions)
 		_quote(price.text)
 
 func _select(slot: int) -> void:
@@ -526,6 +571,9 @@ func _sell() -> void:
 		_button(line, "一口价", _sale_mode.bind(false), not auction_sale)
 		_button(line, "拍卖", _sale_mode.bind(true), auction_sale)
 	reference = _text(rows, "", JADE, 15, true)
+	if stall:
+		suggestions = _line(rows)
+		StallUI.suggest(self, suggestions)
 	var form := _line(rows)
 	_text(form, "起拍价" if auction_sale else "整组一口价", GOLD)
 	price = _edit(form, "输入金币数量")
@@ -546,7 +594,7 @@ func _sell() -> void:
 	if not relist.is_empty():
 		price.text = str(int(relist.price))
 	_quote(price.text)
-	_text(rows, ("离线后继续营业。" if stall else "上架费不退。") + "成交金币及到期物品通过系统邮件发放。", MUTED, 14)
+	_text(rows, ("下线后仍可出售，倒计时不停。" if stall else "上架费不退。") + "成交金币及到期物品通过系统邮件发放。", MUTED, 14)
 
 func _sale_mode(enabled: bool) -> void:
 	auction_sale = enabled
@@ -586,7 +634,7 @@ func _confirm_sale() -> void:
 	var note := preview.text
 	if not relist.is_empty():
 		request = {"action":"relist", "id":int(relist.id), "hours":hours.get_selected_id(), "price":n}
-		note = "替换原挂单，重新计时并扣费。\n" + note
+		note = ("替换原挂单，免费重新计时。\n" if stall else "替换原挂单，重新计时并扣费。\n") + note
 	if auction_sale:
 		request.auction = true
 		note = "起拍 · 加价 %d%% · 无一口价" % rules.increment
@@ -639,31 +687,65 @@ func _bid_dialog(l: Dictionary) -> void:
 	body.add_theme_constant_override("separation", 12)
 	bid_panel.add_child(body)
 	_text(body, "竞价  ·  " + _item_name(l.item), GOLD, 21)
-	_text(body, "当前 %s 金    加价 %d%%    持有 %s 金" % [_amount(l.price), l.increment, _amount(GameApp.inventory.gold)])
+	var leading := bool(l.get("leading", false))
+	var floor_bid := int(l.buyout if leading else l.minimum)
+	_text(body, "%s %s 金    ·    %s %s 金" % ["已托管" if leading else "当前", _amount(l.price), "一口价" if leading else "最低出价", _amount(floor_bid)])
 	var line := _line(body)
 	_text(line, "出价", GOLD)
 	bid_input = _edit(line, "输入金币")
 	bid_input.max_length = 10
-	bid_input.text = str(int(l.buyout if l.get("leading", false) else l.minimum))
-	bid_input.editable = not l.get("leading", false)
-	if l.has("buyout"):
-		_button(line, "一口价  " + _amount(l.buyout), func(): bid_input.text = str(int(l.buyout)))
-	var hint := _text(body, "金币将托管，出价被超越后通过邮件全额退回。", MUTED, 14)
-	if l.get("leading", false):
-		hint.text = "已托管 %s 金，一口价仅补差额 %s 金。" % [_amount(l.price), _amount(int(l.buyout) - int(l.price))]
+	bid_input.text = str(floor_bid)
+	bid_input.editable = not leading
+	if not leading and l.has("buyout"):
+		_button(line, "一口价  " + _amount(l.buyout), func():
+			bid_input.text = str(int(l.buyout))
+			bid_input.text_changed.emit(bid_input.text)
+		)
+	var hint := _text(body, "", MUTED, 14)
+	hint.name = "BidQuote"
+	hint.custom_minimum_size.y = 48
 	var actions := _line(body)
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	_button(actions, "取消", bid_overlay.queue_free, false, 90)
-	_button(actions, "确认出价", _place_bid.bind(l, hint), true, 110)
+	var confirm := _button(actions, "确认出价", func():
+		var cost := _bid_quote(l, hint)
+		if cost > 0:
+			bid_overlay.queue_free()
+			_submit({"action":"bid", "id":int(l.id), "price":int(bid_input.text), "maxDebit":cost})
+	, true, 110)
+	confirm.name = "ConfirmBid"
+	var update := func(_value):
+		confirm.disabled = _bid_quote(l, hint) <= 0
+		confirm.text = "确认买断" if int(bid_input.text) == int(l.get("buyout", -1)) else "确认出价"
+	bid_input.text_changed.connect(update)
+	update.call(bid_input.text)
+	var timer := Timer.new()
+	bid_overlay.add_child(timer)
+	timer.timeout.connect(func(): update.call(bid_input.text))
+	timer.start(1.0)
 
-func _place_bid(l: Dictionary, hint: Label) -> void:
+func _bid_quote(l: Dictionary, hint: Label) -> int:
 	var value := int(bid_input.text)
 	var upper := int(l.get("buyout", rules.maxPrice))
-	if not bid_input.text.is_valid_int() or value < int(l.minimum) or value > upper:
-		hint.text = "可出价 %s 至 %s 金" % [_amount(l.minimum), _amount(upper)]
-		return
-	bid_overlay.queue_free()
-	_submit({"action":"bid", "id":int(l.id), "price":value})
+	var leading := bool(l.get("leading", false))
+	var lower := upper if leading else int(l.minimum)
+	var cost := value - (int(l.price) if leading else 0)
+	var balance := int(GameApp.inventory.gold) - cost
+	hint.add_theme_color_override("font_color", Color("ff9871"))
+	if int(l.expires) <= offset + int(Time.get_ticks_msec() / 1000):
+		hint.text = "拍卖时间已到，请刷新核对结果。"
+	elif not bid_input.text.is_valid_int() or value < lower or value > upper:
+		hint.text = "可出价 %s 至 %s 金" % [_amount(lower), _amount(upper)]
+	elif balance < 0:
+		hint.text = "需支付 %s 金  ·  还差 %s 金" % [_amount(cost), _amount(-balance)]
+	else:
+		var instant := value == int(l.get("buyout", -1))
+		var verb := "补差额" if leading else ("支付" if instant else "托管")
+		hint.add_theme_color_override("font_color", JADE)
+		hint.text = "%s %s 金    ·    余额 %s 金\n" % [verb, _amount(cost), _amount(balance)]
+		hint.text += "立即成交，物品寄至邮箱。" if instant else "若被超越，托管金币将全额退至邮箱。"
+		return cost
+	return 0
 
 func _submit(request: Dictionary) -> void:
 	if committing:

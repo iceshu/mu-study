@@ -8,6 +8,8 @@ import (
 	"mirserver/internal/store"
 )
 
+const outbidTitle = "拍卖 · 出价被超越"
+
 var errAuction = errors.New("拍卖须通过竞价购买，有人出价后不可下架")
 var errBid = errors.New("出价无效或已领先，请刷新拍卖")
 
@@ -57,7 +59,11 @@ func (w *World) bid(ctx context.Context, next *Entity, q marketRequest, c Market
 			}
 			cost -= l.Price
 		} else if l.Bidder != 0 {
-			st.Mail = append(st.Mail, store.MailDraft{AccountID: l.Bidder, Title: "拍卖 · 出价被超越", Body: l.Name + " 出价已被超越，托管金币已退回。", Attachments: []store.MailAttachment{{Gold: l.Price}}})
+			st.Mail = append(st.Mail, store.MailDraft{AccountID: l.Bidder, Title: outbidTitle, Body: fmt.Sprintf("%s 被超越 · %d 金已退至邮箱", l.Name, l.Price), Attachments: []store.MailAttachment{{Gold: l.Price}}})
+		}
+		// A leader may have been outbid since previewing a discounted buyout.
+		if q.MaxDebit > 0 && cost > q.MaxDebit {
+			return st, errBid
 		}
 		if next.Gold < cost {
 			return st, errMarketGold

@@ -31,7 +31,7 @@ func run() -> void:
 	root.size = Vector2i(1280,720)
 	var app := root.get_node("GameApp")
 	app.offline = true
-	app.inventory.apply_sync({"gold":2358100,"slots":[{"slot":3,"tplId":2,"count":1,"lvl":9,"exc":["atkPct"],"luck":true}]})
+	app.inventory.apply_sync({"gold":2358100,"slots":[{"slot":3,"tplId":201,"count":5,"lvl":0,"exc":[],"luck":false}]})
 	var hud = load("res://scripts/ui/mu_hud.gd").new()
 	root.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -63,7 +63,28 @@ func run() -> void:
 	ui.price.text = "101"
 	ui.price.text_changed.emit("101")
 	check(not ui.auction_sale and "到账 96 金" in ui.preview.text and ui.stall_id == 0, "stall quote")
-	await shot(ui,"list")
+	ui._prices({"id":201,"floor":6400,"history":[{"unit":6900},{"unit":6800}]})
+	check(ui.price.text == "101", "price response preserves input")
+	ui.suggestions.get_child(1).pressed.emit()
+	check(ui.price.text == "32000" and "30,400" in ui.preview.text, "floor times stack and net")
+	ui.suggestions.get_child(2).pressed.emit()
+	check(ui.price.text == "34000", "last sale times stack")
+	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = size
+		await shot(ui,"list")
+	ui._prices({"id":201,"floor":1000000000,"history":[]})
+	check(ui.suggestions.get_child(1) is Label, "no out of range suggestion")
+	ui._change_tab(3)
+	var sales := []
+	for i in 6:
+		var row: Dictionary = fixture.rows[i%2]
+		sales.append({"name":["卓越之剑","祝福宝石"][i%2],"level":row.item.level,"count":row.item.count,"price":row.price,"tax":row.price/20,"sold":1798344000-i*4130})
+	ui.request_seq = 44
+	app._on_frame(1117,44,JSON.parse_string(JSON.stringify({"ok":true,"action":"stallSales","config":fixture.config,"sales":sales})))
+	check(ui.receipts.size() == 6 and "621,300" in ui.rows.get_child(0).get_child(0).text, "ledger tax totals")
+	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = size
+		await shot(ui,"sales")
 	ui._toggle_stall()
 	check(not ui.stall and ui.rules.is_empty(), "clear stall rules on return")
 	hud.queue_free()

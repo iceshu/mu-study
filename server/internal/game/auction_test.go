@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 )
@@ -66,7 +67,7 @@ func TestAuctionEscrow(t *testing.T) {
 	if !w.market(r, bid).OK || r.Gold != 9890 || w.market(b, mine).Rows[0].Leading || w.market(r, browse).Rows[0].Expires != at {
 		t.Fatal("outbid or extension cap")
 	}
-	if singleMail(t, w, b).Attachments[0].Gold != 101 {
+	if m := singleMail(t, w, b); m.Attachments[0].Gold != 101 || m.Title != outbidTitle || !strings.Contains(m.Body, "短剑 被超越 · 101 金") {
 		t.Fatal("refund")
 	}
 	w.expireMarket()
@@ -113,6 +114,13 @@ func TestAuctionBuyout(t *testing.T) {
 			r = b
 		}
 		bid.Price = 200
+		bid.MaxDebit = 80
+		if !self {
+			if w.market(r, bid).OK || r.Gold != 10000 {
+				t.Fatal("stale buyout preview must not debit full price")
+			}
+			bid.MaxDebit = 0 // older clients
+		}
 		if !w.market(r, bid).OK || w.market(r, bid).OK || r.Gold != 9800 || singleMail(t, w, s).Attachments[0].Gold != 190 || singleMail(t, w, r).Attachments[0].Level != 9 {
 			t.Fatal("buyout")
 		}
@@ -140,6 +148,33 @@ func TestAuctionConcurrentBid(t *testing.T) {
 	}
 	if <-results == <-results || b.Gold+r.Gold != 20000-q.Price {
 		t.Fatal("same-price bids must escrow exactly once")
+	}
+}
+
+func TestAuctionEndingOrder(t *testing.T) {
+	w, seller, buyer, rival, _ := marketFixture(t)
+	for i := range 12 {
+		s := seller
+		if i >= 6 {
+			s = rival
+		}
+		q := offer(s)
+		q.Auction = true
+		if i == 0 {
+			q.Hours = 12
+		}
+		if !w.market(s, q).OK {
+			t.Fatal("list", i)
+		}
+	}
+	q := marketRequest{Action: "browse", Scope: "auction", Sort: "ending"}
+	first := w.market(buyer, q)
+	if !first.More || len(first.Rows) != 10 || first.Rows[0].Expires >= first.Rows[1].Expires {
+		t.Fatal("earliest auction should precede newer listings across pages")
+	}
+	q.Page = 1
+	if rows := w.market(buyer, q).Rows; len(rows) != 2 || rows[0].Expires < first.Rows[9].Expires {
+		t.Fatal(rows)
 	}
 }
 

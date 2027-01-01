@@ -62,6 +62,7 @@ type marketRequest struct {
 	Scope    string               `json:"scope"`
 	Auction  bool                 `json:"auction"`
 	Buyout   int                  `json:"buyout"`
+	MaxDebit int                  `json:"maxDebit"`
 	Watching bool                 `json:"watching"`
 	Action   string               `json:"action"`
 	ID       int64                `json:"id"`
@@ -77,14 +78,15 @@ type marketRequest struct {
 }
 
 type marketReply struct {
-	Season *marketBoard    `json:"season,omitempty"`
-	Action string          `json:"action"`
-	OK     bool            `json:"ok"`
-	Msg    string          `json:"msg"`
-	Config MarketConfig    `json:"config"`
-	Rows   []store.Listing `json:"rows,omitempty"`
-	More   bool            `json:"more"`
-	Now    int64           `json:"now"`
+	Sales  []store.StallSale `json:"sales,omitempty"`
+	Season *marketBoard      `json:"season,omitempty"`
+	Action string            `json:"action"`
+	OK     bool              `json:"ok"`
+	Msg    string            `json:"msg"`
+	Config MarketConfig      `json:"config"`
+	Rows   []store.Listing   `json:"rows,omitempty"`
+	More   bool              `json:"more"`
+	Now    int64             `json:"now"`
 }
 
 func (w *World) onMarket(sess *net.Session, f proto.Frame) {
@@ -99,7 +101,7 @@ func (w *World) onMarket(sess *net.Session, f proto.Frame) {
 		if out.OK && q.Action == "browse" {
 			e.markGuide(guideMarket)
 		}
-		if out.OK && q.Action != "browse" && q.Action != "season" && q.Action != "watch" {
+		if out.OK && q.Action != "browse" && q.Action != "season" && q.Action != "watch" && q.Action != "stallSales" {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		}
 		_ = sess.Send(proto.CmdS2CMarket, f.Seq, out)
@@ -146,6 +148,15 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		return w.marketSeasonReply(out, e.AccountID)
 	}
 	ctx := context.Background()
+	if stall && q.Action == "stallSales" {
+		sales, err := db.StallSales(ctx, e.AccountID)
+		if err != nil {
+			w.log.Error("stall receipts", "err", err)
+			return out
+		}
+		out.OK, out.Msg, out.Sales = true, msgOK, sales
+		return out
+	}
 	if q.Action == "browse" {
 		if q.Page < 0 || q.Page > 100000 || len(q.Search) > 128 || len(q.Category) > 16 {
 			out.Msg = msgBadPayload
@@ -268,6 +279,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				st.Sold = true
 				st.SaleMonth = w.marketSaleMonth()
 				tax := int(int64(l.Price) * int64(c.Tax) / 100)
+				st.SaleTax = tax
 				st.Mail = append(st.Mail, store.MailDraft{
 					AccountID: l.Owner, Title: venue + " · 出售成功",
 					Body:        fmt.Sprintf("%s 售出，成交 %d，税费 %d。", l.Name, l.Price, tax),
@@ -355,7 +367,11 @@ func (r *Realm) notifyMails(sent []store.Mail) {
 		r.mu.Unlock()
 		dest.post(func(w *World) {
 			if e := w.entities[w.bySession[session]]; e != nil && e.AccountID == m.AccountID {
-				w.send(e, proto.CmdS2CMailNotify, 0, proto.MailNotify{ID: m.ID, Title: m.Title, Msg: "新邮件：" + m.Title})
+				msg := "新邮件：" + m.Title
+				if m.Title == outbidTitle && m.Body != "" {
+					msg = m.Body
+				}
+				w.send(e, proto.CmdS2CMailNotify, 0, proto.MailNotify{ID: m.ID, Title: m.Title, Msg: msg})
 			}
 		})
 	}

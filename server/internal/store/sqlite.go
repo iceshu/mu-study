@@ -176,6 +176,7 @@ var migrations = []string{
 	 INSERT INTO weekly_speed_clock SELECT 'boss',week FROM bossrush_clock;
 	 DROP TABLE bossrush;
 	 DROP TABLE bossrush_clock;`,
+	stallSalesMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

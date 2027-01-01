@@ -29,7 +29,8 @@ func _ready() -> void:
 	panel.draw.connect(_board)
 	resized.connect(_fit)
 	_fit()
-	_label("价格监控", 22, 10, 140, 24, GOLD)
+	_label("价格监控 · 行情历史", 22, 10, 240, 24, GOLD)
+	_label("监控清单", 22, 42, 180, 15, SOFT)
 	_button("刷新",640,10,80,func(): GameApp.request_pricewatch("info",selected))
 	_button("×",732,10,46,queue_free).name = "close"
 	_field(search,22,64,212,"搜索物品")
@@ -118,10 +119,17 @@ func _reply(data: Dictionary) -> void:
 	_label("监控 %d / %d" % [data.count,data.limit],150,20,115,15,SOFT).set_meta("dynamic",true)
 	var h: Array = data.history
 	if h.is_empty():
-		_label("暂无成交记录",454,153,200,18,SOFT).set_meta("dynamic",true)
+		_label("暂无成交记录\n上架前可先关注，积累同款价格",454,145,280,18,SOFT).set_meta("dynamic",true)
 	else:
+		var values: Array = h.map(func(p): return int(p.unit))
+		var low: int = values.min()
+		var high: int = values.max()
+		var total := 0
+		for value in values: total += int(value)
+		var average := ceili(float(total) / values.size())
 		_label("最近成交   %d 金 / 件" % h.back().unit,512,78,256,16,JADE).set_meta("dynamic",true)
 		_label("近 %d 笔单价（旧 → 新）   首尾%s" % [h.size(),trend(h)],268,225,490,14,SOFT).set_meta("dynamic",true)
+		_label("参考区间  %s–%s   ·   均价 %s   ·   最新 %s" % [_amount(low),_amount(high),_amount(average),_amount(int(h.back().unit))],268,246,490,14,JADE).set_meta("dynamic",true)
 	var floor_price := int(data.get("floor",0))
 	if floor_price > 0:
 		var hit := not price.text.is_empty() and floor_price <= int(price.text)
@@ -129,6 +137,14 @@ func _reply(data: Dictionary) -> void:
 		_label(caption,270,20,360,15,JADE if hit else GOLD).set_meta("dynamic",true)
 	status.text = (str(data.msg)+"   " if data.msg else "") + "新一口价单价（进位）≤ 上限时寄信，间隔 %d 分钟" % data.cooldown
 	panel.queue_redraw()
+
+func _amount(value: int) -> String:
+	var text := str(value)
+	var pos := text.length() - 3
+	while pos > 0:
+		text = text.insert(pos, ",")
+		pos -= 3
+	return text
 
 func _board() -> void:
 	panel.draw_style_box(MuTheme._flat_box(Color("101013"),GOLD,2,8),Rect2(Vector2.ZERO,DESIGN))

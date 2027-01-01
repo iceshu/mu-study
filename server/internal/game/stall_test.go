@@ -60,6 +60,19 @@ func TestStallBuyOffline(t *testing.T) {
 	if w.market(r, buy).OK || singleMail(t, w, s).Attachments[0].Gold != 96 {
 		t.Fatal("settlement")
 	}
+	log := marketRequest{Scope: "stall", Action: "stallSales", StallID: s.AccountID}
+	if o := w.market(b, log); !o.OK || len(o.Sales) != 0 {
+		t.Fatal("private receipts", o)
+	}
+	w.content.Stall.Tax = 10
+	o = w.market(s, log)
+	if !o.OK || len(o.Sales) != 1 || o.Sales[0].Price != 101 || o.Sales[0].Tax != 5 || o.Sales[0].Level != 9 || o.Sales[0].Sold <= 0 {
+		t.Fatal(o)
+	}
+	log.Scope = ""
+	if w.market(s, log).OK {
+		t.Fatal("wrong venue receipts")
+	}
 }
 
 func qForStall(e *Entity) marketRequest {

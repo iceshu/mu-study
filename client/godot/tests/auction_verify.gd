@@ -43,8 +43,11 @@ func run() -> void:
 			l.watching = true
 		data.rows.append(l)
 	ui._change_tab(3)
+	ui.sorting = 4
 	ui.request_seq = 31
 	app._on_frame(1117,31,JSON.parse_string(JSON.stringify(data)))
+	var sort = ui.layout.find_children("*", "OptionButton", true, false)[0]
+	check(sort.get_item_text(sort.selected)=="即将结束优先" and ui.SORTS[sort.selected]=="ending", "ending sort")
 	for size in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = size
 		await capture(ui,"auction")
@@ -52,19 +55,47 @@ func run() -> void:
 		ui._bid_dialog(ui.listings[0])
 		check(ui.bid_input.text=="195300","minimum bid")
 		await capture(ui,"bid")
+		var hint = ui.bid_panel.find_child("BidQuote", true, false)
+		var confirm = ui.bid_panel.find_child("ConfirmBid", true, false)
+		check("托管 195,300" in hint.text and "2,162,800" in hint.text, "escrow and balance")
+		ui.bid_input.text = "195299"
+		ui.bid_input.text_changed.emit(ui.bid_input.text)
+		check(confirm.disabled and "可出价" in hint.text, "below minimum")
+		ui.bid_input.text = "372000"
+		ui.bid_input.text_changed.emit(ui.bid_input.text)
+		check(not confirm.disabled and confirm.text == "确认买断" and "立即成交" in hint.text, "buyout warning")
 		ui.bid_overlay.queue_free()
 		await process_frame
+	var probe := Label.new()
+	var leader: Dictionary = ui.listings[1].duplicate()
+	leader.buyout = 50000
+	ui._bid_dialog(leader)
+	check(ui._bid_quote(leader, probe) == 18000 and "补差额" in probe.text, "leader pays difference")
+	ui.bid_overlay.queue_free()
+	await process_frame
+	ui._bid_dialog(ui.listings[3])
+	ui.bid_input.text = "2358101"
+	check(ui._bid_quote(ui.listings[3], probe) == 0 and "还差 1 金" in probe.text, "insufficient gold")
+	ui.bid_overlay.queue_free()
+	probe.free()
+	await process_frame
 	ui._change_tab(4)
 	data.rows = data.rows.slice(1,3)
 	ui.request_seq = 32
 	app._on_frame(1117,32,data)
-	await capture(ui,"my-bids")
+	app._on_frame(1086,0,{"id":123,"title":"拍卖 · 出价被超越","msg":"短剑 被超越 · 98000 金已退至邮箱"})
+	check("98000" in ui.status.text and "刷新" in ui.status.text, "outbid notice")
+	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = size
+		await capture(ui,"my-bids")
 	ui._change_tab(2)
 	ui._select(3)
 	ui.price.text = "50000"
 	ui.price.text_changed.emit(ui.price.text)
 	ui.buyout.text = "125000"
-	await capture(ui,"auction-sell")
+	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = size
+		await capture(ui,"auction-sell")
 	ui._confirm_sale()
 	check(ui.confirmation.visible and "125,000" in ui.confirmation.dialog_text and ui.hours.item_count==3,"auction sale")
 	ui.queue_free()
