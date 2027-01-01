@@ -10,6 +10,22 @@ import (
 	gamemap "mirserver/internal/game/map"
 )
 
+func TestFishingHint(t *testing.T) {
+	w := newWorld("karutan", loadNewbie(t), nil, discardLog(), new(atomic.Int64))
+	w.content = loadTestContent(t)
+	for _, tc := range []struct{ x, y, index, distance int }{{66, 51, 2, 2}, {15, 45, 1, 4}, {40, 49, 1, 28}} {
+		e := &Entity{X: tc.x, Y: tc.y}
+		i, d := w.fishingHint(e)
+		if i != tc.index || d != tc.distance || (d <= fishingRadius) != (w.fishingSpot(e) >= 0) {
+			t.Errorf("%+v: spot %d, distance %d", tc, i, d)
+		}
+	}
+	w.mapID = "elsewhere"
+	if i, d := w.fishingHint(&Entity{X: 52, Y: 55}); i != 0 || d != -1 {
+		t.Fatalf("off-map hint: %d %d", i, d)
+	}
+}
+
 func TestFishing(t *testing.T) {
 	w := newWorld("lorencia", loadNewbie(t), nil, discardLog(), new(atomic.Int64))
 	w.content = loadTestContent(t)

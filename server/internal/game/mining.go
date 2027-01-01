@@ -57,6 +57,7 @@ func (c *Content) loadMining(path string) error {
 type miningRequest struct {
 	Action string
 	ID     int
+	Count  int // Optional batch size; zero keeps the legacy single-refine request.
 }
 
 func (r MiningConfig) level(m store.Mining) int { return min(10, 1+m.Mined/r.Levelup) }
@@ -142,14 +143,24 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 			return msgBadPayload
 		}
 		v := r.Recipes[q.ID-1]
-		if m.Stock[q.ID-1] < v.Need {
+		count := q.Count
+		if count == 0 { // Preserve the original one-click protocol.
+			count = 1
+		}
+		if count < 1 || count > 10 {
+			return "批量精炼最多 10 次"
+		}
+		if m.Stock[q.ID-1] < v.Need*count {
 			return "矿料不足"
 		}
-		if !w.addItem(&next, Item{TplID: v.Item, Count: 1}) {
+		if !w.fitsIn(bagItems(&next), v.Item, count) {
 			return "背包空间不足"
 		}
-		m.Stock[q.ID-1] -= v.Need
-		msg = "精炼成功   ·   " + w.content.Items[v.Item].Name + " +1"
+		if !w.addItem(&next, Item{TplID: v.Item, Count: count}) {
+			return "背包空间不足"
+		}
+		m.Stock[q.ID-1] -= v.Need * count
+		msg = fmt.Sprintf("精炼成功   ·   %s +%d", w.content.Items[v.Item].Name, count)
 	default:
 		return msgBadPayload
 	}
@@ -184,7 +195,11 @@ func (w *World) onMining(s *net.Session, frame proto.Frame) {
 		}
 		recipes := []map[string]any{}
 		for _, v := range r.Recipes {
-			recipes = append(recipes, map[string]any{"name": v.Name, "need": v.Need, "reward": w.content.Items[v.Item].Name})
+			batch := 0
+			for batch < 10 && m.Stock[len(recipes)] >= v.Need*(batch+1) && w.fitsIn(bagItems(e), v.Item, batch+1) {
+				batch++
+			}
+			recipes = append(recipes, map[string]any{"name": v.Name, "need": v.Need, "reward": w.content.Items[v.Item].Name, "batch": batch, "total": v.Need * batch, "output": batch})
 		}
 		w.send(e, proto.CmdS2CMining, frame.Seq, map[string]any{"map": w.mapID, "msg": msg, "level": r.level(m), "goal": r.Levelup, "progress": m.Mined % r.Levelup, "pick": m.Pick + 1, "cost": r.Upgrade * (1 + m.Pick), "left": r.left(m, now), "cap": r.Cap, "chance": r.CrystalPct + r.level(m) - 1, "stock": m.Stock, "recipes": recipes, "nodes": w.miningNodes(e, now), "season": w.mineSeasonBoard(e.AccountID, now)})
 	})

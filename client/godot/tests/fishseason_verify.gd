@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/fishing3-g128/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/fish-g214/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -42,6 +42,7 @@ func run() -> void:
 			var rect: Rect2 = ui.panel.get_global_rect()
 			check(ui.panel.is_visible_in_tree() and rect.size.x >= 780 and Rect2(Vector2.ZERO,Vector2(dims)).encloses(rect),"fits viewport")
 			check(ui.personal.visible and not ui.food.visible and not ui.cast.disabled,"season alongside fishing")
+			check(ui.rules.text.contains("本月") and ui.rules.text.contains("最重单尾"),"season scoring after contest switch")
 			check(ui.personal.text.contains("12170" if active else "上榜") and ui.countdown.text.contains("2027-01"),"month and personal score")
 			check(ui.contest_rows[0].text.contains("霜月" if active else "虚位") and ui.prizes[2].text.contains("30000"),"rank and mail tiers")
 			var img := root.get_texture().get_image()

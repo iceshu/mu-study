@@ -211,7 +211,7 @@ const (
 	CmdS2CMentor             uint16 = 1137 // authoritative roster, pending invite, rules, rewards and result
 	CmdC2SEscort             uint16 = 1165 // {action: info|refresh|accept}
 	CmdS2CEscort             uint16 = 1166 // offer, active cart snapshot or settlement
-	CmdC2SMining             uint16 = 1173 // {action: info|mine|upgrade|refine, id?: node or recipe ID}
+	CmdC2SMining             uint16 = 1173 // {action: info|mine|upgrade|refine, id?: node or recipe ID, count?: 1..10 for batch refine}
 	CmdS2CMining             uint16 = 1174 // current map nodes, progression, stock and recipes
 	CmdC2SCraft              uint16 = 1175 // {action: info|make, id?: recipe ID}
 	CmdS2CCraft              uint16 = 1176 // recipe states, progression, quality, message and optional season {month,gold,top,me}

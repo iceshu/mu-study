@@ -3,6 +3,14 @@ extends SceneTree
 const OUT := "/home/hatch/workspace/mu-game-work/farm-g33/after"
 var failures := 0
 
+class FarmClient extends MirClient:
+	var requests := []
+	func is_open() -> bool:
+		return true
+	func send_cmd(cmd: int, payload: Variant = {}, _seq: int = -1) -> int:
+		requests.append([cmd, payload.action, payload.peer, payload.plot])
+		return requests.size()
+
 func check(ok: bool, text: String) -> void:
 	print(("PASS: " if ok else "FAIL: ") + text)
 	if not ok: failures += 1
@@ -51,6 +59,41 @@ func run() -> void:
 	data.left = 0
 	app._dispatch_frame(1158, 3, data)
 	check(ui.tiles[0].disabled, "daily cap")
+	var original = app.client
+	var capture := FarmClient.new()
+	app.client = capture
+	app.offline = false
+	ui._harvest_all()
+	check(not ui.harvest_all.visible and capture.requests.is_empty(), "no friend batch")
+	data.peer = ""
+	app._dispatch_frame(1158, 4, data)
+	ui.stamp -= 20000
+	ui._process(0.0)
+	check(ui.clock == 1020 and ui.actions[4] == "harvest" and not ui.harvest_all.disabled, "local maturity without polling")
+	ui.harvest_all.pressed.emit()
+	ui._harvest_all()
+	check(ui.busy and ui.harvest_all.disabled and capture.requests == [[1157,"harvest","",0]], "only one request in flight")
+	data.now = 1020
+	data.plots[0].seed = 0
+	app._dispatch_frame(1158, 5, data)
+	check(capture.requests.size() == 2 and capture.requests.back() == [1157,"harvest","",4], "continue after confirmed harvest")
+	data.msg = "死亡或交易期间无法操作"
+	app._dispatch_frame(1158, 6, data)
+	check(not ui.busy and ui.message == data.msg and capture.requests.size() == 2, "stop on rejected harvest")
+	data.msg = "药草 +1"
+	ui.harvest_all.pressed.emit()
+	for i in [4,5,8]:
+		check(capture.requests.back() == [1157,"harvest","",i], "mature plot %d" % i)
+		data.plots[i].seed = 0
+		app._dispatch_frame(1158, 7, data)
+	check(not ui.busy and ui.harvest_all.disabled and capture.requests.size() == 5, "batch complete")
+	data.now = 2000
+	app._dispatch_frame(1158, 8, data)
+	ui.harvest_all.pressed.emit()
+	app._dispatch_frame(1158, 9, {"msg":"家园暂不可用"})
+	check(not ui.busy and ui.harvest_queue.is_empty() and capture.requests.size() == 6, "stop on missing farm state")
+	app.client = original
+	app.offline = true
 	ui.queue_free()
 	await process_frame
 	check(daily.panel.visible, "daily restored")

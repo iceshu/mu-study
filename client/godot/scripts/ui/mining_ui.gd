@@ -85,7 +85,7 @@ func _ready() -> void:
 	for i in 4:
 		var y := 96+i*52
 		stock.append(_text("",449,y+10,174,16,COLORS[i] if i<3 else Color("d4abff")))
-		refine.append(_button("精炼",623,y+1,143,GameApp.mining_action.bind("refine",i+1)))
+		refine.append(_button("精炼",623,y+1,143,_refine.bind(i)))
 		refine[i].disabled = true
 	note = _text("每次采集消耗 1 体力   ·   北京时间 0 点恢复",22,313,740,15,MINT)
 	_paint_season()
@@ -114,6 +114,11 @@ func _fit() -> void:
 
 func _mine(i: int) -> void:
 	GameApp.mining_action("mine",int(state.nodes[i].id))
+
+func _refine(i: int) -> void:
+	var recipe: Dictionary = state.recipes[i]
+	var count := int(recipe.get("batch", 1))
+	GameApp.mining_action("refine", i + 1, count)
 
 func _toggle_season() -> void:
 	season_open = not season_open
@@ -149,9 +154,13 @@ func _reply(data: Dictionary) -> void:
 	if not data.msg.is_empty(): note.text = data.msg
 	for i in 4:
 		var recipe: Dictionary = data.recipes[i]
-		stock[i].text = "%s     %d / %d" % [recipe.name,data.stock[i],recipe.need]
-		refine[i].text = "炼制  "+recipe.reward
-		refine[i].disabled = data.stock[i]<recipe.need
+		var batch := int(recipe.get("batch", min(10, int(data.stock[i]) / int(recipe.need))))
+		var total := int(recipe.get("total", batch * int(recipe.need)))
+		var output := int(recipe.get("output", batch))
+		var status: String = "可做 %d 批 · 需 %d" % [batch,total] if batch > 0 else "缺 %d" % max(0, int(recipe.need)-int(data.stock[i]))
+		stock[i].text = "%s  %d/%d  · %s → %s ×%d" % [recipe.name,data.stock[i],recipe.need,status,recipe.reward,output]
+		refine[i].text = "炼制 ×%d" % batch if batch > 1 else "炼制  "+recipe.reward
+		refine[i].disabled = batch < 1
 	for i in 3:
 		mines[i].visible = i<data.nodes.size()
 		if not mines[i].visible:
@@ -159,6 +168,7 @@ func _reply(data: Dictionary) -> void:
 			continue
 		var p: Dictionary = data.nodes[i]
 		veins[i].text = "%d阶  %s    (%d, %d)" % [p.tier,data.recipes[int(p.tier)-1].name,p.x,p.y]
+		if int(p.wait) > 0: veins[i].text += "  · %d秒后刷新" % int(p.wait)
 		veins[i].modulate = Color.WHITE if p.wait==0 else Color("999999")
 	_process(0)
 

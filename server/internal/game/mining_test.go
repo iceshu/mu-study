@@ -33,11 +33,11 @@ func TestMining(t *testing.T) {
 	if len(nodes) != 3 || nodes[0]["near"] != true || nodes[0]["wait"] != int64(0) {
 		t.Fatal(nodes)
 	}
-	claim := miningRequest{"mine", 1}
+	claim := miningRequest{Action: "mine", ID: 1}
 	r.Cap = 1
 	r.Levelup = 1
-	w.mine(e, miningRequest{"mine", 2}, now)
-	w.mine(e, miningRequest{"mine", 4}, now)
+	w.mine(e, miningRequest{Action: "mine", ID: 2}, now)
+	w.mine(e, miningRequest{Action: "mine", ID: 4}, now)
 	if e.ach.Mining.Mined != 0 {
 		t.Fatal("remote claim")
 	}
@@ -61,12 +61,12 @@ func TestMining(t *testing.T) {
 	}
 	e.X, e.Y = 52, 65
 	now = now.Add(time.Minute)
-	w.mine(e, miningRequest{"mine", 3}, now)
+	w.mine(e, miningRequest{Action: "mine", ID: 3}, now)
 	if e.ach.Mining.Mined != 1 {
 		t.Fatal("tier gate")
 	}
-	w.mine(e, miningRequest{"upgrade", 0}, now)
-	w.mine(e, miningRequest{"mine", 3}, now)
+	w.mine(e, miningRequest{Action: "upgrade", ID: 0}, now)
+	w.mine(e, miningRequest{Action: "mine", ID: 3}, now)
 	if e.Gold != 0 || e.ach.Mining.Mined != 2 || e.ach.Mining.Stock[1] < 2 {
 		t.Fatal("upgrade or midnight reset")
 	}
@@ -78,7 +78,7 @@ func TestMining(t *testing.T) {
 		for i := 0; i < 50; i++ {
 			now = now.Add(24 * time.Hour)
 			before := e.ach.Mining.Stock
-			w.mine(e, miningRequest{"mine", tier + 3}, now)
+			w.mine(e, miningRequest{Action: "mine", ID: tier + 3}, now)
 			delta := e.ach.Mining.Stock[tier-1] - before[tier-1]
 			if delta < tier || delta > tier+2 || e.ach.Mining.Stock[3]-before[3] > 1 {
 				t.Fatal("yield", delta)
@@ -100,7 +100,7 @@ func TestMiningRefine(t *testing.T) {
 		for j := range e.Inv {
 			e.Inv[j] = Item{TplID: 101, Count: stackMax}
 		}
-		q := miningRequest{"refine", i + 1}
+		q := miningRequest{Action: "refine", ID: i + 1}
 		w.mine(e, q, time.Now())
 		if m.Stock[i] != v.Need {
 			t.Fatal("lost stock on full bag")

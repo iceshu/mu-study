@@ -1094,9 +1094,11 @@ func query_weekly() -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_WEEKLY, {})
 
-func mining_action(action: String, id := 0) -> void:
+func mining_action(action: String, id := 0, count := 0) -> void:
 	if not offline:
-		client.send_cmd(Proto.C2S_MINING, {"action": action, "id": id})
+		var payload := {"action": action, "id": id}
+		if count > 0: payload["count"] = count
+		client.send_cmd(Proto.C2S_MINING, payload)
 
 func fishing_action(action: String, species := 0) -> void:
 	if not offline:

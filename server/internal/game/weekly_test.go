@@ -98,8 +98,8 @@ func TestWeeklyActionHooks(t *testing.T) {
 		t.Fatal("season did not record server catch", me)
 	}
 	e.X, e.Y = 46, 57
-	w.mine(e, miningRequest{"mine", 1}, now)
-	w.mine(e, miningRequest{"mine", 1}, now)
+	w.mine(e, miningRequest{Action: "mine", ID: 1}, now)
+	w.mine(e, miningRequest{Action: "mine", ID: 1}, now)
 	ore := e.ach.Mining.Stock[0] + 1
 	if me := w.mineSeasonBoard(p.ID, now)["me"].(minePlace); me.Ore != ore || me.Rank != 1 {
 		t.Fatal("season must count crystal and exclude failed second mine", me)

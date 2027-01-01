@@ -7,6 +7,9 @@ const LEAF := Color("98d799")
 var panel := Control.new()
 var tiles: Array[Button] = []
 var actions: Array[String] = []
+var harvest_all: Button
+var harvest_queue: Array[int] = []
+var harvest_total := 0
 var buy: Button
 var seed: Button
 var potion: Button
@@ -45,6 +48,7 @@ func _ready() -> void:
 		b.draw.connect(_plot.bind(i))
 		tiles.append(b)
 		actions.append("")
+	harvest_all = _button("", 384, 315, 165, _harvest_all)
 	seed = _button("", 566, 67, 214, _cycle)
 	buy = _button("", 566, 118, 214, _request.bind("buy"))
 	potion = _button("", 566, 211, 214, _request.bind("potion"))
@@ -102,6 +106,15 @@ func _tile(i: int) -> void:
 	# Expansion acts on the next free slot, not an existing plot.
 	_request(actions[i], 0 if actions[i] == "expand" else i, state.peer)
 
+# 1157 accepts one plot. Keep the in-flight index at the front until
+# 1158 confirms it was cleared; never enqueue crops ripening mid-batch.
+func _harvest_all() -> void:
+	if busy or state.is_empty() or state.peer != "" or season_open: return
+	for i in actions.size():
+		if actions[i] == "harvest": harvest_queue.append(i)
+	harvest_total = harvest_queue.size()
+	if harvest_total > 0: _request("harvest", harvest_queue[0])
+
 func _request(action: String, index := 0, peer := "") -> void:
 	if busy or action == "": return
 	busy = true
@@ -114,6 +127,19 @@ func _reply(data: Dictionary) -> void:
 	state = data if data.has("plots") else {}
 	stamp = Time.get_ticks_msec()
 	clock = int(state.get("now", 0))
+	if not harvest_queue.is_empty():
+		var previous: int = harvest_queue.pop_front()
+		if state.is_empty() or state.peer != "" or previous >= state.plots.size() or state.plots[previous].seed != 0:
+			harvest_queue.clear()
+			if message.is_empty(): message = "收获已暂停，请刷新田地"
+		else:
+			while not harvest_queue.is_empty() and _action(harvest_queue[0]) != "harvest":
+				harvest_queue.pop_front()
+				harvest_total -= 1
+			if not harvest_queue.is_empty():
+				_request("harvest", harvest_queue[0])
+				return
+			message = "已收获 %d 块田地" % harvest_total
 	_refresh()
 
 func _process(_delta: float) -> void:
@@ -143,6 +169,7 @@ func _refresh() -> void:
 	season_tab.disabled = busy
 	refresh_board.visible = season_open
 	refresh_board.disabled = busy
+	panel.get_node("Housing").disabled = busy
 	home.disabled = busy
 	visit.disabled = busy or state.is_empty() or state.friends.is_empty()
 	exchange.visible = state.has("exchangeCost")
@@ -158,6 +185,13 @@ func _refresh() -> void:
 		actions[i] = _action(i)
 		tiles[i].disabled = busy or actions[i] == ""
 		tiles[i].queue_redraw()
+	harvest_all.visible = not state.is_empty() and state.peer == "" and not season_open
+	if harvest_all.visible:
+		var mature := actions.count("harvest")
+		harvest_all.disabled = busy or mature == 0
+		harvest_all.text = "一键收获 · %d 块" % mature if mature else "暂无成熟作物"
+		if not harvest_queue.is_empty():
+			harvest_all.text = "收获中 %d / %d" % [harvest_total - harvest_queue.size() + 1, harvest_total]
 	if state.is_empty(): return
 	var c: Dictionary = state.crops[selected]
 	seed.text = "换种  ·  %s ×%d  ›" % [c.name, state.seeds[selected]]
@@ -172,11 +206,17 @@ func _refresh() -> void:
 func _text(canvas: Control, x: int, y: int, text: String, px: int, color: Color, width := -1) -> void:
 	canvas.draw_string(MU.body_font(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, px, color)
 
+func _duration(seconds: int) -> String:
+	var minutes := floori(seconds / 60.0)
+	if minutes >= 60: return "%d:%02d:%02d" % [floori(minutes / 60.0), minutes % 60, seconds % 60]
+	return "%02d:%02d" % [minutes, seconds % 60]
+
 func _plot(i: int) -> void:
 	if state.is_empty(): return
 	var b := tiles[i]
 	var caption := "待开垦"
 	var hint := "—"
+	var verb := ""
 	var ink := MU.TEXT_MUTED
 	var ratio := 0.0
 	if i < state.plots.size():
@@ -191,20 +231,27 @@ func _plot(i: int) -> void:
 			ratio = clampf(1.0 - float(left) / c.grow, 0.0, 1.0)
 			ink = LEAF if left == 0 else Color("acd4ea")
 			if left > 0:
-				var verb := "已助" if p.get("helper", "") != "" else "生长"
+				verb = "生长中"
 				if actions[i] == "water": verb = "浇水"
-				if actions[i] == "help":
+				elif actions[i] == "help":
 					verb = "帮浇"
 					ink = LEAF
-				hint = "%s %02d:%02d" % [verb, floori(left / 60.0), left % 60]
+				elif p.get("helper", "") != "": verb = "已帮浇"
+				elif state.peer == "": verb = "已浇水"
+				elif state.has("helpLeft"): verb = "已达限"
+				hint = "剩余 " + _duration(left)
 			elif state.peer == "": hint = "收获 +%d" % (c.yield - (1 if p.thief != "" else 0))
 			else: hint = "偷摘 +1" if actions[i] == "steal" else "不可采摘"
 	elif actions[i] == "expand":
 		caption = "开垦"
 		hint = "%d 金币" % state.expand
 		ink = MU.GOLD_HI
-	_text(b, 10, 24, "%02d" % (i + 1), 13, MU.GOLD_DIM)
-	_text(b, 46, 25, caption, 17, ink)
+	if verb != "":
+		_text(b, 9, 24, caption, 16, MU.TEXT_MAIN, 60)
+		_text(b, 72, 24, verb, 15, ink)
+	else:
+		_text(b, 10, 24, "%02d" % (i + 1), 13, MU.GOLD_DIM)
+		_text(b, 46, 25, caption, 17, ink)
 	b.draw_rect(Rect2(11, 35, 106, 5), Color("120f0d"))
 	b.draw_rect(Rect2(11, 35, 106 * ratio, 5), ink)
 	b.draw_string(MU.body_font(), Vector2(5, 63), hint, HORIZONTAL_ALIGNMENT_CENTER, 118, 15, ink)
@@ -237,21 +284,25 @@ func _paint() -> void:
 		_text(panel, 300, 190, message, 18, MU.TEXT_SUB)
 		return
 	_text(panel, 143, 26, "Lv.%d   (%d/%d)     药草 %d" % [state.level, state.xp, state.goal, state.herbs], 15, MU.TEXT_MAIN, 240)
-	_text(panel, 143, 47, "金币  %d" % state.gold, 15, MU.GOLD_HI, 240)
+	_text(panel, 143, 47, "金币  %d" % state.gold, 15, MU.GOLD_HI, 130)
 	if season_open: _paint_season(state.season)
 	panel.draw_line(Vector2(556, 68), Vector2(556, 307), MU.GOLD_DIM)
 	if state.peer == "":
 		var c: Dictionary = state.crops[selected]
-		_text(panel, 575, 191, "生长 %ds    产出 %d 药草" % [c.grow, c.yield], 15, MU.TEXT_SUB)
+		_text(panel, 575, 191, "生长 %s  ·  药草 ×%d" % [_duration(int(c.grow)), c.yield], 15, MU.TEXT_SUB)
 		if exchange.visible:
-			_text(panel, 390, 341, "友情点  %d" % state.friendship, 16, LEAF, 160)
+			_text(panel, 276, 47, "友情点 %d" % state.friendship, 15, LEAF, 110)
 		else:
 			_text(panel, 566, 340, "物魔倍率 +%d%%  /  %d 秒" % [state.bonus, state.seconds], 15, LEAF)
 	else:
 		_text(panel, 575, 91, state.peer, 22, MU.GOLD_HI, 200)
 		_text(panel, 575, 122, "好友家园 · 今日可摘 %d 次" % state.left, 16, MU.TEXT_MAIN)
-		if exchange.visible:
-			_text(panel, 575, 157, "互助浇水    %d / %d 次可用" % [state.helpLeft, state.helpLimit], 16, LEAF)
+		if state.has("helpLimit"):
+			var available := actions.count("help")
+			var status := "点击「帮浇」地块 · %d 块" % available if available else "暂无可帮浇的作物"
+			if state.helpLeft == 0: status = "今日帮浇次数已用完"
+			_text(panel, 575, 157, "今日帮浇剩余 %d / %d 次" % [state.helpLeft, state.helpLimit], 16, LEAF if state.helpLeft else MU.TEXT_WARN)
+			if not season_open: _text(panel, 571, 341, status, 16, LEAF if available else MU.GOLD_HI)
 			_text(panel, 575, 185, "生长期 −%d%%  ·  友情点 +%d" % [state.helpWater, state.helpPoints], 15, MU.TEXT_SUB)
 			panel.draw_line(Vector2(575, 203), Vector2(770, 203), MU.GOLD_DIM)
 			_text(panel, 575, 239, "我的友情点    %d" % state.friendship, 19, MU.GOLD_HI, 200)

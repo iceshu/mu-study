@@ -16,11 +16,12 @@ func _update_labels() -> void:
 		var marker: Node3D = markers[int(p.id)]
 		var label: Label3D = marker.get_node("Guide")
 		var distance := maxi(absi(last_cell.x-int(p.x)),absi(last_cell.y-int(p.y)))
-		var hint := "日常 → 挖矿" if distance<=2 else "%d 格" % distance
-		if p.tier>snapshot.pick: hint = "需 %d 阶镐" % p.tier
-		elif snapshot.left<=0: hint = "体力不足"
+		var hint := "可采 · 日常 → 挖矿" if distance<=2 else "%d 格" % distance
+		if int(p.wait) > 0: hint = "不可用 · %d秒后刷新" % int(p.wait)
+		elif p.tier>snapshot.pick: hint = "不可用 · 需 %d 阶镐" % p.tier
+		elif snapshot.left<=0: hint = "不可用 · 体力不足"
 		label.text = "%s · %d阶\n%s" % [snapshot.recipes[int(p.tier)-1].name,p.tier,hint]
-		marker.get_node("ReadyRing").visible = distance<=2 and p.tier<=snapshot.pick and snapshot.left>0
+		marker.get_node("ReadyRing").visible = int(p.wait)<=0 and distance<=2 and p.tier<=snapshot.pick and snapshot.left>0
 
 func _ready() -> void:
 	name = "MiningMarkers"
@@ -87,6 +88,8 @@ func _sync(data: Dictionary) -> void:
 			ring.position.y = 0.08
 			ring.material_override = mat
 			marker.add_child(ring)
+		# Preserve the established hidden depleted-crystal presentation; the UI and
+		# nearby marker label still carry the exact respawn hint when visible.
 		markers[id].visible = p.wait <= 0
 		if p.wait > 0: interval = minf(interval,p.wait)
 	_update_labels()

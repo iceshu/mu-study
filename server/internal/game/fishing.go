@@ -61,9 +61,27 @@ type fishingRequest struct {
 }
 
 func (r FishingConfig) level(f store.Fishing) int { return min(10, 1+f.Catches/r.Levelup) }
+
+const fishingRadius = 2
+
+// A negative distance points to the default destination on another map.
+func (w *World) fishingHint(e *Entity) (index, distance int) {
+	distance = -1
+	for i, p := range w.content.Fishing.Spots {
+		if p.Map != w.mapID {
+			continue
+		}
+		d := chebyshevXY(p.X, p.Y, e.X, e.Y)
+		if distance < 0 || d < distance {
+			index, distance = i, d
+		}
+	}
+	return
+}
+
 func (w *World) fishingSpot(e *Entity) int {
 	for i, s := range w.content.Fishing.Spots {
-		if w.mapID == s.Map && chebyshevXY(e.X, e.Y, s.X, s.Y) <= 2 {
+		if w.mapID == s.Map && chebyshevXY(e.X, e.Y, s.X, s.Y) <= fishingRadius {
 			return i
 		}
 	}
@@ -221,20 +239,15 @@ func (w *World) onFishing(s *net.Session, frame proto.Frame) {
 			board = append(board, b.fish...)
 			b.mu.RUnlock()
 		}
-		spot := w.fishingSpot(e)
-		hint := 0
-		for i, p := range r.Spots {
-			if p.Map == w.mapID && (r.Spots[hint].Map != w.mapID || chebyshevXY(p.X, p.Y, e.X, e.Y) < chebyshevXY(r.Spots[hint].X, r.Spots[hint].Y, e.X, e.Y)) {
-				hint = i
-			}
-		}
+		hint, distance := w.fishingHint(e)
 		p := r.Spots[hint]
 		var elapsed int64
 		if !c.start.IsZero() {
 			elapsed = now.Sub(c.start).Milliseconds()
 		}
 		w.send(e, proto.CmdS2CFishing, frame.Seq, map[string]any{
-			"msg": msg, "near": spot >= 0, "spot": fmt.Sprintf("%s  (%d, %d)", p.Name, p.X, p.Y), "left": left, "level": r.level(f), "rod": f.Rod + 1, "cost": r.Upgrade * (1 + f.Rod), "progress": f.Catches % r.Levelup, "goal": r.Levelup,
+			"msg": msg, "near": distance >= 0 && distance <= fishingRadius, "distance": distance, "radius": fishingRadius,
+			"spot": fmt.Sprintf("%s  (%d, %d)", p.Name, p.X, p.Y), "left": left, "level": r.level(f), "rod": f.Rod + 1, "cost": r.Upgrade * (1 + f.Rod), "progress": f.Catches % r.Levelup, "goal": r.Levelup,
 			"elapsed": elapsed, "open": c.open.Sub(c.start).Milliseconds(), "end": c.end.Sub(c.start).Milliseconds(),
 			"bonus": w.content.Farm.Bonus, "seconds": w.content.Farm.Seconds, "food": max(0, e.ach.Garden.FoodUntil-now.Unix()), "stock": f.Stock, "best": f.Best, "species": r.Species, "board": board,
 			"contest": w.fishContest(e.AccountID, now),

@@ -50,6 +50,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G199 NPC 商店：本次在线最近 12 组出售（含批量白装）可在任意商店按原售出价整组回购，离线清空。对照店价与售出单价；药水优先展示库存较少的一种，可选 10 / 50 瓶或按金币、背包容量补至 50 瓶。1026 下发 buybacks，1034 负 tplId 指回购编号，先更新服务端。验收 `tests/shop_verify.gd`。
 - [x] 锻造打造（矿石 / 药草 / 鱼获配方、品质暴击、锻造等级）
 - [x] G194 日常 → 锻造：配方书显示库存可做次数，调整数量可查材料来源、总需和缺口。每批最多 10 次（即食料理限 1 次），逐次等服务器确认；失败消耗材料，拒绝则停止，点停止或关闭不会撤销已发出的请求。矿点显示距离、矿镐与体力限制，靠近可采时亮环提示。验收 `tests/craft_verify.gd`、`tests/mining_verify.gd`。
+- [x] G215 挖矿打磨：矿脉耗尽时保留世界标记并显示倒计时，区分可采/不可用状态；精炼行显示原料用途、总需、产出与缺口，支持按库存和背包容量预览并提交最多 10 次的批量精炼，旧单次请求保持兼容。验收 `tests/mining_verify.gd`。
 
 ### 社交与战盟
 - [x] G191 团本与盟战：队伍 → 团队副本查看报名人数、出发缺口与每人邮件奖励；战盟 → 攻城战核对身份、入围资格与入场时间，封榜和结束倒计时按服务端时间显示。战盟 → 远征可预览各档贡献奖励、已寄状态及差额。
@@ -405,7 +406,9 @@ G60 部署时须随服务端同步 `server/configs/merc.yaml` 并重启；缺失
 
 - [x] G211 宠物成长：精灵 → 宠物，可选喂养 1 级或批量到下一生命被动（不超过满级），预览等级、防御、生命与金币费用或缺口。批量按逐级总价一次结算。收藏加成不需跟随，集齐四只另加 20 生命。验收 `tests/pet_verify.gd`。
 - [x] G212 坐骑：常规坐骑与马厩均按当前装备比较移速和防御；马厩显示空位、今日剩余捕获数和材料消耗。靠近野生坐骑提示距离、削弱门槛和捕捉概率。验收 `tests/mount_verify.gd`。
+- [x] G214 日常 → 钓鱼：显示同图最近钓点的距离与抛竿范围，异图提示换图，可刷新位置。渔获手册按历史纪录统计收集进度，列出各鱼种重量范围；出售、烹饪不影响收集。大赛与月榜说明计分、同重排序和领奖方式。验收 `tests/fishing_verify.gd`、`tests/fishcontest_verify.gd`、`tests/fishseason_verify.gd`。
 - [x] G213 精灵陪伴：进化预览当前等级下的下一阶加成、等级缺口和宝石消耗；孵化区分免费破壳、同类提质和放生换精华；竞技显示出战精灵、匹配与次数重置提示，可手动刷新。验收 `tests/sprite_verify.gd`、`tests/spritearena_verify.gd`。
+- [x] G216 家园种植：按服务器时间本地逐秒倒计时，成熟即更新操作；自家一键收获按地块逐次确认，失败停止。好友地块标示可帮浇、已帮浇和今日剩余次数。验收 `tests/farm_verify.gd`、`tests/farmhelp_verify.gd`、`tests/farmseason_verify.gd`。
 - [x] G210 组队可玩性：招募大厅明确空位/等级状态，普通组队入口固定到组队副本；就绪检查显示出发规则与倒计时，副本大厅展示战利品模式预览。验收 `tests/lfg_verify.gd`、`tests/party_dungeon_verify.gd`。
 
 - [x] G173 Trade disconnect hotfix: pre-login connection failures silently reset trade state; active trades still show the disconnect result. Regression coverage in `client/godot/tests/trade_verify.gd`.
