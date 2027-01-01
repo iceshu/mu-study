@@ -779,6 +779,8 @@ func _auto_adventure_enabled() -> bool:
 	return adv != null and bool(adv.get("enabled"))
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and _panel == "bag" and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
 	var modal := get_node_or_null("AFKReport")
 	if not modal:
 		modal = get_node_or_null("SkillsPanel/RuneUI")
@@ -848,11 +850,15 @@ func show_npc_dialog(npc_id: int, title: String) -> void:
 ## ==================== 面板开关（键盘与触控按钮共用同一套入口） ====================
 ## 背包 / 装备 / 地图：键盘 V/I/M 与菜单面板内按钮调用的是同一组函数。
 func open_bag() -> void:
+	_ensure_hud_phase2()
+	_bag_panel.reset_filters()
 	bag_slot_filter = ""
 	toggle_panel("bag")
 
 ## B: empty equip slot → bag filtered to that part (weapon/shield/ring/…).
 func open_bag_for_slot(slot_key: String) -> void:
+	_ensure_hud_phase2()
+	_bag_panel.reset_filters()
 	bag_slot_filter = slot_key
 	if item_detail:
 		item_detail.close()

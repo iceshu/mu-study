@@ -411,9 +411,12 @@ G164 部署须同步 `server/configs/{classes,skills,items,advance}.yaml`、服�
 - [x] G178 PvP：竞技场显示匹配范围、镜像时限、转生与战力差、首胜及连胜下一档金币；开启野外 PK 需确认，关闭一键生效。附近玩家菜单可观看最近 60 秒切磋回放，参战者可一键免费再邀，不沿用赌金。验收 `tests/pvp_verify.gd`、`tests/party_verify.gd`。
 - [x] G179 伙伴成长：精灵 → 宠物预览喂养与自动进化；坐骑 → 坐骑进阶预览材料、概率和属性。每只宠物 4/7/10 级、每匹常规坐骑 3/6/10 星依次解锁强身、坚韧、不屈（基础生命上限 +5/+10/+15）；两套各集齐四种再自动 +20，无需出战。HUD 上下骑、唤宠/换宠跳过远征伙伴。验收 `tests/pet_verify.gd`。
 - [x] G177 战盟日常：捐献、远征、战图、宴会参与清单及最低档一键捐献；成员按在线与今日参与项目数排序。首领周重置、日常重置及拍卖倒计时，最后五分钟游戏内提醒。新成员可编辑入盟问候后发送。验收 `tests/guild_daily_verify.gd`、`tests/guild_ui_verify.gd`。
+- [x] G182 世界首领与活动：菜单 → Boss 查看每日北京时间场次、撤离倒计时、伤害门槛和分档邮件奖励；存活期间可直接传送（同图免费，跨图沿用地图等级与费用），实时榜显示个人/战盟贡献。活动日程汇总首领、限时增益和副本倒计时。验收 `tests/boss_verify.gd`、`tests/worldboss_verify.gd`。
 - [x] G180 登录连接：直接填写 ws:// 或 wss:// 地址，成功登录后本机记住账号和最近 5 个服务器（不保存密码）。连接显示 10 秒进度，区分地址无效、拒绝或不可达、超时；「重连」只建立连接，不自动提交密码。验收 `tests/preload_login_verify.gd`。
+- [x] G181 技能树：按职业与已学技能推荐群攻、爆发、续航顺序，逐项预览单目标 DPS、耗蓝与符文选择。脱战后一键调整技能栏或恢复职业默认顺序，不覆盖三组预设、不改符文、不重置技能等级或退金。验收 `tests/skill_build_verify.gd`、`tests/skills_panel_verify.gd`、`tests/skillpreset_verify.gd`。
 - [x] G174 战斗音效与升级反馈：暴击、技能命中、死亡、拾取、升级分层音效及限幅；金星螺旋、细光柱、扩散地环、彩纸与 LEVEL UP 飘字取代罩身光效。验收 `tests/combat_audio_verify.gd`、`tests/level_up_verify.gd`。
 - [x] G176 装备成长：工坊同屏展示强化、洗练与套装进度，预览下一级消耗、成功率和穿戴战力变化，提供下一步建议与材料掉落、购买地点。验收 `tests/equip_growth_verify.gd`。
+- [x] G183 背包：评分排序、名称或编号搜索、分类与提升筛选；详情星标在本机按角色锁定同款，防止出售、回收、分解和丢弃。背包按当前筛选跨页回收，商店批量卖未强化白装；逐件预览收益并校验背包快照。满包提示回收、扩容及邮件，拾取显示与穿戴装备的评分差。验收 `tests/bag_verify.gd`。
 - [x] G172 loading/perf：移除暖切图固定等待，保留冷资源加载遮罩；完成 CC0 资产体积审计与 FPS/PING 开发开关复核（`tests/preload_entry_verify.gd`、`tests/hud_mobile_verify.gd`）
 
 ## 目录

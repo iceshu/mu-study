@@ -23,15 +23,31 @@ type BossSchedule struct {
 	Spawned  string    `json:"spawned,omitempty"`
 }
 
+type BossCalendar struct {
+	Windows     []string    `json:"windows"`
+	EndMS       int64       `json:"endMs"`
+	MinDamage   int         `json:"minDamage"`
+	LastHitGold int         `json:"lastHitGold"`
+	Rewards     []BossPrize `json:"rewards"`
+	Fee         int         `json:"fee"`
+}
+
+type BossPrize struct {
+	Rank  int      `json:"rank"`
+	Gold  int      `json:"gold"`
+	Items []string `json:"items,omitempty"`
+}
+
 type BossRow struct {
-	ID      string `json:"id"`
-	TplID   int    `json:"tplId"`
-	Name    string `json:"name"`
-	Map     string `json:"map"`
-	MapName string `json:"mapName"`
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
-	Alive   bool   `json:"alive"`
-	NextMS  int64  `json:"nextMs"`
-	World   bool   `json:"world"`
+	Calendar *BossCalendar `json:"calendar,omitempty"`
+	ID       string        `json:"id"`
+	TplID    int           `json:"tplId"`
+	Name     string        `json:"name"`
+	Map      string        `json:"map"`
+	MapName  string        `json:"mapName"`
+	X        int           `json:"x"`
+	Y        int           `json:"y"`
+	Alive    bool          `json:"alive"`
+	NextMS   int64         `json:"nextMs"`
+	World    bool          `json:"world"`
 }

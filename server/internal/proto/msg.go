@@ -492,11 +492,13 @@ type PickUpReq struct {
 // PickUpResult is S2C_PickUpResult (1022). Count is the picker's stack of TplID after the attempt.
 // The same shape is reused when UseItem fails.
 type PickUpResult struct {
-	OK     bool   `json:"ok"`
-	Msg    string `json:"msg"`
-	DropID int64  `json:"dropId"`
-	TplID  int    `json:"tplId"`
-	Count  int    `json:"count"`
+	ScoreDelta *int   `json:"scoreDelta,omitempty"`
+	Mailed     bool   `json:"mailed,omitempty"`
+	OK         bool   `json:"ok"`
+	Msg        string `json:"msg"`
+	DropID     int64  `json:"dropId"`
+	TplID      int    `json:"tplId"`
+	Count      int    `json:"count"`
 }
 
 // UseItemReq is C2S_UseItem (1023).
@@ -671,6 +673,7 @@ type PityRules struct {
 
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
 type InventorySync struct {
+	BagToken     string     `json:"bagToken,omitempty"`
 	GearScore    bool       `json:"gearScore,omitempty"`
 	PityRules    *PityRules `json:"pityRules,omitempty"`
 	UnsocketGold int        `json:"unsocketGold,omitempty"`
@@ -788,7 +791,8 @@ type Teleport struct {
 // TeleportReq is C2S_Teleport (1049). It works anywhere outside an event,
 // like MU's /move; the teleport NPC only lists the destinations.
 type TeleportReq struct {
-	MapID string `json:"mapId"`
+	MapID  string `json:"mapId"`
+	BossID string `json:"bossId,omitempty"`
 }
 
 // TeleportResult is S2C_TeleportResult (1056), the reply to 1049.
@@ -965,10 +969,14 @@ type OfflineClaimResult struct {
 }
 
 type RecycleReq struct {
-	Quality string `json:"quality"` // white or white_blue
+	Quality string `json:"quality"` // legacy white/white_blue or scoped pick_white/pick_white_blue/sell
+	Slots   []int  `json:"slots,omitempty"`
+	Token   string `json:"token,omitempty"`
+	NpcID   int    `json:"npcId,omitempty"`
 }
 
 type RecycleResult struct {
+	Sold  bool   `json:"sold,omitempty"`
 	OK    bool   `json:"ok"`
 	Msg   string `json:"msg"`
 	Count int    `json:"count"`

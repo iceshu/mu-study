@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"mirserver/internal/proto"
 	"mirserver/internal/store"
 )
 
@@ -95,6 +96,14 @@ func TestContestCombatAndMail(t *testing.T) {
 		if mob == nil || !c.inside(players[0]) {
 			return fmt.Errorf("missing spawn or zone")
 		}
+		req := proto.TeleportReq{MapID: d.Map, BossID: "world:" + d.ID}
+		row, msg := w.contestDestination(req)
+		if msg != "" || row.X != d.X || row.Y != d.Y || row.Calendar.EndMS != now.Add(30*time.Minute).UnixMilli() || len(row.Calendar.Rewards) != len(d.Rewards) || row.Calendar.Rewards[0].Items[0] != r.content.Items[d.Rewards[0].Items[0]].Name {
+			return fmt.Errorf("bad travel or calendar: %+v %s", row, msg)
+		}
+		if _, msg := w.contestDestination(proto.TeleportReq{MapID: "other", BossID: req.BossID}); msg == "" {
+			return fmt.Errorf("accepted spoofed destination")
+		}
 		a, b, k := players[0], players[1], players[2]
 		w.killPlayer(b, a, now)
 		if a.PKCount != 0 || b.ReviveAt != now.Add(5*time.Second) {
@@ -131,6 +140,9 @@ func TestContestCombatAndMail(t *testing.T) {
 		w.applyDamage(k, mob, 0, 999999, now.Add(2*time.Second), false)
 		if c.mob != nil || c.pending != nil || c.champion != "Wolves" {
 			return fmt.Errorf("failed to settle")
+		}
+		if _, msg := w.contestDestination(req); msg == "" {
+			return fmt.Errorf("travel after kill")
 		}
 		c.tick(w, now.Add(time.Minute))
 		if c.mob != nil {

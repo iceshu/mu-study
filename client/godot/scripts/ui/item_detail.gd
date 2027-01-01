@@ -33,6 +33,7 @@ var main_box: VBoxContainer
 var header_wrap: Control
 var body_scroll: ScrollContainer
 var list_market: Button
+var favorite: Button
 var discard: Button
 var discard_confirm: ConfirmationDialog
 var buttons_row: HBoxContainer
@@ -234,6 +235,18 @@ func _ready() -> void:
 	enhance_badge.modulate = hud.MuTheme.ATTR_ENHANCE
 	enhance_badge.size_flags_vertical = SIZE_SHRINK_CENTER
 	row.add_child(enhance_badge)
+	favorite = Button.new()
+	favorite.tooltip_text = "本机收藏同款，防止出售、回收、分解和丢弃"
+	favorite.custom_minimum_size = Vector2(42, 42)
+	favorite.size_flags_vertical = SIZE_SHRINK_CENTER
+	favorite.add_theme_font_size_override("font_size", 23)
+	favorite.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+	favorite.pressed.connect(func():
+		var item := item_at(selected)
+		if not item.is_empty():
+			GameApp.toggle_favorite(int(item.tplId))
+			show_item(selected))
+	row.add_child(favorite)
 	close_x = Button.new()
 	close_x.text = "✕"
 	MuTheme.apply_close_button(close_x)
@@ -373,6 +386,8 @@ func show_item(index: int) -> void:
 			if ItemAttrView.has_excellent_option(item):
 				enhance_badge.modulate = hud.MuTheme.ATTR_EXCELLENT
 	gems.visible = item.has("gemSlots") or ServerRules.item_data(tpl).has("gem")
+	favorite.text = "★" if GameApp.inventory.locked(item) else "☆"
+	discard.disabled = GameApp.inventory.locked(item)
 	discard.visible = index < 80
 	list_market.visible = index < 80
 	_rebuild_body(item, index >= 80)

@@ -16,6 +16,18 @@ type bossSchedule struct {
 	rows map[string]proto.BossRow
 }
 
+// Only the live configured encounter is a warp target, never client coordinates.
+func (w *World) contestDestination(req proto.TeleportReq) (proto.BossRow, string) {
+	s := &w.realm.schedule
+	s.mu.Lock()
+	row := s.rows[req.BossID]
+	s.mu.Unlock()
+	if row.Calendar == nil || !row.Alive || row.Map != req.MapID || row.Calendar.EndMS <= time.Now().UnixMilli() {
+		return proto.BossRow{}, "世界首领当前未开放"
+	}
+	return row, ""
+}
+
 func (s *bossSchedule) snapshot(spawned string) proto.BossSchedule {
 	s.mu.Lock()
 	defer s.mu.Unlock()

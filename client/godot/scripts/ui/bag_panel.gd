@@ -12,13 +12,17 @@ var page_button: Button
 var sort_button: Button
 var best_button: Button
 var confirm: ConfirmationDialog
+var search: LineEdit
+var category: OptionButton
+var matches: Label
+var match_count := 0
 
 func _init(p_hud: Control) -> void:
 	hud = p_hud
 
 func _bag_cell(rect: Rect2) -> float:
 	var cell_w = (rect.size.x - 56.0) / 8.0
-	var cell_h = (rect.size.y - 60.0 - hud.BAG_FOOTER_H) / 5.0
+	var cell_h = (rect.size.y - 91.0 - 52.0) / 5.0
 	var raw = minf(cell_w, cell_h)
 	# Prefer a 48px grid; never grow past the panel, and keep the button (≥ cell-3) ≥44 when it fits.
 	if raw >= 47.0:
@@ -28,7 +32,7 @@ func _bag_cell(rect: Rect2) -> float:
 func _bag_rect(rect: Rect2, index: int) -> Rect2:
 	index = index % 40
 	var cell = _bag_cell(rect)
-	return Rect2(rect.position + Vector2(28 + (index % 8) * cell, 60 + (index / 8) * cell), Vector2.ONE * (cell - 3))
+	return Rect2(rect.position + Vector2((rect.size.x - 8 * cell + 3) * 0.5 + (index % 8) * cell, 91 + (index / 8) * cell), Vector2.ONE * (cell - 3))
 
 func _item_text(item: Dictionary) -> String:
 	# B4: shared compact formatter — 中文短名 + 追加/镶嵌与 +N 并存.
@@ -37,6 +41,8 @@ func _item_text(item: Dictionary) -> String:
 func _refresh_inventory() -> void:
 	var rect = hud._panel_rect(hud._vp())
 	var labels = ["武器", "头盔", "铠甲", "护腿", "手套", "靴子", "翅膀", "盾牌", "戒指"]
+	match_count = 0
+	page = mini(page, maxi(0, ceili(GameApp.inventory.capacity / 40.0) - 1))
 	var filter_key: String = str(hud.get("bag_slot_filter") if hud else "")
 	for i in range(hud._item_buttons.size()):
 		var b = hud._item_buttons[i]
@@ -65,6 +71,25 @@ func _refresh_inventory() -> void:
 		var filtered_out := i < 80 and not item.is_empty() and not _bag_item_matches_filter(item, filter_key)
 		if i < 80:
 			b.disabled = item.is_empty() or filtered_out
+			if not b.disabled:
+				match_count += 1
+			var star := b.get_node_or_null("Favorite") as Label
+			if GameApp.inventory.locked(item):
+				if not star:
+					star = Label.new()
+					star.name = "Favorite"
+					star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					star.z_index = 2
+					star.text = "★"
+					MuTheme.apply_tiny_outlined(star, 3)
+					star.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+					b.add_child(star)
+				star.position = Vector2(b.size.x - 17, 0)
+				star.show()
+				if marker:
+					marker.hide()
+			elif star:
+				star.hide()
 		else:
 			# B: empty equip slots stay tappable → open filtered bag.
 			b.disabled = false
@@ -154,7 +179,7 @@ func _refresh_inventory() -> void:
 			var enh_col := MuTheme.EXCELLENT if MuTheme.item_quality_kind(item) == "excellent" else (MuTheme.ATTR_ENHANCE if lvl >= 7 else MuTheme.TEXT_GOLD)
 			enhance.add_theme_color_override("font_color", enh_col)
 			art.visible = tex != null
-			badge.visible = tex != null and i < 80 and count > 0
+			badge.visible = tex != null and i < 80 and count > 1
 			enhance.visible = tex != null and lvl > 0
 			if tex:
 				b.text = "" if i < 80 else ""
@@ -219,10 +244,56 @@ func _on_item_double_clicked(index: int) -> void:
 	GameApp.activate_bag_slot(index)
 
 func _bag_item_matches_filter(item: Dictionary, filter_key: String) -> bool:
-	if filter_key.is_empty() or item.is_empty():
+	var id := int(item.get("tplId", 0))
+	if not filter_key.is_empty() and str(ServerRules.item_data(id).get("slot", "")) != filter_key:
+		return false
+	if not search:
 		return true
-	var data := ServerRules.item_data(int(item.get("tplId", 0)))
-	return str(data.get("slot", "")) == filter_key
+	var query := search.text.strip_edges()
+	if not query.is_empty() and ServerRules.item_name(id).findn(query) < 0 and str(id) != query:
+		return false
+	match category.selected:
+		1: return ServerRules.item_type(id) == "equip"
+		2: return ServerRules.item_type(id) in ["hp", "mp"]
+		3: return ServerRules.item_type(id) not in ["equip", "hp", "mp"]
+		4: return GameApp.inventory.locked(item)
+		5: return int(item.get("scoreDelta", 0)) > 0
+	return true
+
+func reset_filters() -> void:
+	page = 0
+	if search:
+		search.text = ""
+		category.select(0)
+
+func _filter_changed(_value: Variant) -> void:
+	hud.bag_slot_filter = ""
+	page = 0
+	for slot in GameApp.inventory.bag:
+		if _bag_item_matches_filter(GameApp.inventory.bag[slot], ""):
+			page = int(slot) / 40
+			break
+	_refresh_inventory()
+
+func _create_filters(host: Control) -> void:
+	search = LineEdit.new()
+	search.placeholder_text = "搜索物品 / 编号"
+	search.clear_button_enabled = true
+	search.add_theme_color_override("font_placeholder_color", Color("ffeaca"))
+	search.text_changed.connect(_filter_changed)
+	search.text_submitted.connect(func(_t): search.release_focus())
+	category = OptionButton.new()
+	for text in ["全部", "装备", "药水", "其他", "收藏", "提升"]:
+		category.add_item(text)
+	category.item_selected.connect(_filter_changed)
+	matches = Label.new()
+	matches.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	matches.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for c in [search, category, matches]:
+		host.add_child(c)
+		c.add_theme_font_override("font", MuTheme.body_font())
+		c.add_theme_font_size_override("font_size", 14)
+		c.add_theme_color_override("font_color", MuTheme.GOLD_HI)
 
 
 func _refresh_controls(rect: Rect2) -> void:
@@ -231,6 +302,7 @@ func _refresh_controls(rect: Rect2) -> void:
 	# are painted over by the footer/header and never receive clicks.
 	var host: Control = hud._panel_host if hud._panel_host != null else hud
 	if expand_button == null:
+		_create_filters(host)
 		expand_button = Button.new()
 		expand_button.name = "ExpandBag"
 		expand_button.add_theme_font_size_override("font_size", 12)
@@ -283,9 +355,24 @@ func _refresh_controls(rect: Rect2) -> void:
 		best_button.pressed.connect(func() -> void:
 			hud.item_detail.close()
 			GameApp.send_gear_score("best"))
+		for b in [sort_button, page_button, salvage_button, expand_button]:
+			b.add_theme_color_override("font_color", Color("fff4cf"))
+			b.add_theme_color_override("font_outline_color", Color("52200b"))
 	var inv = GameApp.inventory
-	page = mini(page, maxi(0, ceili(inv.capacity / 40.0) - 1))
 	expand_button.visible = hud._panel == "bag"
+	for c in [search, category, matches]:
+		c.visible = expand_button.visible
+	search.position = rect.position + Vector2(26, 55)
+	search.size = Vector2(166, 32)
+	category.position = search.position + Vector2(171, 0)
+	category.size = Vector2(96, 32)
+	matches.position = category.position + Vector2(99, 0)
+	matches.size = Vector2(144, 32)
+	var full: bool = inv.bag.size() >= inv.capacity
+	matches.text = "匹配 %d / %d" % [match_count, inv.bag.size()]
+	if full and match_count == inv.capacity:
+		matches.text = "已满 · 回收或分解" if inv.capacity >= inv.maximum else "已满 · 回收或扩容"
+	matches.add_theme_color_override("font_color", Color("a0220b") if full else Color("59280f"))
 	page_button.visible = hud._panel == "bag" and inv.capacity > 40
 	expand_button.position = rect.end - Vector2(176, 50)
 	expand_button.size = Vector2(160, 44)
@@ -317,23 +404,18 @@ func _refresh_controls(rect: Rect2) -> void:
 
 func recycle_preview(include_blue: bool) -> Dictionary:
 	var result := {"count": 0, "gold": 0, "exp": 0}
-	for item in GameApp.inventory.bag.values():
+	for slot in _recycle_slots(include_blue):
+		var item: Dictionary = GameApp.inventory.bag[slot]
 		var id := int(item.tplId)
 		var level := int(item.get("lvl", 0))
-		if ServerRules.item_type(id) != "equip" or int(item.count) != 1 or level < 0:
-			continue
-		if not ItemAttrView.gems(item).is_empty():
-			continue
-		var quality := MuTheme.item_quality_kind(item)
-		if quality != "common" and not (include_blue and quality == "enhanced"):
-			continue
-		if int(ServerRules.item_data(id).get("price", 0)) <= 0:
-			continue
 		var sell := ServerRules.sell_price(id)
 		result.count += 1
 		result.gold += sell
 		result.exp += mini(25, 1 + level + sell / 1000)
 	return result
+
+func _recycle_slots(blue: bool) -> Array:
+	return GameApp.inventory.batch_slots(blue).filter(func(slot): return _bag_item_matches_filter(GameApp.inventory.bag[slot], hud.bag_slot_filter))
 
 func request_recycle() -> void:
 	var blue: bool = GameApp.recycle_include_blue
@@ -347,16 +429,17 @@ func request_recycle() -> void:
 	confirm = ConfirmationDialog.new()
 	confirm.title = "一键回收"
 	var scope := "白装和蓝装（含 +7 及以上）" if blue else "白装（+0 至 +6）"
-	confirm.dialog_text = "回收背包所有页的%s，共 %d 件。\n预计获得：金币 +%d　经验 +%d\n卓越装备不会回收。此操作不可撤销。" % [scope, preview.count, preview.gold, preview.exp]
+	var slots := _recycle_slots(blue)
+	preload("res://scripts/ui/bag_preview.gd").fill(confirm, "当前筛选 · 所有页 · %s" % scope, slots, preview.gold, preview.exp)
 	confirm.ok_button_text = "确认回收"
 	confirm.cancel_button_text = "取消"
 	confirm.confirmed.connect(func() -> void:
-		if snapshot != GameApp.inventory.bag:
+		if snapshot != GameApp.inventory.bag or slots != _recycle_slots(blue):
 			GameApp.toast.emit("背包已变化，请重新确认")
 			return
-		GameApp.send_recycle(blue))
+		GameApp.send_batch(slots, blue))
 	hud.add_child(confirm)
-	confirm.popup_centered(Vector2i(420, 164))
+	confirm.popup_centered(Vector2i(424, 280))
 
 func request_expand() -> void:
 	if confirm != null:

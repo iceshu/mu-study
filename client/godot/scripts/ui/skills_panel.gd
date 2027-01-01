@@ -7,6 +7,14 @@ class_name SkillsPanel
 const MuTheme = preload("res://scripts/ui/mu_theme.gd")
 const ICON_DIR := "res://assets/ui/skills/"
 
+const Build = preload("res://scripts/ui/skill_build.gd")
+var path_index := 0
+var path_buttons: Array[Button] = []
+var apply_btn: Button
+var reset_btn: Button
+var route: Label
+var changing := false
+var last_attack: Vector2i
 var panel: Control
 var rows: VBoxContainer
 var status: Label
@@ -44,14 +52,14 @@ func _ready() -> void:
 	margin.add_child(layout)
 	var header := HBoxContainer.new()
 	layout.add_child(header)
-	var title := _label("技能")
+	var title := _label("%s · 技能树" % ServerRules.class_name_of(GameApp.my_class))
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
 	title.name = "SkillTitle"
 	MuTheme.style_title(title)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
 	var presets := _button(header, "技能栏预设", func() -> void:
-		if not has_node("SkillPresetUI"):
+		if not changing and not has_node("SkillPresetUI"):
 			add_child(preload("res://scripts/ui/skillpreset_ui.gd").new()))
 	presets.name = "SkillPresetEntry"
 	presets.custom_minimum_size.x = 132
@@ -65,9 +73,29 @@ func _ready() -> void:
 	var close_btn := _button(header, "✕", queue_free)
 	MuTheme.apply_close_button(close_btn)
 	close_btn.custom_minimum_size = Vector2(48, 44)
-	status = _label("金币 %d" % int(GameApp.inventory.gold))
-	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
+	var paths := HBoxContainer.new()
+	layout.add_child(paths)
+	for i in Build.PATHS.size():
+		var tab := _button(paths, Build.PATHS[i], _select_path.bind(i))
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		path_buttons.append(tab)
+	apply_btn = _button(paths, "一键应用推荐", _apply_bar.bind(false))
+	apply_btn.custom_minimum_size.x = 152
+	MuTheme.apply_chrome_button(apply_btn, "primary")
+	reset_btn = _button(paths, "恢复默认", _apply_bar.bind(true))
+	reset_btn.custom_minimum_size.x = 112
+	MuTheme.apply_chrome_button(reset_btn, "secondary")
+	route = _label("")
+	route.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	layout.add_child(route)
+	var note := _label("脱战后免费调整技能栏，不洗等级、不退金币、不改符文或预设。DPS 按单目标满攻、无防无暴击、无增伤估算。")
+	note.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	note.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
+	layout.add_child(note)
+	status = _label("")
 	layout.add_child(status)
+	GameApp.skill_preset_changed.connect(_on_bar_reply)
+	GameApp.attr_sync.connect(_on_attrs)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -118,8 +146,42 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 func _fit() -> void:
 	if panel == null:
 		return
-	panel.size = Vector2(minf(size.x - 24.0, 720.0), minf(size.y - 24.0, 640.0))
+	panel.size = Vector2(minf(size.x - 24.0, 900.0), minf(size.y - 24.0, 680.0))
 	panel.position = (size - panel.size) * 0.5
+
+func _select_path(index: int) -> void:
+	path_index = index
+	_rebuild()
+	(rows.get_parent() as ScrollContainer).scroll_vertical = 0
+
+func _apply_bar(reset: bool) -> void:
+	if changing or has_node("SkillPresetUI"):
+		return
+	changing = true
+	apply_btn.disabled = true
+	reset_btn.disabled = true
+	status.text = "正在同步技能栏…"
+	GameApp.skill_preset_action("apply", 0, Build.order(GameApp.my_class, -1 if reset else path_index))
+
+func _on_bar_reply(data: Dictionary) -> void:
+	if not changing:
+		return
+	changing = false
+	apply_btn.disabled = false
+	reset_btn.disabled = false
+	if data.get("ok", false):
+		_rebuild()
+		status.text = "已应用  ·  " + status.text
+		status.add_theme_color_override("font_color", MuTheme.TEXT_OK)
+	else:
+		status.text = str(data.get("msg", "切换失败"))
+		status.add_theme_color_override("font_color", MuTheme.TEXT_WARN)
+
+func _on_attrs(attrs: Dictionary) -> void:
+	var attack := Vector2i(attrs.get("atk", 0), attrs.get("matk", 0))
+	if attack != last_attack:
+		last_attack = attack
+		_rebuild()
 
 func _on_inv_changed() -> void:
 	_rebuild()
@@ -170,11 +232,22 @@ func _rebuild() -> void:
 	for c in rows.get_children():
 		rows.remove_child(c)
 		c.queue_free()
-	status.text = "金币 %d" % int(GameApp.inventory.gold)
+	var job := int(GameApp.my_class)
+	var current := PackedStringArray()
+	var recommended := PackedStringArray()
+	for i in path_buttons.size():
+		MuTheme.apply_chrome_button(path_buttons[i], "tab_active" if i == path_index else "tab")
+	for sid in Build.order(job, path_index):
+		if sid == 0:
+			continue
+		current.append(ServerRules.slot_skill_name(job, current.size() + 1))
+		recommended.append(ServerRules.skill_name(sid) + ("" if GameApp.skill_learned(sid) else "（锁）"))
+		rows.add_child(_make_row(sid))
+	for id in [0, 1]:
+		rows.add_child(_make_row(id))
+	route.text = "推荐顺序    " + "   →   ".join(recommended)
+	status.text = "金币 %d     当前栏位    %s" % [int(GameApp.inventory.gold), "  /  ".join(current)]
 	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
-	var class_id := int(GameApp.my_class)
-	for sid in ServerRules.class_skill_ids(class_id):
-		rows.add_child(_make_row(int(sid)))
 
 func _make_row(skill_id: int) -> Control:
 	var sk: Dictionary = ServerRules.skill(skill_id)
@@ -210,14 +283,10 @@ func _make_row(skill_id: int) -> Control:
 	var range_tiles := ServerRules.effective_skill_range(skill_id, int(GameApp.my_class))
 	var aoe_tag := " · 范围AOE" if bool(sk.get("aoe", false)) else ""
 	var range_txt := " · 射程%d格" % range_tiles if range_tiles > 0 else ""
-	var desc := _label("类型 %s%s%s · 蓝耗 %d · 冷却 %dms · 倍率 %.1f" % [
-		ServerRules.skill_kind_cn(skill_id),
-		aoe_tag,
-		range_txt,
-		ServerRules.skill_mp(skill_id),
-		ServerRules.skill_cd_ms(skill_id),
-		ServerRules.skill_mult(skill_id),
-	])
+	name_l.text += "   ·   " + ServerRules.skill_kind_cn(skill_id) + aoe_tag + range_txt
+	var desc := _label("%s%s   |   MP %d / 次 · %.1f / 秒   |   冷却 %.1f 秒" % [
+		"Lv1 预览  " if not learned else "", Build.preview(skill_id, level, GameApp.latest_attrs),
+		ServerRules.skill_mp(skill_id), Build.mana_rate(skill_id), ServerRules.skill_cd_ms(skill_id) / 1000.0])
 	desc.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	desc.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	info.add_child(desc)
@@ -238,6 +307,14 @@ func _make_row(skill_id: int) -> Control:
 		req.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 		info.add_child(req)
 
+	var advice := Build.rune(skill_id, path_index)
+	if not advice.is_empty():
+		var hint := _label("推荐符文\n" + advice)
+		hint.custom_minimum_size.x = 112
+		hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hint.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+		hint.add_theme_color_override("font_color", MuTheme.TEXT_OK)
+		body.add_child(hint)
 	var actions := VBoxContainer.new()
 	actions.custom_minimum_size.x = 148
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER

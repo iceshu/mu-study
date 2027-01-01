@@ -680,6 +680,7 @@ func _enter_game() -> void:
 			friend_state = {}
 			marriage_state = {}
 			my_name = str(p.get("name", ""))
+			inventory.load_favorites(str(my_account_id), SETTINGS_PATH)
 			my_pos = Vector2i(int(p.get("x", 0)), int(p.get("y", 0)))
 			map_id = str(p.get("mapId", ""))
 			if p.has("class"):
@@ -748,6 +749,12 @@ func _on_catalog_response(result: int, code: int, _headers: PackedStringArray, b
 	catalog_changed.emit(ServerRules.version)
 
 ## 同一地图场景 + map_data.json；联网以 1050 为准，不在客户端绕过等级/费用检查。
+func request_boss_teleport(row: Dictionary) -> void:
+	if offline:
+		_apply_map_change({"mapId":row.map, "entityId":my_entity_id, "x":row.x, "y":row.y})
+		return
+	_send_teleport({"mapId":row.map, "bossId":row.id})
+
 func request_teleport(destination: String) -> void:
 	if offline:
 		var preview := {"mapId": destination, "entityId": my_entity_id}
@@ -756,7 +763,10 @@ func request_teleport(destination: String) -> void:
 		preview["y"] = arrival.y
 		_apply_map_change(preview)
 		return
-	_request(Proto.C2S_TELEPORT, {"mapId": destination}, func(payload: Variant) -> void:
+	_send_teleport({"mapId":destination})
+
+func _send_teleport(request: Dictionary) -> void:
+	_request(Proto.C2S_TELEPORT, request, func(payload: Variant) -> void:
 		var p: Dictionary = payload if payload is Dictionary else {}
 		if not bool(p.get("ok", false)):
 			toast.emit("传送失败：%s" % str(p.get("msg", "未知错误")))
@@ -1318,6 +1328,9 @@ func send_use_item(tpl_id: int) -> void:
 	_inventory_handler.send_use_item(tpl_id)
 
 func send_discard(slot: int, count: int) -> void:
+	if inventory.locked(inventory.bag.get(slot, {})):
+		toast.emit("收藏已锁定，请先解锁")
+		return
 	_inventory_handler.send_inventory_cmd(Proto.C2S_DISCARD_ITEM, {"slot": slot, "count": count})
 
 func set_daily_state(state: Dictionary) -> void:
@@ -1362,8 +1375,30 @@ func send_salvage(payload: Dictionary) -> void:
 func send_gear_score(action: String) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_GEAR_SCORE, {"action": action})
 
-func send_recycle(include_blue: bool) -> void:
-	_inventory_handler.send_inventory_cmd(Proto.C2S_RECYCLE, {"quality": "white_blue" if include_blue else "white"})
+func toggle_favorite(id: int) -> void:
+	var next: Array = inventory.favorites.duplicate()
+	if id in next:
+		next.erase(id)
+	else:
+		next.append(id)
+	if not offline and not save_setting("bag_favorites", str(my_account_id), next):
+		toast.emit("收藏保存失败")
+		return
+	inventory.favorites = next
+	inventory.changed.emit()
+	toast.emit("已锁定同款物品" if id in next else "已解除同款锁定")
+
+func send_batch(slots: Array, blue: bool, selling := false) -> void:
+	if slots.is_empty():
+		return
+	var quality := "white_blue" if blue else "white"
+	if inventory.bag_token.is_empty():
+		if not offline or selling or not inventory.favorites.is_empty():
+			toast.emit("服务器暂不支持安全批量操作")
+			return
+		_inventory_handler.send_inventory_cmd(Proto.C2S_RECYCLE, {"quality": quality})
+		return
+	_inventory_handler.send_inventory_cmd(Proto.C2S_RECYCLE, {"quality": "sell" if selling else "pick_" + quality, "slots": slots, "token": inventory.bag_token, "npcId": shop_npc_id if selling else 0})
 
 func send_expand_bag() -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_EXPAND_BAG, {})
@@ -1381,6 +1416,9 @@ func send_shop_buy(shop_id: int, tpl_id: int, count: int) -> bool:
 	return _inventory_handler.send_shop_buy(shop_id, tpl_id, count)
 
 func send_shop_sell(bag_slot: int, count: int) -> bool:
+	if inventory.locked(inventory.bag.get(bag_slot, {})):
+		toast.emit("收藏已锁定，请先解锁")
+		return false
 	return _inventory_handler.send_shop_sell(bag_slot, count)
 
 func add_stat_payload(stat: String) -> Dictionary:

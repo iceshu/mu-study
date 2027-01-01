@@ -115,18 +115,23 @@ func (w *World) changeSkillPreset(e *Entity, q proto.SkillPresetRequest) (bool, 
 	if q.Action == "info" {
 		return true, ""
 	}
-	if q.Slot < 1 || q.Slot > 3 {
+	if q.Action != "apply" && (q.Slot < 1 || q.Slot > 3) {
 		return false, msgBadPayload
 	}
 	if e.Dead || e.HP <= 0 || w.trades[e.ID] != nil {
 		return false, "死亡或交易中无法操作"
 	}
 	next := *e
-	p := &next.ach.SkillPresets[q.Slot-1]
 	msg := "已保存技能顺序与当前符文"
+	if (q.Action == "swap" || q.Action == "apply") && time.Since(e.LastCombatAt) < time.Duration(lock)*time.Second {
+		return false, fmt.Sprintf("脱离战斗 %d 秒后才能切换", lock)
+	}
 	switch q.Action {
-	case "save":
+	case "save", "apply":
 		bar := w.skillBar(e)
+		if q.Action == "apply" && q.Bar == nil {
+			return false, msgBadPayload
+		}
 		if q.Bar != nil {
 			if len(q.Bar) != len(bar) {
 				return false, msgBadPayload
@@ -136,12 +141,14 @@ func (w *World) changeSkillPreset(e *Entity, q proto.SkillPresetRequest) (bool, 
 		if !w.validBar(e, bar) {
 			return false, "技能顺序无效"
 		}
-		*p = captureSkills(e, bar)
-	case "swap":
-		if time.Since(e.LastCombatAt) < time.Duration(lock)*time.Second {
-			return false, fmt.Sprintf("脱离战斗 %d 秒后才能切换", lock)
+		if q.Action == "apply" {
+			next.ach.SkillBar = bar
+			msg = "已应用技能顺序，符文与预设不变"
+		} else {
+			next.ach.SkillPresets[q.Slot-1] = captureSkills(e, bar)
 		}
-		if reason := w.stageSkills(&next, *p); reason != "" {
+	case "swap":
+		if reason := w.stageSkills(&next, next.ach.SkillPresets[q.Slot-1]); reason != "" {
 			return false, reason
 		}
 		msg = "已切换技能栏与符文"
@@ -176,8 +183,10 @@ func (w *World) onSkillPreset(s *net.Session, f proto.Frame) {
 		for i, p := range e.ach.SkillPresets {
 			v.Rows[i] = proto.SkillPresetRow{Bar: p.Bar, Masks: p.Masks, Active: p.Bar[0] != 0 && p == current}
 		}
-		if v.OK && q.Action == "swap" {
+		if v.OK && (q.Action == "swap" || q.Action == "apply") {
 			w.send(e, proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
+		}
+		if v.OK && q.Action == "swap" {
 			runes := w.runeView(e)
 			runes.OK = true
 			w.send(e, proto.CmdS2CRuneResult, 0, runes)

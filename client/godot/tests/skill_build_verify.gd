@@ -1,0 +1,66 @@
+extends SceneTree
+
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS: " if ok else "FAIL: ") + label)
+	if not ok:
+		failures += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var app = root.get_node("GameApp")
+	var build = load("res://scripts/ui/skill_build.gd")
+	app.offline = true
+	app._clear_skill_levels()
+	for job in ServerRules.class_ids():
+		var kit: Array = ServerRules.CLASS_SKILL_ORDER[job].duplicate()
+		while kit.size() < 4:
+			kit.append(0)
+		check(build.order(job, -1) == kit, "default kit %d" % job)
+		kit.sort()
+		for path in 3:
+			var bar: Array = build.order(job, path)
+			bar.sort()
+			check(bar == kit, "class %d path %d keeps every slot" % [job, path])
+	app.my_class = 2
+	app.level = 18
+	app.inventory.gold = 4200
+	app.latest_attrs = {"atk": 90, "matk": 150}
+	app.skill_levels[201] = 2
+	check(build.order(2, 0) == [201,202,203,0], "learned first")
+	app.skill_levels[202] = 1
+	check(build.order(2, 0) == [202,201,203,0] and build.order(2, 1)[0] == 201, "mob vs burst")
+	check(build.order(3, 2)[0] == 303, "elf sustain opener")
+	check(build.preview(201, 2, app.latest_attrs) == "DPS 234.0", "level-scaled magic")
+	check(build.preview(101, 0, app.latest_attrs) == "DPS 22.5", "locked physical at level one")
+	check(build.rune(303, 0).is_empty() and build.rune(203, 1).is_empty() and build.rune(202, 2).contains("凝神"), "legal sockets only")
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var ui = load("res://scripts/ui/skills_panel.gd").new()
+	root.add_child(ui)
+	ui.path_buttons[1].pressed.emit()
+	check(ui.route.text.find("雷电") < ui.route.text.find("冰咆哮"), "select burst")
+	ui.path_buttons[0].pressed.emit()
+	var dir := OS.get_environment("G181_OUT")
+	for dims in [Vector2i(1280,844), Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		for i in 6: await process_frame
+		var bounds: Rect2 = ui.panel.get_global_rect()
+		check(Rect2(Vector2.ZERO, Vector2(dims)).encloses(bounds) and bounds.encloses(ui.reset_btn.get_global_rect()) and bounds.encloses(ui.rows.get_child(0).get_global_rect()), "visible first skill and controls %s" % dims)
+		if not dir.is_empty():
+			await RenderingServer.frame_post_draw
+			var img := root.get_texture().get_image()
+			check(img.get_size() == dims and img.save_png(dir + "/build-%dx%d.png" % [dims.x,dims.y]) == OK, "capture")
+	ui.apply_btn.pressed.emit()
+	check(not ui.changing and ui.status.text.contains("连接") and ServerRules.slot_skill_id(2, 1) == 201, "offline rejection keeps bar")
+	app._dispatch_frame(1042, 0, {"bar":[202,201,203,0], "skills":[{"skillId":202,"level":1,"mp":10,"cdMs":2000}]})
+	check(ui.status.text.find("冰咆哮") < ui.status.text.find("雷电") and build.mana_rate(202) == 5.0, "synced bar and adjusted costs")
+	ui.changing = true
+	app._dispatch_frame(1224, 0, {"ok":true, "bar":[202,201,203,0]})
+	check(not ui.changing and ui.status.text.contains("已应用") and ui.status.text.contains("冰咆哮"), "success shows current order")
+	ui.reset_btn.pressed.emit()
+	check(not ui.reset_btn.disabled and ServerRules.slot_skill_id(2, 1) == 202, "no optimistic reset")
+	print("skill_build_verify: %d failures" % failures)
+	quit(1 if failures else 0)

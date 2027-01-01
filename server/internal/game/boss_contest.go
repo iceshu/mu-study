@@ -98,6 +98,25 @@ type contestSnapshot struct {
 	personal map[int64]proto.BossScore
 }
 
+func (d *ContestConfig) calendarRow(r *Realm, now time.Time, live bool) proto.BossRow {
+	clock := d.clock.row(now.In(shanghai))
+	row := d.scheduleRow(time.UnixMilli(clock.NextMS))
+	row.Alive = live
+	cal := &proto.BossCalendar{Windows: d.Windows, MinDamage: d.MinDamage, LastHitGold: d.LastHitGold, Fee: r.defs[d.Map].Fee}
+	if live {
+		cal.EndMS = clock.EndMS
+	}
+	for _, tier := range d.Rewards {
+		prize := proto.BossPrize{Rank: tier.Rank, Gold: tier.Gold}
+		for _, tpl := range tier.Items {
+			prize.Items = append(prize.Items, r.content.Items[tpl].Name)
+		}
+		cal.Rewards = append(cal.Rewards, prize)
+	}
+	row.Calendar = cal
+	return row
+}
+
 func (r *Realm) installContest(d *ContestConfig) error {
 	w := r.World(d.Map)
 	db, ok := r.mails.(*store.SQLiteStore)
@@ -124,8 +143,7 @@ func (r *Realm) installContest(d *ContestConfig) error {
 		}
 		c.champion = result.Champion
 	}
-	_, next := d.window(time.Now())
-	r.recordBoss(d.scheduleRow(time.UnixMilli(next)), true)
+	r.recordBoss(d.calendarRow(r, time.Now(), false), true)
 	w.post(func(w *World) {
 		w.contest = c
 		if data != nil {
@@ -167,7 +185,7 @@ func (c *bossContest) tick(w *World, now time.Time) {
 	c.base = c.mob.MaxHP
 	c.opening = opening
 	c.scores = make(map[int64]*contender)
-	w.realm.recordBoss(d.scheduleRow(time.Time{}), false)
+	w.realm.recordBoss(d.calendarRow(w.realm, now, true), false)
 	c.publish(w, c.result(nil))
 	w.announce(fmt.Sprintf("世界首领「%s」降临！坐标 (%d, %d)，争夺最强战盟！", d.Name, d.X, d.Y), "event")
 }
@@ -291,8 +309,7 @@ func (c *bossContest) finish(w *World, killer *Entity, now time.Time) {
 	c.mob = nil
 	c.pending = &res
 	c.scores = nil
-	_, next := c.cfg.window(now)
-	w.realm.recordBoss(c.cfg.scheduleRow(time.UnixMilli(next)), false)
+	w.realm.recordBoss(c.cfg.calendarRow(w.realm, now, false), false)
 	c.publish(w, res)
 	c.commit(w)
 }

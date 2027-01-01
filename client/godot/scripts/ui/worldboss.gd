@@ -115,6 +115,10 @@ func open() -> void:
 	go.text = "前往  ·  " + str(boss.mapName)
 	PanelSkin.chip(go, true)
 	go.pressed.connect(func():
+		if boss.has("calendar") and boss.alive and GameApp.boss_contest.get("live", false):
+			GameApp.request_boss_teleport(boss)
+			overlay.queue_free()
+			return
 		var world = get_parent()._map_world()
 		if world and world._adventure.navigate_boss({"map": boss.map, "tile": Vector2i(boss.x, boss.y)}):
 			overlay.queue_free()
@@ -142,7 +146,15 @@ func refresh() -> void:
 	if not is_instance_valid(panel): return
 	status.text = "生命  %d / %d" % [d.hp, d.maxHp] if d.live else ("最后一击 · " + d.killer if not d.killer.is_empty() else "已撤离")
 	banner.text = "屠魔战盟   ◆   " + (d.champion if not d.champion.is_empty() else "虚位以待")
-	personal.text = "我的伤害   %d    ·    %s\n击败后满 %d 伤害按排名邮寄奖励，最后一击另奖" % [d.me.damage, "第 %d 名" % d.me.rank if d.me.rank else "未上榜", d.minDamage]
+	var warp: bool = boss.has("calendar") and boss.alive and d.live
+	go.text = ("传送" if warp else "前往") + "  ·  " + str(boss.mapName)
+	if warp and boss.map != GameApp.map_id and int(boss.calendar.fee) > 0:
+		go.text += "\n%d 金币" % boss.calendar.fee
+	var rank: String = "第 %d 名" % d.me.rank if d.me.rank else "未上榜"
+	var missing := maxi(0, int(d.minDamage) - int(d.me.damage))
+	var progress := "还差 %d 伤害入围" % missing if missing else "已达标"
+	if not d.live: progress = "上轮结算"
+	personal.text = "我的伤害   %d    ·    %s    ·    %s\n击败后满 %d 伤害按排名邮寄奖励，最后一击另奖" % [d.me.damage, rank, progress, d.minDamage]
 	for child in columns.get_children():
 		columns.remove_child(child)
 		child.queue_free()

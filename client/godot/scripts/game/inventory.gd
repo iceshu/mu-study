@@ -11,16 +11,55 @@ var expand_step: int = 8
 var expand_cost: int = 50000
 var bag: Dictionary = {} # bag index -> item
 var equip: Dictionary = {} # equipment slot -> item
-var gear_score := false
 var gold: int = 0
 var unsocket_gold := 0
 var pity_rules: Dictionary = {}
 var last_equip_result: Dictionary = {}
+var gear_score := false
+var bag_token := ""
+# Slots are not identities (sort, equip, and stack moves). Protect every copy
+# of a favorite template on this device, scoped to the active character.
+var favorites: Array = []
+var _owner := ""
+
+func load_favorites(owner: String, path: String) -> void:
+	if owner == _owner:
+		return
+	_owner = owner
+	var cfg := ConfigFile.new()
+	favorites = cfg.get_value("bag_favorites", owner, []) if cfg.load(path) == OK else []
+
+func locked(item: Dictionary) -> bool:
+	return int(item.get("tplId", 0)) in favorites
+
+func batch_slots(blue: bool, selling := false) -> Array:
+	var slots := []
+	for slot in bag:
+		var item: Dictionary = bag[slot]
+		var id := int(item.tplId)
+		var level := int(item.get("lvl", 0))
+		if locked(item) or int(item.count) != 1 or ServerRules.item_type(id) != "equip" or ServerRules.sell_price(id) <= 0:
+			continue
+		if item.get("luck", false) or item.get("reforge") != null or int(item.get("pity", 0)) != 0 or not item.get("exc", []).is_empty():
+			continue
+		if level >= 0 and (level == 0 if selling else (blue or level < 7)):
+			slots.append(slot)
+	return slots
+
+func batch_names(slots: Array) -> String:
+	var lines := PackedStringArray()
+	for slot in slots:
+		var item: Dictionary = bag[slot]
+		lines.append("#%02d    %s +%d    ·    %d 金" % [slot + 1, ServerRules.item_name(item.tplId), item.get("lvl", 0), ServerRules.sell_price(item.tplId)])
+	return "\n".join(lines)
 
 func reset() -> void:
 	bag.clear()
 	equip.clear()
 	gear_score = false
+	bag_token = ""
+	favorites = []
+	_owner = ""
 	gold = 0
 	unsocket_gold = 0
 	pity_rules = {}
@@ -34,6 +73,7 @@ func reset() -> void:
 func apply_sync(payload: Dictionary) -> void:
 	bag.clear()
 	equip.clear()
+	bag_token = str(payload.get("bagToken", ""))
 	gear_score = bool(payload.get("gearScore", false))
 	capacity = clampi(int(payload.get("capacity", 40)), 1, BAG_SIZE)
 	maximum = int(payload.get("maximum", 80))

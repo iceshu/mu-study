@@ -423,7 +423,13 @@ func _on_pick_up_result(p: Dictionary) -> void:
 	var tpl_id := int(p.get("tplId", 0))
 	var count := int(p.get("count", 0))
 	world.play_combat_sfx("loot")
-	world.show_tip("拾取 %s x%d" % [ServerRules.item_name(tpl_id), count])
+	var tip := "拾取 %s x%d" % [ServerRules.item_name(tpl_id), count]
+	if p.get("mailed", false):
+		tip = "背包已满 · %s 已转邮件" % ServerRules.item_name(tpl_id)
+	if p.has("scoreDelta"):
+		var diff := int(p.scoreDelta)
+		tip += " · 相比穿戴 评分%+d" % diff
+	world.show_tip(tip, p.has("scoreDelta") or bool(p.get("mailed", false)))
 
 
 func _on_entity_move(entity_id: int, path: Array, speed: float, dash: bool = false) -> void:

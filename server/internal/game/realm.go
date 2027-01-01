@@ -759,13 +759,20 @@ func (w *World) onTeleport(sess *net.Session, f proto.Frame) {
 		_ = sess.Send(proto.CmdS2CTeleportResult, f.Seq, proto.TeleportResult{OK: false, Msg: msgBadPayload})
 		return
 	}
-	seq, mapID := f.Seq, req.MapID
-	w.post(func(w *World) { w.handleTeleport(sess, seq, mapID) })
+	w.post(func(w *World) { w.handleTeleport(sess, f.Seq, req) })
 }
 
-func (w *World) handleTeleport(sess *net.Session, seq uint32, mapID string) {
+func (w *World) handleTeleport(sess *net.Session, seq uint32, req proto.TeleportReq) {
 	e := w.playerOf(sess)
+	mapID := req.MapID
 	to, msg := w.teleportCheck(e, mapID)
+	var boss proto.BossRow
+	if req.BossID != "" && (msg == "" || msg == msgAlreadyHere) {
+		boss, msg = w.contestDestination(req)
+		if mapID == w.mapID {
+			to = w
+		}
+	}
 	if msg != "" {
 		gold := 0
 		if e != nil {
@@ -774,9 +781,19 @@ func (w *World) handleTeleport(sess *net.Session, seq uint32, mapID string) {
 		_ = sess.Send(proto.CmdS2CTeleportResult, seq, proto.TeleportResult{OK: false, Msg: msg, MapID: mapID, Gold: gold})
 		return
 	}
-	e.Gold -= w.realm.defs[mapID].Fee
+	if to != w {
+		e.Gold -= w.realm.defs[mapID].Fee
+	}
 	_ = sess.Send(proto.CmdS2CTeleportResult, seq, proto.TeleportResult{OK: true, Msg: msgOK, MapID: mapID, Gold: e.Gold})
+	if to == w {
+		w.jumpLocal(e, boss.X, boss.Y)
+		return
+	}
 	w.advanceGuide(e, guideTeleport)
+	if boss.ID != "" {
+		w.transfer(e, to, boss.X, boss.Y)
+		return
+	}
 	x, y := to.terrain.Spawn()
 	w.transfer(e, to, x, y)
 }

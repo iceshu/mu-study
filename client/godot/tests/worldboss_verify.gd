@@ -34,7 +34,18 @@ func run() -> void:
 	var hud = world._hud
 	var bar = hud._contest
 	var boss := {"id":"world:dark_overlord", "name":"暗黑魔王", "world":true, "tplId":60, "map":"lorencia", "mapName":"勇者大陆", "x":50, "y":35, "alive":true, "nextMs":0}
-	app._on_frame(1113, 0, {"serverMs":1700000000000,"bosses":[boss]})
+	var epoch := 1700000000000
+	boss.calendar = {"windows":["12:30-13:00", "20:30-21:00"], "endMs":epoch+900000, "fee":0, "minDamage":500, "lastHitGold":10000, "rewards":[
+		{"rank":1,"gold":50000,"items":["祝福宝石","灵魂宝石","玛雅之石"]},
+		{"rank":3,"gold":30000,"items":["祝福宝石","灵魂宝石"]},
+		{"rank":10,"gold":15000,"items":["祝福宝石"]}, {"rank":0,"gold":5000}]}
+	boss.nextMs = epoch+27900000
+	app.boss_warning_sec = 300
+	app._on_frame(1113, 0, {"serverMs":epoch,"bosses":[boss]})
+	app.timed_offset_ms = epoch - Time.get_ticks_msec()
+	app.timed_rows = [{"name":"双倍经验", "schedule":"每日  12:00-14:00", "endMs":epoch+4500000, "nextMs":epoch+81900000}, {"name":"双倍掉落", "schedule":"每周六、日  全天", "endMs":0, "nextMs":epoch+125000000}]
+	var now := int(Time.get_unix_time_from_system() * 1000)
+	app.event_schedule = [{"id":"bloodcastle", "name":"血色城堡", "minLevel":10, "state":"closed", "opensAt":now+450000}, {"id":"devilsquare", "name":"恶魔广场", "minLevel":20, "state":"running", "endsAt":now+300000}]
 	var data := {"id":boss.id, "live":true, "hp":38600, "maxHp":100000, "minDamage":500, "players":[], "guilds":[], "champion":"永夜王庭", "killer":""}
 	var names := ["星落", "北境之刃", "曙光", "月下追风", "银翼"]
 	var guilds := ["永夜王庭", "破晓之誓", "银月骑士团", "远征军", "烈焰"]
@@ -52,15 +63,33 @@ func run() -> void:
 		await shot("panel")
 		check(rect.encloses(bar.panel.get_global_rect()) and bar.panel.get_global_rect().encloses(bar.go.get_global_rect()), "panel and travel fit")
 		check(bar.columns.get_child_count() == 2 and bar.personal.text.contains("11400") and bar.banner.text.contains(data.champion), "personal and guild scores, title")
+		data.me.damage += 1
+		app._on_frame(1154, 0, data)
+		check(bar.personal.text.contains("11401") and bar.go.text.contains("传送"), "live contribution refresh and warp")
+		data.me.damage -= 1
 		bar.overlay.queue_free()
+		await process_frame
+		var ui = hud.open_bosses()
+		ui.find_child("Loot", true, false).pressed.emit()
+		await shot("calendar")
+		check(ui.preview and rect.encloses(ui.find_child("Travel", true, false).get_global_rect()), "loot and warp fit")
+		ui.queue_free()
+		await process_frame
+		var events = hud.open_events()
+		await shot("events")
+		check(events.agenda.get_child_count() == 3 and rect.encloses(events.panel.get_global_rect()), "combined board fits")
+		events.queue_free()
 		await process_frame
 	data.hp = 0
 	data.live = false
 	data.killer = "星落"
 	app._on_frame(1154, 0, data)
+	boss.alive = false
+	boss.calendar.endMs = 0
+	app._on_frame(1113, 0, {"serverMs":epoch+100000,"bosses":[boss]})
 	check(not bar.visible, "end hides HP")
 	var schedule = hud.open_bosses()
-	schedule.list.get_child(0).get_child(0).get_child(-2).pressed.emit()
+	schedule.find_child("Contribution", true, false).pressed.emit()
 	await process_frame
 	check(bar.status.text.contains("星落"), "last hit from schedule")
 	bar.go.pressed.emit()

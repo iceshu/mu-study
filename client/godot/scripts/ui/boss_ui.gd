@@ -4,6 +4,8 @@ signal navigate(goal: Dictionary)
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
 
+var board_id := ""
+var preview := false
 var rushing := false
 var rush := Button.new()
 var reload_board := Button.new()
@@ -43,6 +45,14 @@ func _ready() -> void:
 	header.add_child(title)
 	summary.add_theme_color_override("font_color", MU.TEXT_SUB)
 	header.add_child(summary)
+	var events := Button.new()
+	events.text = "活动日程"
+	PanelSkin.chip(events)
+	events.pressed.connect(func():
+		get_parent().open_events()
+		queue_free()
+	)
+	header.add_child(events)
 	reload_board.text = "刷新"
 	reload_board.hide()
 	PanelSkin.chip(reload_board)
@@ -76,12 +86,18 @@ func _ready() -> void:
 	add_child(timer)
 	timer.start()
 	GameApp.boss_schedule_changed.connect(_refresh)
+	GameApp.boss_contest_changed.connect(func():
+		# First contest packet can arrive after the spawn snapshot. Do not
+		# rebuild buttons on every subsequent damage push.
+		if board_id != GameApp.boss_contest.get("id", ""):
+			_refresh()
+	)
 	GameApp.boss_alerts_changed.connect(_refresh)
 	GameApp.request_boss_alert()
 	_refresh()
 
 func _fit() -> void:
-	panel.size = Vector2(minf(750, size.x - 24), minf(560, size.y - 24))
+	panel.size = Vector2(minf(800, size.x - 24), minf(560, size.y - 24))
 	panel.position = ((size - panel.size) / 2).floor()
 
 func _label(text: String, color: Color, pixels: int) -> Label:
@@ -156,6 +172,7 @@ func _show_rush(data: Dictionary) -> void:
 
 func _refresh() -> void:
 	if rushing: return
+	board_id = GameApp.boss_contest.get("id", "")
 	var sec := GameApp.boss_warning_sec
 	hint.visible = sec > 0
 	var lead := "%d 分钟" % (sec / 60) if sec % 60 == 0 else "%d 秒" % sec
@@ -180,7 +197,15 @@ func _add_row(row: Dictionary) -> void:
 	list.add_child(card)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 14)
-	card.add_child(line)
+	var calendar: Dictionary = row.get("calendar", {})
+	if calendar.is_empty():
+		card.add_child(line)
+	else:
+		var stack := VBoxContainer.new()
+		card.add_child(stack)
+		stack.add_child(line)
+		_calendar(stack, row, calendar)
+		line.add_theme_constant_override("separation", 8)
 	var portrait := TextureRect.new()
 	portrait.custom_minimum_size = Vector2(54, 54)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -201,7 +226,9 @@ func _add_row(row: Dictionary) -> void:
 	status.custom_minimum_size.x = 116
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_child(status)
-	if not row.alive:
+	if not row.alive and not calendar.is_empty():
+		status.text = "待刷新"
+	elif not row.alive:
 		status.set_meta("deadline", int(row.nextMs) - GameApp.boss_clock_offset_ms)
 		clocks.append(status)
 	if GameApp.boss_warning_sec > 0:
@@ -214,9 +241,20 @@ func _add_row(row: Dictionary) -> void:
 		PanelSkin.chip(alert, subscribed)
 		alert.pressed.connect(GameApp.request_boss_alert.bind(str(row.id), not subscribed))
 		line.add_child(alert)
-	if row.id == GameApp.boss_contest.get("id", ""):
+	if not calendar.is_empty():
+		var loot := Button.new()
+		loot.name = "Loot"
+		loot.text = "收起" if preview else "奖励预览"
+		PanelSkin.chip(loot, preview)
+		loot.pressed.connect(func():
+			preview = not preview
+			_refresh()
+		)
+		line.add_child(loot)
+	if row.id == board_id:
 		var ranks := Button.new()
-		ranks.text = "战榜"
+		ranks.name = "Contribution"
+		ranks.text = "实时榜" if row.alive else "上轮榜"
 		PanelSkin.chip(ranks)
 		ranks.pressed.connect(func():
 			get_parent()._contest.open()
@@ -224,18 +262,57 @@ func _add_row(row: Dictionary) -> void:
 		)
 		line.add_child(ranks)
 	var go := Button.new()
-	go.text = "前往"
+	var warp := bool(row.alive) and not calendar.is_empty()
+	go.name = "Travel"
+	go.text = "传送" if warp else "前往"
+	if warp and row.map != GameApp.map_id and int(calendar.fee) > 0:
+		go.text += "\n%d 金币" % calendar.fee
 	go.custom_minimum_size.x = 84
 	go.size_flags_vertical = SIZE_SHRINK_CENTER
 	PanelSkin.chip(go, true)
 	go.pressed.connect(func() -> void:
-		navigate.emit({"map": row.map, "tile": Vector2i(int(row.x), int(row.y))})
+		if warp:
+			GameApp.request_boss_teleport(row)
+			queue_free()
+		else:
+			navigate.emit({"map": row.map, "tile": Vector2i(int(row.x), int(row.y))})
 	)
 	line.add_child(go)
+
+func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
+	var times := HBoxContainer.new()
+	stack.add_child(times)
+	var daily := _label("每日  ·  北京时间     " + "     /     ".join(cal.windows), MU.TEXT_GOLD, 16)
+	daily.size_flags_horizontal = SIZE_EXPAND_FILL
+	times.add_child(daily)
+	var next := _label("", Color("85e6ad"), 16)
+	times.add_child(next)
+	next.set_meta("deadline", int(cal.endMs if row.alive else row.nextMs) - GameApp.boss_clock_offset_ms)
+	next.set_meta("phase", "撤离" if row.alive else "降临")
+	clocks.append(next)
+	if not preview: return
+	stack.add_child(_label("击败后邮寄  ·  伤害满 %d 入围     /     最后一击额外 %d 金币" % [cal.minDamage, cal.lastHitGold], MU.TEXT_SUB, 15))
+	var low := 1
+	for reward in cal.rewards:
+		var high := int(reward.rank)
+		var band := "参与奖" if not high else ("第 %d 名" % high if low == high else "第 %d–%d 名" % [low, high])
+		var line := HBoxContainer.new()
+		stack.add_child(line)
+		var rank := _label(band, MU.GOLD_HI, 16)
+		rank.custom_minimum_size.x = 112
+		line.add_child(rank)
+		var gold := _label("%d 金币" % reward.gold, MU.TEXT_MAIN, 16)
+		gold.custom_minimum_size.x = 130
+		line.add_child(gold)
+		line.add_child(_label("   ·   ".join(reward.get("items", [])), Color("85e6ad"), 16))
+		low = high + 1
 
 func _tick() -> void:
 	var now := Time.get_ticks_msec()
 	for label in clocks:
 		var left := maxi(0, ceili((int(label.get_meta("deadline")) - now) / 1000.0))
 		# Never promote to live until the server actually spawns the entity.
-		label.text = "倒计时 %02d:%02d" % [left / 60, left % 60]
+		if label.has_meta("phase"):
+			label.text = "%02d:%02d:%02d 后%s" % [left / 3600, left / 60 % 60, left % 60, label.get_meta("phase")]
+		else:
+			label.text = "倒计时 %02d:%02d" % [left / 60, left % 60]

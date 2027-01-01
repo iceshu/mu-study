@@ -40,6 +40,7 @@ var content_row: HBoxContainer
 var _buy_tab_btn: Button
 var _sell_tab_btn: Button
 var _quick_sell_btn: Button
+var batch_confirm: ConfirmationDialog
 var _slot_buttons: Dictionary = {} # key -> Button
 
 func _ready() -> void:
@@ -404,32 +405,29 @@ func set_tab(sell: bool) -> void:
 func _sell_all_white_gear() -> void:
 	if pending or waiting_sync or not selling:
 		return
-	var sold := 0
+	var inv = GameApp.inventory
+	var slots: Array = inv.batch_slots(false, true)
+	if slots.is_empty():
+		_toast("没有可出售的未锁定白装")
+		return
 	var total_gold := 0
-	var slots: Array = GameApp.inventory.bag.keys()
 	for slot in slots:
-		var item: Dictionary = GameApp.inventory.bag.get(slot, {})
-		if item.is_empty():
-			continue
-		var tpl_id := int(item.get("tplId", 0))
-		if ServerRules.item_type(tpl_id) != "equip":
-			continue
-		if int(item.get("lvl", 0)) > 0 or bool(item.get("luck", false)):
-			continue
-		var exc_raw: Variant = item.get("exc", [])
-		if exc_raw is Array and not (exc_raw as Array).is_empty():
-			continue
-		var unit := ServerRules.sell_price(tpl_id)
-		if unit <= 0:
-			continue
-		var cnt := maxi(1, int(item.get("count", 1)))
-		if GameApp.send_shop_sell(int(slot), cnt):
-			sold += 1
-			total_gold += unit * cnt
-	if sold == 0:
-		_toast("背包里没有可出售的白装（+1/幸运/卓越均已保留）")
-	else:
-		_toast("已批量出售 %d 件白装，预计获得 %d 金币" % [sold, total_gold])
+		total_gold += ServerRules.sell_price(inv.bag[slot].tplId)
+	var token: String = inv.bag_token
+	if batch_confirm:
+		batch_confirm.queue_free()
+	batch_confirm = ConfirmationDialog.new()
+	batch_confirm.title = "批量出售"
+	batch_confirm.ok_button_text = "确认出售"
+	batch_confirm.cancel_button_text = "取消"
+	preload("res://scripts/ui/bag_preview.gd").fill(batch_confirm, "所有页 · 未强化白装", slots, total_gold)
+	batch_confirm.confirmed.connect(func():
+		if not selling or token != inv.bag_token or slots != inv.batch_slots(false, true):
+			_toast("背包已变化，请重新确认")
+			return
+		GameApp.send_batch(slots, false, true))
+	add_child(batch_confirm)
+	batch_confirm.popup_centered(Vector2i(424, 280))
 
 func _icon(tpl_id: int) -> Texture2D:
 	var path := "res://assets/ui/icons/item_%d.png" % tpl_id
@@ -657,7 +655,7 @@ func _update_detail() -> void:
 		action.text = "出售整组"
 	else:
 		action.text = "购买  %d 金" % unit if valid else "购买"
-	action.disabled = not valid or pending or waiting_sync or (selling and unit <= 0)
+	action.disabled = not valid or pending or waiting_sync or (selling and (unit <= 0 or GameApp.inventory.locked(sample2)))
 	gold_label.text = "%s" % GameApp.inventory.gold
 
 func _unit_price() -> int:

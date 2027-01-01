@@ -73,9 +73,12 @@ func handle_recycle_result(_cmd: int, _seq: int, payload: Variant) -> void:
 	if not payload is Dictionary:
 		return
 	if payload.get("ok", false):
+		if payload.get("sold", false):
+			app.toast.emit("已出售 %d 件 · 金币 +%d" % [payload.count, payload.gold])
+			return
 		app.toast.emit("已回收 %d 件 · 金币 +%d · 经验 +%d" % [payload.count, payload.gold, payload.exp])
 	else:
-		app.toast.emit("回收失败：" + str(payload.get("msg", "")))
+		app.toast.emit("批量操作失败：" + str(payload.get("msg", "")))
 
 func handle_bag_result(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
@@ -87,7 +90,10 @@ func handle_gear_result(cmd: int, _seq: int, payload: Variant) -> void:
 
 func handle_inventory_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
+		var was_full: bool = app.inventory.bag.size() >= app.inventory.capacity
 		app.inventory.apply_sync(payload)
+		if not was_full and app.inventory.bag.size() >= app.inventory.capacity:
+			app.toast.emit("背包已满 · 打开背包回收或扩容，溢出物品请查邮件")
 
 func handle_vault_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

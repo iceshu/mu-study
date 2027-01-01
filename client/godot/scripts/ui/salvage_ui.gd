@@ -110,7 +110,7 @@ func _toggle(p: Dictionary) -> void:
 func _select_all() -> void:
 	var eligible := {}
 	for p in quote.pieces:
-		if blue or p.level < 7:
+		if (blue or p.level < 7) and not GameApp.inventory.locked({"tplId": p.tpl}):
 			eligible[int(p.slot)] = int(p["yield"])
 	selected = {} if selected.size() == eligible.size() else eligible
 	_render()
@@ -170,10 +170,11 @@ func _render() -> void:
 			var p: Dictionary = pieces[page * 4 + i]
 			var chosen := selected.has(int(p.slot))
 			var locked: bool = p.level >= 7 and not blue
-			_button("Slot%d" % p.slot, "", 18, y, 393, _toggle.bind(p), chosen).disabled = locked
+			var favorite: bool = GameApp.inventory.locked({"tplId": p.tpl})
+			_button("Slot%d" % p.slot, "", 18, y, 393, _toggle.bind(p), chosen).disabled = locked or favorite
 			_label("◆" if chosen else "◇", 29, y+9, 25, GOLD if chosen else DIM)
 			_icon(p.tpl, 55, y+4)
-			_label("%s  +%d" % [ServerRules.item_name(p.tpl), p.level], 101, y+9, 202, BLUE if p.level >= 7 else Color("f3ecdc"))
+			_label(("★ " if favorite else "") + "%s  +%d" % [ServerRules.item_name(p.tpl), p.level], 101, y+9, 202, BLUE if p.level >= 7 else Color("f3ecdc"))
 			_label("保护中" if locked else "+%d 精华" % p["yield"], 321, y+9, 86, DIM if locked else JADE)
 		if shop_page * 4 + i < offers.size():
 			var o: Dictionary = offers[shop_page * 4 + i]

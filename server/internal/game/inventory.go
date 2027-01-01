@@ -499,13 +499,25 @@ func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64) {
 		return
 	}
 	e := w.playerBySession(sess.ID())
+	drop := w.drops[dropID]
+	before := 0
+	if e != nil && drop != nil {
+		before = bagCount(e, drop.TplID)
+	}
 	ok, msg, tpl, count, x, y := w.tryPickUp(e, dropID)
 	if e == nil {
 		msg, tpl, count = msgNotInGame, 0, 0
 	}
-	_ = sess.Send(proto.CmdS2CPickUpResult, seq, proto.PickUpResult{
-		OK: ok, Msg: msg, DropID: dropID, TplID: tpl, Count: count,
-	})
+	res := proto.PickUpResult{OK: ok, Msg: msg, DropID: dropID, TplID: tpl, Count: count}
+	if ok && tpl > 0 {
+		res.Mailed = count == before
+		piece := Item{TplID: tpl, Count: 1, Level: drop.Level, Exc: drop.Exc, Luck: drop.Luck, Reforge: drop.Reforge, Pity: drop.Pity}
+		if score := w.gearScore(piece); score > 0 {
+			delta := score - w.gearScore(e.Equip[w.content.Items[tpl].Slot])
+			res.ScoreDelta = &delta
+		}
+	}
+	_ = sess.Send(proto.CmdS2CPickUpResult, seq, res)
 	if ok {
 		e.dirty = true
 		w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
@@ -792,7 +804,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	if worn == nil {
 		worn = []proto.WornSlot{}
 	}
-	return proto.InventorySync{GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
+	return proto.InventorySync{BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
 }
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {

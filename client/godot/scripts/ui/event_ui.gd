@@ -7,11 +7,15 @@ const GameAppScript = preload("res://autoload/game_app.gd")
 
 var panel: Control
 var rows: VBoxContainer
+var agenda := VBoxContainer.new()
 var _elapsed := 0.0
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 
 func _ready() -> void:
 	name = "EventUI"
+	theme = Theme.new()
+	theme.default_font = MuTheme.body_font()
+	theme.default_font_size = 16
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	z_index = 20
 	var shade := ColorRect.new()
@@ -35,22 +39,39 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	layout.add_child(header)
 	var title := Label.new()
-	title.text = "限时活动  /  奖励预览"
+	title.text = "活动日程   /   北京时间"
 	MuTheme.style_title(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
 	title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
+	var bosses := Button.new()
+	bosses.text = "首领日历"
+	PanelSkin.chip(bosses, true)
+	bosses.pressed.connect(func():
+		get_parent().open_bosses()
+		queue_free()
+	)
+	header.add_child(bosses)
 	var close := Button.new()
 	close.text = "✕"
 	close.custom_minimum_size = Vector2(44, 44)
 	MuTheme.apply_close_button(close)
 	close.pressed.connect(queue_free)
 	header.add_child(close)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	layout.add_child(scroll)
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(stack)
+	stack.add_child(agenda)
 	rows = VBoxContainer.new()
-	rows.size_flags_vertical = SIZE_EXPAND_FILL
-	layout.add_child(rows)
+	stack.add_child(rows)
+	GameApp.timed_changed.connect(refresh)
+	GameApp.boss_schedule_changed.connect(refresh)
 	GameApp.event_schedule_changed.connect(_on_schedule)
 	resized.connect(_fit)
 	_fit()
@@ -70,14 +91,57 @@ func _process(delta: float) -> void:
 		refresh()
 
 func _fit() -> void:
-	panel.size = Vector2(minf(size.x - 24, 560), minf(size.y - 24, 300))
+	panel.size = Vector2(minf(size.x - 24, 740), minf(size.y - 24, 540))
 	panel.position = (size - panel.size) / 2
 	panel.queue_redraw()
+
+func _agenda() -> void:
+	var entries := []
+	for boss in GameApp.boss_schedule:
+		if boss.has("calendar"):
+			entries.append([boss.name, "每日  " + "   ".join(boss.calendar.windows), boss.mapName, boss.calendar.endMs, boss.nextMs, GameApp.boss_clock_offset_ms])
+	for row in GameApp.timed_rows:
+		entries.append([row.name, row.schedule, row.get("location", ""), row.endMs, row.nextMs, GameApp.timed_offset_ms])
+	while agenda.get_child_count() > entries.size():
+		var extra := agenda.get_child(-1)
+		agenda.remove_child(extra)
+		extra.queue_free()
+	for i in entries.size():
+		var entry: Array = entries[i]
+		var now := Time.get_ticks_msec() + int(entry[5])
+		var active := int(entry[3]) > now
+		var left := maxi(0, ceili((int(entry[3] if active else entry[4]) - now) / 1000.0))
+		if i == agenda.get_child_count():
+			var card := PanelContainer.new()
+			card.custom_minimum_size.y = 60
+			agenda.add_child(card)
+			var fields := HBoxContainer.new()
+			card.add_child(fields)
+			for j in 3:
+				var label := Label.new()
+				label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				if j == 1:
+					label.size_flags_horizontal = SIZE_EXPAND_FILL
+					label.add_theme_font_size_override("font_size", 14)
+					label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				elif j == 0:
+					label.custom_minimum_size.x = 130
+					label.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+				fields.add_child(label)
+		var panel_row := agenda.get_child(i)
+		panel_row.add_theme_stylebox_override("panel", PanelSkin.face(active))
+		var line := panel_row.get_child(0)
+		line.get_child(0).text = entry[0]
+		line.get_child(1).text = (str(entry[1]) + "\n" + str(entry[2])).strip_edges()
+		var clock := line.get_child(2)
+		clock.add_theme_color_override("font_color", Color("85e6ad") if active else Color("ffb575"))
+		clock.text = "%02d:%02d:%02d 后%s" % [left / 3600, left / 60 % 60, left % 60, "结束" if active else "开启"]
 
 ## Rebuilt each second; returns the row texts so tests can read them.
 func refresh() -> PackedStringArray:
 	var texts := PackedStringArray()
-	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
+	_agenda()
+	var now_ms := Time.get_ticks_msec() + GameApp.boss_clock_offset_ms if not GameApp.offline and not GameApp.boss_schedule.is_empty() else int(Time.get_unix_time_from_system() * 1000.0)
 	var slots: Array[Dictionary] = []
 	for row in GameApp.event_schedule:
 		if row is Dictionary:
@@ -97,7 +161,8 @@ func refresh() -> PackedStringArray:
 			label = rows.get_child(i)
 		else:
 			label = Label.new()
-			label.custom_minimum_size.y = 102
+			label.custom_minimum_size.y = 88
+			label.add_theme_stylebox_override("normal", PanelSkin.face(false))
 			var enter := Button.new()
 			enter.name = "Enter"
 			label.add_child(enter)
