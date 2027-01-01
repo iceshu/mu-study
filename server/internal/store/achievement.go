@@ -12,6 +12,17 @@ type Treasure struct {
 	Used, X, Y, Stage, Stages int
 }
 
+// WheelResult snapshots the actual award, independent of later prize edits.
+type WheelResult struct {
+	Day     string `json:"day"`
+	Spin    int    `json:"spin"`
+	Fee     int    `json:"fee"`
+	Gold    int    `json:"gold"`
+	Exp     int    `json:"exp"`
+	Jackpot bool   `json:"jackpot"`
+	Pity    bool   `json:"pity"`
+}
+
 type Fishing struct {
 	Day                string
 	Used, Catches, Rod int
@@ -108,6 +119,7 @@ type Achievements struct {
 	SquareBest                                              int
 	WheelDay                                                string
 	WheelSpins, WheelMisses                                 int
+	WheelHistory                                            [5]WheelResult
 	FirstClaimed                                            uint64 // G86: stable reward IDs, independent of config order
 	SecretWon                                               bool
 	SweepDay                                                string

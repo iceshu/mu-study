@@ -36,7 +36,7 @@ func TestWheelDailyLimitAndPersistence(t *testing.T) {
 		i, _ := w.spinWheel(e, now, proto.WheelRequest{Used: used, Fee: fee})
 		return i
 	}
-	if spin(0, 0) != -1 || e.ach.WheelMisses != r.Pity-1 || e.ach.WheelSpins != 0 || e.Gold != 0 {
+	if spin(0, 0) != -1 || e.ach.WheelMisses != r.Pity-1 || e.ach.WheelSpins != 0 || e.Gold != 0 || e.ach.WheelHistory[0].Spin != 0 {
 		t.Fatal("failed save leaked")
 	}
 	w.players = db
@@ -68,9 +68,18 @@ func TestWheelDailyLimitAndPersistence(t *testing.T) {
 	if err != nil || saved.Achievements.WheelSpins != r.Limit || saved.Achievements.WheelMisses != e.ach.WheelMisses || saved.Gold != e.Gold {
 		t.Fatal("save mismatch", err)
 	}
+	for i, row := range saved.Achievements.WheelHistory {
+		if row.Spin != r.Limit-i || row.Day != dailyDate(now) || row.Fee != r.Fee || row.Gold+row.Exp == 0 {
+			t.Fatal("paid history", i, row)
+		}
+	}
 	now = now.Add(time.Second)
 	e.ach.WheelMisses = r.Pity - 1
 	if i := spin(0, 0); i < 0 || !r.Prizes[i].Jackpot || e.ach.WheelSpins != 1 {
 		t.Fatal("midnight carry", i)
+	}
+	h := e.ach.WheelHistory
+	if !h[0].Pity || !h[0].Jackpot || h[0].Fee != 0 || h[0].Spin != 1 || h[0].Day != dailyDate(now) || h[1] != saved.Achievements.WheelHistory[0] {
+		t.Fatal("midnight history", h)
 	}
 }

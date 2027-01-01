@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/wheel-g88/after"
+const OUT := "/home/hatch/workspace/mu-game-work/wheel-g246/after"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -9,6 +9,13 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	call_deferred("run")
+
+func capture(tag: String) -> void:
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	check(img.get_size() == root.size and img.save_png(OUT + "/%s_%dx%d.png" % [tag, root.size.x, root.size.y]) == OK, "saved " + tag + str(root.size))
 
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
@@ -30,18 +37,19 @@ func run() -> void:
 	var prizes := []
 	for i in 8:
 		prizes.append({"gold":[30000,0,2000,0,8000,0,1000,0][i],"exp":[0,3000,0,8000,0,5000,0,20000][i],"weight":[1,22,20,10,6,18,20,3][i],"jackpot":i==0})
-	var state := {"rules":{"prizes":prizes,"fee":5000,"limit":6,"pity":20},"used":0,"misses":14,"gold":56000,"winner":-1}
+	var state := {"rules":{"prizes":prizes,"fee":5000,"limit":6,"pity":20},"used":0,"misses":14,"gold":56000,"winner":-1,"history":[]}
 	app._dispatch_frame(1230, 1, state.duplicate(true))
 	check(not ui.spin.disabled and ui.spin.text.contains("免费"), "free")
-	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+	check(ui._odds(prizes[0], 100) == "1%" and ui._odds(prizes[1], 100) == "22%", "weighted odds")
+	ui.history.pressed.emit()
+	check(ui.showing_history and ui.spin.disabled and not ui.spin.visible, "empty history cannot spin")
+	ui.history.pressed.emit()
+	var sizes := [Vector2i(1280,720), Vector2i(844,390)]
+	for dims in sizes:
 		root.size = dims
-		await process_frame
-		await process_frame
-		await RenderingServer.frame_post_draw
+		await capture("wheel")
 		var bounds := Rect2(Vector2.ZERO, Vector2(dims))
 		check(bounds.encloses(ui.panel.get_global_rect()) and ui.spin.get_global_rect().size.y >= 44, "fits " + str(dims))
-		var img := root.get_texture().get_image()
-		check(img.get_size() == dims and img.save_png(OUT + "/wheel_%dx%d.png" % [dims.x,dims.y]) == OK, "saved " + str(dims))
 		ui.spin.pressed.emit()
 		check(ui.spin.disabled and ui.winner == -1, "offline no reward")
 		state.used += 1
@@ -53,10 +61,34 @@ func run() -> void:
 		check(ui.winner == state.winner and ui.spin.text.contains("5000"), "server landing and price")
 	check(ui.message.contains("大奖"), "jackpot")
 	state.winner = -1
+	state.misses = 19
+	for i in 5:
+		var p: Dictionary = prizes[i]
+		state.history.append({"day":"2026-01-02" if i < 2 else "2026-01-01", "spin":[2,1,6,5,4][i], "fee":0 if i == 1 else 5000, "gold":p.gold, "exp":p.exp, "jackpot":p.jackpot, "pity":i == 0})
 	state.gold = 0
 	app._dispatch_frame(1230, 3, state.duplicate(true))
 	check(ui.spin.disabled, "insufficient funds")
+	check(ui._odds(prizes[0], 100) == "100%" and ui._odds(prizes[1], 100) == "0%", "guaranteed odds")
 	state.gold = 56000
+	state.history[0].gold = 1000
+	state.history[0].jackpot = false
+	state.history[0].pity = false
+	app._dispatch_frame(1230, 4, state.duplicate(true))
+	for dims in sizes:
+		root.size = dims
+		await capture("pity")
+	state.misses = 0
+	state.history[0].gold = 30000
+	state.history[0].jackpot = true
+	state.history[0].pity = true
+	app._dispatch_frame(1230, 5, state.duplicate(true))
+	ui.history.pressed.emit()
+	check(ui.showing_history and ui.state.history.size() == 5 and ui.state.history[0].pity, "server history")
+	for dims in sizes:
+		root.size = dims
+		await capture("history")
+	ui.history.pressed.emit()
+	check(ui.spin.visible and not ui.spin.disabled and ui._odds(prizes[0], 100) == "1%", "back and reset")
 	state.used = 6
 	app._dispatch_frame(1230, 4, state)
 	check(ui.spin.disabled, "daily cap")

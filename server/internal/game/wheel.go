@@ -104,6 +104,9 @@ func (w *World) spinWheel(e *Entity, now time.Time, q proto.WheelRequest) (int, 
 	next.ach.Earned += p.Gold
 	next.ach.WheelDay = day
 	next.ach.WheelSpins = used + 1
+	history := next.ach.WheelHistory[:]
+	copy(history[1:], history)
+	history[0] = store.WheelResult{Day: day, Spin: used + 1, Fee: fee, Gold: p.Gold, Exp: p.Exp, Jackpot: p.Jackpot, Pity: e.ach.WheelMisses+1 >= r.Pity}
 	next.ach.WheelMisses++
 	if p.Jackpot {
 		next.ach.WheelMisses = 0
@@ -143,6 +146,13 @@ func (w *World) onWheel(s *net.Session, f proto.Frame) {
 		default:
 			msg = msgBadPayload
 		}
-		w.send(e, proto.CmdS2CWheel, f.Seq, map[string]any{"rules": w.content.Wheel, "used": wheelUsed(e, dailyDate(now)), "gold": e.Gold, "misses": e.ach.WheelMisses, "winner": winner, "msg": msg})
+		history := e.ach.WheelHistory[:]
+		for len(history) > 0 && history[len(history)-1].Spin == 0 {
+			history = history[:len(history)-1]
+		}
+		w.send(e, proto.CmdS2CWheel, f.Seq, map[string]any{
+			"rules": w.content.Wheel, "used": wheelUsed(e, dailyDate(now)), "gold": e.Gold,
+			"misses": e.ach.WheelMisses, "winner": winner, "msg": msg, "history": history,
+		})
 	})
 }

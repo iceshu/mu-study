@@ -8,6 +8,8 @@ const CENTER := Vector2(184, 184)
 const STEP := TAU / 8.0
 var panel := Control.new()
 var spin := Button.new()
+var history := Button.new()
+var showing_history := false
 var state := {}
 var prizes := []
 var busy := true
@@ -36,9 +38,14 @@ func _ready() -> void:
 	panel.add_child(season)
 	PanelSkin.chip(season, false)
 	season.text = "赛季榜"
-	season.position = Vector2(584, 17)
-	season.size = Vector2(130, 44)
+	season.position = Vector2(626, 17)
+	season.size = Vector2(92, 44)
 	season.pressed.connect(_open_season)
+	panel.add_child(history)
+	PanelSkin.chip(history, false)
+	history.position = Vector2(526, 17)
+	history.size = Vector2(92, 44)
+	history.pressed.connect(_toggle_history)
 	panel.add_child(spin)
 	PanelSkin.chip(spin, true)
 	spin.position = Vector2(389, 275)
@@ -63,10 +70,17 @@ func _fit() -> void:
 	panel.scale = Vector2.ONE * factor
 	panel.position = (size - DESIGN * factor) * 0.5
 
+func _toggle_history() -> void:
+	showing_history = not showing_history
+	_refresh()
+
 func _refresh() -> void:
+	history.text = "返回" if showing_history else "记录"
+	history.disabled = busy or prizes.is_empty()
+	spin.visible = not showing_history
 	spin.disabled = true
 	spin.text = "正在转动…" if busy else "暂不可用"
-	if not busy and not prizes.is_empty():
+	if not showing_history and not busy and not prizes.is_empty():
 		if state.used >= state.rules.limit:
 			spin.text = "今日次数已用完"
 		elif state.used > 0 and state.gold < state.rules.fee:
@@ -93,6 +107,7 @@ func _reply(data: Dictionary) -> void:
 	message = str(data.get("msg", ""))
 	var index := int(data.get("winner", -1))
 	if prizes.size() != 8:
+		showing_history = false
 		prizes = []
 	elif index >= 0 and index < prizes.size():
 		busy = true
@@ -123,22 +138,54 @@ func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, DESIGN)
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
-	_text(389, 55, "幸运转盘", 30, MU.GOLD_HI)
+	_text(389, 51, "最近五次" if showing_history else "幸运转盘", 28, MU.GOLD_HI)
 	panel.draw_line(Vector2(388, 73), Vector2(749, 73), MU.GOLD_DIM)
+	if showing_history:
+		_draw_history()
+		_dial()
+		return
 	_text(389, 251, message if message else "每次转动必得一份奖励", 20, MU.GOLD_HI, 360)
-	_text(389, 350, "每日首转免费  ·  0 点重置次数，保底保留", 15, MU.TEXT_SUB, 360)
+	_text(389, 350, "每日首转免费  ·  北京时间零点重置次数，保底保留", 14, MU.TEXT_SUB, 360)
 	if prizes.is_empty(): return
 	var rules: Dictionary = state.rules
-	_text(389, 108, "今日剩余  %d / %d" % [rules.limit - state.used, rules.limit], 18, MU.TEXT_MAIN)
-	_text(570, 108, "金币  %d" % state.gold, 17, MU.GOLD_HI)
-	panel.draw_rect(Rect2(389, 129, 360, 82), Color("302317"))
-	panel.draw_rect(Rect2(389, 129, 360, 82), MU.GOLD_DIM, false)
-	_text(404, 161, "大奖保底", 19, MU.GOLD_HI)
+	_text(389, 102, "今日剩余  %d / %d" % [rules.limit - state.used, rules.limit], 18, MU.TEXT_MAIN)
+	_text(570, 102, "金币  %d" % state.gold, 17, MU.GOLD_HI)
+	var box := Rect2(389, 115, 360, 78)
+	panel.draw_rect(box, Color("302317"))
+	panel.draw_rect(box, MU.GOLD_DIM, false)
 	var left := maxi(1, int(rules.pity - state.misses))
-	_text(526, 161, "下次必中大奖" if left == 1 else "最多再转 %d 次必得" % left, 17, MU.TEXT_MAIN)
-	panel.draw_rect(Rect2(404, 179, 330, 10), Color("110e0a"))
-	panel.draw_rect(Rect2(404, 179, 330 * minf(1, float(state.misses) / rules.pity), 10), MU.GOLD)
+	_text(401, 141, "未中大奖  %d / %d" % [state.misses, rules.pity - 1], 16, MU.GOLD_HI)
+	_text(568, 141, "下次必中大奖" if left == 1 else "最多再转 %d 次必得" % left, 16, MU.TEXT_MAIN, 177)
+	panel.draw_rect(Rect2(402, 151, 334, 8), Color("110e0a"))
+	panel.draw_rect(Rect2(402, 151, 334 * minf(1, float(state.misses) / (rules.pity - 1)), 8), MU.GOLD)
+	_text(389, 182, "连续 %d 次未中后保底，中大奖后清零" % (rules.pity - 1), 14, MU.TEXT_SUB, 360)
+	_text(389, 217, "盘面为下次概率  ·  扇区大小不代表概率", 15, MU.TEXT_SUB, 360)
 	_dial()
+
+func _draw_history() -> void:
+	var rows: Array = state.get("history", [])
+	_text(401, 100, "日期 / 次数", 15, MU.TEXT_SUB)
+	_text(510, 100, "消耗", 15, MU.TEXT_SUB)
+	_text(610, 100, "获得奖励", 15, MU.TEXT_SUB)
+	if rows.is_empty():
+		_text(389, 214, "暂无转盘记录", 18, MU.TEXT_SUB, 360)
+	for i in mini(5, rows.size()):
+		var row: Dictionary = rows[i]
+		var y := 139 + i * 44
+		panel.draw_rect(Rect2(389, y - 27, 360, 39), Color("482819") if row.jackpot else Color("29211b"))
+		_text(401, y, "%s  #%d" % [str(row.day).right(5), row.spin], 15, MU.TEXT_MAIN)
+		_text(500, y, "免费" if not row.fee else "%d 金币" % row.fee, 15, MU.TEXT_SUB)
+		var tag := "保底 " if row.pity else ("大奖 " if row.jackpot else "")
+		_text(598, y, tag + ("金币 +%d" % row.gold if row.gold else "经验 +%d" % row.exp), 15, MU.GOLD_HI if row.gold else Color("9adadc"))
+	_text(389, 350, "最新记录在前  ·  盘面显示下次概率", 15, MU.TEXT_SUB, 360)
+
+func _odds(p: Dictionary, total: int) -> String:
+	if state.misses + 1 >= state.rules.pity:
+		return "100%" if p.jackpot else "0%"
+	var percent := 100.0 * float(p.weight) / total
+	if percent < 0.01: return "<0.01%"
+	if percent > 99.99: return ">99.99%"
+	return ("%.2f" % percent).trim_suffix(".00") + "%"
 
 func _dial() -> void:
 	var total := 0
@@ -156,7 +203,7 @@ func _dial() -> void:
 		var pos := CENTER + Vector2.from_angle(a) * 106
 		_text(pos.x - 40, pos.y - 12, ("大奖" if p.jackpot else "") + ("金币" if p.gold else "经验"), 14, MU.GOLD_HI if p.gold else Color("9adadc"), 80)
 		_text(pos.x - 40, pos.y + 9, str(int(p.gold if p.gold else p.exp)), 18, MU.TEXT_MAIN, 80)
-		_text(pos.x - 40, pos.y + 26, ("%.2f" % (100.0 * p.weight / total)).trim_suffix(".00") + "%", 13, MU.GOLD_HI, 80)
+		_text(pos.x - 40, pos.y + 26, _odds(p, total), 15, MU.GOLD_HI, 80)
 	for radius in [152, 165]: panel.draw_arc(CENTER, radius, 0, TAU, 160, MU.GOLD, 2, true)
 	for i in 48: panel.draw_circle(CENTER + Vector2.from_angle(i * TAU / 48) * 158, 3 if i % 6 == 0 else 1.4, MU.GOLD_HI)
 	var direction := Vector2.UP.rotated(angle)

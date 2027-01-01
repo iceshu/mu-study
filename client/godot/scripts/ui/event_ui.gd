@@ -5,6 +5,8 @@ extends Control
 const MuTheme = preload("res://scripts/ui/mu_theme.gd")
 const GameAppScript = preload("res://autoload/game_app.gd")
 
+var title := Label.new()
+var world_heading := Label.new()
 var panel: Control
 var rows: VBoxContainer
 var agenda := VBoxContainer.new()
@@ -38,8 +40,7 @@ func _ready() -> void:
 	margin.add_child(layout)
 	var header := HBoxContainer.new()
 	layout.add_child(header)
-	var title := Label.new()
-	title.text = "活动日程   /   北京时间"
+	title.clip_text = true
 	MuTheme.style_title(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", MuTheme.FS_H2)
@@ -67,9 +68,12 @@ func _ready() -> void:
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(stack)
-	stack.add_child(agenda)
+	stack.add_theme_constant_override("separation", 8)
 	rows = VBoxContainer.new()
 	stack.add_child(rows)
+	world_heading.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+	stack.add_child(world_heading)
+	stack.add_child(agenda)
 	GameApp.timed_changed.connect(refresh)
 	GameApp.boss_schedule_changed.connect(refresh)
 	GameApp.event_schedule_changed.connect(_on_schedule)
@@ -102,6 +106,8 @@ func _agenda() -> void:
 			entries.append([boss.name, "每日  " + "   ".join(boss.calendar.windows), boss.mapName, boss.calendar.endMs, boss.nextMs, GameApp.boss_clock_offset_ms])
 	for row in GameApp.timed_rows:
 		entries.append([row.name, row.schedule, row.get("location", ""), row.endMs, row.nextMs, GameApp.timed_offset_ms])
+	world_heading.visible = not entries.is_empty()
+	var live := 0
 	while agenda.get_child_count() > entries.size():
 		var extra := agenda.get_child(-1)
 		agenda.remove_child(extra)
@@ -110,7 +116,9 @@ func _agenda() -> void:
 		var entry: Array = entries[i]
 		var now := Time.get_ticks_msec() + int(entry[5])
 		var active := int(entry[3]) > now
-		var left := maxi(0, ceili((int(entry[3] if active else entry[4]) - now) / 1000.0))
+		if active:
+			live += 1
+		var left := int(entry[3] if active else entry[4]) - now
 		if i == agenda.get_child_count():
 			var card := PanelContainer.new()
 			card.custom_minimum_size.y = 60
@@ -135,20 +143,38 @@ func _agenda() -> void:
 		line.get_child(1).text = (str(entry[1]) + "\n" + str(entry[2])).strip_edges()
 		var clock := line.get_child(2)
 		clock.add_theme_color_override("font_color", Color("85e6ad") if active else Color("ffb575"))
-		clock.text = "%02d:%02d:%02d 后%s" % [left / 3600, left / 60 % 60, left % 60, "结束" if active else "开启"]
+		clock.text = ("进行中 · 距结束 " if active else "距开启 ") + GameAppScript.format_countdown(left) if left > 0 else "等待更新"
+	world_heading.text = "世界活动   /   %d 项进行中" % live
+
+static func _beijing(ms: int) -> String:
+	return Time.get_time_string_from_unix_time(ms / 1000 + 8 * 3600)
+
+static func _window(slot: Dictionary) -> String:
+	var parts := PackedStringArray()
+	var phases := {"opensAt":"开门", "startsAt":"开始", "endsAt":"结束"}
+	for key in phases:
+		if int(slot.get(key, 0)) > 0:
+			parts.append(phases[key] + " " + _beijing(int(slot[key])))
+	return "   ·   ".join(parts)
 
 ## Rebuilt each second; returns the row texts so tests can read them.
 func refresh() -> PackedStringArray:
 	var texts := PackedStringArray()
 	_agenda()
-	var now_ms := Time.get_ticks_msec() + GameApp.boss_clock_offset_ms if not GameApp.offline and not GameApp.boss_schedule.is_empty() else int(Time.get_unix_time_from_system() * 1000.0)
+	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
+	if not GameApp.offline:
+		if not GameApp.boss_schedule.is_empty():
+			now_ms = Time.get_ticks_msec() + GameApp.boss_clock_offset_ms
+		elif not GameApp.timed_rows.is_empty():
+			now_ms = Time.get_ticks_msec() + GameApp.timed_offset_ms
+	title.text = "活动日程   /   北京时间  " + _beijing(now_ms)
 	var slots: Array[Dictionary] = []
 	for row in GameApp.event_schedule:
 		if row is Dictionary:
 			slots.append(row)
 			texts.append(GameAppScript.event_slot_text(row, now_ms))
 	if texts.is_empty():
-		texts.append("暂无活动日程（连接服务器后显示）")
+		texts.append("暂无副本日程")
 	if rows == null:
 		return texts
 	while rows.get_child_count() > texts.size():
@@ -161,18 +187,25 @@ func refresh() -> PackedStringArray:
 			label = rows.get_child(i)
 		else:
 			label = Label.new()
-			label.custom_minimum_size.y = 88
-			label.add_theme_stylebox_override("normal", PanelSkin.face(false))
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var timer := Label.new()
+			timer.name = "Countdown"
+			label.add_child(timer)
+			timer.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+			timer.offset_left = -144
+			timer.offset_right = -6
+			timer.offset_top = 8
+			timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			timer.add_theme_font_size_override("font_size", 14)
 			var enter := Button.new()
 			enter.name = "Enter"
 			label.add_child(enter)
 			PanelSkin.chip(enter, true, false)
-			enter.text = "再次进入"
-			enter.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
-			enter.offset_left = -105
-			enter.offset_right = -2
-			enter.offset_top = -22
-			enter.offset_bottom = 22
+			enter.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
+			enter.offset_left = -136
+			enter.offset_right = -14
+			enter.offset_top = -54
+			enter.offset_bottom = -10
 			enter.pressed.connect(func() -> void:
 				var slot: Dictionary = enter.get_meta("slot")
 				GameApp.request_event_enter(slot.id, int(slot.npcId))
@@ -182,18 +215,47 @@ func refresh() -> PackedStringArray:
 			label.add_theme_font_size_override("font_size", 14)
 			label.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
 			rows.add_child(label)
-		label.text = texts[i]
 		var button := label.get_node("Enter") as Button
-		button.visible = i < slots.size() and slots[i].has("npcId")
+		var timer := label.get_node("Countdown") as Label
+		if slots.is_empty():
+			label.text = texts[i]
+			label.custom_minimum_size.y = 40
+			label.add_theme_stylebox_override("normal", PanelSkin.face(false))
+			button.hide()
+			timer.hide()
+			continue
+		var slot := slots[i]
+		var state := str(slot.get("state", "closed"))
+		var deadline: String = {"open":"startsAt", "running":"endsAt"}.get(state, "opensAt")
+		var left := int(slot.get(deadline, 0)) - now_ms
+		var open := state == "open" and left > 0
+		var face := PanelSkin.face(open)
+		face.content_margin_right = 150
+		face.content_margin_left = 14
+		label.add_theme_stylebox_override("normal", face)
+		label.custom_minimum_size.y = 98
+		timer.show()
+		timer.add_theme_color_override("font_color", Color("85e6ad") if open else Color("ffb575"))
+		var action := "距关门" if open else ("距结束" if state == "running" else "距开门")
+		timer.text = action + "  " + GameAppScript.format_countdown(left) if left > 0 else "等待更新"
+		var phase := "入口开放" if open else ("进行中" if state == "running" else "未开放")
+		label.text = "%s   /   Lv%d   ·   %s" % [
+			slot.get("name", slot.get("id", "")), slot.get("minLevel", 0), phase if left > 0 else "同步中"]
+		label.text += "\n奖励预览    " + str(slot.get("preview", "暂无预览"))
+		label.text += "\n" + _window(slot)
+		button.visible = slot.has("npcId")
 		if button.visible:
-			var slot := slots[i]
 			button.set_meta("slot", slot)
 			var delta_tile := (GameApp.my_pos - Vector2i(slot.x, slot.y)).abs()
 			var near: bool = GameApp.map_id == slot.map and maxi(delta_tile.x, delta_tile.y) <= int(slot.range)
-			var open: bool = slot.state == "open" and now_ms < int(slot.startsAt)
-			button.disabled = not near or not open or GameApp.level < int(slot.minLevel)
-			button.text = "未开放" if not open else ("靠近使者" if not near else "再次进入")
-			if open and GameApp.level < int(slot.minLevel):
-				button.text = "等级不足"
-			label.text += "\n%s\n使者坐标  %d, %d" % [slot.preview, slot.x, slot.y]
+			var missing := maxi(0, int(slot.minLevel) - GameApp.level)
+			var place := "勇者大陆" if slot.map == "lorencia" else str(slot.map)
+			var hint := "已到达" if near else "请靠近使者"
+			if missing > 0:
+				hint = "还差 %d 级" % missing
+			label.text += "\n使者    %s (%d, %d)   ·   %s" % [place, slot.x, slot.y, hint]
+			button.disabled = not open or not near or missing > 0
+			button.text = "已关门" if state == "running" else "未开放"
+			if open:
+				button.text = "等级不足" if missing else ("立即进入" if near else "靠近使者")
 	return texts
