@@ -465,7 +465,7 @@ func _listing(l: Dictionary) -> void:
 		_text(amounts, caption + "  " + _amount(int(l.price)), tint, 16)
 		var detail := "一口价  " + _amount(int(l.buyout)) if l.has("buyout") else "无一口价"
 		if outbid:
-			detail = "我出 %s · 已退邮箱" % _amount(int(l.myBid))
+			detail = "我出 %s · 已退邮箱 · 可重新出价" % _amount(int(l.myBid))
 		elif leading and not l.has("buyout"):
 			detail = "金币已托管"
 		elif not leading and not l.mine and not l.has("buyout") and l.has("minimum"):
@@ -584,6 +584,7 @@ func _sell() -> void:
 	hours = OptionButton.new()
 	for h in (rules.auctionHours if auction_sale else rules.hours):
 		hours.add_item("%d 小时" % h, int(h))
+	hours.item_selected.connect(func(_index): _quote(price.text))
 	form.add_child(hours)
 	_button(form, "确认上架" if relist.is_empty() else "确认重挂", _confirm_sale, true, 106)
 	warning = _text(rows, "", Color("ff9871"), 15, true)
@@ -594,7 +595,7 @@ func _sell() -> void:
 	if not relist.is_empty():
 		price.text = str(int(relist.price))
 	_quote(price.text)
-	_text(rows, ("下线后仍可出售，倒计时不停。" if stall else "上架费不退。") + "成交金币及到期物品通过系统邮件发放。", MUTED, 14)
+	_text(rows, ("下线后仍可出售，倒计时不停。" if stall else "上架费不退；到期未售出的物品通过系统邮件退回。") + " 成交金币及到期物品通过系统邮件发放。", MUTED, 14)
 
 func _sale_mode(enabled: bool) -> void:
 	auction_sale = enabled
@@ -616,14 +617,24 @@ func _quote(value: String) -> void:
 	if unit < baseline:
 		warning.text = "低价提醒：单价 %s 金低于%s %s 金，请核对整组价格。" % [_amount(unit), "在售最低" if floor_price else "最近成交", _amount(baseline)]
 		warning.show()
-	preview.text = "即时扣上架费 %s 金（%d%%）   ·   单价 %s 金 / 件" % [_amount(fee), rules.fee, _amount(unit)]
+	var duration := hours.get_selected_id() if is_instance_valid(hours) else 0
+	var expiry := _expiry_preview(duration)
+	preview.text = "现在扣上架费 %s 金（%d%%）   ·   售出后扣税   ·   单价 %s 金 / 件" % [_amount(fee), rules.fee, _amount(unit)]
 	preview.text += "\n" + _proceeds("起拍成交" if auction_sale else "成交", n, fee)
+	if not expiry.is_empty():
+		preview.text += "\n" + expiry
 	if auction_sale and buyout.text.is_valid_int() and int(buyout.text) > n and int(buyout.text) <= int(rules.maxPrice):
 		preview.text += "\n" + _proceeds("一口价", int(buyout.text), fee)
 
 func _proceeds(basis: String, n: int, fee: int) -> String:
 	var tax := n * int(rules.tax) / 100
-	return "%s   ·   税 %s 金（%d%%）   ·   邮件到账 %s 金   ·   净得 %s 金" % [basis, _amount(tax), rules.tax, _amount(n-tax), _amount(n-tax-fee)]
+	return "%s   ·   成交税 %s 金（%d%%）   ·   到账 %s 金   ·   扣费后净得 %s 金" % [basis, _amount(tax), rules.tax, _amount(n-tax), _amount(n-tax-fee)]
+
+func _expiry_preview(duration: int) -> String:
+	if duration <= 0:
+		return ""
+	var end := Time.get_datetime_dict_from_unix_time(int(Time.get_unix_time_from_system()) + duration * 3600)
+	return "到期预览：%d 小时后（%04d-%02d-%02d %02d:%02d）自动下架" % [duration, end.year, end.month, end.day, end.hour, end.minute]
 
 func _confirm_sale() -> void:
 	var n := int(price.text)
@@ -689,7 +700,8 @@ func _bid_dialog(l: Dictionary) -> void:
 	_text(body, "竞价  ·  " + _item_name(l.item), GOLD, 21)
 	var leading := bool(l.get("leading", false))
 	var floor_bid := int(l.buyout if leading else l.minimum)
-	_text(body, "%s %s 金    ·    %s %s 金" % ["已托管" if leading else "当前", _amount(l.price), "一口价" if leading else "最低出价", _amount(floor_bid)])
+	_text(body, "%s %s 金    ·    %s %s 金" % ["已托管" if leading else "当前成交价", _amount(l.price), "一口价" if leading else "最低出价", _amount(floor_bid)], IVORY, 16)
+	_text(body, "成交结算预览", GOLD, 15)
 	var line := _line(body)
 	_text(line, "出价", GOLD)
 	bid_input = _edit(line, "输入金币")
@@ -742,7 +754,7 @@ func _bid_quote(l: Dictionary, hint: Label) -> int:
 		var instant := value == int(l.get("buyout", -1))
 		var verb := "补差额" if leading else ("支付" if instant else "托管")
 		hint.add_theme_color_override("font_color", JADE)
-		hint.text = "%s %s 金    ·    余额 %s 金\n" % [verb, _amount(cost), _amount(balance)]
+		hint.text = "%s %s 金    ·    出价后余额 %s 金\n" % [verb, _amount(cost), _amount(balance)]
 		hint.text += "立即成交，物品寄至邮箱。" if instant else "若被超越，托管金币将全额退至邮箱。"
 		return cost
 	return 0

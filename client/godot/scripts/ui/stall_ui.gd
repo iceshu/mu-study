@@ -24,12 +24,17 @@ static func apply(ui, total: int) -> void:
 static func ledger(ui, sales: Array) -> void:
 	if not ui.message.is_empty():
 		return
-	var net := 0
+	var gross := 0
+	var tax_total := 0
 	for sale in sales:
-		net += int(sale.price) - int(sale.tax)
+		gross += int(sale.price)
+		tax_total += int(sale.tax)
+	var net := gross - tax_total
 	var summary: HBoxContainer = ui._line(ui.rows)
-	ui._text(summary, "最近 %d 笔   ·   税后合计  %s 金" % [sales.size(), ui._amount(net)], ui.JADE, 18, true)
-	ui._text(summary, "含离线成交   /   金币请到邮箱领取", ui.GOLD)
+	ui._text(summary, "最近 %d 笔   ·   买家实付 %s 金   ·   税后净得 %s 金" % [sales.size(), ui._amount(gross), ui._amount(net)], ui.IVORY, 17, true)
+	ui._text(summary, "税费 %s   ·   邮件到账 %s 金" % [ui._amount(tax_total), ui._amount(net)], ui.JADE, 17)
+	var note: Label = ui._text(ui.rows, "成交记录只统计已售出的摆摊商品；税后金币会寄到邮箱，不会直接增加余额。", ui.GOLD, 14, true)
+	note.name = "ReceiptHelp"
 	if sales.is_empty():
 		ui._text(ui.rows, "\n暂无成交记录，已上架商品离线后仍可售出。", ui.MUTED, 16, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
@@ -46,6 +51,8 @@ static func ledger(ui, sales: Array) -> void:
 		var level: String = " +%d" % int(sale.level) if int(sale.level) else ""
 		var item := "%s%s × %d" % [sale.name, level, sale.count]
 		ui._text(row, item, ui.GOLD, 15, true).tooltip_text = item
-		ui._text(row, ui._amount(int(sale.price))).custom_minimum_size.x = 120
+		var sale_gross := int(sale.price)
+		var count := maxi(1, int(sale.count))
+		ui._text(row, "%s\n%s / 件" % [ui._amount(sale_gross), ui._amount(ceili(float(sale_gross) / count))], ui.IVORY).custom_minimum_size.x = 120
 		ui._text(row, ui._amount(int(sale.tax)), ui.MUTED).custom_minimum_size.x = 100
-		ui._text(row, ui._amount(int(sale.price) - int(sale.tax)), ui.JADE).custom_minimum_size.x = 135
+		ui._text(row, ui._amount(sale_gross - int(sale.tax)), ui.JADE).custom_minimum_size.x = 135
