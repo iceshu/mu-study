@@ -143,6 +143,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G291 装备成长：选装备即可查看强化成功率构成、宝石与金币缺口；失败预览按回退等级列出下次所需宝石、保底进度和无符成功率。验收 `tests/pity_verify.gd`。
 - [x] G62 强化保底：单件装备累计失败、必成进度与可选幸运符
 - [x] G63 战盟远征：全盟周首领、三阶段、个人贡献邮件与击破资金
+- [x] G309 元素附魔：按图鉴首个刷怪点标出本图克制种类最多的元素，预览切换前后克制种数与失去的目标；已装备时也提示换系金币缺口，确认键显示实时报价或差额。验收 `tests/element_verify.gd`。
 - [x] G257 元素附魔体验：四系并列显示本图与全部弱点数量，区分已装备与预览，提示切换后失去的本图克制目标及减伤前伤害示例。确认前显示报价、余额或缺口。验收 `tests/element_verify.gd`。
 - [x] G237 强化 → 元素附魔：四系克制表按图鉴首个刷怪点提示本图弱点，点选查看完整目标、减伤前加成、主手元素变化及附魔后余额或金币缺口。验收 `tests/element_verify.gd`。
 - [x] G64 元素克制：主手武器附魔、怪物弱点表与克制飘字染色
@@ -520,8 +521,10 @@ G164 部署须同步 `server/configs/{classes,skills,items,advance}.yaml`、服�
 - [x] G182 世界首领与活动：菜单 → Boss 查看每日北京时间场次、撤离倒计时、伤害门槛和分档邮件奖励；存活期间可直接传送（同图免费，跨图沿用地图等级与费用），实时榜显示个人/战盟贡献。活动日程汇总首领、限时增益和副本倒计时。验收 `tests/boss_verify.gd`、`tests/worldboss_verify.gd`。
 - [x] G180 登录连接：直接填写 ws:// 或 wss:// 地址，成功登录后本机记住账号和最近 5 个服务器（不保存密码）。连接显示 10 秒进度，区分地址无效、拒绝或不可达、超时；「重连」只建立连接，不自动提交密码。验收 `tests/preload_login_verify.gd`。
 - [x] G181 技能树：按职业与已学技能推荐群攻、爆发、续航顺序，逐项预览单目标 DPS、耗蓝与符文选择。脱战后一键调整技能栏或恢复职业默认顺序，不覆盖三组预设、不改符文、不重置技能等级或退金。验收 `tests/skill_build_verify.gd`、`tests/skills_panel_verify.gd`、`tests/skillpreset_verify.gd`。
+- [x] G307 技能学习：对照角色等级与金币门槛，达标标明可学习；预览下一级伤害、治疗或不变的减伤与位移，区分当前栏位和推荐栏位。验收 `tests/skill_build_verify.gd`、`tests/skills_panel_verify.gd`。
 - [x] G174 战斗音效与升级反馈：暴击、技能命中、死亡、拾取、升级分层音效及限幅；金星螺旋、细光柱、扩散地环、彩纸与 LEVEL UP 飘字取代罩身光效。验收 `tests/combat_audio_verify.gd`、`tests/level_up_verify.gd`。
 - [x] G306 强化体验：确认键列出单次宝石、幸运符与金币费用，预览扣费前后余额、用符前后成功率与连强全成概率。保底条提示距必成还需失败几次及成功清零规则。验收 `tests/pity_verify.gd`、`tests/enhance_chaos_verify.gd`、`tests/equip_growth_verify.gd`。
+- [x] G308 符文体验：技能符文槽明确标出槽位、库存和镶嵌状态；符文之语配方预览标明匹配进度、下一枚提示及不消耗精华的预览规则。验收 `tests/rune_verify.gd`、`tests/runeword_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] G176 装备成长：工坊同屏展示强化、洗练与套装进度，预览下一级消耗、成功率和穿戴战力变化，提供下一步建议与材料掉落、购买地点。验收 `tests/equip_growth_verify.gd`。
 - [x] G186 成长路线：角色属性 → 战力 · 成长，查看当前练级点与坐标、后续地图和试炼等级、登录期间最近 20 条战力变化；转生预览列出费用缺口、永久收益与重置范围。验收 `tests/rebirth_verify.gd`。
 - [x] G187 聊天与社交：频道未读与 @本人 高亮、分频道草稿及快捷语预填；好友上线可同图邀请或跨图查看；屏蔽前确认，举报资料需附截图手动交给管理员。验收 `tests/chat_verify.gd`、`tests/social_verify.gd`、`tests/friend_verify.gd`。

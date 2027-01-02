@@ -123,6 +123,7 @@ func refresh(s: Dictionary) -> void:
 		return
 	_label("精华 %d  ·  每枚 %d" % [s.balance, s.cost], 165, 13, 228, 17, GOLD)
 	_label("点选目标   ·   从左到右刻满三槽生效", 410, 65, 325, 17, GOLD)
+	_label("预览配方不会消耗精华", 410, 86, 325, 14, MUTED)
 	var index := 0
 	for i in s.gear.size():
 		if s.gear[i].slot == slot: index = i
@@ -157,6 +158,7 @@ func refresh(s: Dictionary) -> void:
 		panel.add_child(card)
 		_label(r.name, 421, y+2, 85, 19, GOLD)
 		_label("%d/3" % matched, 514, y+2, 68, 17, JADE if matched else MUTED)
+		_label("已匹配", 514, y+25, 68, 13, JADE if matched else MUTED, true)
 		for j in 3:
 			var glyph: String = r.sequence[j]
 			if j < 2: _label("→", 629+j*44, y+1, 22, 15, MUTED, true)
@@ -205,6 +207,7 @@ func refresh(s: Dictionary) -> void:
 	var note := "分解装备获得精华 · 移除不返还"
 	if g.active: note = "移除将失去「%s」加成 · 不返还精华" % g.active
 	_label(s.msg if s.msg else note, 16, 306, 358, 15, MUTED, true)
+	_label("亮色符文 = 当前顺序 · 金色★ = 下一枚", 16, 326, 358, 13, MUTED, true)
 
 func _price(count: int) -> String:
 	var cost := int(state.cost) * count

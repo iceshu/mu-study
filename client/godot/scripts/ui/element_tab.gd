@@ -10,6 +10,7 @@ var targets := Label.new()
 var zone := Label.new()
 var local_targets := {}
 var total_targets := {}
+var widest := 0
 var equipped := ""
 var shown_map := ""
 var cost := Label.new()
@@ -22,6 +23,8 @@ func _ready() -> void:
 	add_child(weapon)
 	weapon.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	weapon.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	weapon.resized.connect(func():
+		if visible: refresh())
 	add_child(zone)
 	zone.add_theme_font_size_override("font_size", 15)
 	zone.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -71,6 +74,7 @@ func update_chart(weakness: Dictionary) -> void:
 		if shown_map != "" and ServerRules.MONSTER_SPAWNS[id].map == shown_map:
 			local[ServerRules.MONSTER_NAMES.get(str(id), "")] = true
 	var matches := 0
+	widest = 0
 	for key in ItemAttrView.ELEMENTS:
 		var names := PackedStringArray()
 		for monster in weakness.get(key, []):
@@ -78,7 +82,12 @@ func update_chart(weakness: Dictionary) -> void:
 		local_targets[key] = names
 		total_targets[key] = weakness.get(key, []).size()
 		matches += names.size()
-	zone.text = "本图弱点  /  %s（按图鉴首个刷怪点）     ·     点选预览，不扣金币" % ("收录 %d 种" % matches if matches else "暂无匹配记录")
+		widest = maxi(widest, names.size())
+	var coverage := "暂无匹配记录"
+	if matches:
+		var previous: PackedStringArray = local_targets.get(equipped, PackedStringArray())
+		coverage = "收录 %d 种   ·   克制 %d → %d 种" % [matches, previous.size(), local_targets[selected].size()]
+	zone.text = "本图弱点  /  %s（按图鉴首个刷怪点）     ·     点选预览，不扣金币" % coverage
 	zone.visible = not weakness.is_empty()
 
 func draw_seal(b: Button, key: String) -> void:
@@ -108,7 +117,9 @@ func draw_seal(b: Button, key: String) -> void:
 	b.draw_string(font,Vector2(60,23),ItemAttrView.ELEMENTS[key],HORIZONTAL_ALIGNMENT_LEFT,-1,18,tint)
 	b.draw_string(font,Vector2(112,22),state,HORIZONTAL_ALIGNMENT_LEFT,-1,14,MuTheme.TEXT_GOLD)
 	var counts := "本图%d  /  全部%d" % [names.size(), total_targets.get(key,0)]
-	b.draw_string(font,Vector2(60,46),counts,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-64,15,Color("eee2cc"))
+	var leading := widest > 0 and names.size() == widest
+	if leading: counts = "本图%d 最多 / 全%d" % [widest, total_targets[key]]
+	b.draw_string(font,Vector2(60,46),counts,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-64,15,MuTheme.TEXT_GOLD if leading else Color("eee2cc"))
 	var hint := "、".join(names.slice(0,2)) if names.size() else "本图暂无记录"
 	if font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x > b.size.x-28:
 		hint = names[0] + "…" if not names.is_empty() else "暂无"
@@ -140,12 +151,18 @@ func refresh() -> void:
 	var before: String = ItemAttrView.ELEMENTS.get(current,"未附魔")
 	var after: String = ItemAttrView.ELEMENTS[selected]
 	weapon.text = "请先装备武器" if it.is_empty() else "主手  /  %s     ·     当前：%s" % [ItemAttrView.title_info(it).text, before]
+	var overflow := ""
 	if current != selected and not view.is_empty():
 		weapon.text += "   →   %s（替换原元素）" % after if current != "" else "   →   %s（首次附魔）" % after
 		if local_targets.has(current) and not local_targets[current].is_empty():
 			var lost: PackedStringArray = local_targets[current]
-			weapon.text += "   ·   不再克制：" + lost[0]
-			if lost.size() > 1: weapon.text += "等 %d 种" % lost.size()
+			var details := "不再克制：" + "、".join(lost)
+			var full := weapon.text + "   ·   " + details
+			var font := weapon.get_theme_font("font")
+			if font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, weapon.get_theme_font_size("font_size")).x > weapon.size.x:
+				overflow = details
+			else:
+				weapon.text = full
 	targets.add_theme_color_override("font_color", ItemAttrView.TINT[selected])
 	targets.text = "先在背包装备主手武器，再选择元素。" if it.is_empty() else "等待服务器提供附魔规则"
 	if not view.is_empty():
@@ -157,8 +174,11 @@ func refresh() -> void:
 		var groups := PackedStringArray()
 		if not nearby.is_empty():
 			groups.append("本图：" + "、".join(nearby))
+		else:
+			groups.append("本图：暂无匹配记录")
 		if not others.is_empty():
 			groups.append(("全部：" if nearby.is_empty() else "其余：") + "、".join(others))
+		if not overflow.is_empty(): groups.insert(1, overflow)
 		targets.text += "\n" + "    |    ".join(groups)
 	var price := int(view.get("gold",0))
 	var poor: bool = GameApp.inventory.gold < price
@@ -168,15 +188,17 @@ func refresh() -> void:
 		cost.text += "还差 %d 金币" % (price - GameApp.inventory.gold) if poor else "附魔后 %d 金币" % (GameApp.inventory.gold - price)
 	elif not view.is_empty():
 		cost.text += "   ·   切换元素需 %d 金币" % price
+		if poor: cost.text += "   ·   还差 %d 金币" % (price - GameApp.inventory.gold)
 	if notice != "":
 		cost.text = notice
-	cost.add_theme_color_override("font_color",Color("ff9777") if poor and current != selected else MuTheme.TEXT_GOLD)
+	cost.add_theme_color_override("font_color",Color("ff9777") if poor else MuTheme.TEXT_GOLD)
 	action.disabled = busy or view.is_empty() or poor or current == selected
 	action.text = "确认附魔 · " + after if current.is_empty() else "确认替换 · " + after
 	if view.is_empty(): action.text = "无法附魔"
 	elif busy: action.text = "同步中…"
 	elif current == selected: action.text = "已附魔 · " + after
-	elif poor: action.text = "金币不足"
+	elif poor: action.text = "还差 %d 金币" % (price - GameApp.inventory.gold)
+	else: action.text += " · %d" % price
 
 func submit() -> void:
 	if busy or action.disabled: return

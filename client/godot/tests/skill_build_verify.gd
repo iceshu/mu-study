@@ -7,6 +7,12 @@ func check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 
+func row_text(ui: Control, index: int) -> String:
+	var labels := PackedStringArray()
+	for label in ui.rows.get_child(index).find_children("*", "Label", true, false):
+		labels.append(label.text)
+	return "\n".join(labels)
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -43,12 +49,19 @@ func run() -> void:
 	ui.path_buttons[1].pressed.emit()
 	check(ui.route.text.find("雷电") < ui.route.text.find("冰咆哮"), "select burst")
 	ui.path_buttons[0].pressed.emit()
+	check(row_text(ui, 0).contains("栏位 2 → 推荐 1") and row_text(ui, 1).contains("栏位 1 → 推荐 2"), "recommendation does not replace current slots")
+	check(row_text(ui, 0).contains("DPS 30.0") and row_text(ui, 0).contains("升至 Lv2  →  DPS 39.0"), "next rank at current magic attack")
+	check(row_text(ui, 1).contains("升至 Lv3  →  DPS 288.0"), "last upgrade preview")
+	check(row_text(ui, 2).contains("未学习") and row_text(ui, 2).contains("角色等级 18 / 20"), "locked requirements")
+	check(row_text(ui, 4).contains("天生技能") and row_text(ui, 4).contains("（不变）") and not row_text(ui, 4).contains("自动升级"), "dash bypasses proficiency")
 	var dir := OS.get_environment("G181_OUT")
 	for dims in [Vector2i(1280,844), Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		for i in 6: await process_frame
 		var bounds: Rect2 = ui.panel.get_global_rect()
 		check(Rect2(Vector2.ZERO, Vector2(dims)).encloses(bounds) and bounds.encloses(ui.reset_btn.get_global_rect()) and bounds.encloses(ui.rows.get_child(0).get_global_rect()), "visible first skill and controls %s" % dims)
+		var viewport: Rect2 = ui.rows.get_parent().get_global_rect()
+		check(viewport.encloses(ui.rows.get_child(0).get_global_rect()), "first upgrade fits without scrolling %s" % dims)
 		if not dir.is_empty():
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()
@@ -71,14 +84,19 @@ func run() -> void:
 	app.inventory.changed.emit()
 	actions = ui.rows.get_child(2).get_child(0).get_child(-1)
 	check(not actions.get_child(0).disabled and actions.get_child(1).text == "支付后余 0 金", "exact balance enables learning")
+	check(row_text(ui, 2).contains("可学习"), "ready at both exact thresholds")
 	ui.apply_btn.pressed.emit()
 	check(not ui.changing and ui.status.text.contains("连接") and ServerRules.slot_skill_id(2, 1) == 201, "offline rejection keeps bar")
 	app._dispatch_frame(1042, 0, {"bar":[202,201,203,0], "skills":[{"skillId":202,"level":1,"mp":10,"cdMs":2000}]})
 	check(ui.status.text.find("冰咆哮") < ui.status.text.find("雷电") and build.mana_rate(202) == 5.0, "synced bar and adjusted costs")
+	check(row_text(ui, 0).contains("栏位 1") and not row_text(ui, 0).contains("推荐 1") and row_text(ui, 0).contains("DPS 117.0"), "live bar and cooldown refresh the preview")
 	ui.changing = true
 	app._dispatch_frame(1224, 0, {"ok":true, "bar":[202,201,203,0]})
 	check(not ui.changing and ui.status.text.contains("已应用") and ui.status.text.contains("冰咆哮"), "success shows current order")
 	ui.reset_btn.pressed.emit()
 	check(not ui.reset_btn.disabled and ServerRules.slot_skill_id(2, 1) == 202, "no optimistic reset")
+	app._dispatch_frame(1042, 0, {"bar":[202,201,203,0], "skills":[{"skillId":202,"level":3},{"skillId":203,"level":1}]})
+	check(row_text(ui, 0).contains("已满级") and not row_text(ui, 0).contains("升至"), "no level four preview")
+	check(row_text(ui, 2).contains("减伤") and row_text(ui, 2).contains("（不变）"), "no fictitious shield increase")
 	print("skill_build_verify: %d failures" % failures)
 	quit(1 if failures else 0)

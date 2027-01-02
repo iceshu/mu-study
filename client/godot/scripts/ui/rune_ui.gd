@@ -123,6 +123,7 @@ func _render() -> void:
 		return
 	_label("装备精华   %d" % state.balance,507,15,213)
 	_label("击杀怪物掉落  ·  分解装备兑换",179,15,320,DIM,15)
+	_label("选择技能后，逐格镶嵌符文",179,38,320,DIM,13)
 	_box(16,60,156,238,INK)
 	_label("攻击技能",16,68,156,DIM)
 	var skill := {}
@@ -143,16 +144,19 @@ func _render() -> void:
 		var active := (mask & (1<<i)) != 0
 		if active: count += 1
 		_box(x,60,144,238,Color("221f24") if active else INK, GOLD if active else EDGE)
+		_label("槽%d  ·  %s" % [i + 1, NAMES[i]],x,65,144,TINTS[i] if active else DIM,14)
 		var gem := Control.new()
 		gem.position = Vector2(x+72,105)
 		board.add_child(gem)
 		gem.draw.connect(_gem.bind(gem,i,active))
 		_label(NAMES[i]+"  ×%d" % state.stock[i],x,140,144,TINTS[i],19)
 		_label(STATS[i]+"%d%%" % state.effects[i],x,166,144,Color("efe5d5"))
+		_label("已镶嵌" if active else ("可镶嵌" if skill.learned and state.stock[i] > 0 else "暂无库存"),x,286,144,TINTS[i] if active else DIM,13)
 		var btn := _button("Socket%d"%i,"卸下" if active else "镶嵌",x+8,198,128,_send.bind("unequip" if active else "equip",i),active)
 		btn.disabled = waiting or not skill.learned or (not active and state.stock[i] <= 0)
 		_button("Buy%d"%i,"兑 · %d 精华"%state.cost,x+8,247,128,_send.bind("buy",i)).disabled = waiting or state.balance < state.cost
 	_label("套装  %d/4   ·   集齐额外伤害 +%d%%" % [count,state.set],175,311,350,GOLD if count == 4 else DIM)
+	_label("卸下免费返还 · 购买消耗装备精华",175,335,350,DIM,12)
 	_label("已激活" if count == 4 else "未激活",16,311,156,TINTS[1] if count == 4 else DIM)
 	var msg := str(state.get("msg",""))
 	if msg.is_empty(): msg = "符文可免费卸下" if skill.learned else "请先学习技能"

@@ -42,6 +42,10 @@ func run() -> void:
 		check(tab.weapon.text.contains("寒冰   →   烈火") and tab.cost.text.contains("37000") and app.inventory.gold == 42000 and sent.is_empty(),"preview without spending")
 		check(tab.equipped == "ice" and tab.total_targets.fire == 18 and tab.weapon.text.contains("不再克制：幼龙兽"),"preview distinguishes equipped targets")
 		check(tab.targets.text.contains("100 → 125") and tab.targets.text.contains("本图：蜘蛛    |    其余") and tab.cost.text.contains("费用 5000"),"damage example, local split and price")
+		check(tab.zone.text.contains("克制 3 → 1 种") and tab.widest == 3 and tab.weapon.text.contains("幼龙兽、猎犬怪、毒牛怪"),"compare coverage and list lost weaknesses")
+		check(tab.action.text.contains("5000"),"confirm shows quoted price")
+		for label in [tab.zone, tab.cost, tab.weapon]:
+			check(label.get_line_count() == 1 and label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x <= label.size.x,"preview fits: " + label.text)
 		check(root.get_visible_rect().encloses(ui.panel.get_global_rect()),"panel fits")
 		check(tab.targets.size.y <= tab.targets.get_parent().size.y,"full fire chart visible")
 		for b in tab.find_children("*","Button",true,false):
@@ -50,9 +54,12 @@ func run() -> void:
 		var path := OS.get_environment("ELEMENT_SHOTS")
 		if path.is_empty(): path = "user://"
 		check(root.get_texture().get_image().save_png(path.path_join("element_%dx%d.png" % [size.x,size.y]))==OK,"screenshot")
+		app.map_id = "noria"
+		for i in 2: await process_frame
+		check(tab.zone.text.contains("克制 0 → 2 种") and not tab.weapon.text.contains("不再克制"),"map change updates gains and losses")
 		app.map_id = "unknown"
 		for i in 2: await process_frame
-		check(tab.zone.text.contains("暂无") and tab.local_targets.fire.is_empty() and tab.targets.text.contains("蜘蛛"),"unknown zone keeps full chart")
+		check(tab.zone.text.contains("暂无") and tab.widest == 0 and tab.targets.text.contains("本图：暂无匹配记录") and tab.local_targets.fire.is_empty() and tab.targets.text.contains("蜘蛛"),"unknown zone keeps full chart")
 		tab.action.pressed.emit()
 		check(sent=={"element":"fire","token":"ice-quote"},"quote only")
 		sent = {}
@@ -61,15 +68,18 @@ func run() -> void:
 		check(tab.awaiting_sync and app.inventory.gold==42000,"await sync")
 		sync("fire",37000)
 		check(not tab.busy and tab.action.disabled and tab.weapon.text.contains("烈火"),"authoritative update")
-		tab.choose("poison")
 		sync("fire",100)
-		check(tab.action.disabled and tab.cost.text.contains("4900"),"insufficient funds")
+		check(tab.action.disabled and tab.cost.text.contains("还差 4900"),"switch shortfall before selection")
+		app.map_id = "raklion"
+		tab.choose("poison")
+		check(tab.targets.text.contains("不再克制：冰之魔犬、冰之魔象、冰之巨魔、冰之魔蛛、冰霜巨蛛"),"long loss list moves to scrollable chart")
+		check(tab.action.disabled and tab.cost.text.contains("4900") and tab.action.text.contains("4900"),"insufficient funds")
 		var fresh: Dictionary = app.inventory.equip.weapon.duplicate(true)
 		fresh.exc = []
 		fresh.attune.bonus = 17
 		fresh.attune.gold = 7500
 		app.inventory.apply_sync({"gold":7500,"slots":[],"equip":[fresh]})
-		check(tab.weapon.text.contains("首次附魔") and tab.targets.text.contains("100 → 117") and tab.cost.text.contains("附魔后 0") and not tab.action.disabled,"first enchant uses live quote at exact balance")
+		check(tab.weapon.text.contains("首次附魔") and tab.targets.text.contains("100 → 117") and tab.cost.text.contains("附魔后 0") and tab.action.text.contains("7500") and not tab.action.disabled,"first enchant uses live quote at exact balance")
 		ui.switch_element()
 		check(ui.confirm.visible and not tab.visible,"return to enhancement")
 		ui.queue_free()

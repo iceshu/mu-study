@@ -243,23 +243,34 @@ func _rebuild() -> void:
 	var recommended := PackedStringArray()
 	for i in path_buttons.size():
 		MuTheme.apply_chrome_button(path_buttons[i], "tab_active" if i == path_index else "tab")
+	for slot in range(1, 5):
+		var active := ServerRules.slot_skill_name(job, slot)
+		if not active.is_empty():
+			current.append("%d %s" % [slot, active])
 	for sid in Build.order(job, path_index):
 		if sid == 0:
 			continue
-		current.append(ServerRules.slot_skill_name(job, current.size() + 1))
 		recommended.append(ServerRules.skill_name(sid) + ("" if GameApp.skill_learned(sid) else "（锁）"))
-		rows.add_child(_make_row(sid))
+		rows.add_child(_make_row(sid, recommended.size()))
 	for id in [0, 1]:
 		rows.add_child(_make_row(id))
 	var footer := _label("脱战后可免费调序，不改等级、符文或预设。DPS 按单目标满攻、无防无暴击、无增伤估算。")
 	footer.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	footer.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 	rows.add_child(footer)
-	route.text = "推荐顺序    " + "  →  ".join(recommended)
+	route.text = "应用后栏位    " + "  →  ".join(recommended)
 	status.text = "Lv%d    金币 %d     当前栏位    %s" % [shown_level, int(GameApp.inventory.gold), "  /  ".join(current)]
 	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 
-func _make_row(skill_id: int) -> Control:
+func _slot_hint(skill_id: int, proposed: int) -> String:
+	if skill_id <= 1:
+		return "天生技能"
+	for slot in range(1, 5):
+		if ServerRules.slot_skill_id(GameApp.my_class, slot) == skill_id:
+			return "栏位 %d" % slot if slot == proposed else "栏位 %d → 推荐 %d" % [slot, proposed]
+	return "未上栏 → 推荐 %d" % proposed
+
+func _make_row(skill_id: int, proposed := 0) -> Control:
 	var sk: Dictionary = ServerRules.skill(skill_id)
 	var level := GameApp.skill_level(skill_id)
 	var learned := GameApp.skill_learned(skill_id)
@@ -287,13 +298,18 @@ func _make_row(skill_id: int) -> Control:
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = SIZE_EXPAND_FILL
 	body.add_child(info)
-	var name_l := _label("%s · %s" % [ServerRules.skill_name(skill_id), ("Lv%d" % level) if learned else "未学习"])
+	var req_lv := ServerRules.skill_req_level(skill_id)
+	var cost := ServerRules.skill_learn_gold(skill_id)
+	var state := "Lv%d" % level if learned else "未学习"
+	if not learned and GameApp.level >= req_lv and GameApp.inventory.gold >= cost:
+		state = "可学习"
+	var name_l := _label("%s · %s    %s" % [ServerRules.skill_name(skill_id), state, _slot_hint(skill_id, proposed)])
 	name_l.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	info.add_child(name_l)
 	var range_tiles := ServerRules.effective_skill_range(skill_id, int(GameApp.my_class))
-	var aoe_tag := " · 范围AOE" if bool(sk.get("aoe", false)) else ""
-	var range_txt := " · 射程%d格" % range_tiles if range_tiles > 0 else ""
-	name_l.text += "   ·   " + ServerRules.skill_kind_cn(skill_id) + aoe_tag + range_txt
+	var aoe_tag := "群攻" if bool(sk.get("aoe", false)) else ""
+	var range_txt := " 射程%d格" % range_tiles if range_tiles > 0 else ""
+	name_l.text += "    " + ServerRules.skill_kind_cn(skill_id) + aoe_tag + range_txt
 	var desc := _label("%s%s   |   MP %d / 次 · %.1f / 秒   |   冷却 %.1f 秒" % [
 		"Lv1 预览  " if not learned else "", Build.preview(skill_id, level, GameApp.latest_attrs),
 		ServerRules.skill_mp(skill_id), Build.mana_rate(skill_id), ServerRules.skill_cd_ms(skill_id) / 1000.0])
@@ -301,18 +317,31 @@ func _make_row(skill_id: int) -> Control:
 	desc.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	info.add_child(desc)
 	if learned and level < 3:
+		var next_effect := Build.preview(skill_id, level + 1, GameApp.latest_attrs)
+		if ServerRules.skill_kind(skill_id) in ["buff", "dash"]:
+			next_effect += "（不变）"
+		var preview := _label("升至 Lv%d  →  %s" % [level + 1, next_effect])
+		preview.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+		preview.add_theme_color_override("font_color", MuTheme.TEXT_OK)
+		info.add_child(preview)
+	if learned and level < 3 and ServerRules.skill_kind(skill_id) != "dash":
+		var progress := HBoxContainer.new()
+		info.add_child(progress)
 		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(0, 14)
+		bar.size_flags_horizontal = SIZE_EXPAND_FILL
+		bar.size_flags_vertical = SIZE_SHRINK_CENTER
+		bar.custom_minimum_size = Vector2(0, 10)
 		bar.max_value = float(maxi(exp_need, 1))
 		bar.value = float(exp_cur)
 		bar.show_percentage = false
-		info.add_child(bar)
-		var exp_l := _label("熟练 %d / %d" % [exp_cur, exp_need])
+		progress.add_child(bar)
+		var exp_l := _label("熟练 %d / %d · 满后自动升级" % [exp_cur, exp_need])
+		exp_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		exp_l.add_theme_font_size_override("font_size", MuTheme.FS_TINY)
 		exp_l.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
-		info.add_child(exp_l)
+		progress.add_child(exp_l)
 	elif not learned:
-		var req := _label("需要等级 %d   ·   学习费用 %d 金" % [ServerRules.skill_req_level(skill_id), ServerRules.skill_learn_gold(skill_id)])
+		var req := _label("角色等级 %d / %d    ·    金币 %d / %d" % [GameApp.level, req_lv, GameApp.inventory.gold, cost])
 		req.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 		req.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 		info.add_child(req)
@@ -330,8 +359,6 @@ func _make_row(skill_id: int) -> Control:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(actions)
 	if not learned:
-		var cost := ServerRules.skill_learn_gold(skill_id)
-		var req_lv := ServerRules.skill_req_level(skill_id)
 		var btn := _button(actions, "学习 %d金" % cost, _request.bind(skill_id, 1))
 		MuTheme.apply_chrome_button(btn, "primary")
 		_show_budget(btn, req_lv, cost)
