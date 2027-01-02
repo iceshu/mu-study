@@ -31,11 +31,13 @@ func run() -> void:
 		data.members.append({"class":[1,2,3,7,6][i], "name":["苍穹", "寒霜之刃", "星夜", "流火", "银月"][i], "level":87-i*3, "leader":i==0, "ready":i in [1,3,4]})
 	var lobby := data.duplicate(true)
 	lobby.phase = "lobby"
+	lobby.wornScore = 248
+	lobby.scoreTarget = 350
 	lobby.affix = {"name":"血月", "hp":20, "attack":15, "reward":25}
 	for m in lobby.members:
 		m.ready = false
 	app._on_frame(1122, 0, lobby)
-	check(ui.action == "open" and not ui.primary.disabled, "ordinary lobby")
+	check(ui.action == "open" and not ui.primary.disabled and ui.score_hint().contains("差 102"), "ordinary lobby: score gap advisory only")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		await process_frame

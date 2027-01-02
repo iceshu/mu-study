@@ -21,6 +21,7 @@ func (w *World) combatPower(e *Entity) int {
 // luck and equip requirements match the server. Only copy once per bag sync.
 func (w *World) previewPower(e *Entity, slots []proto.InvSlot) {
 	base := w.combatPower(e)
+	before := w.wornSetCounts(e)
 	var trial *Entity
 	for i, cell := range slots {
 		if cell.TplID == 0 {
@@ -38,6 +39,21 @@ func (w *World) previewPower(e *Entity, slots []proto.InvSlot) {
 		}
 		delta := 0
 		if ok, _, slot := w.tryEquip(trial, i); ok {
+			old, _ := w.itemTpl(e.Equip[slot].TplID)
+			if old.SetID != tpl.SetID {
+				after := w.wornSetCounts(trial)
+				for _, id := range []int{old.SetID, tpl.SetID} {
+					rule := w.setRules()[id]
+					for _, b := range rule.Bonuses {
+						if (before[id] >= b.Count) != (after[id] >= b.Count) {
+							slots[i].SetChanges = append(slots[i].SetChanges, proto.SetChange{
+								Name: rule.Name, Before: before[id], After: after[id], Stats: map[string]int{
+									"atk": b.Atk, "matk": b.Matk, "def": b.Def, "hp": b.HP, "critPct": b.CritPct, "expPct": b.ExpPct},
+							})
+						}
+					}
+				}
+			}
 			worn := w.combatPower(trial)
 			delta = worn - base
 			item := trial.Equip[slot]
@@ -57,6 +73,8 @@ func (w *World) previewPower(e *Entity, slots []proto.InvSlot) {
 			} else {
 				delete(trial.Equip, slot)
 			}
+		} else {
+			slots[i].EquipBlocked = true
 		}
 		slots[i].PowerDelta = &delta
 	}

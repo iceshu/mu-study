@@ -3,6 +3,16 @@
 # 每种 4 个点。半径 0 的点钉死，给测试和出生点南边那只蜘蛛用。
 # 城墙外 2 格内不刷。南门蜘蛛 (50,68) 在出生点 AOI 内。
 spawns:
+  # 坎特鲁遗迹：南庭 → 双炉 → 北闸 → 核心
+  - {map: kanturu_ruins, tplId: 111, x: 32, y: 56, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 111, x: 14, y: 56, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 111, x: 50, y: 56, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 112, x: 14, y: 40, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 112, x: 50, y: 40, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 112, x: 14, y: 25, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 112, x: 50, y: 25, count: 3, radius: 2}
+  - {map: kanturu_ruins, tplId: 113, x: 32, y: 25, count: 2, radius: 2}
+  - {map: kanturu_ruins, tplId: 114, x: 32, y: 9, count: 1, radius: 0}
   - {map: lorencia, tplId: 1, x: 50, y: 68, count: 1, radius: 0}
   - {map: lorencia, tplId: 1, x: 34, y: 78, count: 2, radius: 2}
   - {map: lorencia, tplId: 1, x: 66, y: 78, count: 2, radius: 2}

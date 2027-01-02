@@ -6,11 +6,12 @@ const (
 )
 
 type GemReq struct {
-	Action string `json:"action"`
-	Slot   int    `json:"slot"`
-	ItemID int    `json:"itemId"`
-	GemID  int    `json:"gemId"`
-	Index  int    `json:"index"`
+	Expected []int  `json:"expected,omitempty"` // ordered socket snapshot for extractAll
+	Action   string `json:"action"`
+	Slot     int    `json:"slot"`
+	ItemID   int    `json:"itemId"`
+	GemID    int    `json:"gemId"`
+	Index    int    `json:"index"`
 }
 type GemResult struct {
 	OK  bool   `json:"ok"`

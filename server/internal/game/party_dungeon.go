@@ -206,6 +206,12 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 				s.Msg = "请先组队，至少 4 人出发"
 			}
 		}
+		// Never use the leader's equipment for another member's invitation.
+		if m.accountID == e.AccountID {
+			w.dungeonScore(e, &s)
+		} else if local := w.playerOf(m.sess); local != nil && local.AccountID == m.accountID {
+			w.dungeonScore(local, &s)
+		}
 		return s
 	}
 	reply := func(msg string) ([]*Entity, string) {
@@ -591,6 +597,7 @@ func (w *World) endDungeon(reason string) {
 		}
 		if reason == "" {
 			e.ach.Clears++
+			w.circuitClear(e, "party", now)
 			w.dailyAction(e, "event")
 			w.rewardNamed(e, c.Exp, c.Gold, w.rollGem([]int{c.Item}, w.content.Gems.Dungeon), "组队副本")
 		}

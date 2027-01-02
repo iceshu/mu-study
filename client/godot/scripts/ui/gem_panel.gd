@@ -19,6 +19,7 @@ var preview: Label
 var recommended := 0
 var insert: Button
 var remove_gem: Button
+var extract_all: Button
 var combine: Button
 var pending := false
 var counts := {}
@@ -110,6 +111,7 @@ func _ready() -> void:
 	insert = button("镶嵌宝石",Rect2(22,295,143,46),submit.bind("socket"))
 	MuTheme.apply_chrome_button(insert,"primary")
 	remove_gem = button("",Rect2(175,295,191,46),submit.bind("unsocket"))
+	extract_all = button("",Rect2(410,295,160,46),submit.bind("extractAll"))
 	combine = button("",Rect2(410,295,334,46),submit.bind("combine"))
 	GameApp.inventory.changed.connect(sync)
 	GameApp.gem_result.connect(result)
@@ -254,9 +256,19 @@ func refresh() -> void:
 	insert.disabled = pending or not gem or ids.size() >= cap
 	remove_gem.text = "拆卸  ·  %d 金币" % inv.unsocket_gold
 	remove_gem.disabled = pending or ids.is_empty() or inv.gold < inv.unsocket_gold
+	extract_all.visible = ids.size() > 1
+	var total: int = ids.size() * inv.unsocket_gold
+	extract_all.text = "全拆 %d 颗 · %d 金币" % [ids.size(),total]
+	extract_all.add_theme_font_size_override("font_size",14)
+	extract_all.disabled = pending or inv.gold < total
+	combine.position.x = 578 if extract_all.visible else 410
+	combine.size.x = 166 if extract_all.visible else 334
+	combine.add_theme_font_size_override("font_size",14 if extract_all.visible else 16)
 	var tier := int(ServerRules.item_data(gem).get("gem",{}).get("tier",0))
 	combine.disabled = pending or tier >= 5 or counts.get(gem,0) < 3
 	combine.text = "已达最高阶" if tier >= 5 else ("合成 1 颗  ·  " + ServerRules.item_name(gem+1) if gem else "合成")
+	if extract_all.visible and gem and tier < 5:
+		combine.text = "合成 1 颗 · %d 阶" % (tier+1)
 	preview.text = ""
 	if tier > 0 and tier < 5:
 		var n := int(counts[gem])
@@ -274,5 +286,10 @@ func submit(action: String) -> void:
 		if index >= ids.size(): return
 		id = ids[index]
 	pending = not GameApp.offline and GameApp.client.is_open()
-	GameApp.send_gem({"action":action,"slot":slot,"itemId":int(item.get("tplId",0)),"gemId":id,"index":index})
+	var request := {"action":action,"slot":slot,"itemId":int(item.get("tplId",0))}
+	if action == "extractAll":
+		request.expected = ItemAttrView.gems(item)
+	else:
+		request.merge({"gemId":id,"index":index})
+	GameApp.send_gem(request)
 	if pending: refresh()

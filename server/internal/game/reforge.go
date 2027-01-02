@@ -77,7 +77,7 @@ func (w *World) reforgeView(it Item) *proto.ReforgeView {
 
 // Enumerate subsets of the five-option pool. Never charge for a permutation
 // of the original set; a locked premium is not itself a pity hit.
-func (w *World) rollReforge(pool, old []string, lock string, pity int) *store.ReforgeState {
+func (w *World) rollReforge(pool, old []string, lock string, pity int, previous ...string) *store.ReforgeState {
 	r := w.content.Reforge
 	var outcomes []*store.ReforgeState
 	var weights []int
@@ -96,7 +96,7 @@ func (w *World) rollReforge(pool, old []string, lock string, pity int) *store.Re
 			changed = changed || !slices.Contains(old, c)
 			hit = hit || (c != lock && slices.Contains(r.High, c))
 		}
-		if !changed || (lock != "" && !slices.Contains(s.Pending, lock)) {
+		if !changed || slices.Equal(s.Pending, previous) || (lock != "" && !slices.Contains(s.Pending, lock)) {
 			continue
 		}
 		weight := 1
@@ -146,8 +146,12 @@ func (w *World) tryReforge(e *Entity, q proto.ReforgeReq) proto.ReforgeResult {
 	}
 	var msg string
 	switch q.Action {
-	case "preview":
-		if len(v.Pending) > 0 {
+	case "preview", "reroll":
+		if q.Action == "reroll" {
+			if len(v.Pending) != len(old) || q.Lock != v.Lock {
+				return fail("洗练结果或锁定已变化")
+			}
+		} else if len(v.Pending) > 0 {
 			return fail("请先处理上次洗练")
 		}
 		mult := 1
@@ -166,7 +170,7 @@ func (w *World) tryReforge(e *Entity, q proto.ReforgeReq) proto.ReforgeResult {
 			}
 		}
 		next.Gold -= v.Gold * mult
-		it.Reforge = w.rollReforge(excPool(tpl), old, q.Lock, v.Pity)
+		it.Reforge = w.rollReforge(excPool(tpl), old, q.Lock, v.Pity, v.Pending...)
 		if it.Reforge == nil {
 			return fail("无可替换词条")
 		}

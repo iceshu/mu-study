@@ -11,6 +11,7 @@ import (
 )
 
 type gearScoreConfig struct {
+	Dungeon, Raid, Couple                                        int
 	Attack, Defense, HP, MP, Wing, Enhance, Excellent, Luck, Gem int
 }
 
@@ -27,8 +28,28 @@ func (c *Content) loadGearScore(path string) error {
 			return fmt.Errorf("%s: gear score weights must be 1..1000", path)
 		}
 	}
+	if min(g.Dungeon, g.Raid, g.Couple) < 0 {
+		return fmt.Errorf("%s: negative dungeon recommendation", path)
+	}
 	c.GearScore = &g
 	return nil
+}
+
+func (w *World) dungeonScore(e *Entity, s *proto.DungeonState) {
+	g := w.content.GearScore
+	if g == nil || e == nil {
+		return
+	}
+	s.ScoreTarget = g.Dungeon
+	if s.Raid {
+		s.ScoreTarget = g.Raid
+	} else if s.Couple {
+		s.ScoreTarget = g.Couple
+	}
+	s.WornScore = 0
+	for _, it := range e.Equip {
+		s.WornScore += w.gearScore(it)
+	}
 }
 
 // Intrinsic item value, independent of the wearer and set thresholds. Zero is reserved for non-gear.

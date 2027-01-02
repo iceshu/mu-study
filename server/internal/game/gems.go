@@ -131,7 +131,7 @@ func (w *World) tryGem(e *Entity, q proto.GemReq) proto.GemResult {
 		return fail("交易中不能操作宝石")
 	}
 	gem, ok := w.itemTpl(q.GemID)
-	if !ok || gem.Gem == nil {
+	if q.Action != "extractAll" && (!ok || gem.Gem == nil) {
 		return fail("无效宝石")
 	}
 	next := *e
@@ -176,6 +176,26 @@ func (w *World) tryGem(e *Entity, q proto.GemReq) proto.GemResult {
 			it.Exc = append(slices.Clone(it.Exc), code)
 			next.ach.Socketed = true
 			msg = "镶嵌成功"
+		case "extractAll":
+			if len(indices) == 0 || len(indices) != len(q.Expected) {
+				return fail("孔位已变化，请重新选择")
+			}
+			cost := w.content.Gems.UnsocketGold * len(indices)
+			if next.Gold < cost {
+				return fail("金币不足")
+			}
+			for j, i := range indices {
+				id := w.gemID(it.Exc[i])
+				if id != q.Expected[j] {
+					return fail("孔位已变化，请重新选择")
+				}
+				if !w.addItem(&next, Item{TplID: id, Count: 1}) {
+					return fail(msgBagFull)
+				}
+			}
+			it.Exc = slices.DeleteFunc(slices.Clone(it.Exc), func(s string) bool { return w.gemID(s) != 0 })
+			next.Gold -= cost
+			msg = fmt.Sprintf("已返还 %d 颗宝石", len(indices))
 		case "unsocket":
 			if q.Index < 0 || q.Index >= len(indices) || it.Exc[indices[q.Index]] != code {
 				return fail("请重新选择宝石")

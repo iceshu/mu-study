@@ -112,6 +112,12 @@ func _set_change(id: int, before: int, step: int) -> String:
 	return "%s 还差%d件激活%d件档" % [label, upcoming - after, upcoming]
 
 func _set_preview(item: Dictionary) -> String:
+	if item.get("equipBlocked", false): return "未满足穿戴条件 · 不触发套装变化"
+	if item.has("setChanges"):
+		var changes := PackedStringArray()
+		for change in item.setChanges:
+			changes.append(ItemAttrView.set_change_text(change))
+		return "   /   ".join(changes)
 	var slot: String = ServerRules.item_data(int(item.tplId)).slot
 	var old := _set_id(GameApp.inventory.equip.get(slot, {}))
 	var new_id := _set_id(item)

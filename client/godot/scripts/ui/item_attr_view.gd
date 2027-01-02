@@ -361,6 +361,17 @@ static func _append_meta(rows: Array, item: Dictionary, data: Dictionary) -> voi
 static func _req_color(ok: bool) -> Color:
 	return MuTheme.ATTR_REQ_OK if ok else MuTheme.ATTR_REQ_FAIL
 
+static func set_change_text(change: Dictionary) -> String:
+	var before := int(change.before)
+	var after := int(change.after)
+	var direction := 1 if after > before else -1
+	var parts := PackedStringArray()
+	for key in SET_STATS:
+		var value := int(change.stats.get(key, 0)) * direction
+		if value:
+			parts.append("%s%+d%s" % [SET_STATS[key], value, "%" if key.ends_with("Pct") else ""])
+	return "%s %d→%d件 %s%d件档 %s" % [str(change.name).trim_suffix("套装"), before, after, "激活" if direction > 0 else "失去", maxi(before,after), " ".join(parts)]
+
 static func set_counts() -> Dictionary:
 	var counts := {}
 	var app = _game_app()

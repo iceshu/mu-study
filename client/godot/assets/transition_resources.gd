@@ -191,6 +191,14 @@ const PATHS = {
     "res://assets/models/monsters/anglerfish_809.glb",
     "res://assets/models/monsters/goblin_shark_833.glb"
   ],
+  "kanturu_ruins": [
+    "res://assets/models/monsters/armabee_evolved_593.glb",
+    "res://assets/models/monsters/goleling_576.glb",
+    "res://assets/models/monsters/goleling_evolved_578.glb",
+    "res://assets/models/monsters/dragon_evolved_584.glb",
+    "res://assets/models/env/kaykit/pillar_decorated.glb",
+    "res://assets/models/env/kaykit/rubble_large.glb"
+  ],
   "icarus": [
     "res://assets/models/monsters/birb_595.glb",
     "res://assets/models/monsters/ghost_581.glb",

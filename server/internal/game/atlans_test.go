@@ -14,6 +14,7 @@ type regionFixture struct {
 	spawnX, spawnY         int
 	wallX, wallY           int
 	maxLevel, live         int
+	elites, bosses         int
 	minRespawn, maxRespawn int
 }
 
@@ -30,6 +31,14 @@ func TestTarkanRealm(t *testing.T) {
 		id: "tarkan", gate: 120, fee: 7000, guide: 9401,
 		spawnX: 12, spawnY: 32, wallX: 18, wallY: 27,
 		maxLevel: 129, live: 25, minRespawn: 20, maxRespawn: 25,
+	})
+}
+
+func TestKanturuRuinsRealm(t *testing.T) {
+	testSharedRegion(t, regionFixture{
+		id: "kanturu_ruins", gate: 160, fee: 10000, guide: 9601,
+		spawnX: 32, spawnY: 73, wallX: 32, wallY: 40,
+		maxLevel: 180, live: 24, elites: 2, bosses: 1, minRespawn: 30, maxRespawn: 600,
 	})
 }
 
@@ -108,14 +117,19 @@ func testSharedRegion(t *testing.T, want regionFixture) {
 		if live != want.live {
 			return fmt.Errorf("live monsters: %d", live)
 		}
-		groups := 0
+		groups, elites, bosses := 0, 0, 0
 		for _, s := range c.Spawns {
 			if s.Map != id {
 				continue
 			}
 			groups++
 			m := c.Monsters[s.TplID]
-			if m.Boss || m.Level < gate || m.Level > want.maxLevel || m.RespawnSec < want.minRespawn || m.RespawnSec > want.maxRespawn {
+			if m.Boss {
+				bosses += s.Count
+			} else if m.Rank == "elite" {
+				elites += s.Count
+			}
+			if m.Level < gate || m.Level > want.maxLevel || m.RespawnSec < want.minRespawn || m.RespawnSec > want.maxRespawn {
 				return fmt.Errorf("bad template %d", s.TplID)
 			}
 			for y := s.Y - s.Radius; y <= s.Y+s.Radius; y++ {
@@ -125,6 +139,9 @@ func testSharedRegion(t *testing.T, want regionFixture) {
 					}
 				}
 			}
+		}
+		if elites != want.elites || bosses != want.bosses {
+			return fmt.Errorf("elite/boss counts %d/%d", elites, bosses)
 		}
 		if groups != 9 {
 			return fmt.Errorf("spawn groups: %d", groups)

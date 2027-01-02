@@ -15,6 +15,7 @@ const MAP_ART := {
 	"elbeland": preload("res://assets/ui/backdrops/loading_elbeland.jpg"),
 	"darkforest": preload("res://assets/ui/backdrops/loading_darkforest.jpg"),
 	"crywolf": preload("res://assets/ui/backdrops/loading_crywolf.jpg"),
+	"kanturu_ruins": preload("res://assets/ui/backdrops/loading_kanturu.jpg"),
 	"kanturu": preload("res://assets/ui/backdrops/loading_kanturu.jpg"),
 	"kalima": preload("res://assets/ui/backdrops/loading_kalima.jpg"),
 	"karutan": preload("res://assets/ui/backdrops/loading_karutan.jpg"),

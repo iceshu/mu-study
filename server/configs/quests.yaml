@@ -935,3 +935,23 @@ quests:
     requires: 261
     objectives: [{type: kill, tplId: 58, count: 14}]
     rewards: {exp: 6132, gold: 2044, items: [{tplId: 101, count: 5}]}
+  - id: 263
+    name: 南庭断讯
+    npcId: 9601
+    minLevel: 160
+    objectives: [{type: kill, tplId: 111, count: 18}]
+    rewards: {exp: 8640, gold: 2880, items: [{tplId: 101, count: 5}]}
+  - id: 264
+    name: 双炉停摆
+    npcId: 9601
+    minLevel: 161
+    requires: 263
+    objectives: [{type: kill, tplId: 112, count: 20}]
+    rewards: {exp: 9960, gold: 3320, items: [{tplId: 101, count: 5}]}
+  - id: 265
+    name: 熄灭熔核
+    npcId: 9601
+    minLevel: 175
+    requires: 264
+    objectives: [{type: kill, tplId: 114, count: 1}]
+    rewards: {exp: 28800, gold: 7200, items: [{tplId: 204, count: 1}]}

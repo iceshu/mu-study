@@ -162,7 +162,7 @@ static func map_label(mid: String) -> String:
 	const NAMES := {
 		"lorencia": "勇者大陆", "devias": "冰风谷", "noria": "仙踪林",
 		"dungeon": "地下城", "bloodcastle": "血色城堡", "devilsquare": "恶魔广场",
-		"icarus": "天空之城", "tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯",
+		"kanturu_ruins": "坎特鲁遗迹", "icarus": "天空之城", "tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯",
 		"raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "卡伦特",
 		"elbeland": "幻术园", "darkforest": "幽暗森林", "kanturu": "坎特鲁",
 		"calmness": "安宁池", "kalima": "卡利马", "crywolf": "狼魂要塞",

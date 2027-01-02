@@ -27,33 +27,35 @@ type TrapTile struct {
 }
 
 type DungeonState struct {
-	Stage     string          `json:"stage,omitempty"`
-	SpawnIn   int             `json:"spawnIn,omitempty"`
-	Traps     []TrapTile      `json:"traps,omitempty"`
-	StrikeIn  int             `json:"strikeIn,omitempty"`
-	Grade     string          `json:"grade,omitempty"`
-	Bonus     int             `json:"bonus,omitempty"`
-	Elapsed   int             `json:"elapsed,omitempty"`
-	CheckLeft int             `json:"checkLeft,omitempty"`
-	Regroup   bool            `json:"regroup,omitempty"`
-	Couple    bool            `json:"couple,omitempty"`
-	Raid      bool            `json:"raid,omitempty"`
-	Locked    bool            `json:"locked,omitempty"`
-	Boss      string          `json:"boss,omitempty"`
-	Loot      string          `json:"loot,omitempty"`
-	Form      string          `json:"form,omitempty"`
-	Affix     Affix           `json:"affix"`
-	Phase     string          `json:"phase"` // lobby, check, run, result, closed
-	Check     int64           `json:"check"`
-	Leader    bool            `json:"leader"`
-	Ready     bool            `json:"ready"`
-	Members   []DungeonMember `json:"members,omitempty"`
-	Free      int             `json:"free"`
-	Fee       int             `json:"fee"`
-	Wave      int             `json:"wave"`
-	Waves     int             `json:"waves"`
-	Remaining int             `json:"remaining"`
-	Seconds   int             `json:"seconds"`
-	Dead      bool            `json:"dead"`
-	Msg       string          `json:"msg"`
+	WornScore   int             `json:"wornScore,omitempty"`
+	ScoreTarget int             `json:"scoreTarget,omitempty"`
+	Stage       string          `json:"stage,omitempty"`
+	SpawnIn     int             `json:"spawnIn,omitempty"`
+	Traps       []TrapTile      `json:"traps,omitempty"`
+	StrikeIn    int             `json:"strikeIn,omitempty"`
+	Grade       string          `json:"grade,omitempty"`
+	Bonus       int             `json:"bonus,omitempty"`
+	Elapsed     int             `json:"elapsed,omitempty"`
+	CheckLeft   int             `json:"checkLeft,omitempty"`
+	Regroup     bool            `json:"regroup,omitempty"`
+	Couple      bool            `json:"couple,omitempty"`
+	Raid        bool            `json:"raid,omitempty"`
+	Locked      bool            `json:"locked,omitempty"`
+	Boss        string          `json:"boss,omitempty"`
+	Loot        string          `json:"loot,omitempty"`
+	Form        string          `json:"form,omitempty"`
+	Affix       Affix           `json:"affix"`
+	Phase       string          `json:"phase"` // lobby, check, run, result, closed
+	Check       int64           `json:"check"`
+	Leader      bool            `json:"leader"`
+	Ready       bool            `json:"ready"`
+	Members     []DungeonMember `json:"members,omitempty"`
+	Free        int             `json:"free"`
+	Fee         int             `json:"fee"`
+	Wave        int             `json:"wave"`
+	Waves       int             `json:"waves"`
+	Remaining   int             `json:"remaining"`
+	Seconds     int             `json:"seconds"`
+	Dead        bool            `json:"dead"`
+	Msg         string          `json:"msg"`
 }

@@ -89,7 +89,7 @@ func main() {
 		id    string
 		build func(spawnSet) *grid
 	}{
-		{"icarus", icarus}, {"tarkan", tarkan}, {"atlans", atlans}, {"lorencia", lorencia}, {"noria", noria}, {"devias", devias},
+		{"kanturu_ruins", kanturuRuins}, {"icarus", icarus}, {"tarkan", tarkan}, {"atlans", atlans}, {"lorencia", lorencia}, {"noria", noria}, {"devias", devias},
 		{"dungeon", dungeon}, {"raklion", raklion}, {"calmness", calmness}, {"elbeland", elbeland}, {"darkforest", darkforest}, {"crywolf", crywolf}, {"kanturu", kanturu}, {"bloodcastle", bloodcastle}, {"devilsquare", devilsquare},
 	}
 	matched := false

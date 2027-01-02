@@ -33,6 +33,7 @@ const SHORTCUTS := [
 ]
 var panel := Control.new()
 var activities := false
+var circuit := false
 var clock: Label
 var last_second := -1
 
@@ -62,9 +63,19 @@ func _fit() -> void:
 
 func _draw_panel() -> void:
 	MuTheme.draw_panel(panel, Rect2(Vector2.ZERO, DESIGN))
-	MuTheme.draw_title(panel, Vector2(28, 34), "活动大厅" if activities else "每日清单", 130, 23)
+	MuTheme.draw_title(panel, Vector2(28, 34), "活动大厅" if activities else ("轮值挑战" if circuit else "每日清单"), 130, 23)
 	var s: Dictionary = GameApp.daily_state
 	if activities or s.is_empty(): return
+	panel.draw_rect(Rect2(13, 49, 774, 307), Color("101928ed"))
+	if circuit:
+		for i in 3:
+			var stage: Dictionary = s.circuit.rush[i]
+			var tint := OK_COLOR if stage.claimed else (GOLD if stage.done or i == 0 or s.circuit.rush[i-1].done else MUTED)
+			var x := 24 + i * 253
+			panel.draw_rect(Rect2(x, 184, 245, 154), Color(tint, 0.09))
+			panel.draw_rect(Rect2(x, 184, 245, 3), tint)
+		panel.draw_rect(Rect2(24, 60, 751, 76), Color(GOLD, 0.09))
+		return
 	for i in range(s.tasks.size()):
 		var t: Dictionary = s.tasks[i]
 		var y := 50 + i * 46
@@ -74,7 +85,7 @@ func _draw_panel() -> void:
 		MuTheme.draw_bar(panel, Rect2(240, y + 29, 61, 7), float(t.count) / t.target, "xp")
 	panel.draw_line(Vector2(468, 54), Vector2(468, 275), Color(GOLD, 0.35))
 	panel.draw_line(Vector2(20, 282), Vector2(780, 282), Color(GOLD, 0.35))
-	MuTheme.draw_bar(panel, Rect2(602, 61, 174, 12), float(s.points) / 100.0, "xp")
+	MuTheme.draw_bar(panel, Rect2(602, 55, 174, 12), float(s.points) / 100.0, "xp")
 
 func _label(text: String, rect: Rect2, color: Color, px := 15) -> Label:
 	var label := Label.new()
@@ -133,6 +144,7 @@ func open_chain() -> void:
 	_open(preload("res://scripts/ui/chain_ui.gd"), "Chain")
 
 func _switch_page() -> void:
+	circuit = false
 	activities = not activities
 	refresh()
 
@@ -164,6 +176,15 @@ func refresh() -> void:
 	last_second = -1
 	_process(0)
 	if activities: return
+	if s.has("circuit"):
+		_chip("Circuit", "返回清单" if circuit else "轮值副本 · 首领连战", Rect2(168, 5, 184, 44), func():
+			circuit = not circuit
+			refresh())
+		if circuit:
+			_challenges(s.circuit)
+			return
+	else:
+		circuit = false
 	var completed := 0
 	var rewards := 0
 	var projected := int(s.points)
@@ -187,11 +208,12 @@ func refresh() -> void:
 		var missing := maxi(0, int(t.target) - int(t.count))
 		var task_text := "已领取" if t.claimed else ("领取" if complete else "还差 %d" % missing)
 		_button("task", t.id, task_text, Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
-	_label("任务完成  %d / %d" % [completed, s.tasks.size()], Rect2(166, 6, 170, 40), GOLD, 16)
-	_label("活跃  %d / 100" % s.points, Rect2(481, 50, 120, 32), GOLD, 16)
+	if not s.has("circuit"):
+		_label("任务完成  %d / %d" % [completed, s.tasks.size()], Rect2(166, 6, 170, 40), GOLD, 16)
+	_label("活跃  %d / 100" % s.points, Rect2(481, 48, 120, 24), GOLD, 16)
 	for i in range(s.chests.size()):
 		var c: Dictionary = s.chests[i]
-		var y := 86 + i * 48
+		var y := 74 + i * 45
 		var unlocked: bool = s.points >= c.points
 		var projected_unlocked: bool = projected >= c.points
 		_label("%d 活跃宝箱   +%d 金币" % [c.points, c.gold], Rect2(481, y, 212, 22), MAIN)
@@ -200,22 +222,68 @@ func refresh() -> void:
 			rewards += 1
 			preview_gold += int(c.gold)
 		_button("chest", c.points, "已领取" if c.claimed else ("开宝箱" if unlocked else "差 %d 点" % (c.points - s.points)), Rect2(696, y, 82, 44), unlocked and not c.claimed, c.claimed)
-	_label("一键领取预览  +%d 金币  ·  +%d 经验" % [preview_gold, preview_exp], Rect2(480, 208, 298, 22), OK_COLOR if rewards else MUTED, 13)
-	_button("all", 0, "一键领取任务与宝箱（%d）" % rewards if rewards else "暂无可领任务与宝箱", Rect2(480, 234, 298, 44), rewards > 0, false)
+	var full := s.has("circuit")
+	var loot := 0
+	if full:
+		if not s.signed:
+			rewards += 1
+			preview_gold += int(s.signin[maxi(s.day, s.circuit.recover)-1])
+		if s.has("monthsignin"):
+			for tier in s.monthsignin.milestones:
+				if not tier.claimed and tier.days <= s.monthsignin.days + int(not s.signed):
+					rewards += 1
+					preview_gold += int(tier.gold)
+		for stage in s.circuit.rush:
+			if stage.done and not stage.claimed:
+				rewards += 1
+				preview_gold += int(stage.gold)
+		if s.circuit["clear"] and not s.circuit.claimed:
+			rewards += 1
+			loot = int(s.circuit.loot)
+	var preview := "金币 +%d    经验 +%d" % [preview_gold, preview_exp]
+	if loot: preview += "    祝福宝石 +%d" % loot
+	_label(preview, Rect2(481, 209, 298, 23), OK_COLOR if rewards else MUTED, 13)
+	var title := "一键领取全部" if full else "领取任务与宝箱"
+	_button("collect" if full else "all", 0, title + "（%d）" % rewards if rewards else "暂无可领取奖励", Rect2(480, 234, 298, 44), rewards > 0, false)
 	_calendar(s)
 
+func _challenges(c: Dictionary) -> void:
+	_label("今日首通   /   " + c.dungeon, Rect2(40, 65, 245, 33), GOLD, 20)
+	_label("明日轮值   " + c.tomorrow, Rect2(40, 98, 240, 28), MAIN)
+	_label("祝福宝石 ×%d   ·   周日双倍" % c.loot, Rect2(294, 68, 300, 30), OK_COLOR, 17)
+	_label("恶魔广场需获得积分，其余副本需通关", Rect2(294, 99, 300, 24), MUTED, 14)
+	_button("featured", 1, "已领取" if c.claimed else ("领取首通" if c.clear else "待挑战"), Rect2(625, 76, 132, 44), c.clear and not c.claimed, c.claimed)
+	_label("每周首领连战", Rect2(25, 140, 180, 40), GOLD, 19)
+	_label("按顺序在野外完成最后一击    ·    每周一 00:00 重置", Rect2(385, 140, 395, 40), MAIN, 15)
+	for i in 3:
+		var stage: Dictionary = c.rush[i]
+		var x := 40 + i * 253
+		var active: bool = i == 0 or c.rush[i-1].done
+		_label("0%d    %s" % [i+1, stage.name], Rect2(x, 194, 200, 30), GOLD if active else MUTED, 19)
+		_label(stage.site, Rect2(x, 225, 200, 25), MAIN, 16)
+		_label("金币 +%d" % stage.gold, Rect2(x, 251, 200, 25), OK_COLOR)
+		var title := "已领取" if stage.claimed else ("领取赏金" if stage.done else ("追猎中" if active else "等待前置击杀"))
+		_button("rush", i+1, title, Rect2(x, 282, 212, 44), stage.done and not stage.claimed, stage.claimed)
+
 func _calendar(s: Dictionary) -> void:
-	var streak := int(s.day) if s.signed else int(s.day) - 1
+	var recover := int(s.get("circuit", {}).get("recover", 0))
+	var streak := int(s.day) if s.signed else maxi(recover, s.day) - 1
 	_label("七日签到   ·   已连签 %d 天" % streak, Rect2(22, 282, 225, 26), GOLD, 16).name = "Streak"
-	_label("断签或满七天后重新开始", Rect2(252, 282, 210, 26), MUTED, 13)
+	var hint := "每周可续签一次 · 满七天重置" if s.has("circuit") else "断签或满七天后重新开始"
+	if recover: hint = "昨日漏签 · 一键领取将使用免费续签"
+	elif s.get("circuit", {}).get("freezeUsed", false): hint = "本周续签已用 · 周一恢复"
+	_label(hint, Rect2(252, 282, 330, 26), OK_COLOR if recover else MUTED, 13)
 	_label("%s    北京时间" % s.date, Rect2(598, 282, 183, 26), MUTED, 13)
-	_label("每日 00:00 刷新任务、宝箱与签到", Rect2(252, 308, 210, 44), MUTED, 13)
+
 	var step := 109
 	if s.has("monthsignin"):
 		step = 95
 		_chip("MonthSignin", "月度签到", Rect2(687, 308, 91, 44), _open.bind(preload("res://scripts/ui/monthsignin_ui.gd"), "MonthSignin"))
 	for i in range(7):
 		var day := i + 1
-		var today: bool = day == s.day and not s.signed
+		if day == recover:
+			_button("recover", day, "免费续签\n+%d 金币" % s.signin[i], Rect2(22 + i * step, 308, step - 7, 44), true, false)
+			continue
+		var today: bool = day == s.day and not s.signed and not recover
 		var title := "今日签到" if today else ("已签 %d" % day if day <= streak else "第 %d 天" % day)
 		_button("signin", day, "%s\n+%d 金币" % [title, s.signin[i]], Rect2(22 + i * step, 308, step - 7, 44), today, day <= streak)

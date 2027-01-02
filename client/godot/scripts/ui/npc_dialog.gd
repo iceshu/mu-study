@@ -487,6 +487,7 @@ const TELEPORT_BIOMES := {
 	"devias": {"bg": Color(0.10, 0.15, 0.22), "accent": Color(0.55, 0.84, 1.0), "drops": ["灵魂宝石", "冰之指环", "女神铠甲", "卓越法杖"]},
 	"dungeon": {"bg": Color(0.14, 0.09, 0.11), "accent": Color(0.95, 0.45, 0.38), "drops": ["生命宝石", "玛雅武器", "卓越护腿", "恶魔卷轴"]},
 	"raklion": {"bg": Color(0.09, 0.14, 0.24), "accent": Color(0.45, 0.92, 1.0), "drops": ["创造宝石", "冰霜巨剑", "大天使残片", "卓越首饰"]},
+	"kanturu_ruins": {"bg": Color("342132"), "accent": Color("ffb95c"), "drops": ["治疗药水", "魔法药水", "金币"]},
 	"icarus": {"bg": Color("183968"), "accent": Color("bdeaff"), "drops": ["治疗药水", "金币"]},
 	"tarkan": {"bg": Color("482311"), "accent": Color("ffc46a"), "drops": ["治疗药水", "金币"]},
 	"atlans": {"bg": Color("08204a"), "accent": Color("48ffe4"), "drops": ["罗马短剑", "圆盾", "治疗药水"]},

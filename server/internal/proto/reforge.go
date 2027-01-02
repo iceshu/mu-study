@@ -6,7 +6,7 @@ const (
 )
 
 type ReforgeReq struct {
-	Action string `json:"action"` // preview, confirm or keep
+	Action string `json:"action"` // preview, reroll, confirm or keep
 	Slot   int    `json:"slot"`
 	ItemID int    `json:"itemId"`
 	Lock   string `json:"lock,omitempty"`

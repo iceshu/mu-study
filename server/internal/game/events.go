@@ -506,6 +506,7 @@ func (s *eventScript) win(w *World, breaker *Entity) {
 			items = append(items, tplSoul, tplChaos)
 		}
 		w.dailyAction(e, "event")
+		w.circuitClear(e, kindBloodCastle, time.Now())
 		e.ach.CastleWon = true
 		e.dirty = true
 		w.rewardNamed(e, bcWinExp, bcWinGold, items, s.def.Name)
@@ -540,6 +541,7 @@ func (s *eventScript) finish(w *World, now time.Time) {
 			items = []int{tplBless}
 		}
 		w.dailyAction(e, "event")
+		w.circuitClear(e, kindDevilSquare, now)
 		e.ach.SquareBest = max(e.ach.SquareBest, score)
 		e.dirty = true
 		w.rewardNamed(e, score*dsExpPerScore, score*dsGoldPer, items, s.def.Name)

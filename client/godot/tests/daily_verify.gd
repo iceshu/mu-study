@@ -84,6 +84,39 @@ func run() -> void:
 	state.tasks[1].count = 0
 	app._dispatch_frame(1110, 0, state)
 	check(not hud._red_dots.is_pending("daily") and ui.panel.get_node("signin_3").disabled, "state clears claimable")
+	state.circuit = {"dungeon":"恶魔广场", "tomorrow":"血色城堡", "loot":2, "clear":true, "claimed":false, "recover":3, "freezeUsed":false, "rush":[
+		{"name":"哥布林王", "site":"仙踪林 40,72", "gold":3000, "done":true, "claimed":false},
+		{"name":"冰后", "site":"冰风谷 40,72", "gold":6000, "done":false, "claimed":false},
+		{"name":"骷髅王", "site":"地下城 70,70", "gold":12000, "done":false, "claimed":false}]}
+	state.date = "2027-01-03"
+	state.signed = false
+	state.day = 1
+	state.claimable = true
+	state.tasks[2].claimed = false
+	state.points = 60
+	state.monthsignin = {"days":6, "milestones":[{"days":7, "gold":5000, "claimed":false}]}
+	app._dispatch_frame(1110, 0, state)
+	check(ui.panel.get_node("collect_0").text.contains("（5）"), "includes restored sign, monthly milestone, dungeon and boss")
+	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		for page in ["daily", "circuit"]:
+			await process_frame
+			await process_frame
+			for child in ui.panel.get_children():
+				check(ui.panel.get_global_rect().encloses(child.get_global_rect()), "circuit contained: " + child.name)
+			if DisplayServer.get_name() != "headless" and not out.is_empty():
+				await RenderingServer.frame_post_draw
+				var image := root.get_texture().get_image()
+				check(image.get_size()==dims and image.save_png(out.path_join("%s_%dx%d.png" % [page,dims.x,dims.y]))==OK, "circuit shot")
+			ui.panel.get_node("Circuit").pressed.emit()
+	for key in ["collect_0", "recover_3", "featured_1", "rush_1"]:
+		if key == "featured_1":
+			ui.panel.get_node("Circuit").pressed.emit()
+			check(ui.panel.get_node("rush_2").disabled, "unearned boss")
+		var button = ui.panel.get_node(key)
+		check(not button.disabled, key + " earned")
+		button.pressed.emit()
+		check(sent.back()==[1111, {"kind":key.get_slice("_",0),"id":int(key.get_slice("_",1)),"date":state.date}], key + " request")
 	world.queue_free()
 	await process_frame
 	print("daily_verify ", "FAIL" if failed else "PASS")

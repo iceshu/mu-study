@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "c044b86f1f022e1d",
+  "version": "9f49b44a4a804cf6",
   "classes": [
     {
       "advanceFrom": 0,
@@ -3965,6 +3965,77 @@
           }
         ]
       }
+    },
+    {
+      "id": 263,
+      "name": "南庭断讯",
+      "npcId": 9601,
+      "minLevel": 160,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 111,
+          "count": 18
+        }
+      ],
+      "rewards": {
+        "exp": 8640,
+        "gold": 2880,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 264,
+      "name": "双炉停摆",
+      "npcId": 9601,
+      "minLevel": 161,
+      "requires": 263,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 112,
+          "count": 20
+        }
+      ],
+      "rewards": {
+        "exp": 9960,
+        "gold": 3320,
+        "items": [
+          {
+            "tplId": 101,
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 265,
+      "name": "熄灭熔核",
+      "npcId": 9601,
+      "minLevel": 175,
+      "requires": 264,
+      "objectives": [
+        {
+          "type": "kill",
+          "tplId": 114,
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "exp": 28800,
+        "gold": 7200,
+        "items": [
+          {
+            "tplId": 204,
+            "count": 1
+          }
+        ]
+      }
     }
   ],
   "exp": {
@@ -3999,6 +4070,10 @@
     "109": "炼狱魔王",
     "11": "黑熊",
     "110": "黄金哥布林",
+    "111": "巡弋机蜂",
+    "112": "熔炉石像",
+    "113": "北闸机甲卫士",
+    "114": "熔核霸主",
     "12": "食人花",
     "13": "哥布林王",
     "14": "雪虫",
@@ -4152,6 +4227,22 @@
     "110": {
       "attackRate": 60,
       "defenseRate": 12
+    },
+    "111": {
+      "attackRate": 739,
+      "defenseRate": 170
+    },
+    "112": {
+      "attackRate": 767,
+      "defenseRate": 176
+    },
+    "113": {
+      "attackRate": 795,
+      "defenseRate": 182
+    },
+    "114": {
+      "attackRate": 832,
+      "defenseRate": 191
     },
     "12": {
       "attackRate": 102,
@@ -4616,6 +4707,11 @@
       "map": "icarus",
       "x": 39,
       "y": 80
+    },
+    "9601": {
+      "map": "kanturu_ruins",
+      "x": 35,
+      "y": 73
     }
   },
   "monsterSpawns": {
@@ -4683,6 +4779,26 @@
       "map": "noria",
       "x": 60,
       "y": 42
+    },
+    "111": {
+      "map": "kanturu_ruins",
+      "x": 32,
+      "y": 56
+    },
+    "112": {
+      "map": "kanturu_ruins",
+      "x": 14,
+      "y": 40
+    },
+    "113": {
+      "map": "kanturu_ruins",
+      "x": 32,
+      "y": 25
+    },
+    "114": {
+      "map": "kanturu_ruins",
+      "x": 32,
+      "y": 9
     },
     "12": {
       "map": "noria",

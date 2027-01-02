@@ -564,6 +564,10 @@ func delta_rows(item: Dictionary, removing: bool = false) -> Array:
 	var previous := ServerRules.item_data(int(worn.get("tplId", 0)))
 	var cur_data := data if removing else previous
 	var new_data := {} if removing else data
+	if not removing:
+		for change in item.get("setChanges", []):
+			var signum := 1 if int(change.after) > int(change.before) else -1
+			result.append(_delta_row(ItemAttrView.set_change_text(change), signum))
 	var focus := data
 	if _has_atk_field(focus):
 		var cur_v := _atk_of(cur_data)

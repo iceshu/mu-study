@@ -160,20 +160,8 @@ func (w *World) setBonus(e *Entity) (total SetBonusTier) {
 	if e == nil {
 		return total
 	}
-	counts := map[int]int{}
-	for slot, it := range e.Equip {
-		tpl, ok := w.itemTpl(it.TplID)
-		if !ok || tpl.SetID == 0 || tpl.Slot != slot || !w.catalog().allowsClass(tpl.Classes, e.Class) {
-			continue
-		}
-		counts[tpl.SetID]++
-	}
-	for id, n := range counts {
-		rule, ok := w.setRules()[id]
-		if !ok {
-			continue
-		}
-		for _, b := range rule.Bonuses {
+	for id, n := range w.wornSetCounts(e) {
+		for _, b := range w.setRules()[id].Bonuses {
 			if n >= b.Count {
 				total.Atk += b.Atk
 				total.Matk += b.Matk
@@ -185,6 +173,18 @@ func (w *World) setBonus(e *Entity) (total SetBonusTier) {
 		}
 	}
 	return total
+}
+
+func (w *World) wornSetCounts(e *Entity) map[int]int {
+	counts := map[int]int{}
+	for slot, it := range e.Equip {
+		tpl, ok := w.itemTpl(it.TplID)
+		if !ok || tpl.SetID == 0 || tpl.Slot != slot || !w.catalog().allowsClass(tpl.Classes, e.Class) {
+			continue
+		}
+		counts[tpl.SetID]++
+	}
+	return counts
 }
 func (w *World) validUpgradeCode(tpl ItemTpl, code string) bool {
 	if tpl.Type != "equip" || tpl.Slot == "wings" {

@@ -49,6 +49,8 @@ func run() -> void:
 		ui.holes[1].pressed.emit()
 		ui.remove_gem.pressed.emit()
 		check(commands.back()[1].gemId==8132 and commands.back()[1].index==1,"selected stone returned")
+		ui.extract_all.pressed.emit()
+		check(commands.back()[1]=={"action":"extractAll","slot":0,"itemId":2,"expected":[8103,8132]} and ui.extract_all.text.contains("4000"),"full extraction snapshot and price")
 		ui.combine.pressed.emit()
 		check(commands.back()[1].action=="combine" and app.inventory.bag[2].count==6,"combine waits for server")
 		app._on_frame(1139,1,{"ok":false,"msg":"金币不足"})

@@ -71,10 +71,22 @@ func dailyDate(now time.Time) string { return now.In(shanghai).Format(time.DateO
 func (e *Entity) resetDaily(now time.Time) bool {
 	date := dailyDate(now)
 	if e.daily.Date == date {
+		if e.daily.RushWeek == "" { // existing pre-circuit save from today
+			e.daily.RushWeek = dailyDate(hallMonday(now))
+		}
 		return false
 	}
 	old := e.daily
-	e.daily = store.DailyProgress{Date: date}
+	week := dailyDate(hallMonday(now))
+	e.daily = store.DailyProgress{Date: date, RushWeek: week}
+	if old.RushWeek == week {
+		e.daily.RushKills = old.RushKills
+		e.daily.RushClaims = old.RushClaims
+		e.daily.FreezeUsed = old.FreezeUsed
+	}
+	if !e.daily.FreezeUsed && old.LastSign == dailyDate(now.In(shanghai).AddDate(0, 0, -2)) && old.Streak > 0 && old.Streak < 7 {
+		e.daily.Recover = old.Streak + 1
+	}
 	if old.LastSign == dailyDate(now.In(shanghai).AddDate(0, 0, -1)) && old.Streak > 0 && old.Streak < 7 {
 		e.daily.Streak = old.Streak
 		e.daily.LastSign = old.LastSign
@@ -144,6 +156,7 @@ func (w *World) dailyState(e *Entity, now time.Time) proto.DailyState {
 	s.ResetIn = 86400 - (h*3600 + m*60 + sec)
 	w.fillWeeklyAct(e, now, &s)
 	w.fillMonthSignin(e, &s)
+	w.fillCircuit(e, &s, now)
 	if !s.Signed {
 		s.Day++
 		s.Claimable = true
@@ -256,13 +269,20 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 	d := &next.daily
 	gold, exp, chance := 0, 0, 0
 	switch req.Kind {
-	case "all":
+	case "all", "collect":
 		if w.passEnabled() && next.pass.Elite && next.pass.Season != passSeason(now) {
 			return proto.DailyResult{Msg: "赛季暂不可用"}
 		}
 		n, xp, msg := w.stageDailyTasks(&next, s, now)
 		if msg != "" {
 			return proto.DailyResult{Msg: msg}
+		}
+		if req.Kind == "collect" {
+			extra, errMsg := w.stageExtras(&next, s, now)
+			if errMsg != "" {
+				return proto.DailyResult{Msg: errMsg}
+			}
+			n += extra
 		}
 		if n == 0 {
 			return proto.DailyResult{Msg: "暂无可领取奖励"}
@@ -301,8 +321,34 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 				}
 			}
 		}
-	case "signin":
+	case "featured":
+		if req.ID != 1 || !d.FeaturedClear || d.FeaturedClaim {
+			return proto.DailyResult{Msg: "未通关或已领取"}
+		}
+		if !w.addItem(&next, Item{TplID: tplBless, Count: s.Circuit.Loot}) {
+			return proto.DailyResult{Msg: msgBagFull}
+		}
+		d.FeaturedClaim = true
+		*e = next
+		return proto.DailyResult{OK: true, Msg: fmt.Sprintf("祝福宝石 +%d", s.Circuit.Loot)}
+	case "rush":
+		if req.ID > 0 && req.ID <= len(s.Circuit.Rush) {
+			b := s.Circuit.Rush[req.ID-1]
+			if b.Done && !b.Claimed {
+				d.RushClaims |= 1 << (req.ID - 1)
+				gold = b.Gold
+			}
+		}
+	case "recover", "signin":
+		if req.Kind == "recover" {
+			if d.Recover == 0 || req.ID != d.Recover {
+				return proto.DailyResult{Msg: "无可用续签"}
+			}
+			s.Day = d.Recover
+			d.FreezeUsed = true
+		}
 		if !s.Signed && req.ID == s.Day {
+			d.Recover = 0
 			if s.MonthSignin != nil {
 				next.ach.MonthSignin.Days++
 			}

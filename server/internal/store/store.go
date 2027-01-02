@@ -154,13 +154,18 @@ type ChainProgress struct {
 // DailyProgress uses stable task slots, not YAML display order. Value-only
 // fields keep speculative reward transactions isolated from live state.
 type DailyProgress struct {
-	Date     string
-	Counts   [5]int
-	Claimed  [5]bool
-	Points   int
-	Chests   [3]bool
-	LastSign string
-	Streak   int
+	Date                         string
+	Counts                       [5]int
+	Claimed                      [5]bool
+	Points                       int
+	Chests                       [3]bool
+	LastSign                     string
+	Streak                       int
+	Recover                      int
+	FeaturedClear, FeaturedClaim bool
+	RushWeek                     string
+	RushKills, RushClaims        int
+	FreezeUsed                   bool
 }
 
 // QuestProgress is one accepted or finished quest. Kills is keyed by monster tpl;

@@ -56,6 +56,7 @@ func _stop_roaming() -> void:
 	roaming = false
 
 const LOCAL_PACKS = {
+	'kanturu_ruins': preload('res://scripts/game/kanturu_ruins_region.gd').PACKS,
 	'icarus': preload('res://scripts/game/icarus_region.gd').PACKS,
 	'atlans': preload('res://scripts/game/atlans_region.gd').PACKS,
 	'tarkan': preload('res://scripts/game/tarkan_region.gd').PACKS,
@@ -80,7 +81,7 @@ func recommended_spot(level: int, power: int) -> Dictionary:
 	var best := {}
 	var score := INF
 	for id in candidates:
-		if id in [13, 18, 23, 38, 40, 50, 67, 78, 87, 95, 109]: continue
+		if id in [13, 18, 23, 38, 40, 50, 67, 78, 87, 95, 109, 114]: continue
 		var rate := int(ServerRules.MONSTER_RATES.get(str(id), {}).get('attackRate', 0))
 		var difficulty := maxi(1, roundi(rate / 4.62))
 		var cost := absi(difficulty - budget) + (1000 if difficulty > budget else 0)

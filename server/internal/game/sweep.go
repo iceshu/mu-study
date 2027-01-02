@@ -143,7 +143,7 @@ func (w *World) claimReady(e *Entity, now time.Time) (bool, string) {
 	if w.dailyEnabled() {
 		s := w.dailyState(&next, now)
 		if !s.Signed {
-			res := w.stageDaily(&next, proto.DailyClaim{Kind: "signin", ID: s.Day, Date: s.Date}, now)
+			res := w.stageDaily(&next, circuitSignin(s), now)
 			if !res.OK {
 				return false, res.Msg
 			}

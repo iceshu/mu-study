@@ -346,7 +346,8 @@ func _paint() -> void:
 	var cost := "今日免费剩 %d 次" % int(state.get("free", 0)) if fee == 0 else "出发扣 %d 金币" % fee
 	_text(25, 270, "同图 2–5 人出发", 16, MU.GOLD_HI)
 	_text(174, 270, cost, 16, MU.TEXT_OK if fee == 0 else MU.GOLD_HI)
-	_text(357, 270, "清波复活 · 奖励独享", 15, MU.TEXT_SUB)
+	if not _score_hint(319, 270, 224):
+		_text(357, 270, "清波复活 · 奖励独享", 15, MU.TEXT_SUB)
 	var hint := str(state.get("msg", ""))
 	var guide := "队长发起集结，队员确认后由队长出发。通关一次解锁日常扫荡。"
 	if checking:
@@ -356,6 +357,18 @@ func _paint() -> void:
 	elif members.size() < 2:
 		guide = "点击上方「找队伍」加入组队副本，至少需要两人。"
 	_text(25, 296, hint if hint else guide, 15, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
+
+func score_hint() -> String:
+	var target := int(state.get("scoreTarget", 0))
+	if target <= 0: return ""
+	var score := int(state.get("wornScore", 0))
+	return "装评 %d / 建议 %d · %s" % [score, target, "差 %d" % (target-score) if score < target else "达标"]
+
+func _score_hint(x: int, y: int, width: int) -> bool:
+	var text := score_hint()
+	if text.is_empty(): return false
+	_text(x, y, text, 14, MU.TEXT_OK if int(state.get("wornScore", 0)) >= int(state.scoreTarget) else MU.TEXT_WARN, width)
+	return true
 
 func _draw_affix_preview(a: Dictionary) -> void:
 	var stats := PackedStringArray()
@@ -431,7 +444,8 @@ func _couple_lobby(clock: String) -> void:
 	_text(326, 97, "每周一 00:00 重置", 16, MU.TEXT_SUB)
 	for i in 2:
 		_slot(members, i, 24, 125 + i*42, 512)
-	_text(25, 233, "首领   ·   " + str(state.boss), 17, MU.GOLD_HI, 500)
+	_text(25, 233, "首领   ·   " + str(state.boss), 17, MU.GOLD_HI, 246)
+	_score_hint(278, 233, 256)
 	var hint := str(state.get("msg", ""))
 	_text(25, 268, hint if hint else "双方在线通关共享亲密度。每周一次，失败不扣次数。", 16, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
 	if state.phase == "lobby":
@@ -491,7 +505,8 @@ func _raid_lobby(clock: String) -> void:
 	_text(36, 78, "通关奖励   /   每人一封邮件", 15, MU.TEXT_SUB)
 	_text(36, 100, str(state.get("loot", "以通关邮件为准")), 17, MU.GOLD_HI, 270)
 	_text(338, 78, "每周通关一次   ·   失败不扣次数", 15, MU.TEXT_SUB)
-	_text(338, 100, "北京时间   周一 00:00 重置", 17, MU.TEXT_MAIN)
+	if not _score_hint(338, 100, 274):
+		_text(338, 100, "北京时间   周一 00:00 重置", 17, MU.TEXT_MAIN)
 	for i in 8:
 		_slot(members, i, 24 + (i / 4) * 302, 113 + (i % 4) * 36, 294)
 	var ink := MU.TEXT_WARN if count < 4 else MU.TEXT_OK

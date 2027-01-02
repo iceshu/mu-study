@@ -8,3 +8,7 @@ enhance: 35
 excellent: 60
 luck: 40
 gem: 25
+# Worn score recommendations, not entry restrictions.
+dungeon: 350
+raid: 1500
+couple: 600

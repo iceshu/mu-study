@@ -31,6 +31,10 @@ func TestTarkanTeleportRoundTrip(t *testing.T) {
 	testTeleportRoundTrip(t, "tarkan", 12, 32, 120, 7000)
 }
 
+func TestKanturuRuinsTeleportRoundTrip(t *testing.T) {
+	testTeleportRoundTrip(t, "kanturu_ruins", 32, 73, 160, 10000)
+}
+
 func TestIcarusTeleportRoundTrip(t *testing.T) {
 	testTeleportRoundTrip(t, "icarus", 36, 80, 140, 9000)
 }
@@ -113,7 +117,7 @@ func testTeleportRoundTrip(t *testing.T, destination string, x, y, gate, fee int
 				}
 			}
 			change(destination, x, y)
-			if destination == "atlans" || destination == "tarkan" || destination == "icarus" {
+			if destination == "atlans" || destination == "tarkan" || destination == "icarus" || destination == "kanturu_ruins" {
 				res = teleport(3, "lorencia")
 				if !res.OK || res.MapID != "lorencia" || res.Gold != 10000-fee {
 					t.Fatalf("free return %+v", res)

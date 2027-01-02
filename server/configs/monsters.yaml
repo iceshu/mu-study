@@ -14,6 +14,100 @@
 # 41-50 安宁池；51-59 幻术园（定稿 Lv110-150）；60 世界 Boss；
 # 61-67 幽暗森林（61-66 普通、67 Boss；定稿 Lv110-150）。
 monsters:
+  # 坎特鲁遗迹：基础数值沿用坎特鲁等级曲线。
+  - id: ruins_wasp
+    tplId: 111
+    name: 巡弋机蜂
+    level: 160
+    scale: 1
+    rank: normal
+    hp: 10000
+    atk: 391
+    def: 121
+    damageMin: 328
+    damageMax: 391
+    exp: 960
+    goldMin: 213
+    goldMax: 427
+    attackRate: 739
+    defenseRate: 170
+    aggroRange: 7
+    packAggroRange: 4
+    speed: 5
+    respawnSec: 30
+    boss: false
+    drops: [{tplId: 101, count: 3, chance: 0.5}, {tplId: 5, count: 1, chance: 0.05}]
+  - id: ruins_golem
+    tplId: 112
+    name: 熔炉石像
+    level: 166
+    scale: 1
+    rank: normal
+    hp: 10375
+    atk: 406
+    def: 125
+    damageMin: 340
+    damageMax: 406
+    exp: 996
+    goldMin: 221
+    goldMax: 443
+    attackRate: 767
+    defenseRate: 176
+    aggroRange: 8
+    speed: 4
+    respawnSec: 30
+    boss: false
+    drops: [{tplId: 102, count: 3, chance: 0.5}, {tplId: 28, count: 1, chance: 0.05}]
+  - id: ruins_sentinel
+    tplId: 113
+    name: 北闸机甲卫士
+    level: 172
+    scale: 1
+    rank: elite
+    hp: 32250
+    atk: 460
+    def: 138
+    damageMin: 383
+    damageMax: 460
+    exp: 3096
+    goldMin: 688
+    goldMax: 1376
+    attackRate: 795
+    defenseRate: 182
+    aggroRange: 7
+    speed: 4
+    respawnSec: 90
+    slamRadius: 2
+    slamWindupSec: 1.5
+    slamCooldownSec: 9
+    slamDamage: 490
+    boss: false
+    drops: [{tplId: 101, count: 5, chance: 1}, {tplId: 5, count: 1, chance: 0.2}]
+  - id: ruins_overlord
+    tplId: 114
+    name: 熔核霸主
+    level: 180
+    scale: 1
+    rank: boss
+    hp: 180000
+    atk: 523
+    def: 151
+    damageMin: 432
+    damageMax: 523
+    exp: 14400
+    goldMin: 3600
+    goldMax: 7200
+    attackRate: 832
+    defenseRate: 191
+    aggroRange: 8
+    speed: 3
+    respawnSec: 600
+    slamRadius: 4
+    slamWindupSec: 2
+    slamCooldownSec: 8
+    slamDamage: 650
+    boss: true
+    drops: [{tplId: 101, count: 8, chance: 1}, {tplId: 102, count: 8, chance: 1}, {tplId: 5, count: 1, chance: 0.5}, {tplId: 28, count: 1, chance: 0.5}]
   - id: spider
     tplId: 1
     name: 蜘蛛

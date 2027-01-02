@@ -120,18 +120,22 @@ func refresh() -> void:
 	else:
 		line(right,"未出高阶属性时，幸运值提升\n幸运值越高，高阶属性概率越高",Chrome.TEXT_MUTED,15).size_flags_vertical = SIZE_EXPAND_FILL
 	var actions := HBoxContainer.new()
+	var mult := 1 if lock.is_empty() else int(view.lockMultiplier)
+	var gold := int(view.gold)*mult
+	var count := int(view.count)*mult
+	var owned := 0
+	for it in bag.values():
+		if int(it.tplId)==int(view.jewel): owned += int(it.count)
+	var poor: bool = GameApp.inventory.gold < gold or owned < count
 	if preview:
-		line(self,notice if notice else "材料已消耗 · 保留原属性不返还材料",Chrome.TEXT_SUB,15)
+		var price := "重洗覆盖预览 · %d 金币 + %s ×%d" % [gold,ServerRules.item_name(int(view.jewel)),count]
+		line(self,"等待服务器…" if busy else price + ("（材料不足）" if poor else ""),Chrome.TEXT_WARN if poor else Chrome.TEXT_SUB,15)
 		btn(actions,"保留原属性",submit.bind("keep")).size_flags_horizontal = SIZE_EXPAND_FILL
+		var again := btn(actions,"锁定重洗" if lock else "再次洗练",submit.bind("reroll"))
+		again.size_flags_horizontal = SIZE_EXPAND_FILL
+		again.disabled = busy or poor
 		action_button = btn(actions,"确认替换",submit.bind("confirm"),true)
 	else:
-		var mult := 1 if lock.is_empty() else int(view.lockMultiplier)
-		var gold := int(view.gold)*mult
-		var count := int(view.count)*mult
-		var owned := 0
-		for it in bag.values():
-			if int(it.tplId)==int(view.jewel): owned += int(it.count)
-		var poor: bool = GameApp.inventory.gold < gold or owned < count
 		var cost := "消耗  %d 金币（持有 %d）    ·    %s ×%d（持有 %d）" % [gold,GameApp.inventory.gold,ServerRules.item_name(int(view.jewel)),count,owned]
 		line(self,notice if notice else cost,Chrome.TEXT_WARN if poor or notice else Chrome.TEXT_SUB,15)
 		if current.size()>1: line(actions,"最多锁定 1 条 · 费用 ×%d" % view.lockMultiplier,Chrome.TEXT_MUTED,14)
@@ -162,4 +166,5 @@ func synced() -> void:
 		busy = false
 		awaiting_sync = false
 		notice = ""
+	if not busy and visible:
 		refresh()

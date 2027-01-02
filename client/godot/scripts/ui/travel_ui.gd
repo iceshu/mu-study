@@ -6,7 +6,7 @@ const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const HUNT_TO := {
 	"lorencia":9, "noria":19, "devias":36, "dungeon":69, "loren":102,
 	"crywolf":134, "raklion":142, "atlans":107, "elbeland":150,
-	"darkforest":150, "tarkan":129, "kanturu":175, "icarus":146,
+	"darkforest":150, "tarkan":129, "kanturu":175, "icarus":146, "kanturu_ruins":180,
 	"calmness":175, "karutan":215, "kalima":215,
 }
 # Representative field encounters from spawns.yaml + monsters.yaml.
@@ -17,7 +17,7 @@ const HUNTS := {
 	"crywolf":"刺锤侦察兵、长矛侦察兵", "kanturu":"分裂之狼、萨蒂罗斯",
 	"kalima":"守护者、流浪百夫长", "karutan":"剧毒勾尾蝎、白骨勾尾蝎",
 	"loren":"巨斧战士、毒巨魔", "atlans":"暗影骑士、幽灵巨人",
-	"tarkan":"污染蝴蝶、狼人", "icarus":"图腾魔像、灰熊",
+	"tarkan":"污染蝴蝶、狼人", "icarus":"图腾魔像、灰熊", "kanturu_ruins":"北闸机甲卫士、熔核霸主",
 }
 const MINT := Color("85e6bd")
 const AMBER := Color("ffbe72")

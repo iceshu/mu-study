@@ -30,6 +30,7 @@ func run() -> void:
 		{"slot":1,"tplId":5,"count":1,"score":100,"scoreDelta":35,"powerDelta":60,"enhanceGain":25,"lvl":2},
 		{"slot":2,"tplId":32,"count":1,"score":85,"scoreDelta":85,"powerDelta":34},
 		{"slot":3,"tplId":101,"count":2}, {"slot":4,"tplId":4,"count":1,"powerDelta":-55}]}
+	sync.slots[1].setChanges = [{"name":"坚革套装","before":2,"after":1,"stats":{"hp":10}},{"name":"青铜套装","before":1,"after":2,"stats":{"atk":4,"def":4}}]
 	app.inventory.apply_sync(sync)
 	var hud = load("res://scripts/ui/mu_hud.gd").new()
 	root.add_child(hud)
@@ -56,6 +57,8 @@ func run() -> void:
 		var change: String = ui._set_preview(ui.rows[0])
 		check(font.get_string_size("套装预览   " + change, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x <= 600, "both set changes fit")
 		check(change.contains("坚革 2→1件 失去2件档") and change.contains("青铜 1→2件 激活2件档"), "independent tier changes: " + change)
+		check(change.contains("生命-10") and change.contains("攻击+4") and hud.item_detail.delta_text(ui.rows[0]).contains("防御+4"), "signed server tiers in both views")
+		check(ui._set_preview({"tplId":5,"equipBlocked":true}).contains("未满足"),"no false activation")
 		check(ui._set_preview({"tplId":1}).contains("还差2件激活4件档"), "same set replacement does not add a piece")
 		check(ui._power(ui.rows[0]) == "战力 2450 → 2510 (+60)" and ui._score(ui.rows[2]) == "单件评分 65 → 120 (+55)", "swap power separate from item score")
 		check(ui._hint({"powerDelta":0}).contains("穿戴要求"), "zero may indicate unmet requirements")
