@@ -19,3 +19,7 @@ nodes:
   - {map: dungeon, x: 12, y: 6, tier: 1}
   - {map: dungeon, x: 10, y: 18, tier: 2}
   - {map: dungeon, x: 18, y: 10, tier: 3}
+  # Keep existing node IDs stable. Herb patches replenish twice as fast.
+  - {map: lorencia, x: 49, y: 58, tier: 1, herb: true}
+  - {map: devias, x: 38, y: 13, tier: 1, herb: true}
+  - {map: dungeon, x: 13, y: 7, tier: 1, herb: true}

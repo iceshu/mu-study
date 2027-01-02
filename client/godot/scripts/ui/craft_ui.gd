@@ -43,6 +43,13 @@ var totals: Array[Label] = []
 var prizes: Array[Label] = []
 var details: Array[Node] = []
 var standings: Array[Node] = []
+var job_tab: Button
+var jobs_open := false
+var board: Array[Node] = []
+var objectives: Array[Label] = []
+var rewards: Array[Label] = []
+var claims: Array[Button] = []
+var feedback: Label
 
 func _label(x: int,y: int,w: int,px := 16,color := SOFT) -> Label:
 	var l := Label.new()
@@ -76,8 +83,10 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_label(23,12,160,23,GOLD).text = "锻造工坊"
-	info = _label(163,14,252)
-	tracker = _label(420,14,193,16,MINT)
+	info = _label(146,14,192)
+	tracker = _label(338,14,148,15,MINT)
+	job_tab = _button(490,6,120,"每日委托",_toggle_jobs)
+	job_tab.hide()
 	season_tab = _button(618,6,107,"赛季榜",_toggle_season)
 	season_tab.hide()
 	info.text = "连接中…"
@@ -130,9 +139,44 @@ func _ready() -> void:
 	_label(326,306,315,14).text = "北京时间每月结算 · 同分按角色 ID 升序"
 	_button(650,298,111,"刷新",GameApp.craft_action.bind("info"))
 	standings = panel.get_children().slice(first)
+	first = panel.get_child_count()
+	_label(326,66,435,20,GOLD).text = "工匠行会   ·   每日委托"
+	_label(326,97,435,14).text = "北京时间 0 点重置   ·   暴击只计一次，奖励直接入库"
+	for i in 3:
+		var y := 132+i*58
+		objectives.append(_label(337,y,298,17,GOLD))
+		rewards.append(_label(337,y+24,298,15,MINT))
+		claims.append(_button(647,y+3,108,"领取",_claim.bind(i)))
+	feedback = _label(326,309,438,15,MINT)
+	board = panel.get_children().slice(first)
 	_show_season(false)
 	GameApp.craft_changed.connect(_reply)
 	GameApp.craft_action("info")
+
+func _toggle_jobs() -> void:
+	if busy: return
+	jobs_open = not jobs_open
+	_show_season(false)
+	if jobs_open: GameApp.craft_action("info")
+
+func _claim(i: int) -> void:
+	if busy or claims[i].disabled: return
+	claims[i].disabled = true
+	GameApp.craft_action("claim",int(state.jobs[i].id))
+
+func _jobs(data: Dictionary) -> void:
+	job_tab.visible = data.get("jobs",[]).size()==3
+	if not job_tab.visible: return
+	var ready := 0
+	for i in 3:
+		var j: Dictionary = data.jobs[i]
+		objectives[i].text = "%s     %d / %d" % [j.name,j.progress,j.goal]
+		rewards[i].text = "奖励   ·   " + j.reward
+		claims[i].disabled = j.claimed or j.progress < j.goal
+		claims[i].text = "已领取" if j.claimed else ("进行中" if claims[i].disabled else "领取")
+		if not claims[i].disabled: ready += 1
+	job_tab.text = "返回打造" if jobs_open else ("委托可领 ×%d" % ready if ready else "每日委托")
+	feedback.text = data.msg if not data.msg.is_empty() else "日常 → 挖矿可采集药草和矿石，点击配方返回打造"
 
 func _toggle_season() -> void:
 	if not busy:
@@ -140,9 +184,13 @@ func _toggle_season() -> void:
 		if season_open: GameApp.craft_action("info")
 
 func _show_season(open: bool) -> void:
+	if open: jobs_open = false
 	season_open = open
+	_jobs(state)
+	for child in board: child.visible = jobs_open
+	panel.queue_redraw()
 	season_tab.text = "返回打造" if open else "赛季榜"
-	for child in details: child.visible = not open
+	for child in details: child.visible = not open and not jobs_open
 	for child in standings: child.visible = open
 
 func _season(data: Dictionary) -> void:
@@ -168,6 +216,10 @@ func _season(data: Dictionary) -> void:
 func _decorate() -> void:
 	panel.draw_line(Vector2(18,54),Vector2(774,54),Color("886831"))
 	panel.draw_line(Vector2(303,69),Vector2(303,332),Color("66502f"))
+	if jobs_open:
+		for i in 3:
+			panel.draw_rect(Rect2(326,131+i*58,435,53),Color("302718" if i%2==0 else "241f18"))
+		return
 	for i in 3:
 		panel.draw_rect(Rect2(326,141+i*31,435,29),Color("302718" if i%2==0 else "241f18"))
 
@@ -195,7 +247,9 @@ func _max_batch() -> void:
 
 func _select(i: int, from_reply := false) -> void:
 	if busy: return
-	if season_open and not from_reply: _show_season(false)
+	if not from_reply and (season_open or jobs_open):
+		jobs_open = false
+		_show_season(false)
 	if not from_reply: batch = 1
 	selected = i
 	bar.value = 0
@@ -249,7 +303,7 @@ func _make() -> void:
 	var id := int(state.recipes[selected].id)
 	while completed<target:
 		busy = true
-		for b in [season_tab,minus,plus,maximum]: b.disabled = true
+		for b in [season_tab,job_tab,minus,plus,maximum]: b.disabled = true
 		make.disabled = completed+1==target
 		make.text = "打造中…" if make.disabled else "停止连造"
 		note.text = "炉火升温中…    %d / %d" % [completed+1,target]
@@ -289,6 +343,8 @@ func _reply(data: Dictionary) -> void:
 		return
 	state = data
 	season_tab.disabled = false
+	job_tab.disabled = false
+	_jobs(data)
 	_season(data)
 	info.text = "锻造  Lv.%d     %s" % [data.level,"满级" if data.level>=10 else "经验  %d / %d" % [data.progress,data.goal]]
 	var ready_count := 0

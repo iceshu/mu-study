@@ -35,6 +35,11 @@ type CouncilRoll struct {
 	Roll   int    `json:"roll,omitempty"`
 }
 
+type RaidLockout struct {
+	Boss      string `json:"boss"`
+	Remaining int    `json:"remaining"`
+}
+
 type DungeonState struct {
 	MaxDepth      int             `json:"maxDepth,omitempty"`
 	Keystone      int             `json:"keystone"`
@@ -69,6 +74,7 @@ type DungeonState struct {
 	Leader        bool            `json:"leader"`
 	Ready         bool            `json:"ready"`
 	Members       []DungeonMember `json:"members,omitempty"`
+	Lockouts      []RaidLockout   `json:"lockouts,omitempty"`
 	Free          int             `json:"free"`
 	Fee           int             `json:"fee"`
 	Wave          int             `json:"wave"`

@@ -31,7 +31,14 @@ type Fishing struct {
 
 // Value-only so staged bag/market transactions cannot mutate live progress.
 // Bit n-1 belongs to achievement id n forever, independent of config order.
+type WorkshopDay struct {
+	Day      string
+	Progress [3]int
+	Claimed  [3]bool
+}
+
 type Mining struct {
+	Wear              int // Missing on legacy saves means fully repaired.
 	Day               string
 	Used, Pick, Mined int
 	Stock             [4]int
@@ -117,7 +124,15 @@ type Journal struct {
 	Secrets       [2]JournalSlot
 }
 
+type FestivalProgress struct {
+	Date, Season   string
+	Days, Lanterns int
+	Claimed        bool
+	Bought         [3]int // offer ID - 1; value copy for staged daily claims
+}
+
 type Achievements struct {
+	Festival                                                FestivalProgress
 	CaveDay                                                 string
 	CaveClears                                              uint32
 	Journal                                                 Journal
@@ -142,6 +157,7 @@ type Achievements struct {
 	Race                                                    RaceRecord
 	Costumes                                                uint64
 	Costume                                                 int
+	Workshop                                                WorkshopDay
 	CraftXP                                                 int
 	CraftSpec                                               CraftSpecialization `json:"craftSpec,omitempty"`
 	Mining                                                  Mining

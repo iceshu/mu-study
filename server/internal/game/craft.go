@@ -75,7 +75,7 @@ func (c *Content) ingredients(a *store.Achievements, v craftRecipe) []ingredient
 		out = append(out, ingredient{c.Mining.Recipes[i].Name, &a.Mining.Stock[i], v.Ores, "挖矿"})
 	}
 	if v.Herbs > 0 {
-		out = append(out, ingredient{"药草", &a.Garden.Herbs, v.Herbs, "家园"})
+		out = append(out, ingredient{"药草", &a.Garden.Herbs, v.Herbs, "采集/家园"})
 	}
 	if i := v.Fish - 1; i >= 0 {
 		out = append(out, ingredient{c.Fishing.Species[i].Name, &a.Fishing.Stock[i], v.FishQty, "钓鱼"})
@@ -146,6 +146,10 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 		}
 		quality, msg := "fail", "打造失败 · 材料已消耗"
 		if w.rollIntn(100) < success {
+			advanceJob(&next.ach, now, forgeJob)
+			if c.Items[v.Item].Type == "equip" {
+				advanceJob(&next.ach, now, gearJob)
+			}
 			factor := 1
 			quality, msg = "normal", "打造成功"
 			if w.rollIntn(100) < crit {
@@ -211,6 +215,8 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 		quality, msg := "", ""
 		switch q.Action {
 		case "info":
+		case "claim":
+			msg = w.claimJob(e, q.ID, now)
 		case "specialize":
 			if q.Path != "artisan" && q.Path != "alchemist" && q.Path != "quartermaster" {
 				msg = "无效的专精"
@@ -245,6 +251,6 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 			}
 			recipes = append(recipes, map[string]any{"id": v.ID, "item": v.Item, "count": v.Count, "name": name, "desc": desc, "level": v.Level, "success": success, "crit": crit, "costs": costs})
 		}
-		w.send(e, proto.CmdS2CCraft, f.Seq, map[string]any{"level": level, "progress": e.ach.CraftXP % c.Craft.Levelup, "goal": c.Craft.Levelup, "recipes": recipes, "quality": quality, "msg": msg, "season": w.craftSeasonBoard(e.AccountID, now)})
+		w.send(e, proto.CmdS2CCraft, f.Seq, map[string]any{"level": level, "progress": e.ach.CraftXP % c.Craft.Levelup, "goal": c.Craft.Levelup, "jobs": workshopBoard(&e.ach, now), "recipes": recipes, "quality": quality, "msg": msg, "season": w.craftSeasonBoard(e.AccountID, now)})
 	})
 }

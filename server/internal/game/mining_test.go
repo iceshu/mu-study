@@ -30,7 +30,7 @@ func TestMining(t *testing.T) {
 	e := &Entity{Kind: "player", X: 46, Y: 57, Gold: r.Upgrade}
 	other := *e
 	nodes := w.miningNodes(e, now)
-	if len(nodes) != 3 || nodes[0]["near"] != true || nodes[0]["wait"] != int64(0) {
+	if len(nodes) != 4 || nodes[3]["herb"] != true || nodes[0]["near"] != true || nodes[0]["wait"] != int64(0) {
 		t.Fatal(nodes)
 	}
 	claim := miningRequest{Action: "mine", ID: 1}
@@ -77,6 +77,10 @@ func TestMining(t *testing.T) {
 		e.ach.Mining.Pick = tier - 1
 		for i := 0; i < 50; i++ {
 			now = now.Add(24 * time.Hour)
+			if e.ach.Mining.Wear == pickLife(e.ach.Mining) {
+				e.Gold = repairCost(e.ach.Mining)
+				w.mine(e, miningRequest{Action: "repair"}, now)
+			}
 			before := e.ach.Mining.Stock
 			w.mine(e, miningRequest{Action: "mine", ID: tier + 3}, now)
 			delta := e.ach.Mining.Stock[tier-1] - before[tier-1]

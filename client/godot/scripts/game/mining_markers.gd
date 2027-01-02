@@ -16,6 +16,7 @@ static func status(data: Dictionary, p: Dictionary, distance: int, seconds: int)
 	var wait := int(p.wait) - seconds
 	if wait > 0: return "%d 秒刷新" % wait
 	if p.tier > data.pick: return "需 %d 阶镐" % p.tier
+	if data.get("life",1) <= 0: return "请修理矿镐"
 	if data.left <= 0: return "体力不足"
 	if distance > 2: return "再走 %d 格" % (distance-2)
 	return "采集"
@@ -38,6 +39,9 @@ func _update_labels() -> void:
 		if ready: hint = "可采 · 日常 → 挖矿"
 		label.text = "%s · %d阶\n%s" % [snapshot.recipes[int(p.tier)-1].name,p.tier,hint]
 		label.modulate = Color("bbc2cc") if depleted else COLORS[int(p.tier)-1]
+		if p.get("herb",false):
+			label.text = "野生药草\n" + hint
+			if not depleted: label.modulate = Color("80e5a0")
 		marker.get_node("Crystals").visible = not depleted
 		marker.get_node("ReadyRing").visible = ready
 
@@ -77,7 +81,7 @@ func _sync(data: Dictionary) -> void:
 			var z := float(p.y) + 0.5
 			marker.position = Vector3(x, get_parent().height_at(x,z), z)
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = COLORS[int(p.tier)-1]
+			mat.albedo_color = Color("55d680") if p.get("herb",false) else COLORS[int(p.tier)-1]
 			mat.emission_enabled = true
 			mat.emission = mat.albedo_color * 0.55
 			var crystals := Node3D.new()
@@ -91,6 +95,13 @@ func _sync(data: Dictionary) -> void:
 				shard.material_override = mat
 				shard.position = Vector3(i*0.29,crystal.size.y/2,absf(i)*0.14)
 				shard.rotation.z = -0.45*i
+				if p.get("herb",false):
+					var leaf := SphereMesh.new()
+					leaf.radius = 0.14
+					leaf.height = 0.75
+					shard.mesh = leaf
+					shard.position = Vector3(i*0.23,0.31,absf(i)*0.1)
+					shard.rotation.z = -0.8*i
 				crystals.add_child(shard)
 			var title := Label3D.new()
 			title.name = "Guide"

@@ -18,6 +18,7 @@ type MiningConfig struct {
 		Need, Item int
 	}
 	Nodes []struct {
+		Herb       bool
 		Map        string
 		X, Y, Tier int
 	}
@@ -42,7 +43,7 @@ func (c *Content) loadMining(path string) error {
 	byMap := map[string]int{}
 	for i, v := range r.Nodes {
 		byMap[v.Map]++
-		if v.Map == "" || v.X < 0 || v.Y < 0 || v.Tier < 1 || v.Tier > 3 || byMap[v.Map] > 3 {
+		if v.Map == "" || v.X < 0 || v.Y < 0 || v.Tier < 1 || v.Tier > 3 || byMap[v.Map] > 4 || (v.Herb && v.Tier != 1) {
 			return fmt.Errorf("mining.yaml: invalid node %v", v)
 		}
 		for _, other := range r.Nodes[:i] {
@@ -67,6 +68,9 @@ func (r MiningConfig) left(m store.Mining, now time.Time) int {
 	}
 	return max(0, r.Cap-m.Used)
 }
+func pickLife(m store.Mining) int   { return 8 + 4*m.Pick }
+func repairCost(m store.Mining) int { return 50 * m.Wear }
+
 func (w *World) miningNodes(e *Entity, now time.Time) []map[string]any {
 	nodes := []map[string]any{}
 	if w.instance {
@@ -76,8 +80,8 @@ func (w *World) miningNodes(e *Entity, now time.Time) []map[string]any {
 		if p.Map != w.mapID {
 			continue
 		}
-		wait := max(0, w.oreReady[i+1].Sub(now).Milliseconds())
-		nodes = append(nodes, map[string]any{"id": i + 1, "x": p.X, "y": p.Y, "tier": p.Tier, "wait": (wait + 999) / 1000, "near": chebyshevXY(e.X, e.Y, p.X, p.Y) <= 2})
+		wait := max(0, (w.oreReady[i+1].Sub(now)+time.Second-1)/time.Second)
+		nodes = append(nodes, map[string]any{"id": i + 1, "x": p.X, "y": p.Y, "tier": p.Tier, "herb": p.Herb, "wait": int64(wait), "near": chebyshevXY(e.X, e.Y, p.X, p.Y) <= 2})
 	}
 	return nodes
 }
@@ -102,10 +106,13 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 		}
 		p := r.Nodes[q.ID-1]
 		if p.Map != w.mapID || chebyshevXY(e.X, e.Y, p.X, p.Y) > 2 {
-			return "请靠近矿脉（2 格内）"
+			return "请靠近采集点（2 格内）"
 		}
 		if now.Before(w.oreReady[q.ID]) {
-			return "矿脉已被采走"
+			return "此处已被采走"
+		}
+		if m.Wear >= pickLife(*m) {
+			return "矿镐已损坏，请先修理"
 		}
 		if p.Tier > m.Pick+1 {
 			return "请先升级矿镐"
@@ -116,9 +123,16 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 		if m.Day != dailyDate(now) {
 			m.Day, m.Used = dailyDate(now), 0
 		}
+		m.Used++
+		m.Wear++
+		advanceJob(&next.ach, now, gatherJob)
+		if p.Herb {
+			next.ach.Garden.Herbs += 2
+			msg = "药草 +2"
+			break
+		}
 		amount := 1 + m.Pick + w.rollIntn(3)
 		m.Stock[p.Tier-1] += amount
-		m.Used++
 		m.Mined++
 		score.Ore = amount
 		msg = fmt.Sprintf("%s +%d", r.Recipes[p.Tier-1].Name, amount)
@@ -127,6 +141,17 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 			score.Ore++
 			msg += "   ·   " + r.Recipes[3].Name + " +1"
 		}
+	case "repair":
+		if m.Wear == 0 {
+			return "无需修理"
+		}
+		cost := repairCost(*m)
+		if next.Gold < cost {
+			return "金币不足"
+		}
+		next.Gold -= cost
+		m.Wear = 0
+		msg = "矿镐耐久已恢复"
 	case "upgrade":
 		if m.Pick >= 2 || level < m.Pick+2 {
 			return "矿镐已满阶或挖矿等级不足"
@@ -137,6 +162,7 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 		}
 		next.Gold -= cost
 		m.Pick++
+		m.Wear = 0
 		msg = "矿镐升级成功，每次产量 +1"
 	case "refine":
 		if q.ID < 1 || q.ID > len(r.Recipes) {
@@ -172,7 +198,11 @@ func (w *World) mine(e *Entity, q miningRequest, now time.Time) string {
 		if w.oreReady == nil {
 			w.oreReady = map[int]time.Time{}
 		}
-		w.oreReady[q.ID] = now.Add(time.Duration(r.Respawn) * time.Second)
+		delay := r.Respawn
+		if r.Nodes[q.ID-1].Herb {
+			delay = (delay + 1) / 2
+		}
+		w.oreReady[q.ID] = now.Add(time.Duration(delay) * time.Second)
 	}
 	return msg
 }
@@ -190,7 +220,7 @@ func (w *World) onMining(s *net.Session, frame proto.Frame) {
 		now := time.Now()
 		msg := w.mine(e, q, now)
 		r, m := w.content.Mining, e.ach.Mining
-		if before != m && (q.Action == "upgrade" || q.Action == "refine") {
+		if before != m && (q.Action == "repair" || q.Action == "upgrade" || q.Action == "refine") {
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 		}
 		recipes := []map[string]any{}
@@ -201,6 +231,6 @@ func (w *World) onMining(s *net.Session, frame proto.Frame) {
 			}
 			recipes = append(recipes, map[string]any{"name": v.Name, "need": v.Need, "reward": w.content.Items[v.Item].Name, "batch": batch, "total": v.Need * batch, "output": batch})
 		}
-		w.send(e, proto.CmdS2CMining, frame.Seq, map[string]any{"map": w.mapID, "msg": msg, "level": r.level(m), "goal": r.Levelup, "progress": m.Mined % r.Levelup, "pick": m.Pick + 1, "cost": r.Upgrade * (1 + m.Pick), "left": r.left(m, now), "cap": r.Cap, "chance": r.CrystalPct + r.level(m) - 1, "stock": m.Stock, "recipes": recipes, "nodes": w.miningNodes(e, now), "season": w.mineSeasonBoard(e.AccountID, now)})
+		w.send(e, proto.CmdS2CMining, frame.Seq, map[string]any{"map": w.mapID, "msg": msg, "level": r.level(m), "goal": r.Levelup, "progress": m.Mined % r.Levelup, "life": pickLife(m) - m.Wear, "maxLife": pickLife(m), "repair": repairCost(m), "herbs": e.ach.Garden.Herbs, "pick": m.Pick + 1, "cost": r.Upgrade * (1 + m.Pick), "left": r.left(m, now), "cap": r.Cap, "chance": r.CrystalPct + r.level(m) - 1, "stock": m.Stock, "recipes": recipes, "nodes": w.miningNodes(e, now), "season": w.mineSeasonBoard(e.AccountID, now)})
 	})
 }

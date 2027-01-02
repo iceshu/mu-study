@@ -117,7 +117,7 @@ func (w *World) tickDaily(now time.Time) {
 			e.resetChain(date)
 			w.send(e, proto.CmdS2CChain, 0, w.chainState(e, "每日任务链已刷新"))
 		}
-		if e.Kind == "player" && w.dailyEnabled() && e.daily.Date != date {
+		if e.Kind == "player" && w.dailyEnabled() && (e.daily.Date != date || (len(w.content.Festival.Gold) > 0 && e.ach.Festival.Date != date)) {
 			w.send(e, proto.CmdS2CDailyState, 0, w.dailyState(e, now))
 		}
 	}
@@ -160,6 +160,7 @@ func (w *World) dailyState(e *Entity, now time.Time) proto.DailyState {
 	s.ResetIn = 86400 - (h*3600 + m*60 + sec)
 	w.fillWeeklyAct(e, now, &s)
 	w.fillMonthSignin(e, &s)
+	w.fillFestival(e, now, &s)
 	w.fillCircuit(e, &s, now)
 	if !s.Signed {
 		s.Day++
@@ -315,6 +316,8 @@ func (w *World) stageDaily(e *Entity, req proto.DailyClaim, now time.Time) proto
 				break
 			}
 		}
+	case "festival", "login":
+		return w.stageFestival(e, s.Festival, req)
 	case "monthsignin":
 		if m := s.MonthSignin; m != nil {
 			for i, tier := range m.Milestones {

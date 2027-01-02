@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/craft-g194/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/craft3-mech-g371/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -34,7 +34,20 @@ func run() -> void:
 		{"id":3,"item":0,"name":"鲜鱼药膳","level":2,"success":96,"crit":16,"desc":"立即食用 · 技能伤害 +10% / 1200 秒","costs":[herbs,{"name":"蓝尾鳟","have":1,"need":1}]},
 		{"id":4,"item":204,"name":"生命宝石","level":3,"success":83,"crit":8,"desc":"产出 ×1 · 暴击产量翻倍","costs":[{"name":"秘银矿","source":"挖矿","have":16,"need":6},herbs,fish]},
 		{"id":5,"item":36,"name":"银戒指","level":4,"success":76,"crit":15,"desc":"随机卓越属性 ×1 · 暴击 ×2","costs":[herbs]}]}
+	data.jobs = [
+		{"id":1,"name":"采集矿石或药草","progress":3,"goal":3,"claimed":true,"reward":"药草 ×2"},
+		{"id":2,"name":"成功打造任意配方","progress":1,"goal":1,"claimed":false,"reward":"赤铜矿 ×5"},
+		{"id":3,"name":"成功打造装备","progress":1,"goal":2,"claimed":false,"reward":"幻彩晶核 ×1"}]
 	app._dispatch_frame(1176,1,JSON.parse_string(JSON.stringify(data)))
+	ui.job_tab.pressed.emit()
+	check(ui.claims[0].disabled and not ui.claims[1].disabled and ui.claims[2].disabled,"claimed / ready / locked")
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(OUT+"jobs_%dx%d.png" % [dims.x,dims.y])==OK,"job capture")
+	ui.rows[0].pressed.emit()
+	check(not ui.jobs_open and ui.make.visible,"recipe exits jobs")
 	check(ui.make.disabled and ui.make.text=="材料不足","short stock")
 	ui.rows[4].pressed.emit()
 	check(ui.make.disabled and ui.make.text.contains("解锁"),"level gate")

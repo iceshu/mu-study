@@ -581,8 +581,14 @@ func _raid_lobby(clock: String) -> void:
 	_text(36, 78, "个人邮件   /   另掷点分配一件", 15, MU.TEXT_SUB)
 	_text(36, 100, str(state.get("loot", "以通关邮件为准")), 17, MU.GOLD_HI, 270)
 	_text(338, 78, "每周通关一次   ·   失败不扣次数", 15, MU.TEXT_SUB)
-	if not _score_hint(338, 100, 274):
+	var lockouts: Array = state.get("lockouts", [])
+	if lockouts.is_empty():
 		_text(338, 100, "北京时间   周一 00:00 重置", 17, MU.TEXT_MAIN)
+	else:
+		var locked_names: Array[String] = []
+		for lockout in lockouts:
+			locked_names.append(str(lockout.get("boss", "首领")))
+		_text(338, 100, "已清：" + ", ".join(locked_names), 16, MU.TEXT_WARN, 274)
 	for i in 10:
 		_slot(members, i, 24 + (i / 5) * 302, 110 + (i % 5) * 29, 294)
 	var ink := MU.TEXT_WARN if count < 4 else MU.TEXT_OK

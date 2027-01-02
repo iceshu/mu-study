@@ -1,0 +1,11 @@
+# Shanghai dates [start, end); start identifies the season. Keep offer IDs stable.
+name: 新春灯会
+start: "2026-12-25"
+end: "2027-02-22"
+# Always-on login cycle. Lanterns are issued only during the festival.
+gold: [500, 800, 1000, 1300, 1600, 2000, 3000]
+lanterns: [3, 3, 4, 4, 5, 5, 8]
+offers:
+  - {id: 1, item: 201, count: 1, cost: 3, stock: 6}
+  - {id: 2, item: 202, count: 2, cost: 6, stock: 3}
+  - {id: 3, item: 203, count: 1, cost: 10, stock: 2}

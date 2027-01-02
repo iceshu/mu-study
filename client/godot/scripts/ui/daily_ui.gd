@@ -175,7 +175,10 @@ func refresh() -> void:
 	clock.name = "ResetClock"
 	last_second = -1
 	_process(0)
-	if activities: return
+	if activities:
+		if s.has("festival"):
+			_chip("Festival", "连登 · 节日商店" + (" ◆" if not s.festival.claimed else ""), Rect2(528, 278, 242, 58), _open.bind(preload("res://scripts/ui/festival_ui.gd"), "Festival"))
+		return
 	if s.has("circuit"):
 		_chip("Circuit", "返回清单" if circuit else "轮值副本 · 首领连战", Rect2(168, 5, 184, 44), func():
 			circuit = not circuit

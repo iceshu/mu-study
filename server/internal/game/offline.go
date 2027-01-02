@@ -40,6 +40,7 @@ func (w *World) bankOffline(e *Entity, now time.Time) error {
 	p.Gold += gain.Gold
 	p.Capped = p.Capped || gain.Capped
 	next := *e
+	w.recordLogin(&next, now)
 	completed := w.stageTrust(&next, now)
 	data := w.snapshotPlayer(&next)
 	data.Pending, data.LastSeen = p, now.Unix()

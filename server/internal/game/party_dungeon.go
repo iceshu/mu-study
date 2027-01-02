@@ -261,6 +261,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 			s.Free, s.Fee, s.Affix = 1, 0, proto.Affix{}
 		}
 		if q.Raid {
+			s.Lockouts = w.raidLockoutState(e, now)
 			s.Raid = true
 			for i := range s.Members {
 				s.Members[i].Role = raidRole(s.Members[i].Class)
@@ -770,6 +771,10 @@ func (w *World) endDungeon(reason string) {
 				if d.council != nil {
 					clear = d.council.clear
 				}
+				// The final form is the server-confirmed boss clear. The
+				// weekly per-boss record is written before rewards are sent.
+				boss := w.content.Monsters[d.raid.Mob].Name
+				w.raidBossClear(e, boss, clear)
 				text = w.raidReward(e, clear)
 			}
 			w.savePlayer(e)

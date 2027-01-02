@@ -145,6 +145,11 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 	}
 	cfg := w.content.lfg
 	queued := r.Action == "queue"
+	if r.Activity == "团队副本" && w.mailStore() != nil {
+		if msg := w.raidGate(e.AccountID, now); msg != "" {
+			return msg
+		}
+	}
 	if !slices.Contains(cfg.Activities, r.Activity) {
 		return "请选择活动"
 	}

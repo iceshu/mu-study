@@ -62,6 +62,58 @@ func (w *World) raidGate(id int64, now time.Time) string {
 	}
 	return ""
 }
+
+// raidBossClear is called only by endDungeon after the server has resolved all
+// waves and the loot council. Client dungeon frames never mutate this state.
+func (w *World) raidLockoutState(e *Entity, now time.Time) []proto.RaidLockout {
+	if e == nil {
+		return nil
+	}
+	db, ok := w.mailStore().(interface {
+		RaidBossLockouts(int64, string, string) ([]store.RaidBossLockout, error)
+	})
+	if !ok {
+		return nil
+	}
+	rows, err := db.RaidBossLockouts(e.AccountID, "teamraid", hallMonday(now).Format(time.DateOnly))
+	if err != nil {
+		return nil
+	}
+	out := make([]proto.RaidLockout, 0, len(rows))
+	for _, row := range rows {
+		remaining := int(time.Until(time.Unix(row.ClearedAt, 0).Add(7 * 24 * time.Hour)).Seconds())
+		if remaining < 0 {
+			remaining = 0
+		}
+		out = append(out, proto.RaidLockout{Boss: row.Boss, Remaining: remaining})
+	}
+	return out
+}
+
+func (w *World) raidBossClear(e *Entity, boss string, now time.Time) bool {
+	if e == nil || boss == "" {
+		return false
+	}
+	db, ok := w.mailStore().(interface {
+		RaidBossLocked(int64, string, string, string) (bool, error)
+		ClearRaidBoss(int64, string, string, string, int64) error
+	})
+	if !ok {
+		return false
+	}
+	week := hallMonday(now).Format(time.DateOnly)
+	locked, err := db.RaidBossLocked(e.AccountID, "teamraid", boss, week)
+	if err != nil || locked {
+		return false
+	}
+	if err := db.ClearRaidBoss(e.AccountID, "teamraid", boss, week, now.Unix()); err != nil {
+		return false
+	}
+	// Reuse the existing dungeon achievement metric, but only after the
+	// server-confirmed raid clear (never from a client event).
+	e.ach.Clears++
+	return true
+}
 func (w *World) raidReward(e *Entity, now time.Time) string {
 	r := w.dungeon.raid
 	db, ok := w.mailStore().(raidDB)

@@ -17,6 +17,7 @@ var info: Label
 var note: Label
 var tool: Label
 var upgrade: Button
+var repair: Button
 var mines: Array[Button] = []
 var veins: Array[Label] = []
 var stock: Array[Label] = []
@@ -69,8 +70,8 @@ func _ready() -> void:
 	season_tab = _button("赛季榜",620,6,108,_toggle_season)
 	season_tab.hide()
 	_button("×",738,6,44,queue_free)
-	_text("本地矿脉",22,62,100,17,GOLD)
-	_text("2 格内可采  ·  先采先得",188,62,182,14)
+	_text("野外采集",22,58,100,17,GOLD)
+	_text("2 格内可采  ·  先采先得",188,58,182,14)
 	recipe_headers.append(_text("矿料精炼",408,62,100,17,GOLD))
 	recipe_headers.append(_text("库存 / 单次用量          本次产出",529,62,240,14))
 	month = _text("",408,62,365,16,GOLD)
@@ -80,14 +81,16 @@ func _ready() -> void:
 		prizes[i].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	personal = _text("",446,262,225,16,MINT)
 	refresh = _button("刷新",680,253,86,GameApp.mining_action.bind("info"))
-	for i in 3:
-		var y := 96+i*52
+	for i in 4:
+		var y := 85+i*46
 		veins.append(_text("",31,y-2,223,16))
 		previews.append(_text("",31,y+19,223,14))
 		mines.append(_button("",258,y+1,109,_mine.bind(i)))
 		mines[i].hide()
-	tool = _text("",24,267,164,16,GOLD)
-	upgrade = _button("升级矿镐",185,258,182,GameApp.mining_action.bind("upgrade"))
+	tool = _text("",22,280,114,14,GOLD)
+	repair = _button("修理",137,271,108,GameApp.mining_action.bind("repair"))
+	repair.hide()
+	upgrade = _button("升级矿镐",249,271,120,GameApp.mining_action.bind("upgrade"))
 	upgrade.disabled = true
 	for i in 4:
 		var y := 96+i*52
@@ -109,7 +112,7 @@ func _decorate() -> void:
 		var y := 96+i*52
 		var bg := Color("312719" if i%2==0 else "241f18")
 		panel.draw_rect(Rect2(405,y,365,46),bg)
-		if i<3: panel.draw_rect(Rect2(21,y,350,46),bg)
+		panel.draw_rect(Rect2(21,85+i*46,350,44),bg)
 		if season_open: continue
 		var c: Color = COLORS[i] if i<3 else Color("d4abff")
 		var a := Vector2(426,y+9)
@@ -159,10 +162,14 @@ func _reply(data: Dictionary) -> void:
 	received = Time.get_ticks_msec()
 	elapsed = -1
 	info.text = "挖矿 Lv.%d  %s       体力  %d / %d       稀有晶核  %d%%" % [data.level,"满级" if data.level>=10 else "(%d/%d)" % [data.progress,data.goal],data.left,data.cap,data.chance]
-	tool.text = "%d 阶矿镐   ·   产量 %d–%d" % [data.pick,data.pick,data.pick+2]
+	tool.text = "%d阶镐 · 耐久%d/%d" % [data.pick,data.get("life",8),data.get("maxLife",8)]
+	tool.add_theme_color_override("font_color", GOLD if data.get("life",8)>2 else Color("ff9379"))
+	repair.visible = data.has("repair")
+	repair.disabled = data.get("repair",0)==0
+	repair.text = "修理 %d金" % data.get("repair",0) if not repair.disabled else "耐久已满"
 	upgrade.disabled = data.pick>=3 or data.level<=data.pick
-	upgrade.text = "已满阶" if data.pick>=3 else ("Lv.%d 解锁" % (data.pick+1) if upgrade.disabled else "升级   %d 金币" % data.cost)
-	stamina.text = "每次消耗 1 体力  ·  今日还可采 %d 次  ·  北京时间 0 点恢复" % data.left
+	upgrade.text = "已满阶" if data.pick>=3 else ("Lv.%d 解锁" % (data.pick+1) if upgrade.disabled else "升级 %d金" % data.cost)
+	stamina.text = "消耗 1 耐久 + 1 体力 · 剩 %d 次 · 体力 0 点恢复" % data.left
 	stamina.add_theme_color_override("font_color", MINT if data.left > 1 else Color("ff976b"))
 	note.text = data.msg if not data.msg.is_empty() else ("今日体力已耗尽，仍可精炼库存" if data.left <= 0 else "每次采集有 %d%% 概率额外获得 %s ×1" % [data.chance,data.recipes[3].name])
 	for i in 4:
@@ -175,7 +182,7 @@ func _reply(data: Dictionary) -> void:
 		costs[i].text = "消耗 %d  ·  剩余 %d" % [total,int(data.stock[i])-total] if batch > 0 else ("还缺 %d 份" % missing if missing > 0 else "背包空间不足")
 		refine[i].text = "炼制 %s ×%d" % [recipe.reward,output] if batch > 0 else recipe.reward
 		refine[i].disabled = batch < 1
-	for i in 3:
+	for i in 4:
 		mines[i].visible = i<data.nodes.size()
 		previews[i].visible = mines[i].visible
 		if not mines[i].visible:
@@ -198,5 +205,9 @@ func _process(_delta: float) -> void:
 		var pick := maxi(tier,int(state.pick))
 		previews[i].text = "距离 %d 格  ·  %s %d–%d 份" % [distance,"升级后" if tier > state.pick else "预计",pick,pick+2]
 		previews[i].add_theme_color_override("font_color", MINT if label == "采集" else SOFT)
+		if p.get("herb",false):
+			veins[i].text = "药草丛   (%d, %d)" % [p.x,p.y]
+			veins[i].add_theme_color_override("font_color",SOFT if p.wait > elapsed else MINT)
+			previews[i].text = "距离 %d 格  ·  药草 +2  ·  库存 %d" % [distance,state.herbs]
 		mines[i].text = label
 		mines[i].disabled = label!="采集"

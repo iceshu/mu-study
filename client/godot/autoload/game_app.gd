@@ -57,6 +57,7 @@ signal rank_result(payload: Dictionary)       ## S2C_RankResult 1081
 signal daily_changed
 var daily_state := {}
 var daily_reset_ms := 0
+var boost_end_ms := 0
 signal offline_rewards_changed
 signal market_reply(seq: int, payload: Dictionary)
 signal mail_list(payload: Dictionary)         ## S2C_MailList 1083
@@ -1451,10 +1452,13 @@ func set_daily_state(state: Dictionary) -> void:
 	# Anchor on receipt, not when the panel is opened. Older servers omit resetIn.
 	var remaining := int(state.get("resetIn", 86400 - (int(Time.get_unix_time_from_system()) + 28800) % 86400))
 	daily_reset_ms = Time.get_ticks_msec() + remaining * 1000
+	boost_end_ms = Time.get_ticks_msec() + int(state.get("festival", {}).get("boostSeconds", 0)) * 1000
 	daily_changed.emit()
 
-func claim_daily(kind: String, id: int) -> void:
-	_inventory_handler.send_inventory_cmd(Proto.C2S_DAILY_CLAIM, {"date": daily_state.get("date", ""), "kind": kind, "id": id})
+func claim_daily(kind: String, id: int, bought := -1) -> void:
+	var request := {"date": daily_state.get("date", ""), "kind": kind, "id": id}
+	if bought >= 0: request.bought = bought
+	_inventory_handler.send_inventory_cmd(Proto.C2S_DAILY_CLAIM, request)
 
 func set_offline_rewards(summary: Dictionary) -> void:
 	offline_popup_pending = int(summary.get("minutes", 0)) > 0

@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/mining2-g272/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/craft3-mech-g371/after/"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -30,9 +30,16 @@ func run() -> void:
 	var data := {"map":"lorencia","msg":"","level":2,"pick":1,"cost":2500,"left":13,"cap":20,"progress":3,"goal":4,"chance":6,"stock":[12,3,0,1],
 		"recipes":[{"name":"赤铜矿","need":6,"reward":"祝福宝石"},{"name":"秘银矿","need":8,"reward":"灵魂宝石"},{"name":"星金矿","need":10,"reward":"玛雅之石"},{"name":"幻彩晶核","need":1,"reward":"灵魂宝石"}],
 		"nodes":[{"id":1,"x":46,"y":57,"tier":1,"wait":0},{"id":2,"x":56,"y":60,"tier":1,"wait":39},{"id":3,"x":52,"y":65,"tier":2,"wait":0}]}
+	data.nodes.append({"id":10,"x":49,"y":58,"tier":1,"herb":true,"wait":0})
+	data.merge({"life":0,"maxLife":8,"repair":400,"herbs":7})
+	app._dispatch_frame(1174,1,data)
+	check(ui.mines[0].disabled and ui.mines[0].text.contains("修理") and not ui.repair.disabled,"broken tool")
+	data.life = 3
+	data.repair = 250
 	app._dispatch_frame(1174,1,JSON.parse_string(JSON.stringify(data)))
+	check(ui.previews[3].text.contains("药草 +2") and ui.tool.text.contains("3/8"),"herbs and wear")
 	var markers = world.get_node("MiningMarkers").markers
-	check(markers.size()==3 and markers[1].visible and markers[2].visible and not markers[2].get_node("Crystals").visible and markers[2].get_node("Guide").text.contains("刷新"),"depleted spot keeps countdown but hides crystals")
+	check(markers.size()==4 and markers[1].visible and markers[2].visible and not markers[2].get_node("Crystals").visible and markers[2].get_node("Guide").text.contains("刷新"),"depleted spot keeps countdown but hides crystals")
 	check(ui.previews[0].text.contains("1–3") and ui.previews[2].text.contains("升级后 2–4") and ui.stamina.text.contains("13 次"),"yield and stamina previews")
 	check(ui.refine[0].text.contains("祝福宝石 ×2") and ui.costs[0].text.contains("消耗 12"),"refine output and total cost")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:

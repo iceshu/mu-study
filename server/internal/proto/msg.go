@@ -950,10 +950,37 @@ type OfflineSummary struct {
 	Capped         bool `json:"capped"`
 }
 
+type FestivalOffer struct {
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Count  int    `json:"count"`
+	Cost   int    `json:"cost"`
+	Left   int    `json:"left"`
+	Bought int    `json:"bought"`
+}
+type FestivalState struct {
+	Name         string          `json:"name"`
+	Start        string          `json:"start"`
+	End          string          `json:"end"`
+	Open         bool            `json:"open"`
+	Balance      int             `json:"balance"`
+	Offers       []FestivalOffer `json:"offers"`
+	Days         int             `json:"days"`
+	Day          int             `json:"day"`
+	Claimed      bool            `json:"claimed"`
+	Gold         []int           `json:"gold"`
+	Lanterns     []int           `json:"lanterns"`
+	BoostSeconds int64           `json:"boostSeconds"`
+	ExpPct       int             `json:"expPct"`
+	OfflineDays  int64           `json:"offlineDays"`
+	CooldownDays int64           `json:"cooldownDays"`
+}
+
 type DailyClaim struct {
-	Date string `json:"date"`
-	Kind string `json:"kind"` // task, chest, signin, weeklyact, monthsignin
-	ID   int    `json:"id"`   // stable task slot (1-based), threshold or cycle day
+	Bought *int   `json:"bought,omitempty"` // festival: expected purchase count, including zero
+	Date   string `json:"date"`
+	Kind   string `json:"kind"` // task, chest, signin, weeklyact, monthsignin, login, festival
+	ID     int    `json:"id"`   // stable task slot (1-based), threshold or cycle day
 }
 type DailyResult struct {
 	OK  bool   `json:"ok"`
@@ -1020,6 +1047,7 @@ type RushStage struct {
 type DailyState struct {
 	Circuit     DailyCircuit      `json:"circuit"`
 	ResetIn     int               `json:"resetIn"` // seconds to Shanghai midnight
+	Festival    *FestivalState    `json:"festival,omitempty"`
 	MonthSignin *MonthSigninState `json:"monthsignin,omitempty"`
 	WeeklyAct   *WeeklyActState   `json:"weeklyact,omitempty"`
 	Date        string            `json:"date"`

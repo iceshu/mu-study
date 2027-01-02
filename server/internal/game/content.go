@@ -386,6 +386,7 @@ type Content struct {
 	Blessing     blessingConfig
 	Campfire     campfireConfig
 	WeeklyAct    weeklyActConfig
+	Festival     festivalConfig
 	MonthSignin  monthSigninConfig
 	Totem        totemConfig
 	Artifact     artifactConfig
@@ -1071,6 +1072,9 @@ func LoadContent(dir string) (*Content, error) {
 		}
 	}
 	if err := c.loadDaily(filepath.Join(dir, "daily.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadFestival(filepath.Join(dir, "festival.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadMonthSignin(filepath.Join(dir, "monthsignin.yaml")); err != nil {

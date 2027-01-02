@@ -67,12 +67,22 @@ func (w *World) comebackEligible(e *Entity, now time.Time) bool {
 	c := w.content.Comeback
 	return now.Unix()-e.lastSeen >= c.Offline*daySeconds && (e.ach.ComebackStart == 0 || now.Unix()-e.ach.ComebackStart >= c.Cooldown*daySeconds)
 }
-func (w *World) comebackDay(e *Entity, now time.Time) int {
+
+const comebackDuration = 7 * daySeconds
+
+// The calendar and combat use the same non-renewing return window.
+func (w *World) boostRemaining(e *Entity, now time.Time) int64 {
 	age := now.Unix() - e.ach.ComebackStart
-	if !w.journeyEnabled() || e.ach.ComebackStart <= 0 || age < 0 || age >= 7*daySeconds {
+	if !w.journeyEnabled() || e.ach.ComebackStart <= 0 || age < 0 || age >= comebackDuration {
 		return 0
 	}
-	return 1 + int(age/daySeconds)
+	return comebackDuration - age
+}
+func (w *World) comebackDay(e *Entity, now time.Time) int {
+	if left := w.boostRemaining(e, now); left > 0 {
+		return 1 + int((comebackDuration-left)/daySeconds)
+	}
+	return 0
 }
 func (e *Entity) markGuide(i int) {
 	if e.ach.GuideDone&(1<<i) == 0 {
