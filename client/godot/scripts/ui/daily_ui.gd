@@ -167,6 +167,8 @@ func refresh() -> void:
 	var completed := 0
 	var rewards := 0
 	var projected := int(s.points)
+	var preview_gold := 0
+	var preview_exp := 0
 	for i in range(s.tasks.size()):
 		var t: Dictionary = s.tasks[i]
 		var y := 50 + i * 46
@@ -176,21 +178,29 @@ func refresh() -> void:
 			if not t.claimed:
 				rewards += 1
 				projected += int(t.points)
+				preview_gold += int(t.gold)
+				preview_exp += int(t.exp)
 		_label(t.name, Rect2(32, y, 202, 23), MAIN, 12 if t.name.length() > 12 else 16)
 		_label("金币 +%d    经验 +%d" % [t.gold, t.exp], Rect2(32, y + 22, 205, 20), MUTED, 13)
 		_label("%d / %d" % [t.count, t.target], Rect2(234, y, 72, 26), OK_COLOR if complete else MAIN).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_label("+%d 活跃" % t.points, Rect2(310, y, 67, 44), MuTheme.TEXT_SUB, 14)
-		_button("task", t.id, "已领取" if t.claimed else ("领取" if complete else "进行中"), Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
+		var missing := maxi(0, int(t.target) - int(t.count))
+		var task_text := "已领取" if t.claimed else ("领取" if complete else "还差 %d" % missing)
+		_button("task", t.id, task_text, Rect2(378, y, 80, 44), complete and not t.claimed, t.claimed)
 	_label("任务完成  %d / %d" % [completed, s.tasks.size()], Rect2(166, 6, 170, 40), GOLD, 16)
 	_label("活跃  %d / 100" % s.points, Rect2(481, 50, 120, 32), GOLD, 16)
 	for i in range(s.chests.size()):
 		var c: Dictionary = s.chests[i]
 		var y := 86 + i * 48
 		var unlocked: bool = s.points >= c.points
-		if projected >= c.points and not c.claimed: rewards += 1
+		var projected_unlocked: bool = projected >= c.points
 		_label("%d 活跃宝箱   +%d 金币" % [c.points, c.gold], Rect2(481, y, 212, 22), MAIN)
 		_label("%d%% 概率获得祝福宝石" % c.chance, Rect2(481, y + 22, 208, 22), MUTED, 13)
+		if projected_unlocked and not c.claimed:
+			rewards += 1
+			preview_gold += int(c.gold)
 		_button("chest", c.points, "已领取" if c.claimed else ("开宝箱" if unlocked else "差 %d 点" % (c.points - s.points)), Rect2(696, y, 82, 44), unlocked and not c.claimed, c.claimed)
+	_label("一键领取预览  +%d 金币  ·  +%d 经验" % [preview_gold, preview_exp], Rect2(480, 208, 298, 22), OK_COLOR if rewards else MUTED, 13)
 	_button("all", 0, "一键领取任务与宝箱（%d）" % rewards if rewards else "暂无可领任务与宝箱", Rect2(480, 234, 298, 44), rewards > 0, false)
 	_calendar(s)
 
@@ -199,6 +209,7 @@ func _calendar(s: Dictionary) -> void:
 	_label("七日签到   ·   已连签 %d 天" % streak, Rect2(22, 282, 225, 26), GOLD, 16).name = "Streak"
 	_label("断签或满七天后重新开始", Rect2(252, 282, 210, 26), MUTED, 13)
 	_label("%s    北京时间" % s.date, Rect2(598, 282, 183, 26), MUTED, 13)
+	_label("每日 00:00 刷新任务、宝箱与签到", Rect2(252, 308, 210, 44), MUTED, 13)
 	var step := 109
 	if s.has("monthsignin"):
 		step = 95

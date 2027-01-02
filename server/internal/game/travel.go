@@ -87,7 +87,11 @@ func (w *World) travel(e *Entity, id string, now int64) (proto.Travel, *World) {
 	}
 	for _, p := range w.realm.teleportTargets("") {
 		p.Fee = rules.Gold
-		out.Points = append(out.Points, proto.TravelPoint{Teleport: p, Unlocked: e.codex.Maps[p.MapID], Current: p.MapID == w.mapID})
+		point := proto.TravelPoint{Teleport: p, Unlocked: e.codex.Maps[p.MapID], Current: p.MapID == w.mapID}
+		if dest := w.realm.World(p.MapID); dest != nil {
+			point.SpawnSafe = dest.inSafeZone(dest.terrain.Spawn())
+		}
+		out.Points = append(out.Points, point)
 	}
 	return out, nil
 }

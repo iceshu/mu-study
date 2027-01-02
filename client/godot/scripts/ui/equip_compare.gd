@@ -114,7 +114,7 @@ func _set_preview(item: Dictionary) -> String:
 	var current_id := _set_id(worn)
 	var candidate_id := _set_id(item)
 	var current_count := _set_count(GameApp.inventory.equip, current_id)
-	var projected := GameApp.inventory.equip.duplicate(true)
+	var projected: Dictionary = GameApp.inventory.equip.duplicate(true)
 	if not slot.is_empty():
 		projected[slot] = item
 	var candidate_count := _set_count(projected, candidate_id)

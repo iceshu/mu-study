@@ -281,7 +281,7 @@ func _ready() -> void:
 	gold_icon.add_theme_stylebox_override("panel", gstyle)
 	gold_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gold_row.add_child(gold_icon)
-	gold_label = _label("")
+	gold_label = _label("", MuTheme.FS_SMALL)
 	gold_label.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	gold_row.add_child(gold_label)
 	message = _label("")
@@ -545,9 +545,9 @@ func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: flo
 		caption.clip_text = true
 		caption.add_theme_constant_override("line_spacing", -3)
 		caption.add_theme_font_size_override("font_size", MuTheme.FS_TINY)
-		caption.add_theme_constant_override("outline_size", 2)
+		caption.add_theme_constant_override("outline_size", 4)
 		caption.add_theme_color_override("font_outline_color", MuTheme.FONT_OUTLINE)
-		caption.add_theme_color_override("font_color", ItemAttrView.title_color(sample) if not selling else MuTheme.TEXT_GOLD)
+		caption.add_theme_color_override("font_color", MuTheme.GOLD_HI if selling else ItemAttrView.title_color(sample))
 		var short_name := ServerRules.item_name(tpl_id)
 		if short_name.length() > 6:
 			short_name = short_name.substr(0, 6)
@@ -555,7 +555,10 @@ func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: flo
 		if redeeming:
 			price_val = int(sample.price)
 			short_name = str(ItemAttrView.title_info(sample).text)
-		caption.text = "%s\n%d金" % [short_name, price_val] if price_val > 0 else short_name
+		var price_text := "%d 金/件" % price_val if price_val > 0 else "不可出售"
+		if redeeming:
+			price_text = "整组 %d 金" % price_val
+		caption.text = short_name + "\n" + price_text
 		btn.add_child(caption)
 	if (selling or redeeming) and count > 1:
 		var badge := Label.new()
@@ -563,9 +566,9 @@ func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: flo
 		badge.text = "×%d" % count
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		MuTheme.apply_tiny_outlined(badge, 5)
-		badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		badge.offset_left = -28
-		badge.offset_top = -18
+		badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left = -40
+		badge.offset_top = 5
 		btn.add_child(badge)
 	btn.pressed.connect(select_item.bind(key))
 	btn.tooltip_text = ItemAttrView.compact_text(sample) if selling or redeeming else ServerRules.item_name(tpl_id)
@@ -575,7 +578,7 @@ func _apply_slot_style(btn: Button, is_sel: bool, sample: Dictionary) -> void:
 	var box := MuTheme.slot_style(is_sel)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var styled: StyleBoxTexture = box.duplicate() if box is StyleBoxTexture else MuTheme.slot_style(is_sel)
-		styled.modulate_color = Color("ab8055") if is_sel else Color("443a40")
+		styled.modulate_color = Color("886543") if is_sel else Color("443a40")
 		if state == "hover":
 			styled.modulate_color *= 1.2
 		btn.add_theme_stylebox_override(state, styled)
@@ -717,19 +720,18 @@ func _update_detail() -> void:
 		for offers in ServerRules.SHOPS.values():
 			if offers.has(tpl_id):
 				retail = int(offers[tpl_id])
-		compare.text = "店价 %s   /   售出 %d 金 · 单件" % [str(retail) if retail else "—", ServerRules.sell_price(tpl_id)]
-		if presets.visible:
-			compare.text = "%s  ·  店价 %d  /  售出 %d 金" % [ServerRules.item_name(tpl_id), retail, ServerRules.sell_price(tpl_id)]
+		if not selling and not redeeming:
+			retail = _unit_price()
+		var store_price := "%d 金" % retail if retail else "—"
+		compare.text = "单件   店价 %s   /   售出 %d 金" % [store_price, ServerRules.sell_price(tpl_id)]
+		if redeeming:
+			compare.text = "原售出价 %d 金 × %d   ·   整组回购" % [_unit_price(), int(quantity.value)]
 	if presets.visible:
 		var n := _refill_count()
 		refill.text = "补 %d" % n if n else "补足"
 		refill.disabled = n == 0
-		message.text = "推荐补给  ·  %s 已有 %d 瓶，建议备足 50 瓶  ·  当前可补 %d 瓶" % [ServerRules.item_name(tpl_id), _stock(tpl_id), n]
-	else:
-		message.text = "本次在线最近 12 组 · 按原售出价整组回购，离线清空" if selling or redeeming else "选择商品查看属性与价格"
 	_compact_detail()
 	_quote()
-	gold_label.text = "余额  %s 金" % GameApp.inventory.gold
 
 func _compact_detail() -> void:
 	# On phones the recommendation already names the potion; avoid a clipped
@@ -750,21 +752,61 @@ func _stock(id: int) -> int:
 			total += int(item.count)
 	return total
 
-func _refill_count() -> int:
+func _room(tpl_id: int) -> int:
 	var inv = GameApp.inventory
-	var stock := _stock(selected)
-	var room: int = (inv.capacity - inv.bag.size()) * 99
+	# Match inventory.go stacks(): some jewel templates omit the stack field.
+	var kind := str(ServerRules.item_data(tpl_id).get("type", ""))
+	var stack := 99 if kind in ["hp", "mp", "jewel", "horn", "treasure", "charm", "essence"] else 1
+	var room: int = (inv.capacity - inv.bag.size()) * stack
 	for item in inv.bag.values():
-		if int(item.tplId) == selected:
-			room += 99 - int(item.count)
-	return maxi(0, mini(50 - stock, mini(room, int(inv.gold / maxi(1, _unit_price())))))
+		if int(item.tplId) == tpl_id:
+			room += maxi(0, stack - int(item.count))
+	return room
+
+func _buy_limit() -> int:
+	var budget := int(GameApp.inventory.gold / maxi(1, _unit_price()))
+	return mini(999, mini(_room(selected), budget))
+
+func _refill_count() -> int:
+	return maxi(0, mini(50 - _stock(selected), _buy_limit()))
 
 func _quote() -> void:
 	var verb := "回购" if redeeming else ("出售" if selling else "购买")
 	var n := int(quantity.value)
-	var total := _unit_price() * n
-	action.text = "%s ×%d   ·   %d 金" % [verb, n, total] if _selected_tpl() > 0 else verb
-	action.disabled = pending or waiting_sync or total <= 0 or (selling and GameApp.inventory.locked(_entries().get(selected, {})))
+	var tpl := _selected_tpl()
+	var gold: int = GameApp.inventory.gold
+	gold_label.text = "余额  %d 金" % gold
+	action.text = verb
+	action.disabled = true
+	if tpl <= 0:
+		message.text = "最近 12 组可按原价回购，离线清空" if selling or redeeming else "选择商品查看属性与价格"
+		return
+	var total := int(_entries()[selected].price) if redeeming else _unit_price() * n
+	var reason := ""
+	if selling and GameApp.inventory.locked(_entries()[selected]):
+		reason = "物品已锁定"
+	elif total <= 0:
+		reason = "不可出售"
+	elif not selling and gold < total:
+		reason = "金币不足"
+	elif not selling and _room(tpl) < n:
+		reason = "背包空间不足"
+	action.text = "%s ×%d   ·   %d 金" % [verb, n, total]
+	action.disabled = pending or waiting_sync or not reason.is_empty()
+	if reason.is_empty():
+		gold_label.text = "余额  %d → %d 金" % [gold, gold + total if selling else gold - total]
+	else:
+		last_message = reason
+		gold_label.text += "  ·  还差 %d 金" % (total - gold) if reason == "金币不足" else "  ·  " + reason
+	if selling or redeeming:
+		message.text = "整组回购 %d 金  ·  仅保留最近 12 组，离线清空" % total
+		if selling and not reason.is_empty():
+			message.text = reason
+	elif presets.visible:
+		var stock := _stock(tpl)
+		message.text = "%s  ·  库存 %d → %d 瓶  ·  建议备足 50 瓶  ·  最多可买 %d 瓶" % [ServerRules.item_name(tpl), stock, stock + n, _buy_limit()]
+	else:
+		message.text = "数量可直接输入  ·  本次最多可买 %d 件" % _buy_limit()
 
 func _unit_price() -> int:
 	if redeeming:
@@ -784,7 +826,7 @@ func show_confirmation() -> void:
 	if action.disabled:
 		return
 	confirmation.show()
-	confirmation.text = ServerRules.item_name(_selected_tpl()) + "  " + action.text + "？"
+	confirmation.text = detail_name.text + "  " + action.text + "？"
 	action.hide()
 	confirm_button.show()
 

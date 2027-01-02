@@ -10,6 +10,8 @@ func TestTravelVisitPaymentCooldown(t *testing.T) {
 	content := loadTestContent(t)
 	callWorld(t, r.World("lorencia"), func(w *World) error {
 		w.content = content
+		x, y := w.terrain.Spawn()
+		w.safe = [][4]int{{x, y, x, y}}
 		e := &Entity{ID: 1}
 		initPlayer(e)
 		e.visit("lorencia")
@@ -19,6 +21,9 @@ func TestTravelVisitPaymentCooldown(t *testing.T) {
 		list, _ := w.travel(e, "", now)
 		if fee <= 0 || len(list.Points) != 2 || !list.Points[0].Current || !list.Points[0].Unlocked || list.Points[1].Unlocked {
 			return fmt.Errorf("list %+v", list)
+		}
+		if !list.Points[0].SpawnSafe || list.Points[1].SpawnSafe {
+			return fmt.Errorf("arrival safety: %+v", list.Points)
 		}
 		for _, id := range []string{"bogus", "arena", "lorencia", "newbie"} {
 			if res, to := w.travel(e, id, now); to != nil || res.Msg == "" || e.Gold != fee*2 || e.travelReadyMS != 0 {

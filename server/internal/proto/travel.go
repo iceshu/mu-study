@@ -8,8 +8,9 @@ type TravelReq struct {
 }
 type TravelPoint struct {
 	Teleport
-	Unlocked bool `json:"unlocked"`
-	Current  bool `json:"current"`
+	SpawnSafe bool `json:"spawnSafe"`
+	Unlocked  bool `json:"unlocked"`
+	Current   bool `json:"current"`
 }
 type Travel struct {
 	Moved       bool          `json:"moved"`

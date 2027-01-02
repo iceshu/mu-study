@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/map-g195/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/travel2-g286/after/"
 var failures := 0
 
 func check(ok: bool, what: String) -> void:
@@ -35,7 +35,7 @@ func run() -> void:
 	var names := ["勇者大陆", "仙踪林", "冰风谷", "地下城", "冰霜之城", "罗兰峡谷", "狼魂要塞", "幻术园"]
 	var ids := ["lorencia", "noria", "devias", "dungeon", "raklion", "loren", "crywolf", "elbeland"]
 	for i in names.size():
-		points.append({"name":names[i], "mapId":ids[i], "minLevel":[0,10,20,30,100,70,97,110][i], "current":i == 0, "unlocked":i < 3, "fee":300})
+		points.append({"name":names[i], "mapId":ids[i], "minLevel":[0,10,20,30,100,70,97,110][i], "current":i == 0, "unlocked":i < 3, "fee":300, "spawnSafe":true})
 	app.boss_schedule = []
 	for i in 4:
 		app.boss_schedule.append({"id":ids[i], "map":ids[i], "name":["暗黑魔王", "哥布林王", "冰后", "骷髅王"][i], "alive":i != 1})
@@ -60,6 +60,21 @@ func run() -> void:
 		check(ice.get_node("Markers").get_child(1).text.contains("进行中") and not ui.rows.get_child(1).get_child(0).get_node("Markers").get_child(1).text.contains("进行中"), "only actual hunt location flagged live")
 		var image := root.get_texture().get_image()
 		check(image.get_size() == dims and image.save_png(OUT + "travel-%dx%d.png" % [dims.x,dims.y]) == OK, "screenshot")
+		check(ui.rows.get_child(3).get_child(0).get_child(2).text.contains("需 Lv.30"), "unvisited and low-level gate")
+		ice.get_child(2).pressed.emit()
+		await settle()
+		check(ui.preview.visible and not ui.scroll.visible and not ui.pending, "first press only previews")
+		check(ui.destination.text.contains("落点安全") and ui.details.text.contains("寒冰魔") and ui.details.text.contains("需 Lv.20") and ui.details.text.contains("18240"), "arrival, encounters, level and balance before payment")
+		check(ui.get_global_rect().encloses(ui.confirm.get_global_rect()) and not ui.confirm.disabled, "confirmation fits")
+		check(root.get_texture().get_image().save_png(OUT + "confirm-%dx%d.png" % [dims.x,dims.y]) == OK, "confirmation screenshot")
+		var hp = app.hp
+		app.hp = 0
+		await settle()
+		check(ui.confirm.disabled and ui.confirm.text.contains("复活"), "death blocks confirmation")
+		app.hp = hp
+		ui.cancel.pressed.emit()
+		check(ui.scroll.visible and ui.selected.is_empty(), "cancel without travel")
+		check(ui._safety({"spawnSafe":false}) == "落点危险" and ui._safety({}) == "落点未知", "unsafe and legacy snapshots")
 		app.boss_schedule[2].alive = false
 		app.boss_schedule_changed.emit()
 		check(ice.get_node("Markers").get_child(0).text.contains("待刷新"), "live boss change")

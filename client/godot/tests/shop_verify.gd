@@ -2,6 +2,7 @@ extends SceneTree
 
 var failures := 0
 var app: Node
+var shop: Control
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -28,7 +29,7 @@ func run() -> void:
 		var sa := a.search(server)
 		var cb := b.search(client)
 		check(sa != null and cb != null and sa.get_string(1) == cb.get_string(1), "protocol read both files: " + pair[0])
-	var shop = load("res://scripts/ui/shop_ui.gd").new()
+	shop = load("res://scripts/ui/shop_ui.gd").new()
 	root.add_child(shop)
 	await process_frame
 	shop.open_shop(1)
@@ -80,6 +81,7 @@ func run() -> void:
 	app.inventory.apply_sync({"gold": 0, "slots": [{"slot": 4, "tplId": 101, "count": 7}], "equip": []})
 	shop.open_shop(2)
 	shop.select_item(101)
+	check(shop.action.disabled and shop.gold_label.text.contains("还差 10 金"), "shortfall shown before confirmation")
 	shop.show_confirmation()
 	var sent: int = app.shop_send_count
 	shop.confirm_trade()
@@ -94,19 +96,34 @@ func run() -> void:
 	check(shop.selected == 102 and shop._refill_count() == 25, "recommend lowest potion stock within budget")
 	shop.refill.pressed.emit()
 	check(shop.quantity.value == 25 and shop.action.text.contains("250 金"), "bulk total")
+	check(shop.gold_label.text.contains("250 → 0") and shop.message.text.contains("7 → 32") and shop.message.text.contains("最多可买 25"), "live balance and stock at budget limit")
 	shop.show_confirmation()
 	shop.presets.get_child(0).pressed.emit()
 	check(not shop.confirm_button.visible and shop.quantity.value == 10, "preset invalidates old confirmation")
 	check(shop.compare.text.contains("10") and shop.compare.text.contains("5 金"), "unit price comparison")
+	shop.presets.get_child(1).pressed.emit()
+	check(shop.action.disabled and shop.gold_label.text.contains("还差 250 金"), "over-budget preset explains shortfall")
+	shop.set_tab(true)
+	shop.select_item(1)
+	check(shop.action.text.contains("35 金") and shop.gold_label.text.contains("250 → 285") and shop.message.text.contains("整组回购 35 金"), "sale previews credit and buyback cost")
 	shop.set_tab(false, true)
 	check(shop.selected == 4 and shop._selected_tpl() == 1 and shop.action.text.contains("40 金") and not shop.counts.visible, "receipt uses sale price, not catalog price")
 	check(app.shop_buy_payload(2, -4, 1) == {"npcId": 2, "tplId": -4, "count": 1}, "redeem only by receipt")
 	shop.show_confirmation()
 	app.inventory.apply_sync({"gold": 210, "slots": []})
 	check(shop.rows.get_child_count() == 1 and shop.action.disabled and not shop.confirm_button.visible and app.inventory.buybacks.is_empty(), "sync consumes receipt and cancels stale confirmation")
+	app.inventory.apply_sync({"gold": 500, "capacity": 1, "slots": [{"slot": 0, "tplId": 101, "count": 90}], "buybacks": [{"id": 5, "tplId": 101, "count": 12, "price": 60}]})
+	shop.open_shop(2)
+	shop.select_item(101)
+	shop.quantity.value = 10
+	check(shop.action.disabled and shop.message.text.contains("最多可买 9") and shop.gold_label.text.contains("背包空间不足"), "partial stack room limits bulk purchases")
+	shop.set_tab(false, true)
+	check(shop.action.disabled and shop.action.text.contains("60 金"), "receipt requires space for the entire group")
+	app.inventory.apply_sync({"gold": 500, "slots": [], "buybacks": [{"id": 5, "tplId": 101, "count": 12, "price": 60}]})
+	check(not shop.action.disabled and shop.compare.text.contains("5 金 × 12") and shop.gold_label.text.contains("500 → 440"), "receipt previews full group and post-buyback balance")
 	var captures := OS.get_cmdline_user_args().has("--screenshots")
 	if captures:
-		await screenshots(shop)
+		await screenshots()
 	shop.queue_free()
 	print("SHOP_VERIFY %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(0 if failures == 0 else 1)
@@ -115,13 +132,20 @@ func capture(name: String) -> void:
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
+	var frame: Rect2 = shop.detail_host.get_global_rect().grow(1)
+	for widget in [shop.compare, shop.action, shop.gold_row]:
+		if widget.visible:
+			check(frame.encloses(widget.get_global_rect()), name + " in frame: " + str(widget.name))
+	var hint: Label = shop.message
+	var width := hint.get_theme_font("font").get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+	check(width <= hint.size.x, name + " hint fits")
 	var out := OS.get_environment("SHOP_SCREEN_DIR")
 	if out.is_empty():
 		out = "/home/hatch/workspace/verification/shop"
 	DirAccess.make_dir_recursive_absolute(out)
 	check(root.get_texture().get_image().save_png(out.path_join(name + ".png")) == OK, name)
 
-func screenshots(shop: Control) -> void:
+func screenshots() -> void:
 	app.inventory.apply_sync({"gold": 12500, "slots": [{"slot": 0, "tplId": 1, "count": 1}, {"slot": 1, "tplId": 101, "count": 12}, {"slot": 2, "tplId": 102, "count": 8}], "equip": [], "buybacks": [{"id": 6, "tplId": 1, "lvl": 6, "count": 1, "price": ServerRules.sell_price(1)}, {"id": 5, "tplId": 101, "count": 12, "price": 60}, {"id": 4, "tplId": 2, "count": 1, "price": ServerRules.sell_price(2)}]})
 	for resolution in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.content_scale_size = resolution
@@ -136,7 +160,12 @@ func screenshots(shop: Control) -> void:
 		await capture("sell_" + suffix)
 		shop.set_tab(false, true)
 		await capture("receipt_" + suffix)
+		shop.select_item(5)
+		await capture("stack_" + suffix)
 		shop.open_shop(2)
+		shop.select_item(201)
+		await capture("shortfall_" + suffix)
+		shop.select_item(102)
 		shop.refill.pressed.emit()
 		await capture("supply_" + suffix)
 		shop.show_confirmation()
