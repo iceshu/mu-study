@@ -100,7 +100,10 @@ func _visit() -> void:
 func _exchange() -> void:
 	_request("exchange", 0, state.peer)
 
-# Each rare cross consumes the corresponding pair of common seeds.
+# Seed 6 crosses the two rare parents rather than the next common pair.
+func _first_parent() -> int:
+	return 3 if selected == 5 else selected - 3
+
 func _required_level() -> int:
 	return selected - 1 if selected >= 3 else selected + 1
 
@@ -177,7 +180,9 @@ func _net_yield(plot: Dictionary) -> int:
 func _plant_hint() -> String:
 	if state.level < _required_level(): return "收获提升家园等级，或点「换种」"
 	if selected >= 3:
-		var a := selected - 3
+		var a := _first_parent()
+		if selected == 5:
+			return "各耗 1 · 月星兰(%d) 炎星莲(%d) 花粉(%d)" % [state.seeds[a],state.seeds[a+1],state.pollen]
 		return "各耗 1 粒 · %s (%d) + %s (%d)" % [state.crops[a].name,state.seeds[a],state.crops[a+1].name,state.seeds[a+1]]
 	if state.seeds[selected] == 0:
 		if selected == 0: return "每击杀 %d 只怪得 1 粒%s种子" % [state.drop, state.crops[0].name]
@@ -230,8 +235,12 @@ func _refresh() -> void:
 		buy.text = "家园 Lv.%d 解锁" % _required_level()
 		buy.disabled = true
 	elif selected >= 3:
-		var missing: bool = state.seeds[selected-3] < 1 or state.seeds[selected-2] < 1
+		var a := _first_parent()
+		var missing: bool = state.seeds[a] < 1 or state.seeds[a+1] < 1
 		buy.text = "杂交 · 缺少亲本种子" if missing else "杂交稀有种子  ×%d" % (2 if state.doubleBreed else 1)
+		if selected == 5 and state.pollen < 1:
+			buy.text = "缺花粉 · 去住宅茶会"
+			missing = true
 		buy.disabled = busy or missing
 	else:
 		buy.text = "购买种子  /  %d 金币" % c.price if state.gold >= c.price else "购买还差 %d 金币" % (c.price - state.gold)

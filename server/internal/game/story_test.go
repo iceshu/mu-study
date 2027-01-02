@@ -108,7 +108,11 @@ func TestStoryForks(t *testing.T) {
 			restored := &Entity{Kind: "player"}
 			w.applyPlayerData(restored, w.snapshotPlayer(e))
 			prev := w.storyState(restored, "")["previous"].(Chapter)
-			if prev.Outcome != opt.Ending || restored.Gold != ch.Gold || bagCount(restored, opt.Item) != opt.Amount {
+			gift := 0
+			if choice == 1 {
+				gift = (id - 22) / 4
+			}
+			if prev.Outcome != opt.Ending || restored.Gold != ch.Gold || bagCount(restored, opt.Item) != opt.Amount+gift {
 				t.Fatal("wrong branch reward or recap", id, choice)
 			}
 			if id != 30 {
@@ -133,6 +137,73 @@ func TestStoryForks(t *testing.T) {
 		}
 	}
 }
+func TestStoryScene(t *testing.T) {
+	w := codexWorld(t)
+	e := &Entity{Kind: "player", AccountID: 1, Class: 1, Level: 1}
+	w.settleScene(e, 1)
+	e.story.Completed = 20
+	w.settleScene(e, 22)
+	w.players = failingBagStore{}
+	w.settleScene(e, 21)
+	if e.story.ScenePaid || e.Gold != 0 || e.ach.Earned != 0 {
+		t.Fatal("invalid or failed settlement")
+	}
+	w.players = nil
+	w.settleScene(e, 21)
+	restored := &Entity{Kind: "player"}
+	w.applyPlayerData(restored, w.snapshotPlayer(e))
+	w.settleScene(restored, 21)
+	w.claimStory(restored, 21, 0)
+	if restored.Gold != 550 || !restored.story.ScenePaid || restored.story.Completed != 20 || restored.story.Count != 0 {
+		t.Fatal("replay or objective bypass", restored.story, restored.Gold)
+	}
+	restored.story.Count = 1
+	w.claimStory(restored, 21, 0)
+	if restored.story.ScenePaid {
+		t.Fatal("scene flag carried over")
+	}
+	w.settleScene(restored, 21)
+	w.settleScene(restored, 22)
+	if restored.Gold != 550+5500+620 {
+		t.Fatal(restored.Gold)
+	}
+}
+
+func TestStoryEndings(t *testing.T) {
+	w := codexWorld(t)
+	seen := map[string]bool{}
+	for route := 0; route < 8; route++ {
+		e := &Entity{Kind: "player", Class: 1, Level: 1}
+		var expected [2]int
+		for step, id := range []int{22, 26, 30} {
+			e.story.Completed = id - 1
+			e.story.Count = 1
+			i := (route >> step) & 1
+			opt := w.storyState(e, "")["chapter"].(*Chapter).Choices[i]
+			if opt.Gift != expected[i] || opt.Friend != storyFriends[i] {
+				t.Fatal("wrong preview", opt)
+			}
+			before := bagCount(e, opt.Item)
+			w.claimStory(e, id, i+1)
+			w.claimStory(e, id, 2-i)
+			expected[i]++
+			if storyBonds(e.story) != expected || bagCount(e, opt.Item) != before+opt.Amount+opt.Gift {
+				t.Fatal("wrong gift", route, id)
+			}
+			if id == 30 {
+				end := w.storyState(e, "")["ending"].(storyEnding)
+				if end.Title != opt.Finale || end.Text == "" {
+					t.Fatal(end, opt)
+				}
+				seen[end.Title] = true
+			}
+		}
+	}
+	if len(seen) != 6 {
+		t.Fatal(seen)
+	}
+}
+
 func TestStoryPersistence(t *testing.T) {
 	w := codexWorld(t)
 	e := &Entity{Kind: "player", AccountID: 1, Class: 1, Level: 1}

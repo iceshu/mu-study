@@ -16,6 +16,10 @@ var rest: Button
 var items: Array[Button] = []
 var journal: Button
 var reading := false
+var tea_open := false
+var tea: Button
+var serve: Button
+var collect: Button
 var wishes: Array[Button] = []
 const ROOMS := ["温室", "药房", "星阁"]
 const PERKS := ["新种生长期 −10%", "新种收获药草 +2", "杂交种子产量翻倍"]
@@ -28,14 +32,17 @@ func _ready() -> void:
 	panel.draw.connect(_paint)
 	resized.connect(_fit)
 	_fit()
-	home = _button("我的住宅", 489, 7, 106, _request.bind("info"))
+	home = _button("我的住宅", 508, 7, 87, _request.bind("info"))
 	visit = _button("访友  ›", 604, 7, 121, _visit)
 	MU.apply_close_button(_button("✕", 738, 7, 44, queue_free))
 	buy = _button("", 24, 207, 328, _upgrade)
 	rest = _button("", 24, 283, 328, _request.bind("rest"))
 	for i in 6:
 		items.append(_button("", 604, 68 + i * 49, 172, _toggle.bind(i)))
-	journal = _button("房间 · 留言簿", 316, 7, 161, _journal)
+	journal = _button("房间 · 留言簿", 375, 7, 126, _journal)
+	tea = _button("茶会套装", 278, 7, 90, _tea)
+	serve = _button("", 35, 247, 312, _serve)
+	collect = _button("", 35, 300, 312, _request.bind("collect"))
 	for i in 3:
 		wishes.append(_button("", 382 + 134*i, 309, 130, _sign.bind(i)))
 	GameApp.housing_changed.connect(_reply)
@@ -64,7 +71,16 @@ func _request(action: String, id := 0, peer := "") -> void:
 	_refresh()
 	GameApp.housing_action(action, id, peer)
 
+func _tea() -> void:
+	reading = false
+	tea_open = not tea_open
+	_refresh()
+
+func _serve() -> void:
+	_request("serve" if state.peer == "" else "drink", 0, state.peer)
+
 func _journal() -> void:
+	tea_open = false
 	reading = not reading
 	_refresh()
 
@@ -120,9 +136,27 @@ func _refresh() -> void:
 		if wish.visible:
 			wish.text = state.greetings[i]
 			wish.disabled = busy or state.signed or not state.house.tier
-	buy.visible = own and not reading
-	rest.visible = own and not reading
-	for b in items: b.visible = own and not reading
+	tea.visible = state.has("drank")
+	if not tea.visible: tea_open = false
+	tea.disabled = busy
+	tea.text = "返回住宅" if tea_open else "茶会套装"
+	serve.visible = tea_open
+	collect.visible = tea_open and own
+	if tea_open:
+		var cups := int(state.house.tea)
+		serve.disabled = busy or not state.house.tier
+		if own:
+			serve.text = "还有 %d 杯 · 饮尽可续" % cups if cups else "泡三杯花茶  /  3 药草"
+			serve.disabled = serve.disabled or cups > 0 or state.herbs < 3
+			collect.text = "领取回礼  ·  花粉 ×%d" % state.house.tips
+			collect.disabled = busy or not state.house.tips
+		else:
+			serve.text = "今日已饮茶" if state.drank else ("饮茶  ·  花粉 +1  友情点 +2" if cups else "主人尚未备茶")
+			serve.disabled = serve.disabled or cups == 0 or state.drank
+		if not state.house.tier: serve.text = "入住后开放茶会"
+	buy.visible = own and not reading and not tea_open
+	rest.visible = buy.visible
+	for b in items: b.visible = buy.visible
 	if state.is_empty(): return
 	var tier := int(state.house.tier)
 	var slots := int(state.tiers[tier - 1].slots) if tier else 0
@@ -184,7 +218,10 @@ func _paint() -> void:
 	var own: bool = state.peer == ""
 	var tier := int(state.house.tier)
 	var current: Dictionary = state.tiers[tier - 1] if tier else {"name":"尚未入住", "slots":0, "bonus":0}
-	_text(163,36,"金币   %d" % state.gold if own else "拜访   ·   " + state.peer,17,MU.TEXT_SUB,149)
+	_text(163,36,"金币   %d" % state.gold if own else "拜访   ·   " + state.peer,16,MU.TEXT_SUB,110)
+	if tea_open:
+		_paint_tea(own)
+		return
 	if reading:
 		_paint_journal(own, tier)
 		return
@@ -193,8 +230,8 @@ func _paint() -> void:
 	_text(218,191,"家具摆放   %d / %d" % [_count(), current.slots],16,MU.TEXT_MAIN)
 	if own:
 		var label := "下次休息" if left else "休息加成"
-		_text(30,274,"%s   ·   物理与魔法倍率 +%d%%" % [label, current.bonus + _count()] if tier else "先购置住宅，再摆放家具提高休息加成",16,MU.TEXT_OK)
-		var hint := "每件摆放家具 +1%  ·  收起后可免费再摆"
+		_text(30,274,"%s   ·   物理与魔法倍率 +%d%%" % [label, current.bonus + _count() + int(state.get("setBonus", 0))] if tier else "先购置住宅，再摆放家具提高休息加成",16,MU.TEXT_OK)
+		var hint: String = "每件 +1%%  ·  套装额外 +%d%%  ·  收起可免费再摆" % state.get("setBonus", 0)
 		if left: hint = "休息中调整家具或升级，下次休息才生效"
 		_text(26,351,message if message else hint,15,MU.TEXT_SUB,333)
 	else:
@@ -208,6 +245,28 @@ func _paint() -> void:
 		var stored := own and (int(state.house.owned) & (1 << i)) != 0
 		_text(537,y,"已摆放" if _placed(i) else ("已收起" if stored else "—"),15,MU.TEXT_OK if _placed(i) else MU.TEXT_MUTED)
 		if i < 5: panel.draw_line(Vector2(390,y+18), Vector2(776,y+18),Color("504029"))
+
+func _paint_tea(own: bool) -> void:
+	var h: Dictionary = state.house
+	_estate(int(h.tier))
+	_text(30,193,"花茶  %d / 3 杯" % h.tea,20,MU.GOLD_HI)
+	_text(184,192,"药草 %d  ·  花粉 %d" % [state.herbs,state.pollen],16,MU.TEXT_OK,168)
+	_text(30,222,"最近饮茶  ·  " + h.lastGuest if h.lastGuest else "还没有好友来饮茶",16,MU.TEXT_SUB,320)
+	if not own: _text(36,325,"每日一次  ·  主人也会收到 1 份花粉",16,MU.TEXT_SUB)
+	_text(389,90,"家具套装   /   休息额外 +%d%%" % state.setBonus,20,MU.GOLD_HI)
+	for i in 2:
+		var y := 107 + 96*i
+		var n := 0
+		for j in 3:
+			if _placed(i+j*2): n += 1
+		panel.draw_rect(Rect2(385,y,389,85),Color("15302d") if n == 3 else Color("191b27"))
+		_text(400,y+30,["星夜雅居","炉火映月"][i] + "    %d / 3" % n,18,MU.GOLD_HI)
+		_text(624,y+30,"已激活  +2%" if n == 3 else "摆齐后  +2%",16,MU.TEXT_OK if n == 3 else MU.TEXT_SUB)
+		for j in 3:
+			var k := i+j*2
+			_text(400+j*122,y+64,state.furniture[k].name,17,MU.TEXT_OK if _placed(k) else MU.TEXT_MUTED)
+	_text(390,318,"拜访好友饮茶或待客领取花粉",16,MU.TEXT_SUB)
+	_text(390,345,message if message else "家园 Lv.4 · 用花粉杂交曙光芙蓉",16,MU.GOLD_HI,385)
 
 func _paint_journal(own: bool, tier: int) -> void:
 	var level := int(state.house.level)

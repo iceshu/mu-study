@@ -50,6 +50,8 @@ type rankBoard struct {
 	mirrors     []spriteMirror
 	mirrorRanks map[int64]int
 	arena       []proto.RankEntry
+	fiveTitles  map[int64]string
+	fiveMonth   string
 	race        []raceEntry
 	quizWeek    string
 	quiz        []proto.RankEntry
@@ -294,6 +296,14 @@ func (r *Realm) refreshRankSnapshot() {
 	r.settleArenaSeason(now)
 	r.settleGuildSeason(now)
 	arena := r.arenaBoard(now)
+	var fiveTitles map[int64]string
+	if db, ok := r.players.(*store.SQLiteStore); ok {
+		var err error
+		fiveTitles, err = db.FiveTitles(ladderSeason(now))
+		if err != nil {
+			r.log.Error("five titles", "err", err)
+		}
+	}
 	scores := slices.Clone(cands)
 	for i := range scores {
 		scores[i].Best = scores[i].Fish
@@ -329,6 +339,9 @@ func (r *Realm) refreshRankSnapshot() {
 	r.ranks.streak = streak[:min(len(streak), 5)]
 	r.ranks.fish = fish[:min(len(fish), 5)]
 	r.ranks.arena = arena
+	if fiveTitles != nil {
+		r.ranks.fiveTitles, r.ranks.fiveMonth = fiveTitles, ladderSeason(now)
+	}
 	r.ranks.entries = entries
 	r.ranks.tower = tower
 	r.ranks.updated = now

@@ -17,6 +17,7 @@ var refresh: Button
 var mail: Button
 var watch: Button
 var trio: Button
+var five: Button
 var peak := false
 var streak_tab: Button
 var streak_open := false
@@ -56,7 +57,9 @@ func _ready() -> void:
 		watch.pressed.connect(_watch)
 		mail = _button("查看邮件", 584, 325, 112, false)
 		mail.pressed.connect(_open_mail)
-		refresh = _button("免费换批", 552, 7, 96, false)
+		five = _button("5v5", 550, 7, 52, true)
+		five.pressed.connect(_five)
+		refresh = _button("换批", 606, 7, 52, false)
 		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
 		ladder_tab = _button("巅峰天梯", 385, 7, 96, true)
 		ladder_tab.pressed.connect(_toggle_peak)
@@ -82,6 +85,12 @@ func _ready() -> void:
 	if not banner:
 		GameApp.arena_action("info")
 		GameApp.query_streak()
+
+func _five() -> void:
+	if not has_node("ArenaFive"):
+		var view := preload("res://scripts/ui/arena_five.gd").new()
+		view.name = "ArenaFive"
+		add_child(view)
 
 func _trio() -> void:
 	if not has_node("ArenaTrio"):
@@ -188,6 +197,7 @@ func _update(data: Dictionary) -> void:
 		mail.visible = refresh.visible
 		watch.visible = refresh.visible
 		trio.visible = refresh.visible
+		five.visible = refresh.visible
 		panel.size.y = 374 if refresh.visible else 354
 		_fit()
 		ladder_tab.position.x = 530 if peak else 385

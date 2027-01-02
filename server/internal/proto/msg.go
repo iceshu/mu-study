@@ -226,7 +226,7 @@ const (
 	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush,revealed,season,field} or {field,notice}
 	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep|first, kind?, fee?, id?}
 	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed,first,best}
-	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}
+	CmdC2SStory              uint16 = 1182 // {action:info|scene|claim,id?:one-based chapter,choice?:1|2}
 	CmdS2CStory              uint16 = 1183 // {chapter,completed,total,count,msg}
 	CmdC2SCardAlbum          uint16 = 1231 // {id,target} -> S2CCodex
 	CmdC2SCodex              uint16 = 1159 // {} read-only

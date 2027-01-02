@@ -85,6 +85,55 @@ func signHouse(e *Entity, h *store.House, q proto.HousingRequest, now time.Time)
 	return "祝福已送达", true
 }
 
+// Alternating pieces span all three rooms. Only placed pieces count.
+func setBonus(h *store.House) int {
+	bonus := 0
+	for _, mask := range []int{0b010101, 0b101010} {
+		if h.Placed&mask == mask {
+			bonus += 2
+		}
+	}
+	return bonus
+}
+
+// The host's proceeds stay in public farm storage until claimed; a guest
+// never needs to edit an offline (or concurrently online) host's player.
+func teaVisit(e *Entity, h *store.House, q proto.HousingRequest, now time.Time) (string, bool) {
+	g := &e.ach.Garden
+	if h.Tier == 0 {
+		return "入住后开放茶会", false
+	}
+	switch q.Action {
+	case "serve":
+		if h.Tea != 0 || g.Herbs < 3 {
+			return "请先待客完毕并备好 3 药草", false
+		}
+		g.Herbs -= 3
+		h.Tea = 3
+		return "已备好三杯花茶", true
+	case "drink":
+		if q.Peer == "" || h.Tea <= 0 || g.TeaDay == dailyDate(now) {
+			return "仅可每日在好友家饮茶一次", false
+		}
+		g.TeaDay = dailyDate(now)
+		g.Pollen++
+		g.Friendship += 2
+		h.Tea--
+		h.Tips++
+		h.LastGuest = e.Name
+		return "饮茶成功 · 花粉 +1 · 友情点 +2", true
+	case "collect":
+		if h.Tips <= 0 {
+			return "暂无回礼", false
+		}
+		n := h.Tips
+		h.Tips = 0
+		g.Pollen += n
+		return fmt.Sprintf("收到回礼 · 花粉 +%d", n), true
+	}
+	return msgBadPayload, false
+}
+
 // Stage the private timed effect and payment alongside the public house.
 func (r HousingConfig) change(e *Entity, h *store.House, q proto.HousingRequest, now time.Time) (string, bool) {
 	if q.Action == "buy" {
@@ -110,7 +159,7 @@ func (r HousingConfig) change(e *Entity, h *store.House, q proto.HousingRequest,
 			return "休息效果尚未结束", false
 		}
 		g.RestUntil = now.Unix() + int64(r.Seconds)
-		g.RestBonus = t.Bonus + count
+		g.RestBonus = t.Bonus + count + setBonus(h)
 		return "休息完毕，精力充沛", true
 	}
 	if q.ID < 1 || q.ID > len(r.Furniture) {
@@ -146,8 +195,8 @@ func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, n
 	b.Lock()
 	defer b.Unlock()
 	owner, friends := b.gardenOwner(e, q.Peer)
-	if q.Peer != "" && (owner == e.AccountID || (q.Action != "info" && q.Action != "sign")) {
-		return map[string]any{"msg": "仅可参观好友住宅或留言"}, false
+	if q.Peer != "" && (owner == e.AccountID || (q.Action != "info" && q.Action != "sign" && q.Action != "drink")) {
+		return map[string]any{"msg": "仅可参观好友住宅、饮茶或留言"}, false
 	}
 	r := w.content.Housing
 	f, err := b.db.LoadFarm(owner)
@@ -162,9 +211,12 @@ func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, n
 			return map[string]any{"msg": "死亡或交易期间无法操作"}, false
 		}
 		next := *e
-		if q.Action == "sign" {
+		switch q.Action {
+		case "sign":
 			msg, changed = signHouse(&next, h, q, now)
-		} else {
+		case "serve", "drink", "collect":
+			msg, changed = teaVisit(&next, h, q, now)
+		default:
 			msg, changed = r.change(&next, h, q, now)
 			if w.content.Farm.Levelup > 0 {
 				h.Level = w.content.Farm.level(next.ach.Garden)
@@ -179,13 +231,16 @@ func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, n
 	}
 	if q.Peer != "" {
 		h.Owned = h.Placed
+		h.Tips = 0
 	}
 	g := e.ach.Garden
 	if q.Peer == "" && w.content.Farm.Levelup > 0 {
 		h.Level = w.content.Farm.level(g)
 	}
 	h.Level = max(1, h.Level)
-	return map[string]any{"greetings": greetings, "signed": g.GreetingDay == dailyDate(now), "msg": msg, "peer": q.Peer, "friends": friends, "house": h, "gold": e.Gold, "tiers": r.Tiers, "furniture": r.Furniture, "seconds": r.Seconds, "left": max(int64(0), g.RestUntil-now.Unix()), "bonus": g.RestBonus}, changed
+	return map[string]any{
+		"setBonus": setBonus(h), "drank": g.TeaDay == dailyDate(now), "pollen": g.Pollen, "herbs": g.Herbs,
+		"greetings": greetings, "signed": g.GreetingDay == dailyDate(now), "msg": msg, "peer": q.Peer, "friends": friends, "house": h, "gold": e.Gold, "tiers": r.Tiers, "furniture": r.Furniture, "seconds": r.Seconds, "left": max(int64(0), g.RestUntil-now.Unix()), "bonus": g.RestBonus}, changed
 }
 
 func (w *World) onHousing(s *net.Session, f proto.Frame) {

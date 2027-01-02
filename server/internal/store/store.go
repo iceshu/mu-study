@@ -219,7 +219,8 @@ type BountyProgress struct {
 }
 
 type StoryProgress struct {
-	Second    uint64 `json:"second,omitempty"` // bit (chapter ID - 1): second option in completed prefix
+	ScenePaid bool   `json:"scene_paid,omitempty"` // current chapter only
+	Second    uint64 `json:"second,omitempty"`     // bit (chapter ID - 1): second option in completed prefix
 	Completed int    `json:"completed"`
 	Count     int    `json:"count"`
 }

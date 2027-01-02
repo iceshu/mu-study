@@ -13,7 +13,7 @@ func TestRoomCrosses(t *testing.T) {
 	e := &Entity{Gold: 100}
 	f := store.Farm{Count: 6, House: store.House{Tier: 3, Placed: 63}}
 	g := &e.ach.Garden
-	g.Seeds = [5]int{1, 2, 1}
+	g.Seeds = [6]int{1, 2, 1}
 	run := func(action string, id int, ok bool) {
 		t.Helper()
 		before, garden := f, *g
@@ -28,7 +28,7 @@ func TestRoomCrosses(t *testing.T) {
 	run("breed", 6, false)
 	run("breed", 4, true)
 	run("breed", 4, false)
-	if g.Seeds != [5]int{0, 1, 1, 1, 0} {
+	if g.Seeds != [6]int{0, 1, 1, 1, 0} {
 		t.Fatal(g.Seeds)
 	}
 	run("plant", 4, true)
@@ -52,7 +52,7 @@ func TestRoomCrosses(t *testing.T) {
 	}
 	f.House.Tier = 3
 	run("breed", 5, true)
-	if g.Seeds != [5]int{0, 0, 0, 0, 2} {
+	if g.Seeds != [6]int{0, 0, 0, 0, 2} {
 		t.Fatal(g.Seeds)
 	}
 	f.House.Placed = 21

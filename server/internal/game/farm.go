@@ -22,18 +22,20 @@ type crop struct {
 const commonSeeds = 3
 
 var crosses = [...]struct {
-	crop    crop
-	parents [2]int // one-based seed IDs
+	crop          crop
+	parents       [2]int // one-based seed IDs
+	level, pollen int
 }{
-	{crop{"月星兰", 0, 600, 16}, [2]int{1, 2}},
-	{crop{"炎星莲", 0, 1800, 36}, [2]int{2, 3}},
+	{crop{"月星兰", 0, 600, 16}, [2]int{1, 2}, 2, 0},
+	{crop{"炎星莲", 0, 1800, 36}, [2]int{2, 3}, 3, 0},
+	{crop{"曙光芙蓉", 0, 2700, 88}, [2]int{4, 5}, 4, 1},
 }
 
 func seedLevel(id int) int {
 	if id <= commonSeeds {
 		return id
 	}
-	return crosses[id-commonSeeds-1].parents[1]
+	return crosses[id-commonSeeds-1].level
 }
 
 type FarmConfig struct {
@@ -154,11 +156,15 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 			if q.Seed <= commonSeeds {
 				return "请选择稀有品种", false
 			}
-			parents := crosses[i-commonSeeds].parents
-			a, b := parents[0]-1, parents[1]-1
+			recipe := crosses[i-commonSeeds]
+			a, b := recipe.parents[0]-1, recipe.parents[1]-1
+			if g.Pollen < recipe.pollen {
+				return "花粉不足 · 去住宅饮茶或领取回礼", false
+			}
 			if g.Seeds[a] < 1 || g.Seeds[b] < 1 {
 				return "亲本种子不足", false
 			}
+			g.Pollen -= recipe.pollen
 			g.Seeds[a]--
 			g.Seeds[b]--
 			n := 1
@@ -326,6 +332,7 @@ func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time
 		"helpWater": h.Water, "helpPoints": h.Points, "exchangeCost": h.Cost, "exchangeHerbs": h.Herbs,
 		"peer": q.Peer, "friends": friends, "plots": f.Plots[:f.Count],
 		"now": now.Unix(), "msg": msg, "notice": notice,
+		"pollen":      g.Pollen,
 		"doubleBreed": owner == e.AccountID && roomActive(&f.House, r.level(g), 3),
 		"gold":        e.Gold, "seeds": g.Seeds, "herbs": g.Herbs,
 		"level": r.level(g), "xp": g.Harvests % r.Levelup, "goal": r.Levelup,

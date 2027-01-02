@@ -232,6 +232,7 @@ signal streak_changed(state: Dictionary)
 signal afk_report(state: Dictionary)
 signal arena_changed(state: Dictionary)
 signal arena_broadcasts(matches: Array)
+signal arena_five_changed(data: Dictionary)
 signal arena_trio_changed(data: Dictionary)
 signal arena_season_changed(board: Dictionary)
 var arena_state: Dictionary = {}
@@ -939,6 +940,9 @@ func quest_id_payload(quest_id: int) -> Dictionary:
 	return _social_handler.quest_id_payload(quest_id)
 
 func set_arena_state(data: Dictionary) -> void:
+	if data.has("five"):
+		arena_five_changed.emit(data.five)
+		return
 	if data.has("trio"):
 		arena_trio_changed.emit(data.trio)
 		return
@@ -1051,6 +1055,10 @@ func request_hunter(action := "info", id := 0, week := 0, bought := 0) -> void:
 func request_bounty(action := "info", id := 0) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_BOUNTY, {"action":action, "id":id, "date":bounty.get("date", ""), "refresh":bounty.get("refresh", 0)})
+
+func settle_story_scene(id: int) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_STORY, {"action":"scene", "id":id})
 
 func request_story(id := 0, choice := 0) -> void:
 	if not offline and client.is_open():

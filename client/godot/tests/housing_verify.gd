@@ -90,6 +90,21 @@ func run() -> void:
 	app._on_frame(1237,0,data.duplicate(true))
 	check(not ui.wishes[0].visible and not ui.items[0].visible, "owner journal")
 	await capture(ui,"rooms")
+	data.merge({"drank":false,"herbs":28,"pollen":2,"setBonus":4})
+	data.house.merge({"tea":2,"tips":1,"lastGuest":"月影游侠"})
+	app._on_frame(1237,0,data.duplicate(true))
+	ui.tea.pressed.emit()
+	check(ui.tea_open and ui.serve.disabled and not ui.collect.disabled and not ui.reading,"owner collects outstanding pollen")
+	await capture(ui,"tea-host")
+	data.peer = "月影游侠"
+	data.house.placed = 23
+	data.setBonus = 2
+	app._on_frame(1237,0,data.duplicate(true))
+	check(not ui.collect.visible and not ui.serve.disabled,"visitor may drink only")
+	await capture(ui,"tea-guest")
+	data.drank = true
+	app._on_frame(1237,0,data.duplicate(true))
+	check(ui.serve.disabled,"daily tea limit")
 	ui.queue_free()
 	await process_frame
 	check(farm.panel.visible,"back to farm")

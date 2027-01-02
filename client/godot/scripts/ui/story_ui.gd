@@ -9,6 +9,7 @@ var speech := Label.new()
 var skip: Button
 var advance: Button
 var claim: Button
+var stipend: Button
 var recap: Button
 var replay: Button
 var options: Array[Button] = []
@@ -57,12 +58,16 @@ func _ready() -> void:
 	skip = _button("仅跳过对话", 500, 183, 127)
 	advance = _button("下一句", 636, 183, 120)
 	claim = _button("领取奖励", 606, 248, 150)
-	skip.pressed.connect(func(): _show_page(chapter.lines.size()))
+	stipend = _button("补领旅费", 502, 183, 124)
+	stipend.pressed.connect(_finish_scene)
+	skip.pressed.connect(_finish_scene)
 	advance.pressed.connect(func():
 		if reviewing:
 			recap_page += 1
 			reviewing = recap_page < GameApp.story.previous.lines.size()
 			_show_page(page)
+		elif page + 1 == chapter.lines.size():
+			_finish_scene()
 		else:
 			_show_page(page + 1))
 	claim.pressed.connect(func():
@@ -75,6 +80,14 @@ func _ready() -> void:
 	GameApp.story_changed.connect(_sync)
 	_sync()
 	GameApp.request_story()
+
+func _scene_due() -> bool:
+	return GameApp.story.has("sceneGold") and not GameApp.story.get("scenePaid", false)
+
+func _finish_scene() -> void:
+	if reviewing or chapter.is_empty(): return
+	if _scene_due(): GameApp.settle_story_scene(int(chapter.id))
+	_show_page(chapter.lines.size())
 
 func _choose(number: int) -> void:
 	selected = number
@@ -117,7 +130,8 @@ func _sync() -> void:
 		pan = 0.0
 	if changed or not recap.visible:
 		reviewing = false
-	_show_page(0 if changed else page)
+	var start := chapter.lines.size() as int if not chapter.is_empty() and GameApp.story.get("scenePaid", false) else 0
+	_show_page(start if changed else page)
 
 func _show_page(index: int) -> void:
 	page = index
@@ -128,14 +142,16 @@ func _show_page(index: int) -> void:
 	recap.text = "返回当前" if reviewing else "上章回顾"
 	var reading: bool = not chapter.is_empty() and page < chapter.lines.size()
 	skip.visible = reading and not reviewing
+	skip.text = "跳过并领旅费" if _scene_due() else "仅跳过对话"
 	advance.visible = reading or reviewing
 	claim.visible = not reviewing and not chapter.is_empty()
 	replay.visible = claim.visible and not reading
+	stipend.visible = replay.visible and _scene_due()
 	if reviewing:
 		speech.text = shown.lines[recap_page]
 		advance.text = "下一句" if recap_page + 1 < shown.lines.size() else "结束回顾"
 	elif chapter.is_empty():
-		speech.text = GameApp.story.get("previous", {}).get("outcome", "酒馆门前的铃又响了。\n这一次，推门的人是伊芙。")
+		speech.text = GameApp.story.get("ending", {}).get("text", GameApp.story.get("previous", {}).get("outcome", "酒馆门前的铃又响了。\n这一次，推门的人是伊芙。"))
 	elif reading:
 		speech.text = chapter.lines[page]
 		advance.text = "下一句" if page+1 < chapter.lines.size() else "结束对话"
@@ -158,6 +174,9 @@ func _show_page(index: int) -> void:
 		if choosing:
 			var opt: Dictionary = chapter.choices[i]
 			b.text = ("◆ " if selected == i + 1 else "") + opt.label + "\n%s ×%d" % [opt.name, opt.amount]
+			if opt.has("friend"):
+				b.text = ("◆ " if selected == i + 1 else "") + opt.label + " · " + opt.friend + " +1\n%s ×%d" % [opt.name, opt.amount]
+				if opt.has("gift"): b.text += "  赠 ×%d" % opt.gift
 			PanelSkin.chip(b, selected == i + 1)
 	speech.visible = not choosing
 	claim.visible = claim.visible and not cinematic
@@ -170,6 +189,9 @@ func _show_page(index: int) -> void:
 		if choosing:
 			claim.disabled = remaining > 0 or selected == 0
 			if not remaining: claim.text = "确认并领取" if selected else "请先选择"
+		if stipend.visible:
+			claim.disabled = true
+			claim.text = "请先领取旅费"
 		PanelSkin.chip(claim, not claim.disabled)
 	panel.queue_redraw()
 
@@ -184,6 +206,8 @@ func _guidance() -> String:
 	return "前往%s · %s" % [chapter.region, chapter.objective]
 
 func _unlock_preview() -> String:
+	if chapter.has("choices") and chapter.choices[0].has("finale"):
+		return "取名者的好感决定结局 · 确认后锁定\n伊芙  /  %s        鼓手  /  %s" % [chapter.choices[0].finale, chapter.choices[1].finale]
 	if GameApp.story.has("routes"):
 		var routes: Array = GameApp.story.routes
 		return "选择决定下章路线 · 确认后不可更改\n左  /  %s        右  /  %s" % routes
@@ -217,6 +241,13 @@ func _paint() -> void:
 	var crop := Vector2(art.get_height() * rect.size.aspect(), art.get_height())
 	panel.draw_texture_rect_region(art, rect, Rect2((art.get_size()-crop)/2, crop))
 	panel.draw_rect(Rect2(22, 245, 234, 97), Color("120d08d9"))
+	if state.has("bonds"):
+		panel.draw_rect(Rect2(22, 72, 234, 86), Color("080e16df"))
+		_text(38, 98, "同行好感  /  二级起赠礼", 15, GOLD)
+		for i in 2:
+			_text(38, 122 + i*23, ["伊芙", "小鼓手"][i], 16, IVORY)
+			for j in 3:
+				panel.draw_rect(Rect2(112+j*43, 112+i*23, 36, 7), JADE if j < state.bonds[i] else Color("514533"))
 	panel.draw_rect(rect, Color("b99552"), false, 1)
 	_text(38, 274, "终章  /  尾声" if shown.is_empty() else "第 %02d 章  /  %s" % [shown.id, shown.region], 16, GOLD)
 	_text(38, 315, shown.get("title", "归来的人"), 24, IVORY)
@@ -228,15 +259,19 @@ func _paint() -> void:
 		_text(280, 325, "+%d 金币    %s" % [shown.gold, shown.get("decision", "奖励已领取")], 17, GOLD)
 		return
 	if chapter.is_empty():
-		_text(280, 96, "全篇完成", 21, GOLD)
+		_text(280, 96, "结局  /  " + state.ending.title if state.has("ending") else "全篇完成", 21, GOLD)
 		_text(280, 274, "全部章节奖励已领取", 18, JADE)
+		if state.has("ending"): _text(280, 313, state.previous.decision, 17, GOLD)
 		return
 	_text(280, 96, "选择回应  /  额外奖励" if options[0].visible else (chapter.speaker if advance.visible else "章节目标"), 20, GOLD)
 	if advance.visible:
 		_text(280, 201, "对话   %02d / %02d" % [page+1, chapter.lines.size()], 16, MUTED)
 		_text(280, 224, "跳过不影响目标进度，可重读", 15, MUTED)
 	else:
-		_text(280, 212, "请选择一项 · 领取后锁定" if options[0].visible and not selected else ("已达成 · 可领奖" if not claim.disabled else "进行中 · 完成目标后领取"), 17, JADE if not claim.disabled else MUTED)
+		var hint := "已达成 · 可领奖" if not claim.disabled else "进行中 · 完成目标后领取"
+		if options[0].visible and not selected: hint = "请选择一项 · 领取后锁定"
+		if stipend.visible: hint = "待领取旅费  +%d" % state.sceneGold
+		_text(280, 212, hint, 17, JADE if not claim.disabled else MUTED)
 	_text(280, 260, "%s    %d / %d" % [chapter.objective, state.count, chapter.goal], 17, IVORY)
 	panel.draw_rect(Rect2(280, 277, 146, 6), Color("55462d"))
 	var ratio := clampf(float(state.count) / chapter.goal, 0, 1)
@@ -259,4 +294,8 @@ func _paint_scene(shown: Dictionary) -> void:
 	if reviewing:
 		_text(195, 323, shown.get("decision", "已完成 · " + shown.objective), 16, GOLD)
 	else:
-		_text(195, 323, "%s   %d/%d" % [shown.objective, GameApp.story.count, shown.goal], 16, IVORY)
+		if GameApp.story.has("sceneGold"):
+			var status := "看完或跳过均可领" if _scene_due() else "已领取 · 重读不重复发放"
+			_text(180, 323, "旅费 +%d  ·  %s" % [GameApp.story.sceneGold, status], 16, GOLD)
+		else:
+			_text(195, 323, "%s   %d/%d" % [shown.objective, GameApp.story.count, shown.goal], 16, IVORY)

@@ -60,6 +60,9 @@ func (r *Realm) arenaBoard(now time.Time) []proto.RankEntry {
 			r.log.Error("ladder settlement", "err", err)
 		}
 	}
+	if err := db.SettleFive(now.Unix()); err != nil {
+		r.log.Error("five settlement", "err", err)
+	}
 	tiers := c.Arena.Tiers
 	if len(tiers) > 0 {
 		if err := db.ArenaRewards(dailyDate(now), tiers[len(tiers)-1].End, c.Arena.reward); err != nil {
@@ -159,6 +162,11 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 	db, ok := w.players.(*store.SQLiteStore)
 	if !ok || w.content == nil || w.content.Arena.Band == 0 || w.realm == nil {
 		reply("竞技场暂未开放")
+		return
+	}
+	if q.Action == "five" || q.Action == "fiveStart" || q.Action == "fiveBet" {
+		state := w.fiveAction(db, e, q, time.Now())
+		w.send(e, proto.CmdS2CArenaState, seq, map[string]any{"five": state})
 		return
 	}
 	if q.Action == "trio" || q.Action == "trioFight" {

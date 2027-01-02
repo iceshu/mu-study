@@ -9,6 +9,7 @@ import (
 	"mirserver/internal/conf"
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
+	"mirserver/internal/store"
 )
 
 type StoryChoice struct {
@@ -17,6 +18,9 @@ type StoryChoice struct {
 	Amount int    `json:"amount"`
 	Name   string `yaml:"-" json:"name"`
 	Ending string `json:"-"`
+	Friend string `yaml:"-" json:"friend,omitempty"`
+	Gift   int    `yaml:"-" json:"gift,omitempty"`
+	Finale string `yaml:"-" json:"finale,omitempty"`
 }
 
 // IDs are permanent, append-only: saved progress is a completed prefix.
@@ -159,6 +163,71 @@ func (w *World) refreshStory(e *Entity) bool {
 	return true
 }
 
+// Each locked decision is a point of trust. Deriving it from the prefix also
+// gives existing characters their exact bonds without rewriting their saves.
+func storyBonds(p store.StoryProgress) [2]int {
+	var scores [2]int
+	for _, id := range []int{22, 26, 30} {
+		if p.Completed >= id {
+			scores[(p.Second>>(id-1))&1]++
+		}
+	}
+	return scores
+}
+
+var storyFriends = [2]string{"伊芙", "小鼓手"}
+
+type storyEnding struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// Rows: the person naming the boat. Columns: their trust after the final choice.
+var storyEndings = [2][3]storyEnding{
+	{{"无人的渡口", "伊芙把「归潮」系在岸边，独自走进了雾里。你守了一夜，只等到一只空铃。"},
+		{"归潮灯市", "伊芙点亮了「归潮」。从此每逢涨潮，孩子们便沿河摆开一条卖纸灯的小街。"},
+		{"双人航图", "伊芙把另一半航图交给你。「归潮」驶过最后一座灯塔，你们第一次听见海那边的晨钟。"}},
+	{{"远行的鼓声", "孩子叫它「明天」，趁夜跟商队离开了。清早，门口只留下一双旧鼓槌。"},
+		{"明天的乐队", "孩子叫它「明天」。酒馆成了排练室，第一支曲子里有你敲碗打的拍子。"},
+		{"千帆应和", "你和鼓手在「明天」上敲响归港的暗号。十年前失散的船队，一艘接一艘地穿过了钟声。"}},
+}
+
+func storyOffer(p store.StoryProgress, index int, opt StoryChoice) StoryChoice {
+	trust := storyBonds(p)[index] + 1
+	opt.Friend = storyFriends[index]
+	if trust >= 2 {
+		opt.Gift = trust - 1
+	}
+	if p.Completed == 29 {
+		opt.Finale = storyEndings[index][trust-1].Title
+	}
+	return opt
+}
+
+// Both playback paths settle the same one-shot stipend. No client-supplied
+// amount, objective progress or playback duration is trusted.
+func (w *World) settleScene(e *Entity, id int) string {
+	ch := w.chapter(e)
+	if ch == nil || ch.ID != id || id <= 20 || e.story.ScenePaid {
+		return "过场已结算或章节已更新"
+	}
+	next := *e
+	amount := ch.Gold / 10
+	gold, ok := addGold(e.Gold, amount)
+	if !ok {
+		return "金币已达上限"
+	}
+	next.Gold = gold
+	next.ach.Earned += amount
+	next.story.ScenePaid = true
+	if err := w.persistBag(&next); err != nil {
+		return "保存失败，请重试"
+	}
+	*e = next
+	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+	return fmt.Sprintf("过场旅费 +%d 金币", amount)
+}
+
 func (w *World) claimStory(e *Entity, id, choice int) string {
 	ch := w.chapter(e)
 	if ch == nil || ch.ID != id {
@@ -174,14 +243,14 @@ func (w *World) claimStory(e *Entity, id, choice int) string {
 	next := *e
 	bonus := ""
 	if choice != 0 {
-		opt := ch.Choices[choice-1]
-		if !w.addItem(&next, Item{TplID: opt.Item, Count: opt.Amount}) {
+		opt := storyOffer(e.story, choice-1, ch.Choices[choice-1])
+		if !w.addItem(&next, Item{TplID: opt.Item, Count: opt.Amount + opt.Gift}) {
 			return "背包空间不足"
 		}
 		if choice == 2 {
 			next.story.Second |= 1 << e.story.Completed
 		}
-		bonus = fmt.Sprintf(" · %s ×%d", opt.Name, opt.Amount)
+		bonus = fmt.Sprintf(" · %s好感 +1 · %s ×%d", opt.Friend, opt.Name, opt.Amount+opt.Gift)
 	}
 	gold, ok := addGold(e.Gold, ch.Gold)
 	if !ok {
@@ -189,6 +258,7 @@ func (w *World) claimStory(e *Entity, id, choice int) string {
 	}
 	next.Gold = gold
 	next.ach.Earned += ch.Gold
+	next.story.ScenePaid = false
 	next.story.Completed++
 	next.story.Count = 0
 	w.refreshStory(&next)
@@ -202,11 +272,33 @@ func (w *World) claimStory(e *Entity, id, choice int) string {
 func (w *World) storyState(e *Entity, msg string) map[string]any {
 	chapters, done := w.content.Story, e.story.Completed
 	state := map[string]any{"chapter": w.chapter(e), "completed": done, "total": len(chapters), "count": e.story.Count, "msg": msg}
+	if done >= 20 {
+		bonds := storyBonds(e.story)
+		state["bonds"] = bonds
+		if current := w.chapter(e); current != nil {
+			state["sceneGold"] = current.Gold / 10
+			state["scenePaid"] = e.story.ScenePaid
+			if len(current.Choices) > 0 {
+				view := *current
+				view.Choices = make([]StoryChoice, len(current.Choices))
+				for i, opt := range current.Choices {
+					view.Choices[i] = storyOffer(e.story, i, opt)
+				}
+				state["chapter"] = &view
+			}
+		} else if done == 30 {
+			i := (e.story.Second >> 29) & 1
+			state["ending"] = storyEndings[i][bonds[i]-1]
+		}
+	}
 	if done > 0 && done <= len(chapters) {
 		prev := *w.storyAt(e, done-1)
 		if len(prev.Choices) > 0 {
-			opt := prev.Choices[(e.story.Second>>(done-1))&1]
-			prev.Decision = fmt.Sprintf("%s · %s ×%d", opt.Label, opt.Name, opt.Amount)
+			i := int((e.story.Second >> (done - 1)) & 1)
+			prior := e.story
+			prior.Completed--
+			opt := storyOffer(prior, i, prev.Choices[i])
+			prev.Decision = fmt.Sprintf("%s · %s ×%d · %s好感 +1", opt.Label, opt.Name, opt.Amount+opt.Gift, opt.Friend)
 			prev.Outcome = opt.Ending
 			prev.Choices = nil
 		}
@@ -242,6 +334,8 @@ func (w *World) onStory(s *net.Session, f proto.Frame) {
 		}
 		msg := ""
 		switch req.Action {
+		case "scene":
+			msg = w.settleScene(e, req.ID)
 		case "claim":
 			msg = w.claimStory(e, req.ID, req.Choice)
 		case "info":

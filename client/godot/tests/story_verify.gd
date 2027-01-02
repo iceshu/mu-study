@@ -117,11 +117,21 @@ func run() -> void:
 			"lines":["一百级后，我带着船票潜入亚特兰蒂斯。海底竟有两盏灯在交替闪烁。", "深海传送使者｜一盏照着船头，一盏照着船尾。潮水只够你游一个来回。"],
 			"objective":"与深海传送使者交谈 (35,10)", "goal":1, "gold":6200,
 			"choices":[{"label":"先救船头", "name":"祝福宝石", "amount":3}, {"label":"先救船尾", "name":"灵魂宝石", "amount":2}]}}
+		fork.bonds = [0,0]
+		fork.sceneGold = 620
+		fork.scenePaid = false
+		fork.chapter.choices[0].friend = "伊芙"
+		fork.chapter.choices[1].friend = "小鼓手"
 		app._on_frame(1183,0,fork)
 		ui.advance.pressed.emit()
 		check(ui.cinematic and ui.speaker == "深海传送使者" and not ui.speech.text.contains("｜"), "cutscene switches speaker")
 		await shot("cutscene")
+		check(ui.skip.text.contains("领旅费"), "skip offers scene reward")
 		ui.skip.pressed.emit()
+		check(ui.stipend.visible and ui.claim.disabled, "unacknowledged scene can retry")
+		fork.scenePaid = true
+		app._on_frame(1183,0,fork)
+		check(not ui.stipend.visible and ui.options[0].text.contains("伊芙"), "server settled and affinity shown")
 		ui.options[0].pressed.emit()
 		check(ui.claim.disabled, "choice does not bypass talk")
 		fork.count = 1
@@ -136,12 +146,29 @@ func run() -> void:
 		fork.chapter.id = 30
 		fork.chapter.title = "白鹭再起航"
 		fork.erase("routes")
+		fork.bonds = [0,2]
+		fork.sceneGold = 1800
+		fork.chapter.map = "lorencia"
+		fork.chapter.region = "勇者大陆"
+		fork.chapter.objective = "与酒吧老板交谈 (50,53)"
+		fork.chapter.gold = 18000
+		fork.chapter.choices = [{"label":"交给伊芙","friend":"伊芙","name":"生命宝石","amount":4,"finale":"无人的渡口"}, {"label":"交给鼓手","friend":"小鼓手","name":"祝福宝石","amount":8,"gift":2,"finale":"千帆应和"}]
 		app._on_frame(1183,0,fork)
-		ui.skip.pressed.emit()
+		check(ui.replay.visible and not ui.stipend.visible, "paid scene resumes on decisions")
+		ui.replay.pressed.emit()
+		ui.advance.pressed.emit()
+		ui.advance.pressed.emit()
 		check(ui.selected == 0 and ui.claim.disabled, "must choose again for new chapter")
+		ui.options[1].pressed.emit()
+		check(ui.preview.text.contains("千帆应和") and ui.options[1].text.contains("赠 ×2"), "ending and gift forecast")
+		await shot("affinity")
 		fork.chapter.outcome = "孩子叫它「明天」。"
 		app._on_frame(1183,0,{"chapter":null,"previous":fork.chapter,"count":0,"total":30,"completed":30})
-		check(ui.speech.text.contains("明天") and not ui.options[1].visible, "server-selected ending")
+		check(ui.speech.text.contains("明天") and not ui.options[1].visible, "legacy ending")
+		fork.chapter.decision = "交给鼓手 · 祝福宝石 ×10 · 小鼓手好感 +1"
+		app._on_frame(1183,0,{"chapter":null,"previous":fork.chapter,"count":0,"total":30,"completed":30,"bonds":[0,3],"ending":{"title":"千帆应和","text":"你和鼓手在「明天」上敲响归港的暗号。十年前失散的船队，一艘接一艘地穿过了钟声。"}})
+		check(ui.speech.text.contains("归港") and not ui.stipend.visible, "server-selected bond ending")
+		await shot("ending")
 		ui.queue_free()
 		await process_frame
 	print("story_verify: ", "PASS" if failures == 0 else "FAIL")

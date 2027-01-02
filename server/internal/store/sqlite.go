@@ -188,6 +188,10 @@ var migrations = []string{
 	guildPactMigration,
 	exchangeMigration,
 	`CREATE TABLE IF NOT EXISTS castle_tax(day TEXT PRIMARY KEY, rate INTEGER NOT NULL CHECK(rate IN (0,5,10)));`,
+	`CREATE TABLE IF NOT EXISTS arena_five(id INTEGER PRIMARY KEY AUTOINCREMENT, month TEXT NOT NULL, captain INTEGER NOT NULL, name TEXT NOT NULL, day TEXT NOT NULL, close_at INTEGER NOT NULL, battle TEXT NOT NULL, winner INTEGER NOT NULL, delta INTEGER NOT NULL, settled INTEGER NOT NULL DEFAULT 0);
+	 CREATE INDEX IF NOT EXISTS five_open ON arena_five(settled,close_at);
+	 CREATE INDEX IF NOT EXISTS five_rank ON arena_five(month,captain,id);
+	 CREATE TABLE IF NOT EXISTS five_ticket(match INTEGER NOT NULL, spectator INTEGER NOT NULL, side INTEGER NOT NULL, stake INTEGER NOT NULL, PRIMARY KEY(match,spectator));`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

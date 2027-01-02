@@ -212,6 +212,14 @@ func (w *World) baseTitle(e *Entity) string {
 		}
 	}
 	title := w.title(e.ach).Title
+	if title == "" && w.realm != nil && w.realm.ranks != nil {
+		b := w.realm.ranks
+		b.mu.RLock()
+		if b.fiveMonth == ladderSeason(time.Now()) {
+			title = b.fiveTitles[e.AccountID]
+		}
+		b.mu.RUnlock()
+	}
 	if title == "" && w.realm != nil && w.realm.mentors != nil {
 		return w.realm.mentors.title(e.AccountID)
 	}

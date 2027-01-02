@@ -8,7 +8,9 @@ import (
 
 // Private, value-only counters travel with the character between maps.
 type Garden struct {
-	Seeds                  [5]int
+	Seeds                  [6]int
+	TeaDay                 string
+	Pollen                 int
 	GreetingDay            string
 	Herbs, Harvests, Taken int
 	Day                    string
@@ -36,11 +38,14 @@ type Greeting struct {
 }
 
 type House struct {
-	Book   [6]Greeting `json:"book"`
-	Level  int         `json:"level"`
-	Tier   int         `json:"tier"`
-	Owned  int         `json:"owned"`
-	Placed int         `json:"placed"`
+	Tea       int         `json:"tea"`
+	Tips      int         `json:"tips"`
+	LastGuest string      `json:"lastGuest"`
+	Book      [6]Greeting `json:"book"`
+	Level     int         `json:"level"`
+	Tier      int         `json:"tier"`
+	Owned     int         `json:"owned"`
+	Placed    int         `json:"placed"`
 }
 
 type Farm struct {

@@ -69,6 +69,20 @@ func run() -> void:
 	data.plots[1].seed = 4
 	data.plots[1].extra = 2
 	check(ui._net_yield(data.plots[1]) == 18, "room buff counted")
+	data.crops.append({"name":"曙光芙蓉","price":0,"grow":2700,"yield":88})
+	data.seeds.append(0)
+	data.pollen = 0
+	ui.seed.pressed.emit()
+	check(ui.buy.disabled and ui.buy.text.contains("Lv.4"), "advanced cross level")
+	data.level = 4
+	app._dispatch_frame(1158, 1, data)
+	check(ui.buy.disabled and ui.buy.text.contains("花粉"), "tea pollen needed")
+	data.pollen = 2
+	app._dispatch_frame(1158, 1, data)
+	check(ui.buy.disabled, "rare parent needed")
+	data.seeds[3] = 1
+	app._dispatch_frame(1158, 1, data)
+	check(not ui.buy.disabled and ui._plant_hint().contains("炎星莲"), "second generation cross")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
