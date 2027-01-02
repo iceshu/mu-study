@@ -58,6 +58,17 @@ func run() -> void:
 	data.gold = 25480
 	data.seeds[1] = 3
 	app._dispatch_frame(1158, 1, data)
+	data.crops.append_array([{"name":"月星兰","price":0,"grow":600,"yield":16},{"name":"炎星莲","price":0,"grow":1800,"yield":36}])
+	data.seeds.append_array([0,1])
+	data.doubleBreed = true
+	ui.seed.pressed.emit()
+	ui.seed.pressed.emit()
+	check(ui.selected == 3 and ui.buy.text.contains("杂交") and ui.tiles[2].disabled, "cross needs breeding before planting")
+	ui.seed.pressed.emit()
+	check(ui.actions[2] == "plant" and ui.buy.text.contains("×2"), "rare seed and active room")
+	data.plots[1].seed = 4
+	data.plots[1].extra = 2
+	check(ui._net_yield(data.plots[1]) == 18, "room buff counted")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
@@ -69,6 +80,7 @@ func run() -> void:
 			check(bounds.encloses(b.get_global_rect()) and b.get_global_rect().size.y >= 44, "touch target " + b.text)
 		var img := root.get_texture().get_image()
 		check(img.get_size() == dims and img.save_png(out + "/farm_%dx%d.png" % [dims.x,dims.y]) == OK, "saved " + str(dims))
+	ui.seed.pressed.emit()
 	data.plots[0].thief = ""
 	data.peer = "星辰"
 	app._dispatch_frame(1158, 2, data)

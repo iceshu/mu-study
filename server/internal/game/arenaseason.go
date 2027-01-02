@@ -61,6 +61,13 @@ func (w *World) arenaSeasonBoard(id int64, now time.Time) map[string]any {
 func (r *Realm) settleArenaSeason(now time.Time) {
 	db, ok := r.players.(*store.SQLiteStore)
 	c := r.currentContent()
+	if ok {
+		if sent, err := db.SettleTrio(ladderSeason(now), trioReward); err != nil {
+			r.log.Error("trio settlement", "err", err)
+		} else {
+			r.notifyMails(sent)
+		}
+	}
 	if !ok || c == nil || len(c.ArenaSeason) == 0 {
 		return
 	}

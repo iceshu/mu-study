@@ -1311,9 +1311,14 @@ type VaultSync struct {
 
 // ArenaRequest accepts info, season, refresh, challenge (offered target and quoted fee), or leave.
 type ArenaRequest struct {
-	Action string `json:"action"`
-	Target int64  `json:"target"`
-	Fee    int    `json:"fee"`
+	Month    string `json:"month"`
+	Revision int    `json:"revision"`
+	Ban      int    `json:"ban"`
+	Picks    []int  `json:"picks"`
+	Focus    int    `json:"focus"`
+	Action   string `json:"action"`
+	Target   int64  `json:"target"`
+	Fee      int    `json:"fee"`
 }
 type LadderDivision struct {
 	Name string `json:"name"`

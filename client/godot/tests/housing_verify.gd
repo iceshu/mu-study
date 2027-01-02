@@ -72,6 +72,24 @@ func run() -> void:
 	app._on_frame(1237,0,data)
 	check(not ui.buy.visible and not ui.items[1].visible and not ui.rest.visible,"read-only visit")
 	await capture(ui,"visit")
+	data.greetings = ["愿你四季丰收", "新居真漂亮", "下次一起冒险吧"]
+	data.signed = false
+	data.house.level = 2
+	data.house.placed = 23
+	data.house.book = [{"name":"晨曦","day":"2026-12-28","text":data.greetings[1]}, {"name":"霜月骑士","day":"2026-12-26","text":data.greetings[0]}]
+	app._on_frame(1237,0,data.duplicate(true))
+	ui.journal.pressed.emit()
+	check(ui.reading and ui.wishes[1].visible and not ui.wishes[1].disabled, "friend can sign")
+	await capture(ui,"guestbook")
+	data.signed = true
+	app._on_frame(1237,0,data.duplicate(true))
+	check(ui.wishes[0].disabled, "daily sign cap")
+	data.peer = ""
+	data.house.level = 3
+	data.house.placed = 63
+	app._on_frame(1237,0,data.duplicate(true))
+	check(not ui.wishes[0].visible and not ui.items[0].visible, "owner journal")
+	await capture(ui,"rooms")
 	ui.queue_free()
 	await process_frame
 	check(farm.panel.visible,"back to farm")

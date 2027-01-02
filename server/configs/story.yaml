@@ -19,3 +19,48 @@
 - {id: 18, title: 点灯归途, speaker: 旅人, lines: [火光熄灭后，镜子空了。灰里多出一枚刻着伊芙名字的小铃。, 该回勇者大陆了。桥头第一盏灯已经亮起。], kind: reach, map: lorencia, goal: 1, gold: 4200}
 - {id: 19, title: 第一千零一枚, speaker: 旅人, lines: [铁匠认出了师父的笔迹。他说，最后这枚铃需要魔力才能响。, 从仓库管理员那里备齐五瓶魔法药水，浇在铃上。], kind: collect, map: lorencia, target: 102, goal: 5, gold: 4800}
 - {id: 20, title: 暮钟之誓, speaker: 伊芙, lines: [我听见大家在叫我了。谢谢你，还替我留了一个位置。, 请把这枚铃挂在酒馆门口。往后每个推门的人，都是归来的人。], kind: talk, map: lorencia, target: 3, goal: 1, gold: 10000}
+- {id: 21, title: 门外的潮水, speaker: 伊芙, lines: [门铃响了。门外没有人，只有一串湿脚印，鞋尖朝里。, 旅人｜我把铃倒过来，倒出一小撮盐，还有一张船票。, 酒吧老板｜白鹭号？十年前我给它送的酒，到今天还没结账。], kind: talk, map: lorencia, target: 3, goal: 1, gold: 5500}
+- id: 22
+  title: 两道求救声
+  speaker: 旅人
+  lines: [一百级后，我带着船票潜入亚特兰蒂斯。海底竟有两盏灯在交替闪烁。, 深海传送使者｜一盏照着船头，一盏照着船尾。潮水只够你游一个来回。, 伊芙｜把铃绳交给我。你先救哪边，我就往哪边放绳。]
+  kind: talk
+  map: atlans
+  target: 9301
+  goal: 1
+  gold: 6200
+  choices:
+    - {label: 先救船头, item: 201, amount: 3, ending: 掌舵人接住了铃绳。}
+    - {label: 先救船尾, item: 202, amount: 2, ending: 小鼓手把铃绳系在腰间。}
+- {id: 23, title: 舵上的手, speaker: 掌舵人, lines: [别割绳！我一松手，整条船就会撞上礁石。, 旅人｜他握着的只是一只木轮。四周的暗影骑士却跟着木轮转向。, 伊芙｜打散骑阵！让他看清，船已经靠岸了。], kind: kill, map: atlans, target: 45, goal: 7, gold: 6800,
+   alternate: {title: 水下鼓点, speaker: 小鼓手, lines: [我得一直敲。只要鼓声不停，舵手就知道船尾还在。, 旅人｜鼓皮早已破了。每一下回音，都来自暗影武士的盾牌。, 伊芙｜卸下他们的盾，我来接着打这一拍。], target: 46, goal: 6}}
+- {id: 24, title: 冻住的航程, speaker: 伊芙, lines: [两根灯芯终于碰到了一起。船头和船尾之间，竟隔着整整十年。, 旅人｜寒冰巨人的胸腔里，船员们围着一锅还没烧开的汤。, 小鼓手｜敲三下冰壁吧。开饭的暗号，他们都认得。], kind: kill, map: atlans, target: 49, goal: 3, gold: 7400}
+- {id: 25, title: 海底的沙丘, speaker: 掌舵人, lines: [我们明明从沙漠起航。那年沙海涨潮，连井都漫了出来。, 旅人｜船票背面浮出一行小字：返程，请从井口上岸。, 伊芙｜一百二十级后到死亡沙漠找我。我去借一只水桶。], kind: reach, map: tarkan, goal: 1, gold: 8000}
+- id: 26
+  title: 一桶星光
+  speaker: 沙海传送使者
+  lines: [井里最后一桶水，映着十年前的星星。那些人还在等一条回家的路。, 伊芙｜浇在路碑上，旧航线会重现。倒进灯里，船员就能看见我们。, 旅人｜桶底已经开始漏了。]
+  kind: talk
+  map: tarkan
+  target: 9401
+  goal: 1
+  gold: 8600
+  choices:
+    - {label: 洗亮路碑, item: 202, amount: 4, ending: 星光填满了碑上的凹槽。}
+    - {label: 点燃船灯, item: 204, amount: 2, ending: 一点青火沿着灯芯爬上来。}
+- {id: 27, title: 蝶翼上的河, speaker: 旅人, lines: [碑上的河道飞了起来。每一只污染蝴蝶都带走了一截河湾。, 伊芙｜让它们落地，我用铃绳把这些弯道连起来。], kind: kill, map: tarkan, target: 53, goal: 10, gold: 9200,
+   alternate: {title: 逐火之牙, speaker: 伊芙, lines: [狼人围着船灯打转。它们认得火光，想把船引向巢穴。, 旅人｜我把灯举过头顶，迎向最前面那双绿眼睛。], target: 55, goal: 5}}
+- {id: 28, title: 割缆人, speaker: 小鼓手, lines: [我记起来了。那晚有人割断缆绳，我们才漂进了钟声里。, 旅人｜断柱后响起磨刀声。丛林暗杀者正沿着铃绳摸来。, 伊芙｜这一次，你守住绳子，我拉他们上岸。], kind: kill, map: tarkan, target: 63, goal: 8, gold: 9800}
+- {id: 29, title: 多备一副碗筷, speaker: 旅人, lines: [白鹭号在井沿碎成一地木屑。沙地上，多了两排光脚走路的人。, 掌舵人｜能不能先带我们回勇者大陆？我欠一个老朋友一笔酒钱。, 小鼓手｜还有一锅汤！], kind: reach, map: lorencia, goal: 1, gold: 10500}
+- id: 30
+  title: 白鹭再起航
+  speaker: 酒吧老板
+  lines: [十年利息，算你们一首歌。来，给这孩子腾个打鼓的地方！, 伊芙｜我用船板做了一只小船。今晚风好，正好下水。, 小鼓手｜这一次，让谁来给它取名字？]
+  kind: talk
+  map: lorencia
+  target: 3
+  goal: 1
+  gold: 18000
+  choices:
+    - {label: 交给伊芙, item: 204, amount: 4, ending: 伊芙刻下「归潮」。往后每到黄昏，河面就漂来一盏引路的灯。}
+    - {label: 交给鼓手, item: 201, amount: 8, ending: 孩子叫它「明天」。天还没亮，酒馆门口就排满了想学打鼓的人。}

@@ -11,6 +11,11 @@ var advance: Button
 var claim: Button
 var recap: Button
 var replay: Button
+var options: Array[Button] = []
+var selected := 0
+var speaker := ""
+var pan := 0.0
+var cinematic := false
 var reviewing := false
 var recap_page := 0
 var chapter := {}
@@ -38,7 +43,7 @@ func _ready() -> void:
 	speech.add_theme_font_size_override("font_size", 19)
 	speech.add_theme_color_override("font_color", IVORY)
 	panel.add_child(preview)
-	preview.position = Vector2(280, 300)
+	preview.position = Vector2(280, 294)
 	preview.add_theme_font_override("font", MuTheme.body_font())
 	preview.add_theme_font_size_override("font_size", 16)
 	preview.add_theme_color_override("font_color", MUTED)
@@ -60,10 +65,25 @@ func _ready() -> void:
 			_show_page(page)
 		else:
 			_show_page(page + 1))
-	claim.pressed.connect(func(): GameApp.request_story(chapter.id))
+	claim.pressed.connect(func():
+		if not claim.disabled: GameApp.request_story(int(chapter.id), selected))
+	for i in 2:
+		var option := _button("", 280 + i * 242, 106, 232)
+		option.size.y = 68
+		option.pressed.connect(_choose.bind(i + 1))
+		options.append(option)
 	GameApp.story_changed.connect(_sync)
 	_sync()
 	GameApp.request_story()
+
+func _choose(number: int) -> void:
+	selected = number
+	_show_page(page)
+
+func _process(delta: float) -> void:
+	if cinematic and pan < 1.0:
+		pan = minf(1.0, pan + delta / 9.0)
+		panel.queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("070504a8"))
@@ -92,6 +112,9 @@ func _sync() -> void:
 	chapter = GameApp.story.chapter if GameApp.story.chapter != null else {}
 	recap.visible = GameApp.story.has("previous")
 	var changed := previous != int(chapter.get("id", 0))
+	if changed:
+		selected = 0
+		pan = 0.0
 	if changed or not recap.visible:
 		reviewing = false
 	_show_page(0 if changed else page)
@@ -112,18 +135,41 @@ func _show_page(index: int) -> void:
 		speech.text = shown.lines[recap_page]
 		advance.text = "下一句" if recap_page + 1 < shown.lines.size() else "结束回顾"
 	elif chapter.is_empty():
-		speech.text = "酒馆门前的铃又响了。\n这一次，推门的人是伊芙。"
+		speech.text = GameApp.story.get("previous", {}).get("outcome", "酒馆门前的铃又响了。\n这一次，推门的人是伊芙。")
 	elif reading:
 		speech.text = chapter.lines[page]
 		advance.text = "下一句" if page+1 < chapter.lines.size() else "结束对话"
 	else:
 		speech.text = _guidance()
+	speaker = shown.get("speaker", "")
+	cinematic = advance.visible and int(shown.get("id", 0)) > 20
+	if cinematic and speech.text.contains("｜"):
+		speaker = speech.text.get_slice("｜", 0)
+		speech.text = speech.text.get_slice("｜", 1)
+	speech.position = Vector2(42, 218) if cinematic else Vector2(280, 112)
+	speech.size = Vector2(690, 60) if cinematic else Vector2(470, 72)
+	advance.position.y = 294 if cinematic else 183
+	skip.position.y = advance.position.y
+	var fork := chapter.has("choices")
+	var choosing := replay.visible and fork
+	for i in options.size():
+		var b := options[i]
+		b.visible = choosing
+		if choosing:
+			var opt: Dictionary = chapter.choices[i]
+			b.text = ("◆ " if selected == i + 1 else "") + opt.label + "\n%s ×%d" % [opt.name, opt.amount]
+			PanelSkin.chip(b, selected == i + 1)
+	speech.visible = not choosing
+	claim.visible = claim.visible and not cinematic
 	preview.visible = claim.visible
 	if claim.visible:
 		preview.text = _unlock_preview()
 		var remaining := maxi(0, chapter.goal - GameApp.story.count)
 		claim.disabled = remaining > 0 or reading
 		claim.text = "还差 %d" % remaining if remaining else ("结束对话后领取" if reading else "领取奖励")
+		if choosing:
+			claim.disabled = remaining > 0 or selected == 0
+			if not remaining: claim.text = "确认并领取" if selected else "请先选择"
 		PanelSkin.chip(claim, not claim.disabled)
 	panel.queue_redraw()
 
@@ -138,6 +184,9 @@ func _guidance() -> String:
 	return "前往%s · %s" % [chapter.region, chapter.objective]
 
 func _unlock_preview() -> String:
+	if GameApp.story.has("routes"):
+		var routes: Array = GameApp.story.routes
+		return "选择决定下章路线 · 确认后不可更改\n左  /  %s        右  /  %s" % routes
 	if not GameApp.story.has("next"):
 		return "终章 · 领奖后阅读尾声" if chapter.id == GameApp.story.total else ""
 	var hint: Dictionary = GameApp.story.next
@@ -155,38 +204,59 @@ func _paint() -> void:
 	if state.is_empty(): return
 	_text(24, 39, "主线  /  暮钟之誓", 23, GOLD)
 	_text(582, 36, "已完成  %02d / %02d" % [state.completed,state.total], 16, MUTED)
+	for i in int(state.total):
+		var segment := Rect2(210 + i*7, 26, 5, 10)
+		panel.draw_rect(segment, GOLD if i < state.completed else Color("55462d"))
+		if i == state.completed:
+			panel.draw_rect(segment, JADE, false, 1)
+	var shown: Dictionary = state.previous if reviewing else chapter
+	if cinematic:
+		_paint_scene(shown)
+		return
 	var rect := Rect2(22, 72, 234, 270)
 	var crop := Vector2(art.get_height() * rect.size.aspect(), art.get_height())
 	panel.draw_texture_rect_region(art, rect, Rect2((art.get_size()-crop)/2, crop))
 	panel.draw_rect(Rect2(22, 245, 234, 97), Color("120d08d9"))
 	panel.draw_rect(rect, Color("b99552"), false, 1)
-	var shown: Dictionary = state.previous if reviewing else chapter
 	_text(38, 274, "终章  /  尾声" if shown.is_empty() else "第 %02d 章  /  %s" % [shown.id, shown.region], 16, GOLD)
 	_text(38, 315, shown.get("title", "归来的人"), 24, IVORY)
-	for i in int(state.total):
-		var segment := Rect2(222 + i*10, 26, 7, 10)
-		panel.draw_rect(segment, GOLD if i < state.completed else Color("55462d"))
-		if i == state.completed:
-			panel.draw_rect(segment, JADE, false, 1)
 	panel.draw_rect(Rect2(280, 236, 476, 1), Color("806334"))
 	if reviewing:
 		_text(280, 96, "回顾  /  " + shown.speaker, 20, GOLD)
 		_text(280, 212, "对话   %02d / %02d" % [recap_page+1, shown.lines.size()], 16, MUTED)
 		_text(280, 280, "已完成    " + shown.objective, 18, IVORY)
-		_text(280, 325, "奖励已领取    +%d 金币" % shown.gold, 17, GOLD)
+		_text(280, 325, "+%d 金币    %s" % [shown.gold, shown.get("decision", "奖励已领取")], 17, GOLD)
 		return
 	if chapter.is_empty():
 		_text(280, 96, "全篇完成", 21, GOLD)
 		_text(280, 274, "全部章节奖励已领取", 18, JADE)
 		return
-	_text(280, 96, chapter.speaker if advance.visible else "章节目标", 20, GOLD)
+	_text(280, 96, "选择回应  /  额外奖励" if options[0].visible else (chapter.speaker if advance.visible else "章节目标"), 20, GOLD)
 	if advance.visible:
 		_text(280, 201, "对话   %02d / %02d" % [page+1, chapter.lines.size()], 16, MUTED)
 		_text(280, 224, "跳过不影响目标进度，可重读", 15, MUTED)
 	else:
-		_text(280, 212, "已达成 · 可领奖" if not claim.disabled else "进行中 · 完成目标后领取", 17, JADE if not claim.disabled else MUTED)
+		_text(280, 212, "请选择一项 · 领取后锁定" if options[0].visible and not selected else ("已达成 · 可领奖" if not claim.disabled else "进行中 · 完成目标后领取"), 17, JADE if not claim.disabled else MUTED)
 	_text(280, 260, "%s    %d / %d" % [chapter.objective, state.count, chapter.goal], 17, IVORY)
 	panel.draw_rect(Rect2(280, 277, 146, 6), Color("55462d"))
 	var ratio := clampf(float(state.count) / chapter.goal, 0, 1)
 	panel.draw_rect(Rect2(280, 277, 146 * ratio, 6), JADE)
 	_text(444, 286, "本章 +%d 金币" % chapter.gold, 17, GOLD)
+
+func _paint_scene(shown: Dictionary) -> void:
+	var frame := Rect2(14, 60, 756, 226)
+	var crop := Vector2(art.get_width() * 0.91, art.get_width() * 0.91 / frame.size.aspect())
+	var start := (art.get_size() - crop) * Vector2(pan, 0.48)
+	panel.draw_texture_rect_region(art, frame, Rect2(start, crop))
+	for i in 64:
+		panel.draw_rect(Rect2(14, 126 + i * 2.5, 756, 2.5), Color(0.02, 0.03, 0.06, smoothstep(0, 47, i) * 0.9))
+	panel.draw_rect(frame, Color("b99552"), false, 1)
+	panel.draw_rect(Rect2(15, 61, 315, 39), Color("080b13ce"))
+	_text(32, 88, "第 %02d 章   /   %s    ·    %s" % [shown.id, shown.title, shown.region], 17, GOLD)
+	_text(42, 205, speaker, 22, GOLD)
+	_text(35, 323, "回顾" if reviewing else "过场", 17, JADE)
+	_text(94, 323, "%02d  /  %02d" % [(recap_page if reviewing else page) + 1, shown.lines.size()], 17, MUTED)
+	if reviewing:
+		_text(195, 323, shown.get("decision", "已完成 · " + shown.objective), 16, GOLD)
+	else:
+		_text(195, 323, "%s   %d/%d" % [shown.objective, GameApp.story.count, shown.goal], 16, IVORY)

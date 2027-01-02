@@ -8,7 +8,8 @@ import (
 
 // Private, value-only counters travel with the character between maps.
 type Garden struct {
-	Seeds                  [3]int
+	Seeds                  [5]int
+	GreetingDay            string
 	Herbs, Harvests, Taken int
 	Day                    string
 	FoodUntil              int64
@@ -21,16 +22,25 @@ type Garden struct {
 // Public plots live separately so visiting an offline or remote character
 // never overwrites their character snapshot.
 type Plot struct {
+	Extra   int    `json:"extra,omitempty"`
 	Seed    int    `json:"seed"`
 	Ready   int64  `json:"ready"`
 	Watered bool   `json:"watered"`
 	Helper  string `json:"helper"`
 	Thief   string `json:"thief"`
 }
+type Greeting struct {
+	Name string `json:"name"`
+	Day  string `json:"day"`
+	Text string `json:"text"`
+}
+
 type House struct {
-	Tier   int `json:"tier"`
-	Owned  int `json:"owned"`
-	Placed int `json:"placed"`
+	Book   [6]Greeting `json:"book"`
+	Level  int         `json:"level"`
+	Tier   int         `json:"tier"`
+	Owned  int         `json:"owned"`
+	Placed int         `json:"placed"`
 }
 
 type Farm struct {

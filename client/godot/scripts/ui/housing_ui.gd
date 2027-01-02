@@ -14,6 +14,11 @@ var visit: Button
 var buy: Button
 var rest: Button
 var items: Array[Button] = []
+var journal: Button
+var reading := false
+var wishes: Array[Button] = []
+const ROOMS := ["温室", "药房", "星阁"]
+const PERKS := ["新种生长期 −10%", "新种收获药草 +2", "杂交种子产量翻倍"]
 
 func _ready() -> void:
 	name = "HousingUI"
@@ -30,6 +35,9 @@ func _ready() -> void:
 	rest = _button("", 24, 283, 328, _request.bind("rest"))
 	for i in 6:
 		items.append(_button("", 604, 68 + i * 49, 172, _toggle.bind(i)))
+	journal = _button("房间 · 留言簿", 316, 7, 161, _journal)
+	for i in 3:
+		wishes.append(_button("", 382 + 134*i, 309, 130, _sign.bind(i)))
 	GameApp.housing_changed.connect(_reply)
 	_request("info")
 
@@ -55,6 +63,13 @@ func _request(action: String, id := 0, peer := "") -> void:
 	busy = true
 	_refresh()
 	GameApp.housing_action(action, id, peer)
+
+func _journal() -> void:
+	reading = not reading
+	_refresh()
+
+func _sign(i: int) -> void:
+	_request("sign", i+1, state.peer)
 
 func _visit() -> void:
 	var names: Array = state.friends
@@ -95,9 +110,19 @@ func _refresh() -> void:
 	home.disabled = busy
 	visit.disabled = busy or state.is_empty() or state.friends.is_empty()
 	var own: bool = not state.is_empty() and state.peer == ""
-	buy.visible = own
-	rest.visible = own
-	for b in items: b.visible = own
+	journal.visible = state.has("greetings")
+	if not journal.visible: reading = false
+	journal.disabled = busy
+	journal.text = "返回住宅" if reading else "房间 · 留言簿"
+	for i in wishes.size():
+		var wish := wishes[i]
+		wish.visible = reading and not own
+		if wish.visible:
+			wish.text = state.greetings[i]
+			wish.disabled = busy or state.signed or not state.house.tier
+	buy.visible = own and not reading
+	rest.visible = own and not reading
+	for b in items: b.visible = own and not reading
 	if state.is_empty(): return
 	var tier := int(state.house.tier)
 	var slots := int(state.tiers[tier - 1].slots) if tier else 0
@@ -159,21 +184,21 @@ func _paint() -> void:
 	var own: bool = state.peer == ""
 	var tier := int(state.house.tier)
 	var current: Dictionary = state.tiers[tier - 1] if tier else {"name":"尚未入住", "slots":0, "bonus":0}
-	_text(163,36,"金币   %d" % state.gold if own else "拜访   ·   " + state.peer,18,MU.TEXT_SUB,310)
+	_text(163,36,"金币   %d" % state.gold if own else "拜访   ·   " + state.peer,17,MU.TEXT_SUB,149)
+	if reading:
+		_paint_journal(own, tier)
+		return
 	_estate(tier)
 	_text(25,193,current.name,21,MU.GOLD_HI)
 	_text(218,191,"家具摆放   %d / %d" % [_count(), current.slots],16,MU.TEXT_MAIN)
 	if own:
-		if tier < state.tiers.size():
-			var next: Dictionary = state.tiers[tier]
-			_text(285,35,"%s · %d 个摆位 / 基础 +%d%%" % ["升级" if tier else "入住", next.slots, next.bonus],14,MU.GOLD_HI,200)
 		var label := "下次休息" if left else "休息加成"
 		_text(30,274,"%s   ·   物理与魔法倍率 +%d%%" % [label, current.bonus + _count()] if tier else "先购置住宅，再摆放家具提高休息加成",16,MU.TEXT_OK)
 		var hint := "每件摆放家具 +1%  ·  收起后可免费再摆"
 		if left: hint = "休息中调整家具或升级，下次休息才生效"
 		_text(26,351,message if message else hint,15,MU.TEXT_SUB,333)
 	else:
-		_text(26,252,"访客模式   /   仅可参观",18,MU.TEXT_SUB)
+		_text(26,252,"访客模式   /   打开留言簿送祝福",18,MU.TEXT_SUB)
 		_text(26,285,"返回我的住宅可布置家具、休息",16,MU.TEXT_MUTED)
 	panel.draw_line(Vector2(369,70),Vector2(369,355),MU.GOLD_DIM)
 	for i in items.size():
@@ -183,3 +208,31 @@ func _paint() -> void:
 		var stored := own and (int(state.house.owned) & (1 << i)) != 0
 		_text(537,y,"已摆放" if _placed(i) else ("已收起" if stored else "—"),15,MU.TEXT_OK if _placed(i) else MU.TEXT_MUTED)
 		if i < 5: panel.draw_line(Vector2(390,y+18), Vector2(776,y+18),Color("504029"))
+
+func _paint_journal(own: bool, tier: int) -> void:
+	var level := int(state.house.level)
+	_text(24,87,"家园 Lv.%d   /   住宅 %d 阶" % [level,tier],19,MU.GOLD_HI)
+	for i in 3:
+		var y := 101 + i*85
+		var open := mini(level,tier) > i
+		var active := open and _placed(i*2) and _placed(i*2+1)
+		var status := "生效中" if active else ("待布置" if open else "需家园 Lv.%d · 住宅 %d 阶" % [i+1,i+1])
+		panel.draw_rect(Rect2(23,y,331,78),Color("15302d") if active else Color("191b27"))
+		_text(35,y+25,ROOMS[i],19,MU.GOLD_HI)
+		_text(110,y+24,status,15,MU.TEXT_OK if active else MU.TEXT_SUB)
+		_text(35,y+57,"%s＋%s" % [state.furniture[i*2].name,state.furniture[i*2+1].name],15,MU.TEXT_MAIN)
+		_text(211,y+57,PERKS[i],15,MU.TEXT_OK if active else MU.TEXT_SUB)
+	_text(389,87,"访客留言   /   最近六条",19,MU.GOLD_HI)
+	var count := 0
+	for note in state.house.book:
+		if note.name == "": continue
+		var y := 119 + count*30
+		_text(390,y,note.day.right(5),14,MU.TEXT_SUB)
+		_text(448,y,note.name,16,MU.GOLD_HI,139)
+		_text(595,y,note.text,16,MU.TEXT_MAIN)
+		count += 1
+	if count == 0: _text(390,159,"还没有好友留下祝福",17,MU.TEXT_SUB)
+	var hint := "拜访好友住宅，每天可送出一次祝福" if own else "选择一句祝福 · 每天限一次"
+	if not own and state.signed: hint = "今天已经留言，明天再来吧"
+	if not tier: hint = "入住后开放留言簿"
+	_text(389,341 if own else 298,message if message else hint,15,MU.TEXT_SUB,385)

@@ -52,7 +52,7 @@ func _ready() -> void:
 		actions.append("")
 	harvest_all = _button("", 339, 315, 209, _harvest_all)
 	seed = _button("", 566, 67, 214, _cycle)
-	buy = _button("", 566, 118, 214, _request.bind("buy"))
+	buy = _button("", 566, 118, 214, _obtain)
 	potion = _button("", 566, 211, 214, _request.bind("potion"))
 	food = _button("", 566, 262, 214, _request.bind("food"))
 	exchange = _button("", 566, 313, 214, _exchange)
@@ -99,6 +99,13 @@ func _visit() -> void:
 
 func _exchange() -> void:
 	_request("exchange", 0, state.peer)
+
+# Each rare cross consumes the corresponding pair of common seeds.
+func _required_level() -> int:
+	return selected - 1 if selected >= 3 else selected + 1
+
+func _obtain() -> void:
+	_request("breed" if selected >= 3 else "buy")
 
 func _cycle() -> void:
 	selected = (selected + 1) % state.crops.size()
@@ -157,7 +164,7 @@ func _action(i: int) -> String:
 	if i >= state.plots.size():
 		return "expand" if own and i == state.plots.size() else ""
 	var p: Dictionary = state.plots[i]
-	if p.seed == 0: return "plant" if own and state.level > selected and state.seeds[selected] > 0 else ""
+	if p.seed == 0: return "plant" if own and state.level >= _required_level() and state.seeds[selected] > 0 else ""
 	if p.ready > clock:
 		if own: return "water" if not p.watered else ""
 		return "help" if p.get("helper", "") == "" and state.get("helpLeft", 0) > 0 else ""
@@ -165,10 +172,13 @@ func _action(i: int) -> String:
 	return "steal" if p.thief == "" and state.left > 0 else ""
 
 func _net_yield(plot: Dictionary) -> int:
-	return int(state.crops[int(plot.seed) - 1].yield) - (1 if plot.thief != "" else 0)
+	return int(state.crops[int(plot.seed) - 1].yield) + int(plot.get("extra", 0)) - (1 if plot.thief != "" else 0)
 
 func _plant_hint() -> String:
-	if state.level <= selected: return "收获提升家园等级，或点「换种」"
+	if state.level < _required_level(): return "收获提升家园等级，或点「换种」"
+	if selected >= 3:
+		var a := selected - 3
+		return "各耗 1 粒 · %s (%d) + %s (%d)" % [state.crops[a].name,state.seeds[a],state.crops[a+1].name,state.seeds[a+1]]
 	if state.seeds[selected] == 0:
 		if selected == 0: return "每击杀 %d 只怪得 1 粒%s种子" % [state.drop, state.crops[0].name]
 		return "购买种子或点「换种」选择其他作物"
@@ -216,10 +226,16 @@ func _refresh() -> void:
 	var c: Dictionary = state.crops[selected]
 	seed.text = "换种  ·  %s ×%d  ›" % [c.name, state.seeds[selected]]
 	seed.disabled = busy
-	buy.text = "购买种子  /  %d 金币" % c.price if state.level > selected else "家园 Lv.%d 解锁" % (selected + 1)
-	if state.level > selected and state.gold < c.price:
-		buy.text = "购买还差 %d 金币" % (c.price - state.gold)
-	buy.disabled = busy or state.level <= selected or state.gold < c.price
+	if state.level < _required_level():
+		buy.text = "家园 Lv.%d 解锁" % _required_level()
+		buy.disabled = true
+	elif selected >= 3:
+		var missing: bool = state.seeds[selected-3] < 1 or state.seeds[selected-2] < 1
+		buy.text = "杂交 · 缺少亲本种子" if missing else "杂交稀有种子  ×%d" % (2 if state.doubleBreed else 1)
+		buy.disabled = busy or missing
+	else:
+		buy.text = "购买种子  /  %d 金币" % c.price if state.gold >= c.price else "购买还差 %d 金币" % (c.price - state.gold)
+		buy.disabled = busy or state.gold < c.price
 	potion.text = "调制药水  /  药草 %d" % state.potion
 	potion.disabled = busy or state.herbs < state.potion
 	food.text = "享用药膳  /  药草 %d" % state.food if state.until <= clock else "药膳生效中  %ds" % (state.until - clock)
@@ -246,7 +262,7 @@ func _plot(i: int) -> void:
 		caption = "空地"
 		hint = "休耕"
 		if state.peer == "":
-			hint = "种植 · " + state.crops[selected].name if actions[i] == "plant" else ("未解锁" if state.level <= selected else "缺少种子")
+			hint = "种植 · " + state.crops[selected].name if actions[i] == "plant" else ("未解锁" if state.level < _required_level() else "缺少种子")
 		ink = MU.GOLD_HI
 		if p.seed > 0:
 			var c: Dictionary = state.crops[int(p.seed) - 1]

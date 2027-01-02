@@ -9,7 +9,7 @@ func TestStoryChain(t *testing.T) {
 	w := codexWorld(t)
 	e := &Entity{Kind: "player", Class: 1, Level: 1}
 	total := 0
-	if len(w.content.Story) != 20 {
+	if len(w.content.Story) != 30 {
 		t.Fatal("missing story")
 	}
 	for _, ch := range w.content.Story {
@@ -25,10 +25,11 @@ func TestStoryChain(t *testing.T) {
 		if hasNext != (ch.ID < len(w.content.Story)) || hasNext && (next["title"] != w.content.Story[ch.ID].Title || next["gold"] != w.content.Story[ch.ID].Gold || next["lines"] != nil) {
 			t.Fatal("wrong preview", state)
 		}
-		w.claimStory(e, ch.ID+1)
+		choice := min(1, len(ch.Choices))
+		w.claimStory(e, ch.ID+1, choice)
 		w.mapID = "elsewhere"
 		w.storyEvent(e, ch.Kind, ch.Target)
-		w.claimStory(e, ch.ID)
+		w.claimStory(e, ch.ID, choice)
 		if e.story.Count != 0 || e.Gold != total {
 			t.Fatal("premature credit", ch)
 		}
@@ -51,7 +52,7 @@ func TestStoryChain(t *testing.T) {
 			e.Inv[0] = Item{TplID: ch.Target, Count: ch.Goal + 2}
 			w.refreshStory(e)
 			e.Inv[0].Count = ch.Goal - 1
-			w.claimStory(e, ch.ID)
+			w.claimStory(e, ch.ID, choice)
 			if e.story.Count != ch.Goal-1 || e.Gold != total {
 				t.Fatal("stale possession accepted")
 			}
@@ -61,19 +62,75 @@ func TestStoryChain(t *testing.T) {
 		if e.story.Count != ch.Goal {
 			t.Fatal(ch, e.story)
 		}
-		w.claimStory(e, ch.ID)
-		w.claimStory(e, ch.ID)
+		w.claimStory(e, ch.ID, choice)
+		w.claimStory(e, ch.ID, choice)
 		total += ch.Gold
 		if e.Gold != total || e.story.Completed != ch.ID {
 			t.Fatal("reward", ch, e.story, e.Gold)
 		}
 	}
 	ending := w.storyState(e, "")
-	if ending["previous"].(Chapter).ID != 20 || ending["next"] != nil {
+	if ending["previous"].(Chapter).ID != 30 || ending["next"] != nil {
 		t.Fatal("wrong epilogue", ending)
 	}
 	if w.chapter(e) != nil {
 		t.Fatal("not finished")
+	}
+}
+func TestStoryForks(t *testing.T) {
+	w := codexWorld(t)
+	for _, id := range []int{22, 26, 30} {
+		for _, choice := range []int{1, 2} {
+			e := &Entity{Kind: "player", AccountID: 1, Class: 1, Level: 1}
+			e.story.Completed = id - 1
+			e.story.Count = 1
+			ch := w.chapter(e)
+			opt := ch.Choices[choice-1]
+			for _, bad := range []int{-1, 0, 3} {
+				w.claimStory(e, id, bad)
+			}
+			w.players = failingBagStore{}
+			w.claimStory(e, id, choice)
+			w.players = nil
+			if e.story.Completed != id-1 || e.story.Second != 0 || e.Gold != 0 || bagCount(e, opt.Item) != 0 || e.codex.Items[opt.Item] {
+				t.Fatal("invalid choice or failed write leaked", id)
+			}
+			for i := range e.Inv {
+				e.Inv[i] = Item{TplID: 101, Count: 1}
+			}
+			w.claimStory(e, id, choice)
+			if e.story.Completed != id-1 || e.Gold != 0 {
+				t.Fatal("full bag consumed choice")
+			}
+			e.Inv = [bagSize]Item{}
+			w.claimStory(e, id, choice)
+			w.claimStory(e, id, 3-choice)
+			restored := &Entity{Kind: "player"}
+			w.applyPlayerData(restored, w.snapshotPlayer(e))
+			prev := w.storyState(restored, "")["previous"].(Chapter)
+			if prev.Outcome != opt.Ending || restored.Gold != ch.Gold || bagCount(restored, opt.Item) != opt.Amount {
+				t.Fatal("wrong branch reward or recap", id, choice)
+			}
+			if id != 30 {
+				base := &w.content.Story[id]
+				active, other := base, base.Alternate
+				if choice == 2 {
+					active, other = other, active
+				}
+				w.mapID = active.Map
+				w.storyEvent(restored, "kill", other.Target)
+				if w.chapter(restored) != active || restored.story.Count != 0 {
+					t.Fatal("wrong route", id, choice)
+				}
+				for range active.Goal {
+					w.storyEvent(restored, "kill", active.Target)
+				}
+				w.claimStory(restored, id+1, 0)
+				if w.storyState(restored, "")["previous"].(Chapter).Title != active.Title {
+					t.Fatal("lost route recap")
+				}
+			}
+		}
 	}
 }
 func TestStoryPersistence(t *testing.T) {
@@ -88,18 +145,18 @@ func TestStoryPersistence(t *testing.T) {
 		t.Fatal("nearby NPC entity did not resolve to story template")
 	}
 	w.players = failingBagStore{}
-	w.claimStory(e, 1)
+	w.claimStory(e, 1, 0)
 	if e.Gold != 0 || e.story.Completed != 0 || e.story.Count != 1 {
 		t.Fatal("failed save leaked")
 	}
 	w.players = nil
-	w.claimStory(e, 1)
+	w.claimStory(e, 1, 0)
 	mob := &Entity{ID: 2, Kind: "monster", TplID: 1}
 	w.killMonster(mob, e, time.Now())
 	w.killMonster(mob, e, time.Now())
 	restored := &Entity{Kind: "player"}
 	w.applyPlayerData(restored, w.snapshotPlayer(e))
-	w.claimStory(restored, 1)
+	w.claimStory(restored, 1, 0)
 	if restored.story.Completed != 1 || restored.story.Count != 1 || restored.Gold != e.Gold {
 		t.Fatal(restored.story, restored.Gold)
 	}

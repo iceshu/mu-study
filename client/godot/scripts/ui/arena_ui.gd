@@ -16,6 +16,7 @@ var ladder_tab: Button
 var refresh: Button
 var mail: Button
 var watch: Button
+var trio: Button
 var peak := false
 var streak_tab: Button
 var streak_open := false
@@ -46,7 +47,9 @@ func _ready() -> void:
 		var close := _button("✕", 662, 7, 44, false)
 		MU.apply_close_button(close)
 		close.pressed.connect(queue_free)
-		season_tab = _button("赛季榜", 111, 7, 81, true)
+		season_tab = _button("赛季榜", 102, 7, 74, true)
+		trio = _button("3v3", 487, 7, 59, true)
+		trio.pressed.connect(_trio)
 		season_tab.pressed.connect(_toggle_season)
 		GameApp.arena_season_changed.connect(_season_update)
 		watch = _button("实时观战", 584, 281, 112, true)
@@ -55,12 +58,12 @@ func _ready() -> void:
 		mail.pressed.connect(_open_mail)
 		refresh = _button("免费换批", 552, 7, 96, false)
 		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
-		ladder_tab = _button("巅峰天梯", 424, 7, 118, true)
+		ladder_tab = _button("巅峰天梯", 385, 7, 96, true)
 		ladder_tab.pressed.connect(_toggle_peak)
-		streak_tab = _button("首胜连胜", 200, 7, 100, true)
+		streak_tab = _button("首胜连胜", 181, 7, 96, true)
 		streak_tab.pressed.connect(_toggle_streak)
 		GameApp.streak_changed.connect(_streak_update)
-		honor_tab = _button("荣誉商店", 310, 7, 104, true)
+		honor_tab = _button("荣誉商店", 283, 7, 96, true)
 		honor_tab.pressed.connect(_toggle_shop)
 		GameApp.honor_changed.connect(_honor_update)
 		for i in 4:
@@ -79,6 +82,12 @@ func _ready() -> void:
 	if not banner:
 		GameApp.arena_action("info")
 		GameApp.query_streak()
+
+func _trio() -> void:
+	if not has_node("ArenaTrio"):
+		var view := preload("res://scripts/ui/arena_trio.gd").new()
+		view.name = "ArenaTrio"
+		add_child(view)
 
 func _watch() -> void:
 	if not has_node("ArenaLive"):
@@ -164,23 +173,24 @@ func _update(data: Dictionary) -> void:
 		queue_free()
 	else:
 		season_tab.visible = not peak and not shopping and not streak_open
-		season_tab.position.x = 530 if season_open else 111
+		season_tab.position.x = 530 if season_open else 102
 		season_tab.text = "返回挑战" if season_open else "赛季榜"
-		season_tab.size.x = 118 if season_open else 81
+		season_tab.size.x = 118 if season_open else 74
 		streak_tab.visible = not season_open and not peak and not shopping
-		streak_tab.position.x = 540 if streak_open else 200
+		streak_tab.position.x = 540 if streak_open else 181
 		streak_tab.text = "返回挑战" if streak_open else "首胜连胜"
 		honor_tab.visible = not season_open and not peak and not streak_open
-		honor_tab.position.x = 540 if shopping else 310
+		honor_tab.position.x = 540 if shopping else 283
 		honor_tab.text = "返回挑战" if shopping else "荣誉商店"
 		ladder_tab.visible = not season_open and not streak_open and not shopping and data.has("ladder")
 		peak = peak and ladder_tab.visible
 		refresh.visible = not season_open and not peak and not shopping and not streak_open
 		mail.visible = refresh.visible
 		watch.visible = refresh.visible
+		trio.visible = refresh.visible
 		panel.size.y = 374 if refresh.visible else 354
 		_fit()
-		ladder_tab.position.x = 530 if peak else 424
+		ladder_tab.position.x = 530 if peak else 385
 		ladder_tab.text = "返回挑战" if peak else "巅峰天梯"
 		var choices: Array = data.get("choices", [])
 		var fee := int(data.get("fee", 0))

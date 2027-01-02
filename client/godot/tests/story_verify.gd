@@ -112,6 +112,36 @@ func run() -> void:
 		check(ui.reviewing and not ui.claim.visible, "final chapter recap")
 		ui.recap.pressed.emit()
 		check(ui.speech.text.contains("酒馆"), "back to epilogue")
+		var fork := {"completed":21, "total":30, "count":0, "routes":["舵上的手", "水下鼓点"], "previous":last, "chapter":{
+			"id":22, "title":"两道求救声", "map":"atlans", "region":"亚特兰蒂斯", "speaker":"旅人", "kind":"talk",
+			"lines":["一百级后，我带着船票潜入亚特兰蒂斯。海底竟有两盏灯在交替闪烁。", "深海传送使者｜一盏照着船头，一盏照着船尾。潮水只够你游一个来回。"],
+			"objective":"与深海传送使者交谈 (35,10)", "goal":1, "gold":6200,
+			"choices":[{"label":"先救船头", "name":"祝福宝石", "amount":3}, {"label":"先救船尾", "name":"灵魂宝石", "amount":2}]}}
+		app._on_frame(1183,0,fork)
+		ui.advance.pressed.emit()
+		check(ui.cinematic and ui.speaker == "深海传送使者" and not ui.speech.text.contains("｜"), "cutscene switches speaker")
+		await shot("cutscene")
+		ui.skip.pressed.emit()
+		ui.options[0].pressed.emit()
+		check(ui.claim.disabled, "choice does not bypass talk")
+		fork.count = 1
+		app._on_frame(1183,0,fork)
+		check(ui.selected == 1 and not ui.claim.disabled, "selection survives progress")
+		ui.options[1].pressed.emit()
+		check(ui.selected == 2 and ui.options[1].text.contains("灵魂宝石") and ui.preview.text.contains("水下鼓点"), "switch before claim")
+		await shot("decision")
+		ui.recap.pressed.emit()
+		check(not ui.options[0].visible and not ui.claim.visible, "recap cannot change branch")
+		fork = fork.duplicate(true)
+		fork.chapter.id = 30
+		fork.chapter.title = "白鹭再起航"
+		fork.erase("routes")
+		app._on_frame(1183,0,fork)
+		ui.skip.pressed.emit()
+		check(ui.selected == 0 and ui.claim.disabled, "must choose again for new chapter")
+		fork.chapter.outcome = "孩子叫它「明天」。"
+		app._on_frame(1183,0,{"chapter":null,"previous":fork.chapter,"count":0,"total":30,"completed":30})
+		check(ui.speech.text.contains("明天") and not ui.options[1].visible, "server-selected ending")
 		ui.queue_free()
 		await process_frame
 	print("story_verify: ", "PASS" if failures == 0 else "FAIL")

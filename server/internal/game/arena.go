@@ -161,6 +161,11 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 		reply("竞技场暂未开放")
 		return
 	}
+	if q.Action == "trio" || q.Action == "trioFight" {
+		state := w.trioAction(db, e, q, time.Now())
+		w.send(e, proto.CmdS2CArenaState, seq, map[string]any{"trio": state})
+		return
+	}
 	if q.Action == "season" {
 		s.Season = w.arenaSeasonBoard(e.AccountID, time.Now())
 		reply("")

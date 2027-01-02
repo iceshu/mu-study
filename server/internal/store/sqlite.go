@@ -179,6 +179,10 @@ var migrations = []string{
 	stallSalesMigration,
 	guildOpsMigration,
 	tradeDepthMigration,
+	`CREATE TABLE arena_trio(month TEXT NOT NULL, id INTEGER NOT NULL, revision INTEGER NOT NULL,
+	 day TEXT NOT NULL, used INTEGER NOT NULL, points INTEGER NOT NULL, peak INTEGER NOT NULL,
+	 draft TEXT NOT NULL, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(month,id));
+	 CREATE INDEX trio_pending ON arena_trio(paid,month);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

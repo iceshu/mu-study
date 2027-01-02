@@ -18,6 +18,24 @@ type crop struct {
 	Grow  int    `json:"grow"`
 	Yield int    `json:"yield"`
 }
+
+const commonSeeds = 3
+
+var crosses = [...]struct {
+	crop    crop
+	parents [2]int // one-based seed IDs
+}{
+	{crop{"月星兰", 0, 600, 16}, [2]int{1, 2}},
+	{crop{"炎星莲", 0, 1800, 36}, [2]int{2, 3}},
+}
+
+func seedLevel(id int) int {
+	if id <= commonSeeds {
+		return id
+	}
+	return crosses[id-commonSeeds-1].parents[1]
+}
+
 type FarmConfig struct {
 	Drop, Expand, Limit, Levelup, Water, Potion, Food, Seconds, Bonus int
 	Crops                                                             []crop
@@ -31,7 +49,7 @@ func (c *Content) loadFarm(path string) error {
 	if err := readYAML(path, r); err != nil {
 		return err
 	}
-	if len(r.Crops) != 3 || r.Water >= 100 || r.Bonus > 100 || c.Items[101].Type != "hp" {
+	if len(r.Crops) != commonSeeds || r.Water >= 100 || r.Bonus > 100 || c.Items[101].Type != "hp" {
 		return fmt.Errorf("farm.yaml: invalid crops or recipes")
 	}
 	for _, n := range []int{r.Drop, r.Expand, r.Limit, r.Levelup, r.Water, r.Potion, r.Food, r.Seconds, r.Bonus} {
@@ -43,6 +61,9 @@ func (c *Content) loadFarm(path string) error {
 		if v.Name == "" || v.Price < 1 || v.Price > 1000000 || v.Grow < 100 || v.Grow > 604800 || v.Yield < 2 || v.Yield > 1000 {
 			return fmt.Errorf("farm.yaml: invalid crop %s", v.Name)
 		}
+	}
+	for _, cross := range crosses {
+		r.Crops = append(r.Crops, cross.crop)
 	}
 	return nil
 }
@@ -122,13 +143,35 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 		e.Gold -= r.Expand
 		f.Count++
 		return "已开垦新地块", true
-	case "buy", "plant":
-		if q.Seed < 1 || q.Seed > len(r.Crops) || q.Seed > r.level(*g) {
+	case "buy", "plant", "breed":
+		level := r.level(*g)
+		if q.Seed < 1 || q.Seed > len(r.Crops) || seedLevel(q.Seed) > level {
 			return "种子未解锁", false
 		}
 		i := q.Seed - 1
 		c := r.Crops[i]
+		if q.Action == "breed" {
+			if q.Seed <= commonSeeds {
+				return "请选择稀有品种", false
+			}
+			parents := crosses[i-commonSeeds].parents
+			a, b := parents[0]-1, parents[1]-1
+			if g.Seeds[a] < 1 || g.Seeds[b] < 1 {
+				return "亲本种子不足", false
+			}
+			g.Seeds[a]--
+			g.Seeds[b]--
+			n := 1
+			if roomActive(&f.House, level, 3) {
+				n++
+			}
+			g.Seeds[i] += n
+			return fmt.Sprintf("杂交成功 · %s种子 +%d", c.Name, n), true
+		}
 		if q.Action == "buy" {
+			if q.Seed > commonSeeds {
+				return "稀有种子只能杂交获得", false
+			}
 			if e.Gold < c.Price {
 				return "金币不足", false
 			}
@@ -140,7 +183,15 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 			return "请选择空地并备好种子", false
 		}
 		g.Seeds[i]--
-		*p = store.Plot{Seed: q.Seed, Ready: now.Unix() + int64(c.Grow)}
+		// Snapshot room effects so moving furniture cannot alter an existing crop.
+		grow, extra := c.Grow, 0
+		if roomActive(&f.House, level, 1) {
+			grow -= grow / 10
+		}
+		if roomActive(&f.House, level, 2) {
+			extra = 2
+		}
+		*p = store.Plot{Seed: q.Seed, Ready: now.Unix() + int64(grow), Extra: extra}
 		return "已种下" + c.Name, true
 	case "help":
 		if p.Seed == 0 || p.Helper != "" || p.Ready <= now.Unix() {
@@ -183,12 +234,13 @@ func (w *World) farmAction(e *Entity, f *store.Farm, q farmRequest, now time.Tim
 			f.Notice = fmt.Sprintf("%s 摘走了 %d 号地的 1 份药草", e.Name, q.Plot+1)
 			return "药草 +1", true
 		}
-		n := r.Crops[p.Seed-1].Yield
+		n := r.Crops[p.Seed-1].Yield + p.Extra
 		if p.Thief != "" {
 			n--
 		}
 		g.Herbs += n
 		g.Harvests++
+		f.House.Level = r.level(*g)
 		*p = store.Plot{}
 		return fmt.Sprintf("药草 +%d", n), true
 	case "potion":
@@ -274,7 +326,8 @@ func (w *World) farmReply(b *friendBook, e *Entity, q farmRequest, now time.Time
 		"helpWater": h.Water, "helpPoints": h.Points, "exchangeCost": h.Cost, "exchangeHerbs": h.Herbs,
 		"peer": q.Peer, "friends": friends, "plots": f.Plots[:f.Count],
 		"now": now.Unix(), "msg": msg, "notice": notice,
-		"gold": e.Gold, "seeds": g.Seeds, "herbs": g.Herbs,
+		"doubleBreed": owner == e.AccountID && roomActive(&f.House, r.level(g), 3),
+		"gold":        e.Gold, "seeds": g.Seeds, "herbs": g.Herbs,
 		"level": r.level(g), "xp": g.Harvests % r.Levelup, "goal": r.Levelup,
 		"left": r.left(g, now), "until": g.FoodUntil, "crops": r.Crops,
 		"expand": r.Expand, "potion": r.Potion, "food": r.Food,

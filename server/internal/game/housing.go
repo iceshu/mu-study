@@ -62,6 +62,29 @@ func (r HousingConfig) restMultiplier(e *Entity, now time.Time, mult float64) fl
 	return mult
 }
 
+var greetings = [...]string{"愿你四季丰收", "新居真漂亮", "下次一起冒险吧"}
+
+// Each wing requires both estate space and gardening experience. The two
+// matching furnishings power it without changing the ordinary rest bonus.
+func roomActive(h *store.House, level, room int) bool {
+	mask := 3 << (2 * (room - 1))
+	return h.Tier >= room && level >= room && h.Placed&mask == mask
+}
+
+func signHouse(e *Entity, h *store.House, q proto.HousingRequest, now time.Time) (string, bool) {
+	if q.Peer == "" || h.Tier == 0 || q.ID < 1 || q.ID > len(greetings) {
+		return "请选择好友住宅与祝福", false
+	}
+	day := dailyDate(now)
+	if e.ach.Garden.GreetingDay == day {
+		return "今天已经留言", false
+	}
+	e.ach.Garden.GreetingDay = day
+	copy(h.Book[1:], h.Book[:len(h.Book)-1])
+	h.Book[0] = store.Greeting{Name: e.Name, Day: day, Text: greetings[q.ID-1]}
+	return "祝福已送达", true
+}
+
 // Stage the private timed effect and payment alongside the public house.
 func (r HousingConfig) change(e *Entity, h *store.House, q proto.HousingRequest, now time.Time) (string, bool) {
 	if q.Action == "buy" {
@@ -123,8 +146,8 @@ func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, n
 	b.Lock()
 	defer b.Unlock()
 	owner, friends := b.gardenOwner(e, q.Peer)
-	if q.Peer != "" && (owner == e.AccountID || q.Action != "info") {
-		return map[string]any{"msg": "仅可参观好友住宅"}, false
+	if q.Peer != "" && (owner == e.AccountID || (q.Action != "info" && q.Action != "sign")) {
+		return map[string]any{"msg": "仅可参观好友住宅或留言"}, false
 	}
 	r := w.content.Housing
 	f, err := b.db.LoadFarm(owner)
@@ -139,7 +162,14 @@ func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, n
 			return map[string]any{"msg": "死亡或交易期间无法操作"}, false
 		}
 		next := *e
-		msg, changed = r.change(&next, h, q, now)
+		if q.Action == "sign" {
+			msg, changed = signHouse(&next, h, q, now)
+		} else {
+			msg, changed = r.change(&next, h, q, now)
+			if w.content.Farm.Levelup > 0 {
+				h.Level = w.content.Farm.level(next.ach.Garden)
+			}
+		}
 		if changed {
 			if b.db.SaveFarm(owner, f, w.snapshotPlayer(&next)) != nil {
 				return fail, false
@@ -151,7 +181,11 @@ func (w *World) housingReply(b *friendBook, e *Entity, q proto.HousingRequest, n
 		h.Owned = h.Placed
 	}
 	g := e.ach.Garden
-	return map[string]any{"msg": msg, "peer": q.Peer, "friends": friends, "house": h, "gold": e.Gold, "tiers": r.Tiers, "furniture": r.Furniture, "seconds": r.Seconds, "left": max(int64(0), g.RestUntil-now.Unix()), "bonus": g.RestBonus}, changed
+	if q.Peer == "" && w.content.Farm.Levelup > 0 {
+		h.Level = w.content.Farm.level(g)
+	}
+	h.Level = max(1, h.Level)
+	return map[string]any{"greetings": greetings, "signed": g.GreetingDay == dailyDate(now), "msg": msg, "peer": q.Peer, "friends": friends, "house": h, "gold": e.Gold, "tiers": r.Tiers, "furniture": r.Furniture, "seconds": r.Seconds, "left": max(int64(0), g.RestUntil-now.Unix()), "bonus": g.RestBonus}, changed
 }
 
 func (w *World) onHousing(s *net.Session, f proto.Frame) {
