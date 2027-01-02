@@ -60,6 +60,46 @@ func load_pickup_settings() -> void:
 		app.touch_button_scale = _match_touch_button_scale(button_scale)
 
 ## Read-modify-write one key so settings owned by other features are preserved.
+func reset_settings_to_defaults() -> void:
+	var config := ConfigFile.new()
+	var err := config.load(app.SETTINGS_PATH)
+	if err != OK and err != ERR_FILE_NOT_FOUND:
+		return
+	for section in ["gameplay", "graphics", "audio", "accessibility", "auto", "control"]:
+		if config.has_section(section):
+			config.erase_section(section)
+	if config.save(app.SETTINGS_PATH) != OK:
+		return
+	# Keep role/camera and other feature-owned sections, while restoring the
+	# shipped defaults for every setting represented by this panel.
+	app.boss_reminders = true
+	app.recycle_include_blue = false
+	app.auto_pickup_enabled = true
+	app.attack_players_first = false
+	app.target_lowest_hp_first = false
+	app.show_fps = false
+	app.haptics_enabled = true
+	app.battery_saver = false
+	app.rarity_markers = false
+	app.font_percent = 100
+	app.max_fps = 60
+	app.graphics_quality = "high"
+	app.music_volume = 1.0
+	app.sfx_volume = 1.0
+	app.auto_radius = 8
+	app.afk_loot = app.AfkLoot.ALL
+	app.auto_hp_pct = 0.4
+	app.auto_mp_pct = 0.4
+	app.auto_use_skills = true
+	app.skill_pad_scale = 1.0
+	app.skill_pad_offset = 0
+	app.touch_button_scale = 1.0
+	app.apply_runtime_settings()
+	app.graphics_quality_changed.emit(app.effective_quality())
+	app.accessibility_changed.emit()
+	app.auto_params_changed.emit()
+	app.skill_pad_layout_changed.emit()
+
 func save_setting(section: String, key: String, value: Variant) -> bool:
 	var config := ConfigFile.new()
 	var err := config.load(app.SETTINGS_PATH)

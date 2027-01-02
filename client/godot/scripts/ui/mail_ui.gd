@@ -38,7 +38,7 @@ func _ready() -> void:
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 20)
 	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_top", 5)
 	margin.add_theme_constant_override("margin_bottom", 18)
 	panel.add_child(margin)
 	var layout := VBoxContainer.new()
@@ -55,6 +55,8 @@ func _ready() -> void:
 	badge = _label("")
 	badge.autowrap_mode = TextServer.AUTOWRAP_OFF
 	badge.add_theme_color_override("font_color", Color("ffad73"))
+	badge.add_theme_constant_override("outline_size", 4)
+	badge.add_theme_color_override("font_outline_color", MuTheme.INK)
 	header.add_child(badge)
 	var ref_btn := _button(header, "刷新", _request)
 	ref_btn.custom_minimum_size.x = 76
@@ -79,7 +81,7 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 10)
 	layout.add_child(footer)
-	var hint := _label("未领附件不过期，放不下整封保留")
+	var hint := _label("无附件或已领邮件过期后自动清理\n未领附件不过期，放不下时整封保留")
 	hint.size_flags_horizontal = SIZE_EXPAND_FILL
 	hint.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	hint.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
@@ -135,7 +137,7 @@ func _show_preview(plan: Dictionary) -> void:
 		return
 	var ready := int(plan.get("ready", 0))
 	var skipped := int(plan.get("skipped", 0))
-	preview.text = "全箱预览   可领 %d 封   ·   金币 %d   ·   物品 %d 件" % [ready, int(plan.get("gold", 0)), int(plan.get("items", 0))]
+	preview.text = "一键领取预览   ·   全箱可领 %d 封   ·   金币 %d   ·   物品 %d 件" % [ready, int(plan.get("gold", 0)), int(plan.get("items", 0))]
 	if skipped > 0:
 		preview.text += "   ·   保留 %d 封" % skipped
 	elif ready == 0:
@@ -143,11 +145,20 @@ func _show_preview(plan: Dictionary) -> void:
 	preview.add_theme_color_override("font_color", MuTheme.TEXT_OK if ready > 0 else MuTheme.TEXT_MUTED)
 
 func _expiry(seconds: int) -> String:
+	if seconds <= 0:
+		return "已过期 · 刷新后清理"
 	if seconds < 3600:
 		return "不足 1 小时过期"
 	if seconds < 86400:
 		return "%d 小时后过期" % floori(seconds / 3600.0)
 	return "%d 天后过期" % floori(seconds / 86400.0)
+
+func _state(head: HBoxContainer, text: String, color: Color) -> void:
+	var label := _label(text)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	label.add_theme_color_override("font_color", color)
+	head.add_child(label)
 
 func _attachment_text(atts: Array) -> String:
 	var bits := PackedStringArray()
@@ -201,36 +212,32 @@ func _on_mail_list(payload: Dictionary) -> void:
 		var claimed := bool(entry.get("isClaimed", false))
 		var unread_row := not bool(entry.get("isRead", false))
 		var atts: Array = entry.get("attachments", [])
+		var waiting := not atts.is_empty() and not claimed
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", MuTheme.card_style(not atts.is_empty() and not claimed))
+		card.add_theme_stylebox_override("panel", MuTheme.card_style(waiting))
 		rows.add_child(card)
 		var block := VBoxContainer.new()
-		block.custom_minimum_size.y = 64
 		card.add_child(block)
 		var head := HBoxContainer.new()
 		block.add_child(head)
-		var title_l := _label(("●  " if unread_row else "") + "%s · %s" % [sender, title])
+		_state(head, "未读" if unread_row else "已读", MuTheme.TEXT_WARN if unread_row else MuTheme.TEXT_MUTED)
+		var title_l := _label("%s · %s" % [sender, title])
 		title_l.size_flags_horizontal = SIZE_EXPAND_FILL
 		title_l.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 		head.add_theme_constant_override("separation", 12)
 		head.add_child(title_l)
-		if entry.has("expiresIn") and (claimed or atts.is_empty()):
-			var seconds := int(entry.expiresIn)
-			var expiry := _label(_expiry(seconds))
-			expiry.autowrap_mode = TextServer.AUTOWRAP_OFF
-			expiry.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
-			expiry.add_theme_color_override("font_color", MuTheme.TEXT_WARN if seconds < 259200 else MuTheme.TEXT_MUTED)
-			head.add_child(expiry)
-		if not atts.is_empty() and not claimed:
+		if waiting:
+			_state(head, "附件待领 · 不过期", MuTheme.TEXT_OK)
+		else:
+			_state(head, "无附件" if atts.is_empty() else "已领取", MuTheme.TEXT_MUTED)
+			if entry.has("expiresIn"):
+				var seconds := int(entry.expiresIn)
+				_state(head, _expiry(seconds), MuTheme.TEXT_WARN if seconds < 259200 else MuTheme.TEXT_MUTED)
+		if waiting:
 			var claim_btn := _button(head, "领取", _claim.bind(mail_id))
 			claim_btn.custom_minimum_size.x = 76
 			MuTheme.apply_chrome_button(claim_btn, "primary")
-		elif claimed and not atts.is_empty():
-			var done := _label("已领取")
-			done.autowrap_mode = TextServer.AUTOWRAP_OFF
-			done.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
-			head.add_child(done)
-		elif unread_row:
+		elif atts.is_empty() and unread_row and int(entry.get("expiresIn", 1)) > 0:
 			var read_btn := _button(head, "已阅", _claim.bind(mail_id))
 			read_btn.custom_minimum_size.x = 76
 			MuTheme.apply_chrome_button(read_btn, "secondary")

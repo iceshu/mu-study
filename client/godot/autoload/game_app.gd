@@ -359,6 +359,9 @@ func apply_runtime_settings() -> void:
 func set_haptics_enabled(enabled: bool) -> void:
 	_settings.set_haptics_enabled(enabled)
 
+func reset_settings_to_defaults() -> void:
+	_settings.reset_settings_to_defaults()
+
 # Saver overrides rendering only; manual preferences survive toggles and restarts.
 func effective_quality() -> String:
 	return "low" if battery_saver else graphics_quality

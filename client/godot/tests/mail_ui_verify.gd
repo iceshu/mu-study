@@ -17,6 +17,12 @@ func _all_descendants(node: Node) -> Array:
 		out.append_array(_all_descendants(c))
 	return out
 
+func _has_label(node: Node, text: String) -> bool:
+	for child in _all_descendants(node):
+		if child is Label and child.text == text:
+			return true
+	return false
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -53,11 +59,12 @@ func run() -> void:
 				"expiresIn": 7200,
 				"createdAt": "2026-11-07",
 			},
+			{"id": 9, "sender": "系统", "title": "活动公告", "isRead": true, "expiresIn": 0},
 		],
 	}
 	ui._on_mail_list(payload)
-	check(ui.rows.get_child_count() == 2, "two mail blocks rendered")
-	check(ui.status.text.contains("共 2 封"), "status shows count 2")
+	check(ui.rows.get_child_count() == 3, "three mail blocks rendered")
+	check(ui.status.text.contains("共 3 封"), "status shows count 3")
 	# c7a06a0 wrapped each mail block in a PanelContainer card, so the claim
 	# button / 已领取 label now sit at card -> block -> head; search the whole
 	# row subtree instead of assuming the old flat layout.
@@ -68,6 +75,9 @@ func run() -> void:
 			claim_found = true
 	check(claim_found, "unclaimed mail shows claim button")
 	var second = ui.rows.get_child(1)
+	check(_has_label(first, "未读") and _has_label(first, "附件待领 · 不过期"), "unread protected attachment")
+	var expired = ui.rows.get_child(2)
+	check(_has_label(expired, "已读") and _has_label(expired, "无附件") and _has_label(expired, "已过期 · 刷新后清理"), "expired notice explains cleanup")
 	var done_found := false
 	for c in _all_descendants(second):
 		if c is Label and c.text == "已领取":
@@ -88,6 +98,7 @@ func run() -> void:
 		root.size = vp
 		for i in 6:
 			await process_frame
+		check(ui.panel.get_global_rect().encloses(ui.preview.get_global_rect()) and ui.preview.get_line_count() == 1, "preview fits " + str(vp))
 		var actions := 0
 		for c in _all_descendants(ui):
 			if c is Button and c.text in ["一键领取", "删除已读"]:
@@ -99,6 +110,9 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			check(image.get_size() == vp and image.save_png(out + "/mail_%dx%d.png" % [vp.x,vp.y]) == OK, "capture " + str(vp))
+	payload.preview = {"ready": 4, "gold": 15000, "items": 7, "skipped": 1}
+	ui._on_mail_list(payload)
+	check(not ui.all_btn.disabled and ui.preview.text.contains("全箱可领 4 封") and ui.preview.text.contains("金币 15000") and ui.preview.text.contains("物品 7 件") and ui.preview.text.contains("保留 1 封"), "whole inbox totals independent of displayed rows")
 	payload.preview = {"ready": 0, "skipped": 1}
 	payload.mails[0].skipReason = "背包已满"
 	ui._on_mail_list(payload)

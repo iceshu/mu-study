@@ -14,6 +14,7 @@ var panel: Control
 var shade: ColorRect
 var scroll: ScrollContainer
 var close_button: Button
+var reset_button: Button
 var tab_buttons: Array[Button] = []
 var pages: Array[VBoxContainer] = []
 var current_tab := 0
@@ -75,6 +76,13 @@ func _ready() -> void:
 	PanelSkin.chip(close_button, false, true)
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
+	reset_button = Button.new()
+	reset_button.name = "ResetButton"
+	reset_button.text = "恢复默认"
+	reset_button.focus_mode = Control.FOCUS_NONE
+	PanelSkin.chip(reset_button, false, true)
+	reset_button.pressed.connect(_confirm_reset)
+	header.add_child(reset_button)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	layout.add_child(tabs)
@@ -118,6 +126,19 @@ func close() -> void:
 		return
 	queue_free()
 
+func _confirm_reset() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "恢复设置默认值"
+	dialog.dialog_text = "将恢复画面、声音、操作和挂机设置的默认值。此操作会立即生效，角色和服务器数据不受影响。"
+	dialog.ok_button_text = "恢复默认"
+	dialog.cancel_button_text = "取消"
+	dialog.confirmed.connect(func() -> void:
+		GameApp.reset_settings_to_defaults()
+		GameApp.toast.emit("设置已恢复默认值")
+		close())
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(460, 190))
+
 func show_tab(index: int) -> void:
 	current_tab = clampi(index, 0, TABS.size() - 1)
 	if current_tab == 3:
@@ -145,14 +166,14 @@ func _fit() -> void:
 # ---------------------------------------------------------------- pages
 func _build_control_page(page: VBoxContainer) -> void:
 	_section(page, "战斗与拾取")
-	_toggle(page, "boss_reminders", "Boss 刷新提醒", GameApp.boss_reminders, GameApp.set_boss_reminders)
+	_toggle(page, "boss_reminders", "Boss 刷新提醒（显示可订阅的刷新提示）", GameApp.boss_reminders, GameApp.set_boss_reminders)
 	_toggle(page, "recycle_include_blue", "一键回收包含蓝装（+7 以上）", GameApp.recycle_include_blue, GameApp.set_recycle_include_blue)
-	_toggle(page, "auto_pickup", "自动拾取", GameApp.auto_pickup_enabled, _set_pickup)
+	_toggle(page, "auto_pickup", "自动拾取（战斗后自动收取掉落）", GameApp.auto_pickup_enabled, _set_pickup)
 	_choice(page, "attack_priority", "攻击优先", ["怪物优先", "玩家优先"], 1 if GameApp.attack_players_first else 0,
 		func(i: int) -> void: GameApp.set_attack_priority(i == 1))
 	_choice(page, "target_rule", "选敌规则", ["最近优先", "血量最低"], 1 if GameApp.target_lowest_hp_first else 0,
 		func(i: int) -> void: GameApp.set_target_lowest_hp_first(i == 1))
-	_toggle(page, "haptics", "受击震动", GameApp.haptics_enabled, _set_haptics)
+	_toggle(page, "haptics", "受击震动（手机触感反馈）", GameApp.haptics_enabled, _set_haptics)
 	_section(page, "镜头与技能盘")
 	var labels: Array = []
 	for preset in CameraFollow.HEIGHT_PRESETS:
@@ -179,12 +200,12 @@ func _build_control_page(page: VBoxContainer) -> void:
 		func(i: int) -> void: GameApp.set_touch_button_scale(float(button_scales[i])))
 
 func _build_graphics_page(page: VBoxContainer) -> void:
-	_choice(page, "font_percent", "阅读字号", ["标准", "大", "特大"], GameApp.FONT_CHOICES.find(GameApp.font_percent),
+	_choice(page, "font_percent", "阅读字号（设置/对话/名称文字）", ["标准", "大", "特大"], GameApp.FONT_CHOICES.find(GameApp.font_percent),
 		func(i: int):
 			GameApp.set_font_percent(GameApp.FONT_CHOICES[i])
 			_apply_font())
-	_toggle(page, "rarity_markers", "色弱辅助 · 品质文字", GameApp.rarity_markers, GameApp.set_rarity_markers)
-	_toggle(page, "battery_saver", "省电 · 低画质 / 30 FPS", GameApp.battery_saver, _set_saver)
+	_toggle(page, "rarity_markers", "色弱辅助（显示品质文字标记）", GameApp.rarity_markers, GameApp.set_rarity_markers)
+	_toggle(page, "battery_saver", "省电（低画质 / 30 FPS）", GameApp.battery_saver, _set_saver)
 	var fps_choices: Array = GameApp.MAX_FPS_CHOICES
 	_choice(page, "max_fps", "帧率上限", fps_choices.map(func(v: int) -> String: return str(v)),
 		maxi(0, fps_choices.find(GameApp.max_fps)),
@@ -214,8 +235,8 @@ func _sync_performance() -> void:
 
 func _build_audio_page(page: VBoxContainer) -> void:
 	_section(page, "音量")
-	_slider(page, "music", "背景音乐", GameApp.music_volume, GameApp.set_music_volume)
-	_slider(page, "sfx", "音效", GameApp.sfx_volume, GameApp.set_sfx_volume)
+	_slider(page, "music", "背景音乐（场景与战斗音乐）", GameApp.music_volume, GameApp.set_music_volume)
+	_slider(page, "sfx", "音效（技能、掉落与提示音）", GameApp.sfx_volume, GameApp.set_sfx_volume)
 	_hint(page, "将音量调至 0% 即可单独静音。")
 
 const POTIONS := [[30, 20], [50, 40], [75, 60]]
@@ -375,13 +396,15 @@ func _hint(page: VBoxContainer, text: String) -> void:
 
 func _row(page: VBoxContainer, text: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 44
+	row.custom_minimum_size.y = 50
 	row.add_theme_constant_override("separation", 8)
 	page.add_child(row)
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size.x = 104
+	label.custom_minimum_size.x = 146
+	label.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	label.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(label)
 	return row
