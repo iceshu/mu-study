@@ -57,19 +57,20 @@ type Entity struct {
 	Speed          float64
 
 	// Kind is "player", "monster", or "npc". Empty means a test double with no combat.
-	Kind   string
-	TplID  int
-	HP     int
-	MaxHP  int
-	MP     int
-	MaxMP  int
-	Atk    int
-	DmgMin int
-	Def    int
-	Matk   int
-	Mdef   int
-	Level  int
-	Exp    int
+	Kind            string
+	TplID           int
+	HP              int
+	MaxHP           int
+	MP              int
+	MaxMP           int
+	Atk             int
+	DmgMin          int
+	Def             int
+	territoryAttack int
+	Matk            int
+	Mdef            int
+	Level           int
+	Exp             int
 	// Str, Agi, Vit and Ene are the four MU attributes. FreePoints is unspent.
 	Str        int
 	Agi        int

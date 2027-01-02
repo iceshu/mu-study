@@ -55,13 +55,17 @@ func TestCraftCostsAndQuality(t *testing.T) {
 					t.Fatal("buff duration")
 				}
 			case w.content.Items[v.Item].Type == "equip":
-				it := e.Inv[0]
-				if it.TplID != v.Item || it.Count != 1 || len(it.Exc) != factor || factor == 2 && it.Exc[0] == it.Exc[1] {
-					t.Fatal(it)
+				if bagCount(e, v.Item) != factor {
+					t.Fatal("wrong gear yield", msg)
 				}
-				for _, code := range it.Exc {
-					if !validExc(w.content.Items[v.Item], code) {
-						t.Fatal(code)
+				for _, it := range e.Inv[:factor] {
+					if it.TplID != v.Item || it.Count != 1 || len(it.Exc) != factor || factor == 2 && it.Exc[0] == it.Exc[1] {
+						t.Fatal(it)
+					}
+					for _, code := range it.Exc {
+						if !validExc(w.content.Items[v.Item], code) {
+							t.Fatal(code)
+						}
 					}
 				}
 			default:

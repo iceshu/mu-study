@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"mirserver/internal/net"
@@ -17,8 +18,7 @@ const (
 	// selfDefence is how long a player who was hit may hit back without PK
 	// mode and without a PK point.
 	selfDefence = 60 * time.Second
-	// murdererDropPct is the chance a red player drops one carried item on death.
-	murdererDropPct = 50
+	pkOutlaw    = 5
 
 	msgPkOff        = "pk off"
 	msgSafeZone     = "safe zone"
@@ -26,9 +26,15 @@ const (
 	msgNoPkInEvents = "no pk here"
 )
 
-// pkLevel is the name colour: 0 normal, 1 warned, 2 murderer.
+// White, amber, red, violet. Stats are recomputed from base on each change.
+var pkPenalty = [...]int{0, 5, 10, 20}
+var pkRisk = [...]int{0, 0, 50, 80}
+var pkName = [...]string{"白名", "橙名", "红名", "紫名"}
+
 func pkLevel(count int) int {
 	switch {
+	case count >= pkOutlaw:
+		return 3
 	case count >= pkMurderer:
 		return 2
 	case count > 0:
@@ -118,16 +124,27 @@ func (w *World) notePlayerKill(killer, victim *Entity, now time.Time) {
 	}
 	killer.PKCount++
 	killer.pkClock = 0
+	// Fund the existing persistent poster from the offender's purse, never mint gold.
+	if killer.PKCount >= pkMurderer && w.content != nil && !w.instance {
+		c := w.content.Wanted
+		fine := min(killer.Gold, c.Step*(pkLevel(killer.PKCount)-1), c.Cap-killer.wantedGold)
+		if fine > 0 {
+			killer.Gold -= fine
+			killer.wantedGold += fine
+			killer.wantedRev++
+		}
+	}
 	w.pkChanged(killer)
-	if pkLevel(killer.PKCount) == 2 {
-		w.announce("「"+killer.Name+"」成了杀人狂！", "system")
+	if killer.PKCount == pkMurderer || killer.PKCount == pkOutlaw {
+		w.announce(fmt.Sprintf("「%s」成为%s！通缉赏金 %d", killer.Name, pkName[pkLevel(killer.PKCount)], killer.wantedGold), "system")
 	}
 }
 
 // murdererDrop is the red-name death penalty: a chance to drop one random
 // item from the bag or the worn gear (wings excluded) where they fell.
 func (w *World) murdererDrop(e *Entity, now time.Time) {
-	if pkLevel(e.PKCount) < 2 || w.rollIntn(100) >= murdererDropPct {
+	risk := pkRisk[pkLevel(e.PKCount)]
+	if risk == 0 || w.instance || w.war != nil || w.inSafeZone(e.X, e.Y) || w.rollIntn(100) >= risk {
 		return
 	}
 	type pick struct {
@@ -157,7 +174,9 @@ func (w *World) murdererDrop(e *Entity, now time.Time) {
 		it = e.Equip[p.slot]
 		delete(e.Equip, p.slot)
 		w.recompute(e, false)
+		w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
 	}
+	w.send(e, proto.CmdS2CSysNotice, 0, proto.SysNotice{Kind: "system", Text: fmt.Sprintf("野外死亡 · 掉落物品 #%d ×%d (%d,%d)", it.TplID, it.Count, e.X, e.Y)})
 	info := w.spawnDrop(e.X, e.Y, it, now)
 	w.broadcastAt(e.X, e.Y, proto.CmdS2CDropSpawn, proto.DropSpawn{Drops: []proto.DropInfo{info}})
 	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
@@ -182,6 +201,11 @@ func (w *World) tickPK(dt float64) {
 
 // pkChanged tells the player, repaints the name for everyone around, and saves.
 func (w *World) pkChanged(e *Entity) {
+	w.recompute(e, false)
+	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+	w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
+	level := pkLevel(e.PKCount)
+	w.send(e, proto.CmdS2CSysNotice, 0, proto.SysNotice{Kind: "system", Text: fmt.Sprintf("%s · 攻防 -%d%% · 野外掉落 %d%% · 赏金 %d", pkName[level], pkPenalty[level], pkRisk[level], e.wantedGold)})
 	w.send(e, proto.CmdS2CPkState, 0, pkStateOf(e))
 	w.broadcastAt(e.X, e.Y, proto.CmdS2CAOIspawn, proto.AOISpawn{Entities: w.snapshots([]int64{e.ID})})
 	w.savePlayer(e)

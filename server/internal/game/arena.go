@@ -150,6 +150,10 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 		}
 		return
 	}
+	if q.Action == "watch" && w.realm != nil {
+		w.send(e, proto.CmdS2CArenaState, seq, map[string]any{"broadcasts": w.realm.arenaBroadcasts(q.Target)})
+		return
+	}
 	s := proto.ArenaState{Choices: []proto.RankEntry{}}
 	reply := func(msg string) { s.Msg = msg; w.send(e, proto.CmdS2CArenaState, seq, s) }
 	db, ok := w.players.(*store.SQLiteStore)
@@ -250,10 +254,12 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 }
 
 type arenaRun struct {
-	defense        store.PlayerData
-	db             *store.SQLiteStore
-	player, bot    *Entity
-	deadline, exit time.Time
+	defense               store.PlayerData
+	db                    *store.SQLiteStore
+	player, bot           *Entity
+	deadline, exit, ready time.Time
+	score                 [2]int
+	last                  proto.ArenaLive
 }
 
 const arenaTpl = -9 // hostile targeting, class model rather than a monster asset
@@ -273,7 +279,7 @@ func (w *World) startDuel(e *Entity) {
 	w.entities[b.ID] = b
 	w.grid.Add(b.ID, b.X, b.Y)
 	w.broadcastSpawn(b)
-	w.send(e, proto.CmdS2CArenaState, 0, proto.ArenaState{Active: true, Msg: b.Name})
+	w.publishArena(time.Now(), "")
 }
 func (w *World) tickArena(now time.Time) {
 	r := w.duel
@@ -287,8 +293,16 @@ func (w *World) tickArena(now time.Time) {
 		}
 		return
 	}
+	if now.Before(r.ready) {
+		return
+	}
+	if !r.ready.IsZero() {
+		r.ready = time.Time{}
+		p.Invulnerable, b.Invulnerable = false, false
+	}
+	w.publishArena(now, "")
 	if !now.Before(r.deadline) {
-		w.finishArena(false, now)
+		w.arenaPoint(false, now)
 		return
 	}
 	if petrified(b, now) || now.Sub(b.LastAttack) < w.effectiveSkillCD(b, w.content.Skills[0]) {
@@ -350,6 +364,9 @@ func (w *World) finishArena(win bool, now time.Time) {
 		return
 	}
 	r.exit = now.Add(4 * time.Second)
+	if !win {
+		r.score[1] = 2
+	} // surrender/disconnect forfeits the series
 	p := r.player
 	for _, e := range []*Entity{p, r.bot} {
 		e.Invulnerable = true
@@ -388,5 +405,7 @@ func (w *World) finishArena(win bool, now time.Time) {
 		w.settleStreak(p, win, now)
 		w.savePlayer(p)
 	}
+	w.publishArena(now, s.Result)
+	s.Live = &r.last
 	w.send(p, proto.CmdS2CArenaState, 0, s)
 }

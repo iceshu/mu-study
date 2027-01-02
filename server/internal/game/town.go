@@ -43,23 +43,29 @@ func (w *World) onNpcTalk(sess *net.Session, f proto.Frame) {
 }
 
 func (w *World) onShopBuy(sess *net.Session, f proto.Frame) {
-	var req proto.ShopBuyReq
+	var req struct {
+		proto.ShopBuyReq
+		ExpectedUnit int `json:"expectedUnit"`
+	}
 	if err := json.Unmarshal(f.Payload, &req); err != nil {
 		_ = sess.Send(proto.CmdS2CShopResult, f.Seq, proto.ShopResult{OK: false, Msg: msgBadPayload})
 		return
 	}
 	seq, npcID, tpl, count := f.Seq, req.NpcID, req.TplID, req.Count
-	w.post(func(w *World) { w.handleShopBuy(sess, seq, npcID, tpl, count) })
+	w.post(func(w *World) { w.handleShopBuy(sess, seq, npcID, tpl, count, req.ExpectedUnit) })
 }
 
 func (w *World) onShopSell(sess *net.Session, f proto.Frame) {
-	var req proto.ShopSellReq
+	var req struct {
+		proto.ShopSellReq
+		ExpectedUnit int `json:"expectedUnit"`
+	}
 	if err := json.Unmarshal(f.Payload, &req); err != nil {
 		_ = sess.Send(proto.CmdS2CShopResult, f.Seq, proto.ShopResult{OK: false, Msg: msgBadPayload})
 		return
 	}
 	seq, npcID, slot, count := f.Seq, req.NpcID, req.Slot, req.Count
-	w.post(func(w *World) { w.handleShopSell(sess, seq, npcID, slot, count) })
+	w.post(func(w *World) { w.handleShopSell(sess, seq, npcID, slot, count, req.ExpectedUnit) })
 }
 
 func (w *World) onQuestAccept(sess *net.Session, f proto.Frame) {
@@ -117,6 +123,12 @@ func (w *World) talkResult(e *Entity, npcID int) proto.NpcDialog {
 		EventID:  tpl.EventID,
 		HasVault: tpl.Vault,
 	}
+	if dialog.HasShop {
+		dialog.Quotes = w.shopQuotes(tpl.ShopID)
+	}
+	if tpl.ID == w.content.Economy.NPC {
+		dialog.Conversions = w.content.Economy.Recipes
+	}
 	if tpl.Type == "teleport" && w.realm != nil {
 		dialog.Teleports = w.realm.teleportTargets(w.mapID)
 	}
@@ -155,13 +167,16 @@ func sendDialog(sess *net.Session, seq uint32, msg proto.NpcDialog) {
 	_ = sess.Send(proto.CmdS2CNpcDialog, seq, msg)
 }
 
-func (w *World) handleShopBuy(sess *net.Session, seq uint32, npcID, tplID, count int) {
+func (w *World) handleShopBuy(sess *net.Session, seq uint32, npcID, tplID, count int, expected ...int) {
 	e := w.playerOf(sess)
 	if e == nil {
 		_ = sess.Send(proto.CmdS2CShopResult, seq, proto.ShopResult{OK: false, Msg: msgNotInGame})
 		return
 	}
-	res := w.buyResult(e, npcID, tplID, count)
+	res := w.buyResult(e, npcID, tplID, count, expected...)
+	if npc, msg := w.shopNPC(e, npcID); msg == "" {
+		res.Quotes = w.shopQuotes(npc.ShopID)
+	}
 	if res.OK {
 		w.savePlayer(e)
 	}
@@ -171,13 +186,13 @@ func (w *World) handleShopBuy(sess *net.Session, seq uint32, npcID, tplID, count
 	}
 }
 
-func (w *World) buyResult(e *Entity, npcID, tplID, count int) proto.ShopResult {
+func (w *World) buyResult(e *Entity, npcID, tplID, count int, expected ...int) proto.ShopResult {
 	npc, msg := w.shopNPC(e, npcID)
 	if msg != "" {
 		return shopResult(e, false, msg)
 	}
 	if tplID < 0 {
-		if count != 1 {
+		if count != 1 || tplID == math.MinInt {
 			return shopResult(e, false, msgBadCount)
 		}
 		return w.redeemSale(e, -tplID)
@@ -189,28 +204,33 @@ func (w *World) buyResult(e *Entity, npcID, tplID, count int) proto.ShopResult {
 	if count < 1 || count > 999 {
 		return shopResult(e, false, msgBadCount)
 	}
-	cost64 := int64(offer.Price) * int64(count)
-	if cost64 <= 0 || cost64 > int64(math.MaxInt) || int64(e.Gold) < cost64 {
+	unit := w.shopQuote(tplID, offer.Price).Buy
+	if len(expected) > 0 && expected[0] != 0 && expected[0] != unit {
+		return shopResult(e, false, "价格已变动，请重新确认")
+	}
+	if unit <= 0 || unit > math.MaxInt/count || e.Gold < unit*count {
 		return shopResult(e, false, msgNotEnoughGold)
 	}
-	if !w.canFit(e, tplID, count) {
-		return shopResult(e, false, msgBagFull)
-	}
-	e.Gold -= int(cost64)
 	if !w.addItem(e, Item{TplID: tplID, Count: count}) {
-		e.Gold += int(cost64)
 		return shopResult(e, false, msgBagFull)
 	}
-	return shopResult(e, true, msgOK)
+	e.Gold -= unit * count
+	w.movePrice(tplID, count)
+	res := shopResult(e, true, msgOK)
+	res.Unit = unit
+	return res
 }
 
-func (w *World) handleShopSell(sess *net.Session, seq uint32, npcID, slot, count int) {
+func (w *World) handleShopSell(sess *net.Session, seq uint32, npcID, slot, count int, expected ...int) {
 	e := w.playerOf(sess)
 	if e == nil {
 		_ = sess.Send(proto.CmdS2CShopResult, seq, proto.ShopResult{OK: false, Msg: msgNotInGame})
 		return
 	}
-	res := w.sellResult(e, npcID, slot, count)
+	res := w.sellResult(e, npcID, slot, count, expected...)
+	if npc, msg := w.shopNPC(e, npcID); msg == "" {
+		res.Quotes = w.shopQuotes(npc.ShopID)
+	}
 	if res.OK {
 		w.savePlayer(e)
 	}
@@ -220,7 +240,7 @@ func (w *World) handleShopSell(sess *net.Session, seq uint32, npcID, slot, count
 	}
 }
 
-func (w *World) sellResult(e *Entity, npcID, slot, count int) proto.ShopResult {
+func (w *World) sellResult(e *Entity, npcID, slot, count int, expected ...int) proto.ShopResult {
 	if _, msg := w.shopNPC(e, npcID); msg != "" {
 		return shopResult(e, false, msg)
 	}
@@ -231,16 +251,28 @@ func (w *World) sellResult(e *Entity, npcID, slot, count int) proto.ShopResult {
 	if !ok || tpl.Price <= 0 {
 		return shopResult(e, false, msgCannotSell)
 	}
-	gain := (tpl.Price / 2) * count
+	id := e.Inv[slot].TplID
+	unit := w.shopQuote(id, 0).Sell
+	if len(expected) > 0 && expected[0] != 0 && expected[0] != unit {
+		return shopResult(e, false, "价格已变动，请重新确认")
+	}
+	if unit <= 0 || count <= 0 || count > stackMax || unit > math.MaxInt/count || e.Gold < 0 {
+		return shopResult(e, false, msgBadCount)
+	}
+	gain := unit * count
 	next, ok := addGold(e.Gold, gain)
-	if !ok {
+	if !ok || e.ach.Earned > math.MaxInt-gain {
 		return shopResult(e, false, msgBadCount)
 	}
 	e.recordSale(e.Inv[slot], gain)
+	e.buybacks[0].market = w.mapID
+	e.buybacks[0].pressureDelta = w.movePrice(id, -count)
 	e.Inv[slot] = Item{}
 	e.Gold = next
 	e.ach.Earned += gain
-	return shopResult(e, true, msgOK)
+	res := shopResult(e, true, msgOK)
+	res.Unit = unit
+	return res
 }
 
 func shopResult(e *Entity, ok bool, msg string) proto.ShopResult {

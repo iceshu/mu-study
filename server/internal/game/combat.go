@@ -610,7 +610,7 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 		return
 	}
 	if w.duel != nil {
-		w.finishArena(target == w.duel.bot, now)
+		w.arenaPoint(target == w.duel.bot, now)
 		return
 	}
 	if target.Kind == "monster" {
@@ -1199,32 +1199,33 @@ func (w *World) attrSyncAt(e *Entity, now time.Time) proto.AttrSync {
 		return proto.AttrSync{Buffs: []proto.BuffState{}}
 	}
 	return proto.AttrSync{
-		Buffs:        buffsOf(e, now),
-		AttackRate:   int(math.Round(w.attackRateOf(e, false))),
-		DefenseRate:  int(math.Round(w.defenseRateOf(e, false))),
-		Power:        w.combatPower(e),
-		CritRatePct:  w.critRatePct(e),
-		ExcRatePct:   e.Gear.ExcRate,
-		EntityID:     e.ID,
-		HP:           e.HP,
-		MaxHP:        e.MaxHP,
-		MP:           e.MP,
-		MaxMP:        e.MaxMP,
-		Level:        e.Level,
-		Rebirth:      e.Rebirth,
-		Merc:         w.mercState(e, now),
-		Advance:      w.advanceState(e),
-		RebirthOffer: w.rebirthOffer(e),
-		Exp:          e.Exp,
-		Atk:          e.Atk,
-		Def:          e.Def,
-		Matk:         e.Matk,
-		Mdef:         e.Mdef,
-		Str:          e.Str,
-		Agi:          e.Agi,
-		Vit:          e.Vit,
-		Ene:          e.Ene,
-		FreePoints:   e.FreePoints,
+		TerritoryAttack: e.territoryAttack,
+		Buffs:           buffsOf(e, now),
+		AttackRate:      int(math.Round(w.attackRateOf(e, false))),
+		DefenseRate:     int(math.Round(w.defenseRateOf(e, false))),
+		Power:           w.combatPower(e),
+		CritRatePct:     w.critRatePct(e),
+		ExcRatePct:      e.Gear.ExcRate,
+		EntityID:        e.ID,
+		HP:              e.HP,
+		MaxHP:           e.MaxHP,
+		MP:              e.MP,
+		MaxMP:           e.MaxMP,
+		Level:           e.Level,
+		Rebirth:         e.Rebirth,
+		Merc:            w.mercState(e, now),
+		Advance:         w.advanceState(e),
+		RebirthOffer:    w.rebirthOffer(e),
+		Exp:             e.Exp,
+		Atk:             e.Atk,
+		Def:             e.Def,
+		Matk:            e.Matk,
+		Mdef:            e.Mdef,
+		Str:             e.Str,
+		Agi:             e.Agi,
+		Vit:             e.Vit,
+		Ene:             e.Ene,
+		FreePoints:      e.FreePoints,
 	}
 }
 

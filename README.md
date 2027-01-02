@@ -50,6 +50,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G297 万魔塔清晰度：入场按钮明确下一层，面板显示最高纪录与下次入场层数；扫荡区改为可读的收益预览并在按钮上显示预计金币，补充死亡 / 退出后的重进提示。验收 `tests/tower_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] 世界 Boss 争夺（伤害榜、最后一击、战盟冠军）、Boss 刷新表
 - [x] 竞技场异步 PVP（AI 镜像、积分天梯、每日奖励）
+- [x] G334 野外 PK 与竞技场：PK 1 橙 / 2 红 / 5 紫，物魔攻防降低 5% / 10% / 20%，在线每 10 分钟减 1。主动杀白名达到红 / 紫后从自身金币转 1 / 2 档至通缉赏池（余额、赏池上限内）；野外死亡有 50% / 80% 掉落一格背包或一件穿戴装备（不含穿戴翅膀）。竞技场镜像挑战三局两胜，局间 3 秒满血满蓝重置，单局超时判负，认输或断线整场判负，整场只计一次费用和积分。竞技场 → 实时观战可切换赛场查看双方血量、比分与倒计时，不消耗次数。验收 `server/internal/game/{pk_tiers,arena}_test.go`、`tests/arena_verify.gd`、`tests/pvp_verify.gd`。
 - [x] 巅峰天梯（青铜到王者六段位、晋级赛、休战衰减、月度赛季奖励）
 - [x] 精灵竞技（精灵镜像对战、天梯、战报回放）
 - [x] 限时活动（双倍经验 / 掉落、Boss Rush、黄金哥布林）
@@ -82,6 +83,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G310 聊天：折叠时预览未读频道、发言人和消息，优先显示最新的 @我，点预览直达对应频道。输入框标明发送目标，快捷语提示只追加草稿、不自动发送。验收 `tests/chat_verify.gd`。
 - [x] G238 聊天：显示频道可见范围和 140 字计数；每个可发言频道有六条快捷语，点选追加到草稿，确认后再发送。未读按频道计数，@ 优先显示，世界页同时读系统消息。验收 `tests/chat_verify.gd`。
 - [x] 战盟（捐献、等级、经验加成）、战盟商店、战盟技能、共享仓库
+- [x] G335 战盟机制：盟主/副盟主召唤战盟首领并按贡献邮件发奖；战盟领地据点对成员提供服务端权威增益；共享盟库采用存取申请、盟主/副盟主审批、修订号与邮件结算。验收 `tests/guildops_verify.gd`、`server/internal/game/guildops_test.go`、`server/internal/store/guildops_test.go`。
 - [x] 战盟战（夺旗计分）、攻城战（竞标资格、双门水晶、城主税收加成）
 - [x] 师徒系统、结婚系统（求婚、夫妻传送、周年奖励）
 - [x] G269 姻缘：选择好友即可查看求婚亲密度缺口；婚后分列待领档数、下一档进度与纪念日礼金。夫妻副本预览限时、守卫数、首领及每周亲密度奖励。1147 增加可选 `trialSeconds`、`trialGuards`、`trialBoss`。验收 `tests/marriage_verify.gd`。
@@ -614,6 +616,20 @@ G57 部署时须同步 `server/configs/invasion.yaml` 并重启；缺失时不�
 - [x] G294 设置清晰度：每项说明影响与当前值，支持即时生效和确认后恢复默认。
 
 - [x] G331 普通组队副本：清波后预警 3 秒再刷怪，击败第四波守门将黑熊才能挑战哥布林王。每 9 秒在存活队员脚下锁定十字红格，预警 3 秒后造成最大生命 22% 的基础伤害，重叠只命中一次，清波解除。通关 ≤90 秒 S / ≤180 秒 A / 其余 B，每人额外获得 1500 / 750 / 250 金币。服务端 `server/configs/party_dungeon.yaml` 配置；验收 `go test ./...`（server）、`tests/dungeon_mech_verify.gd`。
+
+### G336 — 城镇经济
+- [x] `server/configs/economy.yaml`：药水和宝石按地图内净买入量分档浮动，重启归零；其他物品沿用原价。NPC 对话和交易结果下发 `quotes`，整单按成交前单价结算。可选 `expectedUnit` 只用于拒绝过期报价；回购沿用原成交额。
+- [x] `craft.yaml` 暴击按成功后的概率判定，提前预留双倍空间。装备暴击获得两件各带两条卓越属性的装备，堆叠物数量翻倍，料理时长翻倍。
+- [x] 勇者大陆混沌哥布林 (57,58) → 材料转换：1–99 组，命令 1281/1282，服务端校验、扣料和产出一起存档；原合成入口保留。
+
+验收（仓库根目录，Godot 4.2.2）：
+```sh
+(cd server && go test ./...)
+godot --headless --path client/godot --import
+for t in economy shop hud_mobile scene_polish; do
+  xvfb-run -a godot --path client/godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1280x844 --script res://tests/${t}_verify.gd || exit 1
+done
+```
 
 ### G329 — monster AI
 Server monster templates optionally support `packAggroRange`, `ranged`/`kiteDistance`, `fleeHpPercent`/`fleeSeconds`, and elite/Boss `slamRadius`, `slamWindupSec`, `slamCooldownSec`, `slamDamage`. Zero values preserve existing behavior. Slam has a server wind-up and only damages players still inside the radius when it lands.

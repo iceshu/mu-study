@@ -412,7 +412,21 @@ func _resize_slots() -> void:
 			cap.visible = show_caption
 
 # Call after add_child(). NPC context is required because the wire uses npcId.
-func open_shop(id: int) -> void:
+var quotes := {}
+
+func _apply_quotes(data: Array) -> void:
+	quotes.clear()
+	for q in data:
+		quotes[int(q.tplId)] = q
+
+func _sell_price(id: int) -> int:
+	return int(quotes.get(id, {}).get("sell", ServerRules.sell_price(id)))
+
+func _buy_price(id: int) -> int:
+	return int(quotes.get(id, {}).get("buy", ServerRules.SHOPS.get(shop_id, {}).get(id, 0)))
+
+func open_shop(id: int, data: Array = []) -> void:
+	_apply_quotes(data)
 	if not ServerRules.SHOPS.has(id):
 		return
 	shop_id = id
@@ -551,7 +565,7 @@ func _make_slot(key: int, tpl_id: int, sample: Dictionary, count: int, side: flo
 		var short_name := ServerRules.item_name(tpl_id)
 		if short_name.length() > 6:
 			short_name = short_name.substr(0, 6)
-		var price_val := ServerRules.sell_price(tpl_id) if selling else int(ServerRules.SHOPS.get(shop_id, {}).get(key, 0))
+		var price_val := _sell_price(tpl_id) if selling else _buy_price(tpl_id)
 		if redeeming:
 			price_val = int(sample.price)
 			short_name = str(ItemAttrView.title_info(sample).text)
@@ -723,7 +737,9 @@ func _update_detail() -> void:
 		if not selling and not redeeming:
 			retail = _unit_price()
 		var store_price := "%d 金" % retail if retail else "—"
-		compare.text = "单件   店价 %s   /   售出 %d 金" % [store_price, ServerRules.sell_price(tpl_id)]
+		compare.text = "单件   店价 %s   /   售出 %d 金" % [store_price, _sell_price(tpl_id)]
+		if quotes.has(tpl_id) and _buy_price(tpl_id) > 0:
+			compare.text = "基价 %d · 现价 %d · 售出 %d" % [int(quotes[tpl_id].base), _buy_price(tpl_id), _sell_price(tpl_id)]
 		if redeeming:
 			compare.text = "原售出价 %d 金 × %d   ·   整组回购" % [_unit_price(), int(quantity.value)]
 	if presets.visible:
@@ -812,7 +828,7 @@ func _unit_price() -> int:
 	if redeeming:
 		var receipt: Dictionary = _entries().get(selected, {})
 		return int(receipt.get("price", 0)) / int(receipt.get("count", 1))
-	return ServerRules.sell_price(_selected_tpl()) if selling else int(ServerRules.SHOPS.get(shop_id, {}).get(selected, 0))
+	return _sell_price(_selected_tpl()) if selling else _buy_price(selected)
 
 func _cancel_confirmation() -> void:
 	if confirm_button != null:
@@ -837,9 +853,9 @@ func confirm_trade() -> void:
 	if redeeming:
 		sent = GameApp.send_shop_buy(shop_id, -selected, 1)
 	elif selling:
-		sent = GameApp.send_shop_sell(selected, int(quantity.value))
+		sent = GameApp.send_shop_sell(selected, int(quantity.value), _unit_price())
 	else:
-		sent = GameApp.send_shop_buy(shop_id, selected, int(quantity.value))
+		sent = GameApp.send_shop_buy(shop_id, selected, int(quantity.value), _unit_price())
 	_cancel_confirmation()
 	if not sent:
 		return
@@ -858,6 +874,9 @@ func _result(payload: Dictionary) -> void:
 	if not pending:
 		return
 	pending = false
+	if payload.has("quotes"):
+		_apply_quotes(payload.quotes)
+		_rebuild()
 	waiting_sync = bool(payload.get("ok", false))
 	_update_detail()
 

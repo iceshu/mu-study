@@ -263,6 +263,7 @@ func _rebuild_dialog_actions() -> void:
 		hud._apply_menu_row_style(shop_button, false)
 		hud.dialog_actions.add_child(shop_button)
 		shop_button.pressed.connect(func() -> void:
+			var quotes: Array = hud._dialog_payload.get("quotes", [])
 			GameApp.shop_npc_id = hud._dialog_npc_id
 			var shop = ShopUI.new()
 			shop.name = "ShopUI"
@@ -271,9 +272,25 @@ func _rebuild_dialog_actions() -> void:
 			hud.add_child(shop)
 			if hud.has_method("_wire_overlay_chrome"):
 				hud._wire_overlay_chrome(shop)
-			shop.open_shop(int(ServerRules.NPC_SHOPS[hud._dialog_npc_id]))
+			shop.open_shop(int(ServerRules.NPC_SHOPS[GameApp.shop_npc_id]), quotes)
 			shop.visibility_changed.connect(shop.queue_free, CONNECT_ONE_SHOT)
 		)
+	var recipes: Array = hud._dialog_payload.get("conversions", [])
+	if not recipes.is_empty():
+		var convert := Button.new()
+		convert.name = "ConvertButton"
+		convert.text = "材料转换"
+		convert.custom_minimum_size = Vector2(100, 44)
+		hud._apply_menu_row_style(convert, false)
+		hud.dialog_actions.add_child(convert)
+		convert.pressed.connect(func():
+			var ui = preload("res://scripts/ui/conversion_ui.gd").new()
+			ui.name = "ConversionUI"
+			ui.npc_id = hud._dialog_npc_id
+			ui.recipes = recipes
+			hud.close_panel()
+			hud.add_child(ui)
+			hud._wire_overlay_chrome(ui))
 	if hud._dialog_payload.get("kind", "") == "chaos":
 		var combine = Button.new()
 		combine.text = "合成"

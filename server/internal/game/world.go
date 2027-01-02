@@ -27,25 +27,27 @@ const worldTick = 100 * time.Millisecond
 // All entity, AOI, and path mutations run on its goroutine. A Realm owns
 // several worlds; a World built with NewWorld stands alone (tests).
 type World struct {
-	lfg       []*lfgEntry
-	recruits  map[int64]guildRecruit
-	oreReady  map[int]time.Time // world-loop owned, keyed by configured node ID
-	wild      *Entity
-	nextWild  time.Time
-	clock     *timedManager // only installed on default world after shared maps start
-	timedMobs map[string][]int64
-	escorts   map[int64]*escortRun
-	invasion  *invasionRun
-	contest   *bossContest
-	storyPoll time.Time
-	mapID     string
-	terrain   *gamemap.Map
-	grid      *aoi.Grid
-	entities  map[int64]*Entity
-	bySession map[string]int64
-	accounts  *account.Service
-	log       *slog.Logger
-	ids       *atomic.Int64
+	pressure   map[int]int // local market demand
+	lfg        []*lfgEntry
+	recruits   map[int64]guildRecruit
+	oreReady   map[int]time.Time // world-loop owned, keyed by configured node ID
+	wild       *Entity
+	nextWild   time.Time
+	clock      *timedManager // only installed on default world after shared maps start
+	timedMobs  map[string][]int64
+	escorts    map[int64]*escortRun
+	invasion   *invasionRun
+	contest    *bossContest
+	summonPoll time.Time
+	storyPoll  time.Time
+	mapID      string
+	terrain    *gamemap.Map
+	grid       *aoi.Grid
+	entities   map[int64]*Entity
+	bySession  map[string]int64
+	accounts   *account.Service
+	log        *slog.Logger
+	ids        *atomic.Int64
 
 	content         *Content
 	spawns          []spawnGroup
@@ -310,6 +312,7 @@ func (w *World) tick(dt float64) {
 	}
 	if r := w.realm; r != nil && !w.instance && w.mapID == r.defaultMap {
 		r.tickGuildLots(now)
+		w.expireSummons(now)
 		r.announcements.tick(now, r.Announce)
 		if w.content != nil && w.content.BossAlertSec > 0 {
 			r.tickBossAlerts(now, w.content.BossAlertSec)
@@ -323,6 +326,7 @@ func (w *World) tick(dt float64) {
 		w.clock.tick(now)
 	}
 	w.tickMove(dt)
+	w.tickTerritory(now)
 	if w.content != nil && len(w.content.Story) > 0 && now.After(w.storyPoll) {
 		w.storyPoll = now.Add(time.Second)
 		for _, e := range w.entities {
@@ -798,6 +802,9 @@ func (w *World) removePlayer(sessionID string) *Entity {
 	delete(w.bySession, sessionID)
 	if w.duel != nil {
 		w.finishArena(false, time.Now())
+		if b := w.duel.bot; b != nil {
+			w.realm.arenaLive.Delete(b.ID)
+		}
 	}
 	if w.secret != nil || w.tower != nil || w.trial != nil || w.duel != nil {
 		w.realm.DestroyInstance(w)

@@ -81,6 +81,7 @@ type Realm struct {
 	contentMu   sync.RWMutex
 	log         *slog.Logger
 	lfgSerial   atomic.Int64
+	arenaLive   sync.Map // arena bot ID -> immutable proto.ArenaLive
 	ids         atomic.Int64
 	events      *eventManager
 	bosses      *worldBossManager
@@ -370,6 +371,8 @@ func (r *Realm) Register(srv *net.Server) {
 	srv.Handle(proto.CmdC2SEnterGame, r.onEnter)
 	srv.Handle(proto.CmdC2SCharacters, r.onCharacters)
 	handlers := map[uint16]func(*World, *net.Session, proto.Frame){
+		proto.CmdC2SConvertMaterial: (*World).onConvertMaterial,
+
 		proto.CmdC2SGuildWar:      (*World).onGuildWar,
 		proto.CmdC2SMove:          (*World).onMove,
 		proto.CmdC2SChat:          (*World).onChat,
@@ -494,6 +497,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SPreset:        (*World).onPreset,
 		proto.CmdC2STrust:         (*World).onTrust,
 		proto.CmdC2SGuildPin:      (*World).onGuildPin,
+		proto.CmdC2SGuildOp:       (*World).onGuildOp,
 		proto.CmdC2SGuildBid:      (*World).onGuildBid,
 		proto.CmdC2SGuildCapture:  (*World).onGuildCapture,
 		proto.CmdC2SGuildFeast:    (*World).onGuildFeast,

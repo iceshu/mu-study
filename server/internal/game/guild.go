@@ -38,6 +38,7 @@ const (
 
 // GuildConfig is configs/guilds.yaml.
 type GuildConfig struct {
+	Ops                 *GuildOpsConfig    `yaml:"-"`
 	Season              *GuildSeasonConfig `yaml:"-"`
 	Feast               *FeastConfig       `yaml:"-"`
 	Map                 *GuildMapConfig    `yaml:"-"`
@@ -75,6 +76,11 @@ func defaultGuildConfig() GuildConfig {
 }
 
 type guildDB interface {
+	Encounter(context.Context, int64) (store.Encounter, error)
+	FightEncounter(context.Context, int64, int64, int64, int64, *store.Encounter, int) ([]store.Mail, error)
+	ExpireEncounter(context.Context, int64) (int64, []store.Mail, error)
+	GuildBank(context.Context, int64) (proto.GuildBank, error)
+	ChangeBank(context.Context, int64, proto.GuildOp, store.BankRules, func() (store.PlayerData, error)) ([]store.Mail, error)
 	GuildBoard(string, int64) ([]proto.GuildPlace, error)
 	SettleGuildSeason(string, func(string, proto.GuildPlace, int64, bool) store.MailDraft) ([]store.Mail, error)
 	GuildLots(context.Context, int64) ([]proto.GuildLot, error)
@@ -279,6 +285,13 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 			out.Map = cfg.Map.snapshot(&s, now)
 			bonus.mapExp, bonus.mapGold = out.Map.Exp, out.Map.Gold
 			bonus.until = hallMonday(now).AddDate(0, 0, 7)
+		}
+		if cfg.Ops != nil {
+			out.Ops, err = b.opsSnapshot(guildID, s.Captured, now)
+			if err != nil {
+				return proto.GuildSync{}, err
+			}
+			bonus.held = s.Captured
 		}
 		out.ExpBonusPct = bonus.exp + bonus.mapExp
 	}

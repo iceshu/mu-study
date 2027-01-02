@@ -1,6 +1,7 @@
 /** Command numbers. Must stay aligned with the Go server. */
 export const Cmd = {
   Heartbeat: 0,
+  C2S_GuildOp: 1273,
   C2S_Register: 1001,
   S2C_RegisterResult: 1002,
   C2S_Login: 1003,

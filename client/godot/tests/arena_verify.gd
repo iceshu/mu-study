@@ -61,6 +61,30 @@ func run() -> void:
 		var dir := OS.get_environment("ARENA_OUT")
 		if dir:
 			check(root.get_texture().get_image().get_size() == dims and root.get_texture().get_image().save_png(dir.path_join("arena-%dx%d.png" % [dims.x,dims.y])) == OK, "capture")
+	ui.watch.pressed.emit()
+	var live = ui.get_node("ArenaLive")
+	var match_row := {"id": 501, "score": [1,1], "names": ["暮光之刃", "霜月"], "classes": [1,2], "hp": [3460,1530], "maxHp": [4100,3200], "seconds": 48, "result": ""}
+	var second := match_row.duplicate(true)
+	second.id = 502
+	app._on_frame(1119, 0, {"broadcasts": [match_row, second]})
+	check(live.matches.size() == 2 and not ui.panel.visible and app.arena_state.fee == 0, "live feed does not overwrite offers")
+	live.next.pressed.emit()
+	app._on_frame(1119, 0, {"broadcasts": [second, match_row]})
+	check(live.index == 0, "stick to selected live match after reorder")
+	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+		root.size = dims
+		for i in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		check(Rect2(Vector2.ZERO,Vector2(dims)).encloses(live.get_global_rect()), "live fits %s" % dims)
+		var dir := OS.get_environment("ARENA_OUT")
+		if dir:
+			check(root.get_texture().get_image().save_png(dir.path_join("live-%dx%d.png" % [dims.x,dims.y])) == OK, "live capture")
+	app._on_frame(1119, 0, {"broadcasts": []})
+	check(live.matches.is_empty() and not live.next.visible, "ended matches clear")
+	live.get_child(2).pressed.emit()
+	await process_frame
+	check(ui.panel.visible, "back to challenge")
 	data.free = 0
 	data.fee = 5000
 	data.paidUsed = 2

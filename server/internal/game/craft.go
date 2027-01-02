@@ -88,7 +88,7 @@ func (c *Content) product(v craftRecipe) (string, string) {
 	}
 	t := c.Items[v.Item]
 	if t.Type == "equip" {
-		return t.Name, "随机卓越属性 ×1 · 暴击 ×2"
+		return t.Name, "单件卓越 · 暴击双件各两条属性"
 	}
 	return t.Name, fmt.Sprintf("产出 ×%d · 暴击产量翻倍", v.Count)
 }
@@ -117,7 +117,7 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 		pool := excPool(c.Items[v.Item])
 		success, crit := v.odds(level)
 		capacity := v.Count
-		if pool == nil && crit > 0 {
+		if crit > 0 {
 			capacity *= 2
 		}
 		if v.Item == 0 {
@@ -146,12 +146,11 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 				it := Item{TplID: v.Item, Count: count}
 				if pool != nil {
 					first := w.rollIntn(len(pool))
-					it.Count = 1
 					it.Exc = []string{pool[first]}
 					if factor == 2 {
 						it.Exc = append(it.Exc, pool[(first+1+w.rollIntn(len(pool)-1))%len(pool)])
 					}
-					msg += fmt.Sprintf(" · 卓越 ×%d", factor)
+					msg += fmt.Sprintf(" ×%d · 每件卓越 ×%d", count, factor)
 				} else {
 					msg += fmt.Sprintf(" ×%d", count)
 				}
@@ -204,7 +203,7 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 			for _, m := range c.ingredients(&e.ach, v) {
 				costs = append(costs, map[string]any{"name": m.name, "have": *m.stock, "need": m.need, "source": m.source})
 			}
-			recipes = append(recipes, map[string]any{"id": v.ID, "item": v.Item, "name": name, "desc": desc, "level": v.Level, "success": success, "crit": crit, "costs": costs})
+			recipes = append(recipes, map[string]any{"id": v.ID, "item": v.Item, "count": v.Count, "name": name, "desc": desc, "level": v.Level, "success": success, "crit": crit, "costs": costs})
 		}
 		w.send(e, proto.CmdS2CCraft, f.Seq, map[string]any{"level": level, "progress": e.ach.CraftXP % c.Craft.Levelup, "goal": c.Craft.Levelup, "recipes": recipes, "quality": quality, "msg": msg, "season": w.craftSeasonBoard(e.AccountID, now)})
 	})

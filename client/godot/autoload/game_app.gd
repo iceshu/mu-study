@@ -181,7 +181,7 @@ var touch_button_scale: float = 1.0
 var skill_pad_offset: int = 0
 var pk_mode := false
 var pk_count: int = 0
-var pk_level: int = 0 # 0 normal / 1 warn orange / 2 murderer red (1072).
+var pk_level: int = 0 # 0 normal / 1 warn orange / 2 murderer red / 3 outlaw violet (1072).
 var campfire: Dictionary = {}
 var party_members: Array = [] # Authoritative 1061 rows (name/mapId; protocol has no entity id).
 var party_leader_id: int = 0 # Account id of current party leader from 1061.
@@ -228,6 +228,7 @@ signal honor_changed(state: Dictionary)
 signal streak_changed(state: Dictionary)
 signal afk_report(state: Dictionary)
 signal arena_changed(state: Dictionary)
+signal arena_broadcasts(matches: Array)
 signal arena_season_changed(board: Dictionary)
 var arena_state: Dictionary = {}
 signal pass_changed
@@ -926,6 +927,9 @@ func quest_id_payload(quest_id: int) -> Dictionary:
 	return _social_handler.quest_id_payload(quest_id)
 
 func set_arena_state(data: Dictionary) -> void:
+	if data.get("broadcasts") is Array:
+		arena_broadcasts.emit(data.broadcasts)
+		return
 	# Season replies carry no challenge offers or fee quote.
 	if data.get("season") is Dictionary:
 		arena_season_changed.emit(data.season)
@@ -1312,6 +1316,9 @@ func send_mail_claim(mail_id: int, action: String = "") -> bool:
 func send_guild_pin(gid: int, action: String, id := 0, text := "", target := 0) -> bool:
 	return _social_handler.send_guild_pin(gid, action, id, text, target)
 
+func send_guild_op(payload: Dictionary) -> bool:
+	return _social_handler.send_guild_op(payload)
+
 func send_guild_bid(gid: int, lot: int, price: int) -> bool:
 	return _social_handler.send_guild_bid(gid, lot, price)
 
@@ -1471,14 +1478,14 @@ func shop_buy_payload(shop_id: int, tpl_id: int, count: int) -> Dictionary:
 func shop_sell_payload(bag_slot: int, count: int) -> Dictionary:
 	return _inventory_handler.shop_sell_payload(bag_slot, count)
 
-func send_shop_buy(shop_id: int, tpl_id: int, count: int) -> bool:
-	return _inventory_handler.send_shop_buy(shop_id, tpl_id, count)
+func send_shop_buy(shop_id: int, tpl_id: int, count: int, expected := 0) -> bool:
+	return _inventory_handler.send_shop_buy(shop_id, tpl_id, count, expected)
 
-func send_shop_sell(bag_slot: int, count: int) -> bool:
+func send_shop_sell(bag_slot: int, count: int, expected := 0) -> bool:
 	if inventory.locked(inventory.bag.get(bag_slot, {})):
 		toast.emit("收藏已锁定，请先解锁")
 		return false
-	return _inventory_handler.send_shop_sell(bag_slot, count)
+	return _inventory_handler.send_shop_sell(bag_slot, count, expected)
 
 func add_stat_payload(stat: String) -> Dictionary:
 	return _inventory_handler.add_stat_payload(stat)

@@ -22,6 +22,8 @@ var activity := Label.new()
 var donating := false
 var wallet := -1
 var supplies := preload("res://scripts/ui/guild_supply.gd").new()
+var ops := preload("res://scripts/ui/guild_ops.gd").new()
+var ops_button: Button
 var auction := preload("res://scripts/ui/guild_auction.gd").new()
 var season := preload("res://scripts/ui/guild_season.gd").new()
 var feast := preload("res://scripts/ui/guild_feast.gd").new()
@@ -88,6 +90,8 @@ func _ready() -> void:
 	status.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	header.add_child(status)
+	ops_button = _button(header, "盟务", _show_tab.bind("ops"))
+	ops_button.hide()
 	compact_chat = _button(header, "聊天", _show_tab.bind("chat"))
 	compact_chat.hide()
 	_button(header, "攻城战", func():
@@ -135,6 +139,12 @@ func _ready() -> void:
 	pin.request.connect(_pin_request)
 	pin.unread_changed.connect(func(unread: bool):
 		tabs.get_node("pin").text = "公告·" if unread else "公告"
+	)
+	body.add_child(ops)
+	ops.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	ops.request.connect(func(payload: Dictionary):
+		if not GameApp.send_guild_op(payload):
+			status.text = "未连接服务器"
 	)
 	body.add_child(auction)
 	auction.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -341,7 +351,7 @@ func _render_donate(data: Dictionary) -> void:
 	fill.bg_color = MuTheme.TEXT_GOLD
 	bar.add_theme_stylebox_override("fill", fill)
 	offers.add_child(bar)
-	var benefits := _label("成员上限 %d · 全员经验加成 +%d%% · 捐献经验同时计入个人贡献" % [data.get("memberCap", 0), data.get("expBonusPct", 0)])
+	var benefits := _label("上限 %d 人 · 经验 +%d%% · 捐献同步加贡献" % [data.get("memberCap", 0), data.get("expBonusPct", 0)])
 	benefits.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	offers.add_child(benefits)
 	var ordered := members.duplicate()
@@ -398,7 +408,10 @@ func _render_donate(data: Dictionary) -> void:
 func _show_tab(name_: String) -> void:
 	_tab = name_
 	daily.visible = name_ == "daily"
-	tabs.get_parent().call_deferred("ensure_control_visible", tabs.get_node(name_))
+	if name_ != "ops":
+		tabs.get_parent().call_deferred("ensure_control_visible", tabs.get_node(name_))
+	PanelSkin.chip(ops_button, name_ == "ops")
+	ops.render(name_, snapshot)
 	pin.visible = name_ == "pin"
 	for tab in tabs.get_children():
 		PanelSkin.chip(tab, tab.name == name_)
@@ -478,6 +491,9 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	if guild_id > 0 and guild_id == snapshot.get("guildId", 0) and not payload.has("recruiting"):
 		payload["recruiting"] = snapshot.get("recruiting", false)
 	snapshot = payload
+	ops_button.visible = guild_id > 0 and payload.get("ops") is Dictionary
+	ops.received = Time.get_ticks_msec()
+	ops.render(_tab, snapshot)
 	for tab in tabs.get_children():
 		tab.visible = guild_id > 0 or tab.name in ["members", "create"]
 	tabs.get_node("create").visible = guild_id <= 0
@@ -499,7 +515,10 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	auction.update_snapshot(_tab, snapshot)
 	_render_donate(payload)
 	# Render the empty snapshot before hiding the old tab: discard stale actions on leave.
-	if not tabs.get_node(_tab).visible and not (_tab == "chat" and compact_chat.visible):
+	if _tab == "ops":
+		if not ops_button.visible:
+			_show_tab("members")
+	elif not tabs.get_node(_tab).visible and not (_tab == "chat" and compact_chat.visible):
 		_show_tab("members")
 	if guild_id <= 0:
 		status.text = "未加入战盟"
@@ -594,7 +613,7 @@ func _on_guild_result(payload: Dictionary) -> void:
 		daily.render(snapshot, GameApp._social_handler.guild_clock.welcome)
 		_render_donate(snapshot)
 	if bool(payload.get("ok", false)):
-		if _tab in ["raid", "auction", "map", "feast"]:
+		if _tab in ["raid", "auction", "map", "feast", "ops"]:
 			status.text = str(payload.get("msg", ""))
 		elif _tab != "donate" and payload.get("msg", "") != "ok" and not supplies.visible:
 			_request()

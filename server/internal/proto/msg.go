@@ -50,6 +50,8 @@ const (
 	CmdC2SUnequip         uint16 = 1031
 	CmdC2SNpcTalk         uint16 = 1032
 	CmdS2CNpcDialog       uint16 = 1033
+	CmdC2SConvertMaterial uint16 = 1281
+	CmdS2CConvertMaterial uint16 = 1282
 	CmdC2SShopBuy         uint16 = 1034
 	CmdS2CShopResult      uint16 = 1035
 	CmdC2SShopSell        uint16 = 1036
@@ -181,6 +183,7 @@ const (
 	CmdS2CHeist              uint16 = 1244 // solo vault state and optional loot, or {season}
 	CmdC2SDice               uint16 = 1241 // info | roll(day,round,wager) | season
 	CmdS2CDice               uint16 = 1242 // daily rules, progress, balance and optional roll, or {season}
+	CmdC2SGuildOp            uint16 = 1273 // GuildOp -> GuildResult + GuildSync
 	CmdC2SGuildBid           uint16 = 1240
 	CmdC2SPass               uint16 = 1150 // {action:info|unlock|claim|all, season, tier?, track?:free|elite}
 	CmdS2CPass               uint16 = 1151 // {season,end,xp,step,tier,cost,elite,rows,claimable,msg}
@@ -384,7 +387,7 @@ type AOIEntity struct {
 	MaxHP       int         `json:"maxHp"`
 	Class       int         `json:"class,omitempty"`
 	Wings       int         `json:"wings,omitempty"`
-	// PK is the name colour of a player: 0 normal, 1 warned, 2 murderer.
+	// PK is the name colour of a player: 0 normal, 1 warned, 2 murderer, 3 outlaw.
 	PK int `json:"pk,omitempty"`
 }
 
@@ -559,30 +562,31 @@ type RebirthOffer struct {
 // Buffs is always present (empty when none) so clients can tell a server that
 // syncs buffs from an old one; it lists only the owner's active buffs.
 type AttrSync struct {
-	Rebirth      int           `json:"rebirth"`
-	Advance      *Advancement  `json:"advance,omitempty"`
-	Merc         any           `json:"merc,omitempty"`
-	MercMsg      string        `json:"mercMsg,omitempty"`
-	AdvanceMsg   string        `json:"advanceMsg,omitempty"`
-	RebirthOffer *RebirthOffer `json:"rebirthOffer,omitempty"`
-	Power        int           `json:"power"`
-	EntityID     int64         `json:"entityId"`
-	HP           int           `json:"hp"`
-	MaxHP        int           `json:"maxHp"`
-	MP           int           `json:"mp"`
-	MaxMP        int           `json:"maxMp"`
-	Level        int           `json:"level"`
-	Exp          int           `json:"exp"`
-	Atk          int           `json:"atk"`
-	Def          int           `json:"def"`
-	Matk         int           `json:"matk"`
-	Mdef         int           `json:"mdef"`
-	Str          int           `json:"str"`
-	Agi          int           `json:"agi"`
-	Vit          int           `json:"vit"`
-	Ene          int           `json:"ene"`
-	FreePoints   int           `json:"freePoints"`
-	Buffs        []BuffState   `json:"buffs"`
+	TerritoryAttack int           `json:"territoryAttack"`
+	Rebirth         int           `json:"rebirth"`
+	Advance         *Advancement  `json:"advance,omitempty"`
+	Merc            any           `json:"merc,omitempty"`
+	MercMsg         string        `json:"mercMsg,omitempty"`
+	AdvanceMsg      string        `json:"advanceMsg,omitempty"`
+	RebirthOffer    *RebirthOffer `json:"rebirthOffer,omitempty"`
+	Power           int           `json:"power"`
+	EntityID        int64         `json:"entityId"`
+	HP              int           `json:"hp"`
+	MaxHP           int           `json:"maxHp"`
+	MP              int           `json:"mp"`
+	MaxMP           int           `json:"maxMp"`
+	Level           int           `json:"level"`
+	Exp             int           `json:"exp"`
+	Atk             int           `json:"atk"`
+	Def             int           `json:"def"`
+	Matk            int           `json:"matk"`
+	Mdef            int           `json:"mdef"`
+	Str             int           `json:"str"`
+	Agi             int           `json:"agi"`
+	Vit             int           `json:"vit"`
+	Ene             int           `json:"ene"`
+	FreePoints      int           `json:"freePoints"`
+	Buffs           []BuffState   `json:"buffs"`
 	// Rounded PvE ratings (not target-specific chances) and on-hit percentages.
 	// Send zero explicitly. No leadership stat or rebirth counter exists yet.
 	AttackRate  int `json:"attackRate"`
@@ -782,17 +786,19 @@ type NpcTalkReq struct {
 // means this NPC keeps the account's vault (1073).
 // Too far or unknown is the same cmd with OK false and empty Text/QuestIDs.
 type NpcDialog struct {
-	OK        bool       `json:"ok"`
-	Msg       string     `json:"msg"`
-	NpcID     int        `json:"npcId"`
-	Name      string     `json:"name"`
-	Text      []string   `json:"text"`
-	HasShop   bool       `json:"hasShop"`
-	QuestIDs  []int      `json:"questIds"`
-	Kind      string     `json:"kind,omitempty"`
-	Teleports []Teleport `json:"teleports,omitempty"`
-	EventID   string     `json:"eventId,omitempty"`
-	HasVault  bool       `json:"hasVault,omitempty"`
+	Quotes      []ShopQuote  `json:"quotes,omitempty"`
+	Conversions []Conversion `json:"conversions,omitempty"`
+	OK          bool         `json:"ok"`
+	Msg         string       `json:"msg"`
+	NpcID       int          `json:"npcId"`
+	Name        string       `json:"name"`
+	Text        []string     `json:"text"`
+	HasShop     bool         `json:"hasShop"`
+	QuestIDs    []int        `json:"questIds"`
+	Kind        string       `json:"kind,omitempty"`
+	Teleports   []Teleport   `json:"teleports,omitempty"`
+	EventID     string       `json:"eventId,omitempty"`
+	HasVault    bool         `json:"hasVault,omitempty"`
 }
 
 // Teleport is one destination a teleport NPC offers.
@@ -1009,12 +1015,42 @@ type ShopSellReq struct {
 	Count int `json:"count"`
 }
 
-// ShopResult is S2C_ShopResult (1035) for both buy and sell.
-// Gold is the player's gold after the attempt.
+// ShopQuote is a snapshot. Optional expectedUnit guards a trade, never sets its price.
+type ShopQuote struct {
+	TplID int `json:"tplId"`
+	Base  int `json:"base"`
+	Buy   int `json:"buy"`
+	Sell  int `json:"sell"`
+}
+
+type Conversion struct {
+	ID     int `json:"id"`
+	Input  int `json:"input"`
+	Need   int `json:"need"`
+	Output int `json:"output"`
+	Yield  int `json:"yield"`
+}
+
+type ConvertMaterialReq struct {
+	NpcID int `json:"npcId"`
+	ID    int `json:"id"`
+	Count int `json:"count"`
+}
+
+type ConvertMaterialResult struct {
+	OK     bool   `json:"ok"`
+	Msg    string `json:"msg"`
+	Output int    `json:"output,omitempty"`
+	Count  int    `json:"count,omitempty"`
+}
+
+// ShopResult reports the traded unit and refreshed prices after the attempt.
 type ShopResult struct {
-	OK   bool   `json:"ok"`
-	Msg  string `json:"msg"`
-	Gold int    `json:"gold"`
+	Quotes []ShopQuote `json:"quotes,omitempty"`
+	Unit   int         `json:"unit,omitempty"`
+	OK     bool        `json:"ok"`
+	Msg    string      `json:"msg"`
+	Gold   int         `json:"gold"`
 }
 
 // QuestIDReq is C2S_QuestAccept (1037) and C2S_QuestComplete (1038).
@@ -1267,7 +1303,19 @@ type ArenaReward struct {
 	Gold int `json:"gold"`
 }
 
+type ArenaLive struct {
+	ID      int64     `json:"id"`
+	Names   [2]string `json:"names"`
+	Classes [2]int    `json:"classes"`
+	Score   [2]int    `json:"score"`
+	HP      [2]int    `json:"hp"`
+	MaxHP   [2]int    `json:"maxHp"`
+	Seconds int       `json:"seconds"`
+	Result  string    `json:"result"`
+}
+
 type ArenaState struct {
+	Live     *ArenaLive     `json:"live,omitempty"`
 	Band     int            `json:"band,omitempty"`
 	Seconds  int            `json:"seconds,omitempty"`
 	Power    int            `json:"power,omitempty"`
@@ -1489,6 +1537,7 @@ type GuildRecruit struct {
 
 // GuildSync is S2C_GuildSync (1095). GuildID 0 / empty members means not in a guild.
 type GuildSync struct {
+	Ops              *GuildOps        `json:"ops,omitempty"`
 	DailyResetIn     int64            `json:"dailyResetIn,omitempty"`
 	RaidResetIn      int64            `json:"raidResetIn,omitempty"`
 	Recruits         []GuildRecruit   `json:"recruits,omitempty"`

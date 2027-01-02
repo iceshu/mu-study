@@ -49,6 +49,8 @@ var _title_label: Label3D
 var plate_title := ""
 var plate_spouse := ""
 var plate_rebirth := 0
+var plate_pk := 0
+const PK_COLORS := [Color("fff7dc"), Color("ffac43"), Color("ff4949"), Color("da72ff")]
 var _hp_bar: Label3D
 var _track: Sprite3D
 var _fill: Sprite3D
@@ -1647,6 +1649,9 @@ func place_plate(cam: Camera3D, px: float, font_px: float, alpha: float, occupie
 	var pitch := 2.0 * depth / (cam.get_camera_projection().y.y * cam.get_viewport().get_visible_rect().size.y * px)
 	_label.pixel_size = pitch * font_px / _label.font_size
 	_label.offset.y = lift * _label.font_size / font_px
+	if kind == 0:
+		var tier := GameApp.pk_level if entity_id == GameApp.my_entity_id else plate_pk
+		_label.modulate = PK_COLORS[clampi(tier, 0, 3)]
 	_label.modulate.a = alpha
 	_label.outline_modulate.a = alpha
 	_label.visible = true

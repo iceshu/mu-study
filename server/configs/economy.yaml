@@ -1,0 +1,13 @@
+# Per map, net units bought minus sold; each full lot moves both prices
+# by step percent, up to limits lots either way. Unlisted goods stay fixed.
+markets:
+  101: {lot: 20, step: 10, limits: 2}
+  102: {lot: 20, step: 10, limits: 2}
+  201: {lot: 1, step: 5, limits: 4}
+  202: {lot: 1, step: 5, limits: 4}
+  203: {lot: 1, step: 5, limits: 4}
+npc: 5
+recipes:
+  - {id: 1, input: 201, need: 2, output: 202, yield: 1}
+  - {id: 2, input: 202, need: 2, output: 203, yield: 1}
+  - {id: 3, input: 208, need: 5, output: 209, yield: 1}

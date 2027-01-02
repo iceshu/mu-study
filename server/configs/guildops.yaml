@@ -1,0 +1,18 @@
+# Officer summon; seconds from summon. Each full minimum earns one jewel, kill adds one.
+boss: 深渊守卫
+hp: 3000
+cost: 100
+duration: 600
+cooldown: 3600
+base: 100
+cap: 500
+minimum: 200
+reward: 204
+# Weekly guild-map node ownership, inclusive square radius (strongest bonus wins).
+zones:
+  - {node: 1, map: lorencia, x: 50, y: 55, radius: 18, attack: 8}
+  - {node: 2, map: noria, x: 40, y: 12, radius: 16, attack: 12}
+# Shared bank: total jewel units (not slots) and gold.
+capacity: 300
+goldcap: 10000000
+jewels: [201, 202, 203, 204]

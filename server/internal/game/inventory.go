@@ -232,6 +232,16 @@ func (w *World) recompute(e *Entity, fill bool) {
 		matk += attack
 		def += defense
 	}
+	if penalty := pkPenalty[pkLevel(e.PKCount)]; penalty > 0 {
+		for _, v := range []*int{&dmgMin, &dmgMax, &def, &matk, &mdef} {
+			if *v > 0 {
+				*v = max(1, *v*(100-penalty)/100)
+			}
+		}
+	}
+	dmgMin += e.territoryAttack
+	dmgMax += e.territoryAttack
+	matk += e.territoryAttack
 	e.MaxHP, e.MaxMP, e.DmgMin, e.Atk, e.Def, e.Matk, e.Mdef = hp, mp, dmgMin, dmgMax, def, matk, mdef
 	if fill {
 		e.HP, e.MP = e.MaxHP, e.MaxMP

@@ -379,6 +379,11 @@ func send_guild_pin(gid: int, action: String, id: int, text: String, target: int
 		return false
 	return app.client.send_cmd(Proto.C2S_GUILD_PIN, {"guildId":gid, "action":action, "id":id, "text":text, "target":target}) >= 0
 
+func send_guild_op(payload: Dictionary) -> bool:
+	if app.offline or not app.client.is_open():
+		return false
+	return app.client.send_cmd(Proto.C2S_GUILD_OP, payload) >= 0
+
 func send_guild_bid(guild_id: int, lot: int, price: int) -> bool:
 	if app.offline or not app.client.is_open():
 		return false

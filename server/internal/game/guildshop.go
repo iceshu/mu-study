@@ -14,6 +14,7 @@ import (
 )
 
 type guildBonus struct {
+	held                       [5]bool
 	feastExp                   int
 	feastDay                   string
 	exp, gold, mapExp, mapGold int

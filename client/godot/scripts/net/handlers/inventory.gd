@@ -139,7 +139,7 @@ func shop_buy_payload(shop_id: int, tpl_id: int, count: int) -> Dictionary:
 func shop_sell_payload(bag_slot: int, count: int) -> Dictionary:
 	return {"npcId": app.shop_npc_id, "slot": bag_slot, "count": count}
 
-func send_shop_buy(shop_id: int, tpl_id: int, count: int) -> bool:
+func send_shop_buy(shop_id: int, tpl_id: int, count: int, expected := 0) -> bool:
 	var offers: Dictionary = ServerRules.SHOPS.get(shop_id, {})
 	if tpl_id < 0 and count == 1 and not offers.is_empty():
 		var receipt: Dictionary = app.inventory.buybacks.get(-tpl_id, {})
@@ -150,19 +150,25 @@ func send_shop_buy(shop_id: int, tpl_id: int, count: int) -> bool:
 	if not offers.has(tpl_id) or count < 1 or count > 999:
 		app.toast.emit("无效商品或数量")
 		return false
-	if app.inventory.gold < int(offers[tpl_id]) * count:
+	var unit := expected if expected > 0 else int(offers[tpl_id])
+	if app.inventory.gold < unit * count:
 		app.toast.emit("金币不足")
 		return false
 	var payload := shop_buy_payload(shop_id, tpl_id, count)
+	if expected > 0:
+		payload.expectedUnit = expected
 	app.shop_npc_id = int(payload.npcId)
 	return send_shop_cmd(Proto.C2S_SHOP_BUY, payload)
 
-func send_shop_sell(bag_slot: int, count: int) -> bool:
+func send_shop_sell(bag_slot: int, count: int, expected := 0) -> bool:
 	var item: Dictionary = app.inventory.bag.get(bag_slot, {})
 	if app.shop_npc_id <= 0 or count <= 0 or count != int(item.get("count", 0)) or ServerRules.sell_price(int(item.get("tplId", 0))) <= 0:
 		app.toast.emit("只能出售可交易的整组物品")
 		return false
-	return send_shop_cmd(Proto.C2S_SHOP_SELL, shop_sell_payload(bag_slot, count))
+	var payload := shop_sell_payload(bag_slot, count)
+	if expected > 0:
+		payload.expectedUnit = expected
+	return send_shop_cmd(Proto.C2S_SHOP_SELL, payload)
 
 func send_shop_cmd(cmd: int, payload: Dictionary) -> bool:
 	if app.offline or not app.client.is_open():

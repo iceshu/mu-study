@@ -155,7 +155,27 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 			return fmt.Errorf("bot did not cast learned skill")
 		}
 		w.applyDamage(p, bot, 0, 1000000, now, false)
+		live := r.arenaBroadcasts(bot.ID)
+		if len(live) != 1 || live[0].Score != [2]int{1, 0} || !w.duel.exit.IsZero() || p.honor.Earned != 0 || p.HP != p.MaxHP || bot.HP != bot.MaxHP {
+			return fmt.Errorf("premature settlement or bad live reset: %+v", live)
+		}
+		w.applyDamage(bot, p, 0, 1000000, now, false)
+		if p.HP != p.MaxHP {
+			return fmt.Errorf("intermission damage")
+		}
+		now = now.Add(3 * time.Second)
+		w.tickArena(now)
+		w.applyDamage(bot, p, 0, 1000000, now, false)
+		if w.duel.score != [2]int{1, 1} || !w.duel.exit.IsZero() {
+			return fmt.Errorf("missing decider")
+		}
+		now = now.Add(3 * time.Second)
+		w.tickArena(now)
+		w.applyDamage(p, bot, 0, 1000000, now, false)
 		w.finishArena(false, now)
+		if w.duel.score != [2]int{2, 1} || r.arenaBroadcasts(0)[0].Result != "胜利" {
+			return fmt.Errorf("series not final")
+		}
 		if me := w.arenaSeasonBoard(a.ID, now)["me"].(arenaPlace); me.Points != 16 || me.Rank != 1 {
 			return fmt.Errorf("season should count first win once: %+v", me)
 		}
@@ -177,6 +197,9 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 	}
 	callWorld(t, home, func(w *World) error {
 		p := w.playerOf(sess)
+		if len(r.arenaBroadcasts(0)) != 0 {
+			return fmt.Errorf("stale arena broadcast")
+		}
 		if p == nil || p.Invulnerable {
 			return fmt.Errorf("failed to restore player after match")
 		}
@@ -196,6 +219,14 @@ func TestArenaMirrorAndSettlement(t *testing.T) {
 		p.Inv[0] = Item{TplID: 401, Count: 1}
 		now := time.Now()
 		w.applyDamage(w.duel.bot, p, 0, 1000000, now, false)
+		if w.duel.score != [2]int{0, 1} || p.streak.Current != 1 {
+			return fmt.Errorf("lost series too early")
+		}
+		now = w.duel.deadline
+		w.tickArena(now)
+		if w.duel.score != [2]int{0, 2} {
+			return fmt.Errorf("timeout not scored")
+		}
 		if p.streak.Current != 0 || p.streak.Best != 1 {
 			return fmt.Errorf("incorrect streak after defeat: %+v", p.streak)
 		}

@@ -15,6 +15,7 @@ var board: Dictionary = {}
 var ladder_tab: Button
 var refresh: Button
 var mail: Button
+var watch: Button
 var peak := false
 var streak_tab: Button
 var streak_open := false
@@ -48,7 +49,9 @@ func _ready() -> void:
 		season_tab = _button("赛季榜", 111, 7, 81, true)
 		season_tab.pressed.connect(_toggle_season)
 		GameApp.arena_season_changed.connect(_season_update)
-		mail = _button("查看邮件", 584, 308, 112, false)
+		watch = _button("实时观战", 584, 281, 112, true)
+		watch.pressed.connect(_watch)
+		mail = _button("查看邮件", 584, 325, 112, false)
 		mail.pressed.connect(_open_mail)
 		refresh = _button("免费换批", 552, 7, 96, false)
 		refresh.pressed.connect(func() -> void: GameApp.arena_action("refresh"))
@@ -76,6 +79,12 @@ func _ready() -> void:
 	if not banner:
 		GameApp.arena_action("info")
 		GameApp.query_streak()
+
+func _watch() -> void:
+	if not has_node("ArenaLive"):
+		var live := preload("res://scripts/ui/arena_live.gd").new()
+		live.name = "ArenaLive"
+		add_child(live)
 
 func _open_mail() -> void:
 	if get_parent().has_method("open_mail"):
@@ -168,6 +177,7 @@ func _update(data: Dictionary) -> void:
 		peak = peak and ladder_tab.visible
 		refresh.visible = not season_open and not peak and not shopping and not streak_open
 		mail.visible = refresh.visible
+		watch.visible = refresh.visible
 		panel.size.y = 374 if refresh.visible else 354
 		_fit()
 		ladder_tab.position.x = 530 if peak else 424
@@ -435,10 +445,14 @@ func _paint() -> void:
 	if banner:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		var result := str(state.get("result", ""))
-		if result.is_empty():
+		var live: Dictionary = state.get("live", {})
+		var score: String = "%d : %d" % live.score if live else ""
+		if result.is_empty() and live:
+			_text(12, 35, "%s   %s   %ds" % [score, "准备" if live.result else msg.left(6), int(live.seconds)], 18, MU.GOLD_HI, 246)
+		elif result.is_empty():
 			_text(18, 35, "竞技场   /   " + msg.left(9), 18, MU.GOLD_HI)
 		else:
-			_text(0, 36, result + "    ·    " + (msg if msg else "积分  %+d" % int(state.delta)), 24, MU.GOLD_HI if result == "胜利" else Color("ff9881"), 352)
+			_text(0, 36, score + "  " + result + "  ·  " + (msg if msg else "积分  %+d" % int(state.delta)), 24, MU.GOLD_HI if result == "胜利" else Color("ff9881"), 352)
 		return
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
@@ -497,9 +511,9 @@ func _paint() -> void:
 			_text(x+108, 225, preview[1], 15, Color("ff9881"), 103)
 		else:
 			_text(x, 225, "积分以结算为准", 15, MU.TEXT_SUB, 216)
-	var rules := "胜负积分为预估  ·  每日 00:00 重置免费次数"
+	var rules := "三局两胜 · 整场计费一次 · 00:00 重置"
 	if state.get("band"):
-		rules += "   ·   排名 ±%d 内匹配   ·   镜像限时 %d 秒" % [int(state.band), int(state.seconds)]
+		rules += "   ·   排名 ±%d 内匹配   ·   每局 %d 秒" % [int(state.band), int(state.seconds)]
 	if choices.is_empty():
 		rules = "附近排名暂无对手，请稍后免费刷新" if state.has("rank") else "正在匹配防守镜像…"
 	_text(24, 308, _daily_reward(), 16, MU.GOLD_HI)

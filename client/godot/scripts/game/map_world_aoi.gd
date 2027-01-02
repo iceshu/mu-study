@@ -306,6 +306,7 @@ func _on_aoi_spawn(entities: Array) -> void:
 			ev.plate_title = str(d.get("title", ""))
 			ev.plate_rebirth = int(d.get("rebirth", 0))
 			if kind == 0:
+				ev.plate_pk = int(d.get("pk", 0))
 				ev.set_appearance(d.get("appearance", {}))
 				ev.set_merc(int(d.get("mercTier", 0)))
 				ev.set_mount(int(d.get("mount", 0)), int(d.get("mountStar", 0)), str(d.get("mountTint", "")))

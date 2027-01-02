@@ -117,6 +117,9 @@ func run() int {
 	if err == nil {
 		err = guildCfg.LoadPin("configs/guildpin.yaml")
 	}
+	if err == nil {
+		err = guildCfg.LoadOps("configs/guildops.yaml", content.Items, maps)
+	}
 	if err != nil {
 		logger.Error("guilds", "err", err)
 		return 1

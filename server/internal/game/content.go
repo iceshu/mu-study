@@ -315,6 +315,7 @@ type SpawnTpl struct {
 
 // Content is the in-memory catalog. Player rows live in the account store.
 type Content struct {
+	Economy      economyConfig
 	Inherit      InheritRules
 	Element      ElementRules
 	MailDays     int
@@ -838,6 +839,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadFishing(filepath.Join(dir, "fishing.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadEconomy(filepath.Join(dir, "economy.yaml")); err != nil {
 		return nil, err
 	}
 	if err := c.loadCraft(filepath.Join(dir, "craft.yaml")); err != nil {

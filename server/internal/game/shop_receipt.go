@@ -5,14 +5,16 @@ import "mirserver/internal/proto"
 const receiptLimit = 12
 
 type shopReceipt struct {
-	id, price int
-	item      Item
+	id, price     int
+	item          Item
+	pressureDelta int
+	market        string
 }
 
 func (e *Entity) recordSale(it Item, price int) {
 	e.lastReceipt++
 	keep := min(len(e.buybacks), receiptLimit-1)
-	e.buybacks = append([]shopReceipt{{e.lastReceipt, price, it}}, e.buybacks[:keep]...)
+	e.buybacks = append([]shopReceipt{{id: e.lastReceipt, price: price, item: it}}, e.buybacks[:keep]...)
 }
 
 func (w *World) receiptViews(e *Entity) []proto.ShopReceipt {
@@ -40,6 +42,9 @@ func (w *World) redeemSale(e *Entity, id int) proto.ShopResult {
 			return shopResult(e, false, msgBagFull)
 		}
 		e.Gold -= r.price
+		if r.market == w.mapID && r.pressureDelta != 0 {
+			w.movePrice(r.item.TplID, -r.pressureDelta)
+		}
 		// Undo sale credit too: cycling the same item cannot farm earned gold.
 		e.ach.Earned = max(0, e.ach.Earned-r.price)
 		e.buybacks = append(e.buybacks[:i:i], e.buybacks[i+1:]...)
