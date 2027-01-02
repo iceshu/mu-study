@@ -22,12 +22,14 @@ var schedule: Label
 var countdown: Label
 var rules: Label
 var reward_preview: Label
+var siege_entry: Label
 var personal: Label
 var roster_id := 0
 var member_count := 0
 var member_order := 0
 var request_roster := false
 var priority_hint := ""
+var flag_preview: Label
 var lord: Label
 var enter: Button
 var season: Button
@@ -124,7 +126,11 @@ func _ready() -> void:
 	enter = _button(panel, "进入战场", Rect2(365,290,315,44), _act)
 	season = _button(panel, "赛季榜", Rect2(586,290,94,44), _open_season)
 	season.hide()
+	siege_entry = _label(panel, "", Rect2(24,310,318,54), 15, JADE)
+	siege_entry.hide()
 	personal = _label(panel, "", Rect2(24,340,318,48), 15, JADE)
+	flag_preview = _label(panel, "", Rect2(24,310,318,26), 15, GOLD)
+	flag_preview.hide()
 	GameApp.guild_sync.connect(_roster)
 	GameApp.open_war.connect(show_panel)
 	GameApp.war_changed.connect(_refresh)
@@ -250,7 +256,13 @@ func _war_flags(s: Dictionary, names: Dictionary, summary: Array[String]) -> int
 			best = priority
 			priority_hint = WAR_FLAGS[i].left(1) + (action if contested else hint)
 		var name_tag := "%s  %d,%d" % [WAR_FLAGS[i], f.x, f.y]
-		cards[i].text = name_tag + ("  " + action if challenger or contested else "") + "\n" + detail
+		if contested:
+			name_tag += "  清敌"
+		elif challenger:
+			name_tag += "  %s剩%d秒" % [action, int(s.capture) - int(f.progress)]
+		elif owner:
+			name_tag += "  +%d 分/秒" % s.hold
+		cards[i].text = name_tag + "\n" + detail
 		cards[i].add_theme_color_override("font_color", tint)
 		meters[i].add_theme_stylebox_override("fill", _box(tint, tint))
 		meters[i].max_value = s.capture
@@ -276,12 +288,13 @@ func _roster(payload: Dictionary) -> void:
 
 func _rewards(s: Dictionary) -> void:
 	var pool := int(s.tax)
-	var share := "若胜每人约得奖池 ÷ 结算人数"
+	var share := "每人约得奖池 ÷ 结算时全盟人数"
 	if GameApp.guild_id <= 0:
 		share = "加入战盟后才可分得金币"
 	elif roster_id == GameApp.guild_id and member_count > 0:
-		var coins := pool / member_count + (1 if member_order < pool % member_count else 0)
-		share = "按当前 %d 人 · 若胜我预计得 %s 金币" % [member_count, _gold(coins)]
+		var extra := member_order < pool % member_count
+		var coins := pool / member_count + (1 if extra else 0)
+		share = "当前 %d 人 · 若胜预计 %s 金币%s" % [member_count, _gold(coins), "（含余款 1 金）" if extra else ""]
 	reward_preview.text = "胜盟全员平分 %s 金币 · 邮件发放\n%s" % [_gold(pool), share]
 	var honor := int(s.get("honorPerKill", 0))
 	var credit := "个人击杀计入赛季榜"
@@ -289,7 +302,19 @@ func _rewards(s: Dictionary) -> void:
 		var kills := int(s.myKills)
 		credit = "本场击杀 %d · 贡献 %d 盟分" % [kills, kills * int(s.kill)]
 		if honor > 0: credit += " · 荣誉 +%d" % (kills * honor)
-	personal.text = credit + "\n" + ("每杀个人荣誉 +%d · 不影响分金比例" % honor if honor > 0 else "击杀贡献不影响分金比例")
+	personal.text = credit + "\n" + ("每杀荣誉 +%d · " % honor if honor > 0 else "") + "按结算名单分金，与击杀无关"
+
+func _war_standing(scores: Array, place: int, mine: int) -> String:
+	var gap := "暂无得分"
+	if not scores.is_empty() and int(scores[0].score) > 0:
+		var first := int(scores[0].score)
+		if place == 1:
+			var second := int(scores[1].score) if scores.size() > 1 else 0
+			gap = "同分居首" if first == second else "领先 %d 分" % (first - second)
+		else:
+			gap = "同分落后" if mine == first else "距榜首 %d 分" % (first - mine)
+	var rank_text := "第%d" % place if place else "未上榜"
+	return "我盟%s · %d 分 · %s" % [rank_text, mine, gap]
 
 func _war_preview(s: Dictionary, held: int) -> void:
 	if request_roster and panel.visible:
@@ -302,6 +327,7 @@ func _war_preview(s: Dictionary, held: int) -> void:
 		_prep(1, "生命状态", "已存活" if alive else "请先复活", alive)
 		_prep(2, "普通地图集结", "%s 入场 · 无需竞标" % _hm(s.start), false)
 		heading.text = "夺旗路线   ·   三旗可独立占领"
+		flag_preview.text = "持旗 1 / 2 / 3 面   ·   每秒 +%d / +%d / +%d 分" % [s.hold, 2 * int(s.hold), 3 * int(s.hold)]
 		for child in ranks.get_children(): child.free()
 		for i in s.flags.size():
 			var f: Dictionary = s.flags[i]
@@ -313,9 +339,31 @@ func _war_preview(s: Dictionary, held: int) -> void:
 	lord.text = "贡献预览   ·   每旗 +%d 分/秒" % s.hold
 	if s.open and joined:
 		lord.text = "我盟持旗 %d/3   ·   当前 +%d 分/秒" % [held, held * int(s.hold)]
-	rules.text = "三旗独立 · 进圈 %d 格内独占 %d 秒\n混战或空圈重置进度，原主继续得分\n每旗每分钟 +%d 分 · 击杀 +%d 分\n盟分最高且大于零获胜 · 赛季只计击杀" % [s.radius, s.capture, 60 * int(s.hold), s.kill]
+	rules.text = "三旗独立 · 进圈 %d 格内独占 %d 秒\n混战或空圈重置进度，原主继续得分\n每旗每分钟 +%d 分 · 击杀 +%d 分\n正分最高者胜 · 同分战盟编号小者优先" % [s.radius, s.capture, 60 * int(s.hold), s.kill]
 	if s.open and not strip.visible and not enter.disabled:
 		enter.text = "普通地图 · 进入战场"
+
+func _siege_preview(s: Dictionary, bidding: bool, qualified: bool) -> void:
+	var date := Time.get_datetime_dict_from_unix_time(int(s.start) + 28800)
+	var window := "%02d月%02d日  %s – %s" % [date.month, date.day, _hm(s.start), _hm(s.end)]
+	var hint := "请先加入战盟"
+	if GameApp.guild_id > 0:
+		if bidding:
+			hint = "暂入围 · 封榜时仍须在榜" if qualified else "未入围 · 请盟主竞标"
+		elif strip.visible:
+			hint = "已在战场 · 个人击杀计入赛季榜"
+		elif not s.open:
+			hint = "本场已结束 · 等待结算" if s.now >= s.end else "封榜中 · 等待资格确认"
+		elif not qualified:
+			hint = "已封榜 · 本周未入围"
+		else:
+			hint = "已入围 · 普通地图存活可入场"
+			if GameApp.hp <= 0:
+				enter.disabled = true
+				enter.text = "请先复活"
+				hint = "已入围 · 复活后从普通地图入场"
+	siege_entry.text = "入场时段   " + window + "\n" + hint
+	reward_preview.text = "胜盟全员平分 %s 金币 · 邮件发放\n正分最高夺城 · 获城主称号\n在任盟员打怪：金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp]
 
 func _refresh() -> void:
 	var s := GameApp.war_state
@@ -327,31 +375,32 @@ func _refresh() -> void:
 	if s.is_empty(): return
 	var siege := int(s.get("slots",0)) > 0
 	if s.open: confirm_until = 0
-	panel.size.y = 354 if siege else 400
+	panel.size.y = 376 if siege else 400
+	siege_entry.visible = siege
+	ranks.get_parent().size.y = 112 if siege else 142
 	# The default progress theme reserves a full text line even without a percentage.
 	for meter in meters:
-		meter.scale.y = 1.0 if siege else 6.0 / meter.size.y
+		meter.scale.y = 6.0 / meter.size.y
 	if not siege: rules.add_theme_constant_override("line_spacing", 0)
 	elif rules.has_theme_constant_override("line_spacing"): rules.remove_theme_constant_override("line_spacing")
 	personal.visible = not siege
+	flag_preview.visible = not siege and not s.open and s.now < s.start
 	rules.size.y = 56 if siege else 88
-	reward_preview.position.y = 248 if siege else 282
-	reward_preview.size.y = 36 if siege else 52
-	enter.position.y = 290 if siege else 340
+	reward_preview.position.y = 250 if siege else 282
+	reward_preview.size.y = 64 if siege else 52
+	enter.position.y = 320 if siege else 340
 	season.position.y = enter.position.y
 	title.text = "罗兰攻城战" if siege else "盟战夺旗"
+	season.text = "赛季榜" if siege else "赛季击杀榜"
 	season.show()
 	enter.size.x = 211
 	var bidding: bool = siege and not s.open and s.now < s.start
 	schedule.text = ("北京时间 · 周日" if siege else "北京时间 · 每日") + " %s – %s" % [_hm(s.start), _hm(s.end)]
-	# Fit three rule lines and two reward lines above the buttons with the CJK font.
+	# Reserve three lines each for siege rules and settlement.
 	if siege:
 		rules.add_theme_constant_override("line_spacing", -4)
 		reward_preview.add_theme_constant_override("line_spacing", -4)
 		rules.position.y = 184
-		reward_preview.position.y = 245
-		reward_preview.size.y = 44
-		reward_preview.text = "奖励预览：胜盟平分 %s 金币 · 城主称号\n在任城主盟 · 打怪金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp]
 	else:
 		reward_preview.remove_theme_constant_override("line_spacing")
 		rules.position.y = 192
@@ -376,8 +425,15 @@ func _refresh() -> void:
 			if s.open and not strip.visible and GameApp.guild_id > 0:
 				enter.disabled = not qualified
 				enter.text = "已入围 · 进入战场" if qualified else "未取得本周资格"
+		_siege_preview(s, bidding, qualified)
 	var names := {0:"中立"}
 	var mine := 0
+	var place := 0
+	var rates := {}
+	if not siege and s.open:
+		for flag in s.flags:
+			var owner_id := int(flag.owner)
+			if owner_id > 0: rates[owner_id] = int(rates.get(owner_id, 0)) + int(s.hold)
 	for child in ranks.get_children(): child.free()
 	var index := 0
 	for row in (s.bids if bidding else s.scores):
@@ -385,8 +441,13 @@ func _refresh() -> void:
 		names[int(row.id)] = row.name
 		var own := int(row.id) == GameApp.guild_id
 		var points := int(row.amount if bidding else row.score)
-		if own: mine = points
-		var line := _label(ranks, "%02d     %s" % [index,_short(row.name,10)], Rect2(), 16, JADE if own else CREAM)
+		if own:
+			mine = points
+			place = index
+		var live: bool = not siege and s.open
+		var line := _label(ranks, "%02d     %s" % [index,_short(row.name,7 if live else 10)], Rect2(), 16, JADE if own else CREAM)
+		if live:
+			_label(line, "+%d 分/秒" % rates.get(int(row.id), 0), Rect2(154,0,82,28), 14, MUTED)
 		line.custom_minimum_size.y = 29
 		_label(line, str(points), Rect2(220,0,80,28), 16, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if index == 0: _label(ranks, "暂无参战战盟", Rect2(), 16, MUTED)
@@ -394,7 +455,7 @@ func _refresh() -> void:
 	var held := 0
 	if not siege:
 		held = _war_flags(s, names, summary)
-		if s.open and GameApp.guild_id > 0: heading.text = "战盟积分榜    ·    我盟 %d 分" % mine
+		if s.open and GameApp.guild_id > 0: heading.text = _war_standing(s.scores, place, mine)
 		_war_preview(s, held)
 	_clock()
 	for i in (s.flags.size() if siege else 0):
@@ -418,7 +479,7 @@ func _refresh() -> void:
 		_prep(0, "战盟身份", ("已加入 · 盟主" if leader else "已加入 · 成员") if joined else "请先加入战盟", joined)
 		if siege:
 			_prep(1, "参战资格", "暂入围 · %d 资金" % mine if qualified else ("请竞标加价" if leader else "等待盟主竞标"), qualified)
-			_prep(2, "封榜开战", "%s 开放入场" % _hm(s.start), false)
+			_prep(2, "%s 封榜开战" % _hm(s.start), "已存活 · 请在普通地图" if GameApp.hp > 0 else "入场前请先复活", GameApp.hp > 0)
 	if GameApp.map_id == "lorencia" and winner: _flag(0, Vector3(50,0,51), "罗兰城主 · "+winner, 0)
 	var timer: String = "%d 秒复活" % s.revive if s.revive > 0 else countdown.text
 	if siege:

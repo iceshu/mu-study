@@ -33,6 +33,8 @@ func run() -> void:
 		data.choices.append({"id": 90+i, "name": ["暮光之刃", "霜月", "林间回响"][i], "class": i+1, "level": 68-i*3, "rank": 12+i*4, "points": 1320-i*34, "power": 15340-i*721})
 	app._on_frame(1119, 0, data)
 	check(ui.buttons[0].visible and ui._usage().contains("剩 3"), "legacy offer without fee schedule or previews")
+	check(ui._preview(data.choices[0]).is_empty(), "no fabricated legacy rating")
+	check(ui._matchup(14000, 0).contains("无法比较"), "unknown power is not an even match")
 	data.merge({"daily":5, "paidFee":5000, "power":14000, "band":10, "seconds":120, "ladder":{},
 		"rewards":[{"rank":1,"gold":50000},{"rank":10,"gold":20000},{"rank":50,"gold":10000},{"rank":100,"gold":5000}]})
 	for i in 3:
@@ -42,7 +44,11 @@ func run() -> void:
 	data.choices[2].points = 1200
 	app._on_frame(1119, 0, data)
 	app._on_frame(1207, 0, {"current":2,"first":3000,"claimed":false,"best":7,"milestones":[{"wins":3,"gold":2000}]})
-	check(ui._daily_reward().contains("10000") and ui._daily_reward().contains("再升 8"), "rank reward and next tier")
+	check(ui._daily_reward().contains("10000") and ui._daily_reward().contains("再升 8") and ui._daily_reward().contains("20000"), "rank reward and next tier value")
+	check(ui._matchup(14000, 17000).contains("更高  +3000") and ui._matchup(14000, 11500).contains("更低  -2500"), "opponent power direction")
+	check(ui._matchup(14000, 14619).contains("接近"), "close matchup")
+	check(ui._preview(data.choices[0]) == ["胜 1285 (+17)", "负 1260 (-8)"], "projected totals use server deltas")
+	check(ui._reward_hint().contains("+5000"), "next win includes first and milestone")
 	check(ui._usage().contains("3/5") and ui._usage().contains("5000"), "remaining and future price")
 	for dims in [Vector2i(1280,720), Vector2i(1280,844), Vector2i(844,390)]:
 		root.size = dims
@@ -62,6 +68,13 @@ func run() -> void:
 	app._on_frame(1119, 0, data)
 	check(ui.buttons[0].text.contains("5000"), "paid challenge")
 	check(ui._usage().contains("付费已用 2") and ui._daily_reward().contains("暂无奖励"), "paid usage and out of rewards")
+	check(ui._daily_reward().contains("5000"), "first eligible reward")
+	data.rank = 1
+	data.points = 3
+	data.choices[0].points = 2
+	app._on_frame(1119, 0, data)
+	check(ui._daily_reward().contains("最高档") and ui._daily_reward().contains("50000"), "top tier has no further target")
+	check(ui._preview(data.choices[0]) == ["胜 5 (+2)", "负 0 (-3)"], "both ratings floored at zero")
 	ui.mail.pressed.emit()
 	await process_frame
 	check(hud.has_node("MailUI") and not hud.has_node("ArenaUI"), "open reward mail")

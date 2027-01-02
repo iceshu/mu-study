@@ -42,6 +42,8 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] 万魔塔（100 层、每 5 层 Boss、扫荡、排行榜）
 - [x] G203 宝石镶嵌：背包 → 宝石，按装备类型和宝石阶数推荐空孔用石，合计本件已激活宝石属性。预览同种同阶全部三合一的产量与余数，点击仍只合成一颗。验收 `tests/gem_verify.gd`。
 - [x] G200 万魔塔与无尽试炼：预览迎战层、下个十层首通加奖与祝福宝石概率；每日扫荡显示预计收益、解锁与刷新条件。通关后可比较下一层和重进费用，无尽试炼显示破纪录目标、单波收益与免费重试起点。验收 `tests/tower_verify.gd`、`tests/trial_verify.gd`。
+- [x] G298 竞技场：对手卡标明战力高低，按服务端预估增减展示胜负后的个人积分；提示下一排名档金币、首胜与连胜合计及领取方式。验收 `tests/arena_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
+- [x] G299 攻城战：按北京时间预览周日入场日期与时段，区分暂入围、封榜落选和复活后入场；提示胜盟全员平分邮件金币及城主盟在任打怪加成。验收 `tests/siege_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] G297 万魔塔清晰度：入场按钮明确下一层，面板显示最高纪录与下次入场层数；扫荡区改为可读的收益预览并在按钮上显示预计金币，补充死亡 / 退出后的重进提示。验收 `tests/tower_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] 世界 Boss 争夺（伤害榜、最后一击、战盟冠军）、Boss 刷新表
 - [x] 竞技场异步 PVP（AI 镜像、积分天梯、每日奖励）
@@ -250,6 +252,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G94 切磋决斗：普通地图点击 3 格内玩家 → 切磋，免费或各押 1000 金币。30 秒内可应战、拒绝或撤回。应战时按双方当前属性、独立满血自动交锋，最多 12 回合，按剩余血量比例（含溢出伤害）判胜，完全相同随机决胜。仅记录切磋胜负，押金局由负方转给胜方 1000 金币，不改变真实血量、经验或 PK 值。
 - [x] G281 队伍 → 团队副本：报名时分栏预览每人邮件奖励和北京时间周一 00:00 重置规则，区分集结 60 秒与挑战限时。缺人提示招募，集结时按已确认阵容提示队长可等哪位队员补位，职业不限制出发。验收 `tests/raid_verify.gd`。
 - [x] G292 世界地图 → 快速旅行：分列准入等级、推荐区间、费用、出生点安全状态及野外怪物；锁定项说明原因，二次确认前预览扣费后余额。验收 `tests/travel_verify.gd`、`server/internal/game/travel_test.go`。
+- [x] G300 普通盟战：显示我盟排名、领先或落后分差及同分规则；预览持旗数量对应的盟分收益，开战后显示各盟每秒得分与夺旗剩余秒数；说明结算名单和个人预估分金中的余款。验收 `tests/guild_war_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] G285 每日盟战夺旗：三旗独立提示归属、混战、抢防进度和每秒盟分；分列个人击杀贡献与荣誉，按当前全盟人数预估胜方邮件分金。验收 `tests/guild_war_verify.gd`、`tests/warseason_verify.gd`、`server/internal/game/guild_war_test.go`。
 - [x] G286 挂机清晰度：收益报告显示经验、金币和击杀的每分钟效率；挂机设置补充索敌半径风险与推荐点行为提示，并在战斗摘要中显示当前索敌范围。验收 `tests/afk_verify.gd`、`tests/auto_params_verify.gd`。
 - [x] G224 团本报名：集结前按在队成员、集结后按队长和已确认成员提示人数及建议补位（按职业推测，不限制出发）。预览每人通关邮件和周重置时间，确认时提示关闭后果及实际出发人数。

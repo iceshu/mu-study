@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/gwar2-g285/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/gwar3-g300/after/"
 var failures := 0
 
 func check(ok: bool, msg: String) -> void:
@@ -52,6 +52,19 @@ func run() -> void:
 	app._dispatch_frame(1135,0,data)
 	check(ui.personal.text.contains("贡献 40 盟分") and ui.personal.text.contains("荣誉 +60") and ui.reward_preview.text.contains("333334"), "individual credit and roster split with remainder")
 	check(ui.strip.text.contains("+1 分/秒") and ui.strip.text.contains("坚守60%"), "live rate and capture hint")
+	check(ui.heading.text.contains("我盟第1") and ui.heading.text.contains("领先 275 分"), "rank and lead")
+	check(ui.cards[1].text.contains("剩2秒") and ui.ranks.get_child(2).get_child(0).text == "+0 分/秒", "capture countdown and idle score rate")
+	check(ui.reward_preview.text.contains("含余款") and ui.personal.text.contains("结算名单"), "payout estimate explains remainder and eligibility")
+	var tied := data.duplicate(true)
+	tied.scores.reverse()
+	tied.scores.pop_front()
+	tied.scores[0].score = 1256
+	app._dispatch_frame(1135,0,tied)
+	check(ui.heading.text.contains("我盟第2") and ui.heading.text.contains("同分落后"), "server tie order respected")
+	tied.scores[0].score += 23
+	app._dispatch_frame(1135,0,tied)
+	check(ui.heading.text.contains("距榜首 23 分"), "deficit")
+	app._dispatch_frame(1135,0,data)
 	var prep := data.duplicate(true)
 	prep.myKills = 0
 	prep.merge({"open":false,"now":42900,"inside":false,"scores":[],"hold":3,"kill":14},true)
@@ -73,6 +86,7 @@ func run() -> void:
 		app._dispatch_frame(1135,0,prep)
 		check(ui.enter.disabled and ui.cards[2].text.contains("无需竞标") and ui.cards[2].text.contains("普通地图") and ui.ranks.get_child(1).text.contains("40, 40"), "daily readiness")
 		check(ui.rules.text.contains("+180 分") and ui.rules.text.contains("+14 分"), "preview follows server rules")
+		check(ui.flag_preview.visible and ui.flag_preview.text.contains("+3 / +6 / +9"), "one to three flag projection")
 		await capture("ready")
 		ui.panel.hide()
 		data.inside = true
@@ -82,6 +96,7 @@ func run() -> void:
 	data.flags[1].merge({"owner":7,"challenger":0,"progress":0},true)
 	app._dispatch_frame(1135,0,data)
 	check(ui.cards[0].text.contains("回防") and ui.lord.text.contains("+2 分/秒"), "contested owner still scores")
+	check(not ui.flag_preview.visible and ui.ranks.get_child(0).get_child(0).text == "+2 分/秒", "live standings count challenged flags")
 	check(ui.compact_score.contains("西回防40%") and ui.compact_score.contains("+2 分/秒"), "narrow target mode prioritizes defense")
 	data.flags[2].contested = true
 	root.size = Vector2i(1280,844)

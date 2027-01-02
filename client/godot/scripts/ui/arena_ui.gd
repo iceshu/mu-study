@@ -395,13 +395,39 @@ func _daily_reward() -> String:
 	var tiers: Array = state.get("rewards", [])
 	if rank <= 0 or tiers.is_empty():
 		return "每日排名奖励  ·  结算后通过邮件发放"
-	var previous := 0
+	var current := "暂无奖励"
+	var goal := "已达最高档"
 	for tier in tiers:
-		if rank <= int(tier.rank):
-			var goal := "再升 %d 名进前 %d" % [rank-previous, previous] if previous else "最高档"
-			return "每日排名  ·  预计 %d 金币  ·  %s  ·  邮件发放" % [int(tier.gold), goal]
-		previous = int(tier.rank)
-	return "每日排名  ·  暂无奖励  ·  再升 %d 名进入前 %d" % [rank-previous, previous]
+		var cutoff := int(tier.rank)
+		var gold := int(tier.gold)
+		if rank <= cutoff:
+			current = "预计 %d 金币" % gold
+			break
+		goal = "再升 %d 名进前 %d：%d 金币" % [rank-cutoff, cutoff, gold]
+	return "每日排名邮件  ·  %s  ·  %s" % [current, goal]
+
+func _matchup(mine: int, opponent: int) -> String:
+	if mine <= 0 or opponent <= 0:
+		return "防守镜像 · 战力无法比较"
+	var diff := opponent - mine
+	if diff == 0:
+		return "双方战力相同"
+	var label := "对手战力更高" if diff > 0 else "对手战力更低"
+	if absi(diff) <= mine * 0.1:
+		label = "战力接近"
+	return "%s  %+d" % [label, diff]
+
+func _preview(p: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if not state.has("points") or not p.has("winDelta") or not p.has("lossDelta"):
+		return lines
+	# ArenaScore transfers points between players; neither balance can go below zero.
+	var points := int(state.points)
+	var gain := mini(int(p.winDelta), int(p.get("points", 0)))
+	var loss := maxi(int(p.lossDelta), -points)
+	lines.append("胜 %d (%+d)" % [points + gain, gain])
+	lines.append("负 %d (%+d)" % [points + loss, loss])
+	return lines
 
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
@@ -449,10 +475,8 @@ func _paint() -> void:
 		var comparable := mine > 0 and power > 0
 		var diff := power - mine
 		var accent := MU.GOLD_HI
-		var matchup := "战力接近"
 		if comparable and absf(diff) > mine * 0.1:
 			accent = Color("ff9881") if diff > 0 else Color("91dbbd")
-			matchup = "强敌" if diff > 0 else "我方占优"
 		panel.draw_line(Vector2(x+12, 86), Vector2(x+204, 86), accent, 2)
 		var face := Rect2(x+13, 99, 54, 54)
 		var nick := str(p.name)
@@ -465,22 +489,23 @@ func _paint() -> void:
 		MU.draw_gold_corners(panel, face.grow(3), 9)
 		var strength := "战力 %d" % power if power else "战力未知"
 		_text(x, 179, "%s   ·   %d 积分" % [strength, int(p.get("points", 0))], 16, MU.TEXT_MAIN, 216)
-		_text(x, 201, "%s   差值 %+d" % [matchup, diff] if comparable else "防守镜像", 15, accent, 216)
-		if p.has("winDelta") and p.has("lossDelta"):
-			_text(x+12, 225, "预计积分", 15, MU.TEXT_SUB)
-			_text(x+82, 225, "胜 %+d" % int(p.winDelta), 16, Color("91dbbd"))
-			_text(x+149, 225, "负 %+d" % int(p.lossDelta), 16, Color("ff9881"))
+		_text(x, 201, _matchup(mine, power), 16, accent, 216)
+		var preview := _preview(p)
+		if not preview.is_empty():
+			panel.draw_rect(Rect2(x+5,207,206,24), Color("101118"))
+			_text(x+5, 225, preview[0], 15, Color("91dbbd"), 103)
+			_text(x+108, 225, preview[1], 15, Color("ff9881"), 103)
 		else:
 			_text(x, 225, "积分以结算为准", 15, MU.TEXT_SUB, 216)
-	var rules := "每日 00:00 重置免费次数"
+	var rules := "胜负积分为预估  ·  每日 00:00 重置免费次数"
 	if state.get("band"):
 		rules += "   ·   排名 ±%d 内匹配   ·   镜像限时 %d 秒" % [int(state.band), int(state.seconds)]
 	if choices.is_empty():
 		rules = "附近排名暂无对手，请稍后免费刷新" if state.has("rank") else "正在匹配防守镜像…"
 	_text(24, 308, _daily_reward(), 16, MU.GOLD_HI)
 	if streak.get("milestones"):
-		var first := "首胜已领取" if streak.claimed else "待首胜 +%d 金币" % int(streak.first)
-		_text(24, 332, first + "   ·   " + _reward_hint(), 16, Color("91dbbd"))
+		var first := "首胜已领取" if streak.claimed else "含首胜 %d 金币" % int(streak.first)
+		_text(24, 332, _reward_hint() + "  ·  " + first + "  ·  自动到账", 16, Color("91dbbd"))
 	else:
 		_text(24, 332, "首胜与连胜奖励自动到账，可在「首胜连胜」查看", 15, MU.TEXT_MAIN)
 	_text(24, 355, msg if msg else rules, 15, Color("ff9881") if msg else MU.TEXT_SUB, 550)
