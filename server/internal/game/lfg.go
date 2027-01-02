@@ -39,11 +39,11 @@ func (c *Content) loadLFG(path string) error {
 // The world loop owns the board. Invites can survive map changes, so
 // invalidate their shared deadline under the realm party lock.
 type lfgEntry struct {
-	id, owner int64
-	activity  string
-	minLevel  int
-	queued    bool
-	until     time.Time
+	id, owner    int64
+	activity     string
+	minLevel     int
+	queued, auto bool
+	until        time.Time
 }
 
 func (w *World) removeLFG(id int64) {
@@ -78,6 +78,21 @@ func (w *World) pruneLFG(now time.Time) {
 	})
 }
 
+func (l *lfgEntry) capacity() int {
+	if l.activity == "组队副本" {
+		return 5
+	}
+	return partyMax
+}
+
+func (w *World) matchLevel(l *lfgEntry, seeker *Entity) bool {
+	leader := w.entities[l.owner]
+	if leader == nil || leader.Dead || seeker.Dead || leader.Level-seeker.Level > 10 || seeker.Level-leader.Level > 10 {
+		return false
+	}
+	return true
+}
+
 func (w *World) lfgInvite(l *lfgEntry, to *Entity, now time.Time, direct bool) string {
 	from := w.entities[l.owner]
 	if from == nil || from == to || !now.Before(l.until) || w.blocked(from.AccountID, to.AccountID) {
@@ -92,7 +107,7 @@ func (w *World) lfgInvite(l *lfgEntry, to *Entity, now time.Time, direct bool) s
 	if b.byAccount[to.AccountID] != nil {
 		return "已在队伍中"
 	}
-	if p := b.byAccount[from.AccountID]; p != nil && (p.leader != from.AccountID || len(p.members) >= partyMax) {
+	if p := b.byAccount[from.AccountID]; p != nil && (p.leader != from.AccountID || len(p.members) >= partyMax || (direct && len(p.members) >= l.capacity())) {
 		return "队伍不可用"
 	}
 	if inv, ok := b.invites[to.AccountID]; ok && now.Sub(inv.at) <= partyInviteTTL && (inv.listing == nil || now.Before(inv.listing.until)) {
@@ -144,11 +159,14 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 		return "仅单人可匹配，队长可招募未满队伍"
 	}
 	w.removeLFG(e.ID)
-	entry := &lfgEntry{id: w.realm.lfgSerial.Add(1), owner: e.ID, activity: r.Activity, minLevel: r.MinLevel, queued: queued, until: now.Add(time.Duration(cfg.TTL) * time.Second)}
+	entry := &lfgEntry{auto: queued && r.Direct, id: w.realm.lfgSerial.Add(1), owner: e.ID, activity: r.Activity, minLevel: r.MinLevel, queued: queued, until: now.Add(time.Duration(cfg.TTL) * time.Second)}
 	// FIFO. Two solo seekers form a public listing with the first as leader.
 	if queued {
 		for _, l := range w.lfg {
-			if l.activity == r.Activity && w.lfgInvite(l, e, now, false) == "" {
+			if l.activity != r.Activity || (l.queued && l.auto != r.Direct) || (r.Direct && !w.matchLevel(l, e)) {
+				continue
+			}
+			if w.lfgInvite(l, e, now, r.Direct) == "" {
 				if l.queued {
 					l.queued = false
 					w.pushLFG(w.entities[l.owner], now)
@@ -161,7 +179,7 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 	if !queued {
 		slots := partyMax - max(1, len(members))
 		for _, l := range slices.Clone(w.lfg) {
-			if l.queued && l.activity == r.Activity && w.lfgInvite(entry, w.entities[l.owner], now, false) == "" {
+			if l.queued && l.activity == r.Activity && (!l.auto || w.matchLevel(entry, w.entities[l.owner])) && w.lfgInvite(entry, w.entities[l.owner], now, l.auto) == "" {
 				w.removeLFG(l.owner)
 				w.pushLFG(w.entities[l.owner], now)
 				slots--
@@ -191,7 +209,7 @@ func (w *World) lfgState(e *Entity, now time.Time, msg string) proto.LFGState {
 			continue
 		}
 		p := w.entities[l.owner]
-		s.Rows = append(s.Rows, proto.LFGRow{Class: p.Class, ID: l.id, Name: p.Name, Level: p.Level, Activity: l.activity, MinLevel: l.minLevel, Count: max(1, len(w.realm.parties.members(p.AccountID))), Seconds: seconds, Mine: mine})
+		s.Rows = append(s.Rows, proto.LFGRow{Capacity: l.capacity(), Class: p.Class, ID: l.id, Name: p.Name, Level: p.Level, Activity: l.activity, MinLevel: l.minLevel, Count: max(1, len(w.realm.parties.members(p.AccountID))), Seconds: seconds, Mine: mine})
 	}
 	return s
 }
@@ -202,7 +220,7 @@ func (w *World) handleLFG(e *Entity, r proto.LFGReq, now time.Time) proto.LFGSta
 	}
 	w.pruneLFG(now)
 	msg := w.lfgAction(e, r, now)
-	if msg == "" && r.Action == "join" && r.Direct {
+	if msg == "" {
 		w.pruneLFG(now)
 	}
 	return w.lfgState(e, now, msg)

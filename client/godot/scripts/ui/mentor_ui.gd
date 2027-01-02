@@ -26,6 +26,8 @@ var next_level := 0
 var guidance := ""
 var remaining_rewards := ""
 
+var jumps: Array[Button] = []
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	z_index = 22
@@ -74,6 +76,10 @@ func _ready() -> void:
 		row.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		row.pressed.connect(_select_task.bind(i))
 		roster.append(row)
+		var jump := _button("传送", 280, 102 + i*58, 78, true)
+		jump.tooltip_text = "前往在线徒弟身边 · 冷却 60 秒"
+		jump.pressed.connect(_teleport.bind(i))
+		jumps.append(jump)
 	shop_tab = _button("师徒商店", 574, 7, 130, true)
 	shop_tab.pressed.connect(func():
 		shopping = not shopping
@@ -103,6 +109,9 @@ func _button(caption: String, x: int, y: int, w: int, active := false) -> Button
 	b.position = Vector2(x,y)
 	b.size = Vector2(w,44)
 	return b
+
+func _teleport(i: int) -> void:
+	GameApp.mentor_action("teleport", str(state.rows[i].name))
 
 func _dissolve(i: int) -> void:
 	var who := str(state.rows[i].name)
@@ -151,6 +160,7 @@ func _update(data: Dictionary) -> void:
 	var rows: Array = data.get("rows", [])
 	for i in 3:
 		remove[i].visible = not shopping and i < rows.size()
+		jumps[i].visible = remove[i].visible and rows[i].role == "徒弟" and rows[i].online
 		remove[i].text = "解除"
 		roster[i].visible = remove[i].visible
 	var index := 0
@@ -254,6 +264,7 @@ func _paint() -> void:
 		_text(52,y+30,str(r.name),17,MU.TEXT_MAIN,116)
 		_text(173,y+30,"在线" if r.online else "离线",15,JADE if r.online else DIM)
 		_text(213,y+30,"Lv.%d" % int(r.level),15,DIM)
+		if jumps[i].visible: continue
 		var lv := int(state.level if pupil else r.level)
 		_text(283,y+22,"%d / 100" % lv,14,MU.TEXT_GOLD)
 		panel.draw_rect(Rect2(280,y+31,68,4),Color("100e0c"))

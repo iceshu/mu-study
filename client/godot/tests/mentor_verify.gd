@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/mentor2-g268/after"
+var OUT := OS.get_environment("LFG_OUT") if OS.has_environment("LFG_OUT") else "/home/hatch/workspace/mu-game-work/mentor2-g268/after"
 var bad := 0
 
 func _initialize() -> void:
@@ -43,6 +43,7 @@ func run() -> void:
 		check(ui.is_visible_in_tree() and ui.panel.get_global_rect().size.x > 750, "visible mentor panel")
 		await RenderingServer.frame_post_draw
 		check(Rect2(Vector2.ZERO,Vector2(dim)).encloses(ui.panel.get_global_rect()), "fits %s" % dim)
+		check(ui.jumps[0].visible and not ui.jumps[1].visible, "only online pupils can be visited")
 		check(ui.remove[2].visible and ui.invite.visible and not ui.accept.visible,"roster actions")
 		var img := root.get_texture().get_image()
 		check(img.get_size()==dim and img.save_png(OUT+"/mentor_%dx%d.png" % [dim.x,dim.y])==OK,"screenshot")

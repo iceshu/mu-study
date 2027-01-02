@@ -1,0 +1,12 @@
+# Seconds from shared map startup. Each opening advances one row; no replay.
+offset: 60
+every: 600
+duration: 180
+sites:
+  lorencia: {x: 34, y: 78, surge: 1}
+  noria: {x: 24, y: 26, surge: 9}
+rotation:
+  # Goal counts picked-up piles for rain, actual damage for the other two.
+  - {kind: rain, interval: 12, count: 6, pile: 80, goal: 3, reward: 500}
+  - {kind: surge, interval: 45, count: 6, goal: 100, reward: 800}
+  - {kind: goblin, tpl: 110, goal: 100, reward: 1200}

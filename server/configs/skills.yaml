@@ -62,7 +62,7 @@ skills:
     classes: [2, 7]
     kind: magic
     range: 6
-    cdMs: 1500
+    cdMs: 2600
     mp: 12
     mult: 1.8
     aoe: false
@@ -103,7 +103,7 @@ skills:
     range: 6
     cdMs: 800
     mp: 6
-    mult: 1.1
+    mult: 2.2
     aoe: false
     reqLevel: 10
     learnGold: 1000
@@ -139,9 +139,9 @@ skills:
     classes: [1, 7]
     kind: phys
     range: 1
-    cdMs: 1800
-    mp: 4
-    mult: 1.35
+    cdMs: 600
+    mp: 3
+    mult: 2.6
     aoe: false
     reqLevel: 5
     learnGold: 500
@@ -164,7 +164,7 @@ skills:
     classes: [2]
     kind: magic
     range: 6
-    cdMs: 1300
+    cdMs: 3400
     mp: 7
     mult: 1.25
     aoe: false
@@ -203,7 +203,7 @@ skills:
     range: 6
     cdMs: 1400
     mp: 5
-    mult: 1.25
+    mult: 2.0
     aoe: false
     reqLevel: 5
     learnGold: 500

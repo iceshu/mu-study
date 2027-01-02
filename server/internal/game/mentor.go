@@ -61,12 +61,13 @@ type mentorLive struct {
 }
 type mentorBook struct {
 	sync.Mutex
-	cfg     MentorConfig
-	db      *store.SQLiteStore
-	records map[int64]store.MentorRecord
-	pupils  map[int64][]int64
-	online  map[int64]mentorLive
-	invites map[int64]partyInvite
+	cfg      MentorConfig
+	db       *store.SQLiteStore
+	records  map[int64]store.MentorRecord
+	pupils   map[int64][]int64
+	nextJump map[int64]time.Time
+	online   map[int64]mentorLive
+	invites  map[int64]partyInvite
 }
 
 func newMentorBook(db *store.SQLiteStore, c MentorConfig) (*mentorBook, error) {
@@ -366,6 +367,40 @@ func (b *mentorBook) snapshot(id int64, seq uint32, msg, suggestion string) {
 	}
 	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "serial": m.ShopSerial + 1, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg, "suggestion": suggestion})
 }
+
+// Caller holds the mentor lock. Snapshot the destination under the same
+// presence lock as spouse jumps; never transfer while holding either lock.
+func (b *mentorBook) pupilJump(w *World, e *Entity, name string, now time.Time) (*World, int, int, string) {
+	id := e.AccountID
+	if now.Before(b.nextJump[id]) {
+		return nil, 0, 0, "师徒传送冷却中"
+	}
+	f := w.realm.friends
+	if f == nil || e.Dead || petrified(e, now) {
+		return nil, 0, 0, "当前无法传送"
+	}
+	f.Lock()
+	defer f.Unlock()
+	for _, k := range b.pupils[id] {
+		live := b.online[k]
+		v := f.users[k]
+		if live.name != name || live.session == nil || b.records[k].Teacher != id || v == nil || v.session != live.session || v.world != live.world || v.pairs[id].Blocks != 0 {
+			continue
+		}
+		u := &friendUser{}
+		u.observe(e)
+		if reason := jumpBlock(w, u, v); reason != "" {
+			return nil, 0, 0, reason
+		}
+		if b.nextJump == nil {
+			b.nextJump = map[int64]time.Time{}
+		}
+		b.nextJump[id] = now.Add(time.Minute)
+		return v.world, v.x, v.y, "传送至徒弟 · " + name
+	}
+	return nil, 0, 0, "徒弟不在线或关系已解除"
+}
+
 func (w *World) onMentor(s *net.Session, f proto.Frame) {
 	var q struct {
 		Action, Name string
@@ -383,6 +418,18 @@ func (w *World) onMentor(s *net.Session, f proto.Frame) {
 		b := w.realm.mentors
 		if b == nil {
 			w.send(e, proto.CmdS2CMentor, f.Seq, map[string]string{"msg": "师徒暂未开放"})
+			return
+		}
+		if q.Action == "teleport" {
+			b.Lock()
+			to, x, y, msg := b.pupilJump(w, e, strings.TrimSpace(q.Name), time.Now())
+			b.push(e.AccountID, f.Seq, msg)
+			b.Unlock()
+			if to == w {
+				w.jumpLocal(e, x, y)
+			} else if to != nil {
+				w.transfer(e, to, x, y)
+			}
 			return
 		}
 		b.Lock()

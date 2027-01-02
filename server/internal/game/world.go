@@ -37,6 +37,8 @@ type World struct {
 	timedMobs  map[string][]int64
 	escorts    map[int64]*escortRun
 	invasion   *invasionRun
+	eventStart time.Time
+	mapEvent   *mapEventRun
 	contest    *bossContest
 	summonPoll time.Time
 	storyPoll  time.Time
@@ -299,6 +301,7 @@ func (w *World) tick(dt float64) {
 	now := time.Now()
 	w.tickDuels(now)
 	w.tickInvasion(now)
+	w.tickMapEvent(now)
 	if r := w.realm; r != nil && r.marketDB != nil && w.mapID == r.defaultMap && !w.instance && now.After(r.nextExpiry) {
 		r.nextExpiry = now.Add(10 * time.Second)
 		if r.market.Limit > 0 {

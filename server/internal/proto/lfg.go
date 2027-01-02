@@ -6,13 +6,14 @@ const (
 )
 
 type LFGReq struct {
-	Direct   bool   `json:"direct,omitempty"` // explicit join only; queues still require confirmation
+	Direct   bool   `json:"direct,omitempty"` // explicit join or opt-in auto-match; older queues require confirmation
 	Action   string `json:"action"`
 	Activity string `json:"activity"`
 	MinLevel int    `json:"minLevel"`
 	ID       int64  `json:"id"`
 }
 type LFGRow struct {
+	Capacity int    `json:"capacity"`
 	Class    int    `json:"class"`
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`

@@ -29,6 +29,8 @@ const idleStepJitter = 1500 * time.Millisecond // intervals in [0.5s, 3.5s]
 // from 1019/1020 around its tile. Level and Exc travel with dropped gear,
 // and Luck marks whether the drop carries the lucky flag.
 type Drop struct {
+	roll    *lootRoll
+	passed  bool
 	Pity    int
 	Reforge *store.ReforgeState
 	ID      int64

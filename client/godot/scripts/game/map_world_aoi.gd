@@ -426,6 +426,9 @@ func _on_drop_despawn(ids: Array) -> void:
 func _on_pick_up_result(p: Dictionary) -> void:
 	var drop_id := int(p.get("dropId", 0))
 	world._pickup_pending.erase(drop_id)
+	if p.get("shared", false):
+		if world._drops.has(drop_id): world._pickup_attempted[drop_id] = true
+		return
 	if world._drops.has(drop_id):
 		world._pickup_attempted[drop_id] = true
 		if world._pickup_result_seen.has(drop_id):

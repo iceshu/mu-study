@@ -32,14 +32,14 @@ func run() -> void:
 	await frame()
 	var ui = app.lfg_ui
 	app.inventory_command_requested.connect(func(cmd, payload):
-		if cmd == 1202: sent.append(payload))
+		if cmd in [1202, 1339]: sent.append(payload))
 	var roster = root.find_child("PartyRoster", true, false)
 	roster.set_open(true)
 	roster.find_child("PartyFinderButton", true, false).pressed.emit()
 	check(ui.visible and sent.back().action == "view", "roster opens board")
 	var sample := {"ok":true, "activities":["野外练级", "组队副本", "世界首领", "材料收集", "团队副本"], "capacity":8, "rows":[]}
 	for i in range(4):
-		sample.rows.append({"id":101+i, "class":[1,2,3,7][i], "activity":"组队副本", "level":[55,72,61,34][i], "minLevel":[35,60,40,20][i], "name":["星河剑士", "霜月", "黎明守望者", "孤城"][i], "count":[3,2,4,1][i], "seconds":268-i*41, "mine":false})
+		sample.rows.append({"id":101+i, "class":[1,2,3,7][i], "activity":"组队副本", "capacity":5, "level":[55,72,61,34][i], "minLevel":[35,60,40,20][i], "name":["星河剑士", "霜月", "黎明守望者", "孤城"][i], "count":[3,2,4,1][i], "seconds":268-i*41, "mine":false})
 	app._frame_handlers[1203].call(1203, 0, sample)
 	ui.tabs.get_child(1).pressed.emit()
 	ui.level.value = 30
@@ -61,7 +61,7 @@ func run() -> void:
 	ui.post.pressed.emit()
 	check(sent.back().action == "post" and sent.back().minLevel == 30 and sent.back().activity == "组队副本", "post payload")
 	ui.queue.pressed.emit()
-	check(sent.back().action == "queue", "queue payload")
+	check(sent.back().action == "queue" and sent.back().direct, "opt-in auto-match payload")
 	sample.queue = "组队副本"
 	sample.seconds = 120
 	ui.apply_state(sample)
@@ -72,5 +72,26 @@ func run() -> void:
 	check(sent.back().action == "join" and sent.back().id == 101, "join listing")
 	app.apply_party_invite({"fromId":42,"fromName":"星河剑士"})
 	check(not ui.visible and app.party_ui.visible, "invite confirmation takes focus")
+	app.party_incoming = {}
+	app.party_invite_changed.emit()
+	app.my_account_id = 1
+	app._dispatch_frame(1141, 0, {"rows":[], "onlineFriend":"星河"})
+	check("星河 上线了" in app.chat_messages.back().text, "online friend in chat")
+	app.apply_party_sync({"leaderId":1,"lootMode":"round","members":[{"accountId":1,"name":"月影","hp":70,"maxHp":100,"class":2,"level":48}, {"accountId":2,"name":"星河","hp":90,"maxHp":100,"class":1,"level":52}]})
+	roster._loot.get_child(2).pressed.emit()
+	check(sent.back().mode == "roll", "leader requests loot mode")
+	app.apply_party_sync({"leaderId":1, "lootMode":"roll", "members":app.party_members})
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		await frame()
+		app._dispatch_frame(1340, 0, {"dropId":88,"tplId":201,"count":1,"level":0,"seconds":15})
+		await frame()
+		await frame()
+		check(app.party_loot.visible and app.loot_mode == "roll", "server opens ballot")
+		check(root.get_texture().get_image().save_png(out + "/loot_%dx%d.png" % [dims.x,dims.y]) == OK, "loot screenshot")
+		app.party_loot.actions.get_child(0).pressed.emit()
+		check(sent.back().choice == "need" and sent.back().dropId == 88, "vote by drop")
+		app._dispatch_frame(1340, 0, {"closed":88,"msg":"需求 · 星河获得祝福宝石"})
+		check(not app.party_loot.visible, "server closes ballot")
 	print("lfg_verify: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

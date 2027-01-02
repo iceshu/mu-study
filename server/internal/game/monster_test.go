@@ -50,6 +50,18 @@ func TestLoadContentStats(t *testing.T) {
 	}
 }
 
+// Timed events and wild mounts can tick before the test callback. Count only
+// members of the persistent spawn groups under test.
+func countSpawnMembers(w *World) int {
+	n := 0
+	for _, e := range w.entities {
+		if e.Kind == "monster" && !e.Dead && e.SpawnIdx >= 0 {
+			n++
+		}
+	}
+	return n
+}
+
 func TestSpawnCountAndRespawn(t *testing.T) {
 	w := newLorenciaWorld(t)
 	want := 0
@@ -59,8 +71,8 @@ func TestSpawnCountAndRespawn(t *testing.T) {
 		}
 	}
 	callWorld(t, w, func(w *World) error {
-		if w.countMonsters() != want {
-			return fmt.Errorf("alive %d, want %d", w.countMonsters(), want)
+		if alive := countSpawnMembers(w); alive != want {
+			return fmt.Errorf("alive %d, want %d", alive, want)
 		}
 		// Noria's goblins and Devias' foxes belong to their own worlds.
 		if w.countTpl(9) != 0 || w.countTpl(14) != 0 {

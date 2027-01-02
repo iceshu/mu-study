@@ -189,8 +189,8 @@ func TestDeviasRealmAndSpawns(t *testing.T) {
 			}
 			total += m.Count
 		}
-		if w.countMonsters() != total {
-			return fmt.Errorf("unexpected monsters %d want %d", w.countMonsters(), total)
+		if alive := countSpawnMembers(w); alive != total {
+			return fmt.Errorf("unexpected monsters %d want %d", alive, total)
 		}
 		t.Logf("Devias: %d perimeter walls, reachable portals/NPCs, 7 groups / %d monsters, stats and respawn matched", len(cm.Walls), total)
 		return nil

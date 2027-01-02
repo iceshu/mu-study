@@ -589,6 +589,7 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 		amount = min(amount, target.HP-1)
 	}
 	w.invasion.hit(attacker, target, amount, now)
+	w.mapEvent.credit(attacker, target.ID, min(amount, target.HP), now)
 	if target.Kind == "monster" && !w.instance && target.SpawnIdx >= 0 && w.content != nil && target.TplID > 0 && target.TplID == w.content.BossRush.Target {
 		w.rushHit(attacker, target, amount, now)
 	}
@@ -1165,6 +1166,10 @@ func (w *World) tickRevive(now time.Time) {
 
 func (w *World) tickDrops(now time.Time) {
 	for id, d := range w.drops {
+		if d != nil && d.roll != nil && !now.Before(d.roll.until) {
+			w.finishRoll(d)
+			continue
+		}
 		if d == nil || now.Before(d.Expire) {
 			continue
 		}

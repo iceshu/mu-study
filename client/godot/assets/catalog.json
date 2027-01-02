@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "6a0bf5aac92978a1",
+  "version": "c044b86f1f022e1d",
   "classes": [
     {
       "advanceFrom": 0,
@@ -749,9 +749,9 @@
       "id": 103,
       "name": "攻杀剑术",
       "range": 1,
-      "cdMs": 1800,
-      "mp": 4,
-      "mult": 1.35,
+      "cdMs": 600,
+      "mp": 3,
+      "mult": 2.6,
       "aoe": false,
       "classes": [
         1,
@@ -790,7 +790,7 @@
       "id": 201,
       "name": "雷电术",
       "range": 6,
-      "cdMs": 1500,
+      "cdMs": 2600,
       "mp": 12,
       "mult": 1.8,
       "aoe": false,
@@ -852,7 +852,7 @@
       "id": 204,
       "name": "火球术",
       "range": 6,
-      "cdMs": 1300,
+      "cdMs": 3400,
       "mp": 7,
       "mult": 1.25,
       "aoe": false,
@@ -914,7 +914,7 @@
       "range": 6,
       "cdMs": 800,
       "mp": 6,
-      "mult": 1.1,
+      "mult": 2.2,
       "aoe": false,
       "classes": [
         3
@@ -973,7 +973,7 @@
       "range": 6,
       "cdMs": 1400,
       "mp": 5,
-      "mult": 1.25,
+      "mult": 2,
       "aoe": false,
       "classes": [
         3

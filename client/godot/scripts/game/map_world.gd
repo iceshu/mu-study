@@ -182,6 +182,8 @@ func _ready() -> void:
 	GameApp.attr_sync.connect(_on_attr_sync)
 	GameApp.monster_gaze.connect(_on_monster_gaze)
 	GameApp.drop_spawn.connect(_on_drop_spawn)
+	GameApp.map_event_changed.connect(_sync_rain)
+	_sync_rain()
 	GameApp.drop_despawn.connect(_on_drop_despawn)
 	GameApp.attack_result.connect(_on_attack_result)
 	GameApp.skill_sync.connect(func(skills: Array) -> void:
@@ -1713,6 +1715,19 @@ func _on_monster_gaze(p: Dictionary) -> void:
 func _on_attr_sync(_p: Dictionary) -> void: return _combat._on_attr_sync(_p)
 
 func _sync_hud_vitals() -> void: return _combat._sync_hud_vitals()
+
+var _rain_ids := {}
+
+func _sync_rain() -> void:
+	# Restore uncollected piles on arrival without replaying ordinary drop tips.
+	var current := {}
+	for pile in GameApp.map_event.get("piles", []):
+		var id := int(pile.id)
+		current[id] = true
+		_spawn_drop_marker(id, 0, int(pile.count), int(pile.x), int(pile.y))
+	for id in _rain_ids:
+		if not current.has(id): _on_drop_despawn([id])
+	_rain_ids = current
 
 func _on_drop_spawn(drops: Array) -> void: return _aoi._on_drop_spawn(drops)
 

@@ -27,6 +27,7 @@ func routes() -> Dictionary:
 		Proto.S2C_PASS: handle_pass,
 		Proto.S2C_CODEX: handle_codex,
 		Proto.S2C_STORY: handle_story,
+		Proto.S2C_MAP_EVENT: handle_map_event,
 		Proto.S2C_INVASION: handle_invasion,
 		Proto.S2C_BOUNTY: handle_bounty,
 		Proto.S2C_HUNTER: handle_hunter,
@@ -194,6 +195,11 @@ func handle_sevenday(_cmd: int, _seq: int, payload: Variant) -> void:
 	app.sevenday = payload
 	app.sevenday_changed.emit()
 	if not str(payload.get("msg", "")).is_empty(): app.toast.emit(str(payload.msg))
+
+func handle_map_event(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.get("mapId") == app.map_id:
+		app.map_event = payload if payload.get("active", false) else {}
+		app.map_event_changed.emit()
 
 func handle_invasion(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
@@ -559,6 +565,8 @@ func apply_map_change(p: Dictionary) -> void:
 	var generation: int = app._transition_generation
 	var started := Time.get_ticks_usec()
 	app.map_id = str(p.get("mapId", app.map_id))
+	app.map_event = {}
+	app.map_event_changed.emit()
 	app.set_arena_state({})
 	if app.dungeon_state.get("phase") != "result":
 		app.set_dungeon_state({})

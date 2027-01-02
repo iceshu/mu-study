@@ -50,6 +50,8 @@ const (
 	CmdC2SUnequip         uint16 = 1031
 	CmdC2SNpcTalk         uint16 = 1032
 	CmdS2CNpcDialog       uint16 = 1033
+	CmdC2SPartyLoot       uint16 = 1339
+	CmdS2CPartyLoot       uint16 = 1340
 	CmdC2SConvertMaterial uint16 = 1281
 	CmdS2CConvertMaterial uint16 = 1282
 	CmdC2SShopBuy         uint16 = 1034
@@ -235,6 +237,7 @@ const (
 	CmdC2SClassAdvance       uint16 = 1190 // {tier}, reply via AttrSync
 	CmdC2SSecret             uint16 = 1188 // {action:info|enter|leave|season,tier}
 	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg} or {season}
+	CmdS2CMapEvent           uint16 = 1308 // mapId,active,kind,x,y,left,seconds,mine,goal,reward
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
 	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg,season?} (progress pushes omit season)
@@ -1160,6 +1163,7 @@ type PartyMember struct {
 // PartySync is S2C_PartySync (1061), pushed on every change. No members
 // means the player is not in a party.
 type PartySync struct {
+	LootMode string        `json:"lootMode,omitempty"`
 	Campfire *Campfire     `json:"campfire,omitempty"`
 	LeaderID int64         `json:"leaderId"`
 	Members  []PartyMember `json:"members"`

@@ -221,7 +221,7 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	}
 	b.push(id, 0, "", "", nil)
 	for k, p := range u.pairs {
-		if p.Sender == mutual {
+		if p.Sender == mutual && p.Blocks == 0 {
 			b.pushState(k, 0, msg, "", nil, onlineFriend)
 			if zone == "" {
 				delete(b.together, [2]int64{p.Lo, p.Hi})

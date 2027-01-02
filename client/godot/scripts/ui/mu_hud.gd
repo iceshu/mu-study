@@ -493,6 +493,7 @@ func _ready() -> void:
 	add_child(_timed)
 	add_child(_contest)
 	add_child(_invasion)
+	GameApp.map_event_changed.connect(_sync_contest_lane)
 	GameApp.invasion_changed.connect(_sync_contest_lane)
 	_contest.visibility_changed.connect(_sync_invasion_lane)
 	resized.connect(_sync_invasion_lane)
@@ -2278,7 +2279,7 @@ func _sync_contest_lane() -> void:
 
 func _sync_invasion_lane() -> void:
 	var target := get_node_or_null("TargetFrame") as Control
-	_invasion.visible = _contest.chrome and not GameApp.invasion.is_empty()
+	_invasion.visible = _contest.chrome and (not GameApp.invasion.is_empty() or not GameApp.map_event.is_empty())
 	if _invasion.visible:
 		_invasion.fit(_safe_rect(), _contest.visible or (target != null and target.visible))
 

@@ -413,6 +413,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SAFK:           (*World).onAFK,
 		proto.CmdC2SStreak:        (*World).onStreak,
 		proto.CmdC2SHonor:         (*World).onHonor,
+		proto.CmdC2SPartyLoot:     (*World).onPartyLoot,
 		proto.CmdC2SLFG:           (*World).onLFG,
 		proto.CmdC2SPartyInvite:   (*World).onPartyInvite,
 		proto.CmdC2SPartyReply:    (*World).onPartyReply,

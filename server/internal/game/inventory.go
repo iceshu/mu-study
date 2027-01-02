@@ -470,11 +470,16 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	if chebyshevXY(e.X, e.Y, d.X, d.Y) > pickupRange+w.spriteBonus(e, 4)+w.reachBonus(d) {
 		return false, msgTooFar, d.TplID, pickupCount(e, d.TplID), 0, 0
 	}
+	return w.collectDrop(e, dropID, d)
+}
+
+func (w *World) collectDrop(e *Entity, dropID int64, d *Drop) (ok bool, msg string, tpl, count, x, y int) {
 	if d.TplID == 0 {
 		if d.Count > 0 {
 			if e.afk != nil {
 				e.afk.Gold += d.Count
 			}
+			w.mapEvent.credit(e, dropID, 1, time.Now())
 			e.Gold += d.Count
 			e.ach.Earned += d.Count
 		}
@@ -525,6 +530,10 @@ func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64, auto b
 	}
 	e := w.playerBySession(sess.ID())
 	drop := w.drops[dropID]
+	if w.sharePickup(e, drop, time.Now()) {
+		_ = sess.Send(proto.CmdS2CPickUpResult, seq, map[string]any{"dropId": dropID, "shared": true, "ok": true})
+		return
+	}
 	// Recheck on the world loop: a preceding pickup may have filled the last slot.
 	if auto && e != nil && drop != nil && drop.TplID != 0 && w.reachBonus(drop) == 0 {
 		full := true

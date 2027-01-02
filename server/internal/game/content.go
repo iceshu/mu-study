@@ -426,6 +426,7 @@ type Content struct {
 	WarSeason     []int
 
 	Invasion     invasionConfig
+	MapEvents    mapEventConfig
 	Bounty       BountyConfig
 	BountySeason []int
 	Hunter       HunterConfig
@@ -1087,6 +1088,9 @@ func LoadContent(dir string) (*Content, error) {
 		return nil, err
 	}
 	if err := c.loadPass(filepath.Join(dir, "pass.yaml")); err != nil {
+		return nil, err
+	}
+	if err := c.loadMapEvents(dir); err != nil {
 		return nil, err
 	}
 	if err := c.loadInvasion(dir); err != nil {

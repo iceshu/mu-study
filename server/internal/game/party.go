@@ -48,9 +48,11 @@ type partyMember struct {
 }
 
 type party struct {
-	check   *dungeonCheck
-	leader  int64
-	members []*partyMember
+	lootMode string
+	lootNext int
+	check    *dungeonCheck
+	leader   int64
+	members  []*partyMember
 }
 
 type partyInvite struct {
@@ -314,7 +316,7 @@ func (b *partyBook) broadcastChat(account int64, msg proto.ChatMsg, skip map[int
 
 // push sends the roster to every member. Caller holds mu.
 func (b *partyBook) push(p *party) {
-	msg := proto.PartySync{LeaderID: p.leader, Members: make([]proto.PartyMember, len(p.members))}
+	msg := proto.PartySync{LootMode: p.lootMode, LeaderID: p.leader, Members: make([]proto.PartyMember, len(p.members))}
 	for i, m := range p.members {
 		msg.Members[i] = proto.PartyMember{
 			AccountID: m.accountID, Name: m.name, Class: m.class, Level: m.level,

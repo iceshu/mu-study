@@ -86,6 +86,8 @@ var shop_send_count: int = 0
 
 var trade_state = preload("res://scripts/game/trade_state.gd").new()
 var trade_ui: Control
+var party_loot: Control
+var loot_mode := "free"
 var lfg_ui: Control
 var party_ui: Control
 var dungeon_ui: Control
@@ -238,6 +240,8 @@ var journey: Dictionary = {}
 var journey_seen := 0
 signal sevenday_changed
 var sevenday: Dictionary = {}
+signal map_event_changed
+var map_event := {}
 signal invasion_changed
 var invasion := {}
 signal pricewatch_reply(payload: Dictionary)
@@ -530,6 +534,8 @@ func _ready() -> void:
 	layer.add_child(trade_ui)
 	lfg_ui = preload("res://scripts/ui/lfg.gd").new()
 	layer.add_child(lfg_ui)
+	party_loot = preload("res://scripts/ui/party_loot.gd").new()
+	layer.add_child(party_loot)
 	party_ui = preload("res://scripts/ui/party_ui.gd").new()
 	layer.add_child(party_ui)
 	layer.add_child(preload("res://scripts/ui/duel_ui.gd").new())
@@ -1398,6 +1404,8 @@ func send_discard(slot: int, count: int) -> void:
 
 func set_daily_state(state: Dictionary) -> void:
 	if state.is_empty():
+		map_event = {}
+		map_event_changed.emit()
 		invasion = {}
 		invasion_changed.emit()
 		blackmarket = {}
@@ -1549,6 +1557,9 @@ func request_party_invite(target_id: int) -> bool:
 
 func request_party_reply(accept: bool) -> bool:
 	return _social_handler.request_party_reply(accept)
+
+func request_loot(payload: Dictionary) -> bool:
+	return _social_handler.send_party_cmd(Proto.C2S_PARTY_LOOT, payload)
 
 func request_lfg(payload: Dictionary) -> bool:
 	return _social_handler.send_party_cmd(Proto.C2S_LFG, payload)

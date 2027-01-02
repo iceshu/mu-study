@@ -4,6 +4,7 @@ const MuTheme = preload("res://scripts/ui/mu_theme.gd")
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const Row = preload("res://scripts/ui/social_row.gd")
 const ROW_HEIGHT := 52
+var _loot := HBoxContainer.new()
 var _list: VBoxContainer
 var _leave: Button
 var _title: Label
@@ -14,7 +15,7 @@ var _chrome := true
 func _ready() -> void:
 	name = "PartyRoster"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	z_index = 11
+	z_index = 13 # Keep the allocation controls above the compact chat feed.
 	theme = Theme.new()
 	MuTheme.apply_widget_theme(theme)
 	var panel := PanelContainer.new()
@@ -74,6 +75,14 @@ func _ready() -> void:
 	PanelSkin.chip(close)
 	close.pressed.connect(set_open.bind(false))
 	header.add_child(close)
+	col.add_child(_loot)
+	for mode in ["free", "round", "roll"]:
+		var b := Button.new()
+		b.name = mode
+		b.text = {"free":"自由拾取", "round":"轮流分配", "roll":"需求 / 贪婪"}[mode]
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.pressed.connect(GameApp.request_loot.bind({"mode":mode}))
+		_loot.add_child(b)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -109,7 +118,8 @@ func _layout() -> void:
 	var small := safe.size.y < 520
 	var count := clampi(_list.get_child_count(), 1, 2 if small else 4)
 	size = Vector2(356 if small else 364, 52 + count * ROW_HEIGHT)
-	position = Vector2(safe.position.x + 8, safe.end.y - 160 if small else safe.position.y + 214)
+	if _loot.visible: size.y += 48
+	position = Vector2(safe.position.x + 8, safe.end.y - size.y - 4 if small else safe.position.y + 214)
 	get_child(0).size = size
 
 func refresh() -> void:
@@ -123,6 +133,12 @@ func refresh() -> void:
 		_joined = joined
 	_title.text = "  队伍 · %d" % members.size() if joined else "  暂无队伍"
 	_leave.visible = joined
+	_loot.visible = joined
+	for b in _loot.get_children():
+		var active := str(b.name) == GameApp.loot_mode
+		PanelSkin.chip(b, active)
+		b.text = ("✓ " if active else "") + b.text.trim_prefix("✓ ")
+		b.disabled = GameApp.my_account_id != GameApp.party_leader_id or active
 	if not joined:
 		var hint := Label.new()
 		hint.text = "队伍入口：找队伍发布招募，或点击附近玩家发起组队"

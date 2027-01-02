@@ -12,6 +12,7 @@ func _init(owner: Node) -> void:
 
 func routes() -> Dictionary:
 	return {
+		Proto.S2C_PARTY_LOOT: handle_loot,
 		Proto.S2C_LFG: handle_lfg,
 		Proto.S2C_PARTY_INVITE: handle_party_invite,
 		Proto.S2C_PARTY_SYNC: handle_party_sync,
@@ -61,13 +62,22 @@ func handle_friend(_cmd: int, _seq: int, payload: Variant) -> void:
 		if payload.has("rows"):
 			app.friend_state = {"rows": payload.rows, "limit": payload.get("limit", 120)}
 			app.friends_changed.emit(payload)
-		if payload.has("onlineFriend"): return
+		if payload.has("onlineFriend"):
+			push_system_chat("好友 · %s 上线了" % payload.onlineFriend, "friend")
+			return
 		if payload.get("msg", "") != "": app.toast.emit(str(payload.msg))
 
 func handle_mentor(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.mentor_changed.emit(payload)
 		if payload.get("msg", "") != "": app.toast.emit(str(payload.msg))
+
+func handle_loot(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		if payload.has("msg"):
+			push_system_chat("队伍 · " + str(payload.msg))
+			app.toast.emit(str(payload.msg))
+		if app.party_loot: app.party_loot.receive(payload)
 
 func handle_lfg(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary and app.lfg_ui:
@@ -683,6 +693,7 @@ func apply_party_sync(payload: Dictionary) -> void:
 		return
 	if app.party_leader_id != int(payload.get("leaderId", 0)):
 		app.following = false
+	app.loot_mode = str(payload.get("lootMode", "free"))
 	app.party_leader_id = int(payload.get("leaderId", 0))
 	app.campfire = payload.get("campfire", {}) if payload.get("campfire") is Dictionary else {}
 	app.party_members = []
@@ -719,6 +730,8 @@ func clear_party_pk_state() -> void:
 	app.pk_level = 0
 	app.following = false
 	app.campfire = {}
+	app.loot_mode = "free"
+	if app.party_loot: app.party_loot.clear_offers()
 	app.party_members.clear()
 	app.party_leader_id = 0
 	app.party_incoming = {}
