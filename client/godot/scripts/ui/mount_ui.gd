@@ -287,5 +287,5 @@ func _paint() -> void:
 	else:
 		_text(24,345,Compare.label(base),GOLD,15)
 		if str(state.get("msg", "")).is_empty():
-			_text(398,345,"召唤后加速 · 战斗或进入副本自动下骑",DIM,15)
+			_text(378,345,"骑乘伤害 −10% · 减伤 5% · 单击失血 ≥20% 落骑",DIM,14)
 	_text(425,345,str(state.get("msg", "")),GOLD,15)

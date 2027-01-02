@@ -239,6 +239,10 @@ func (w *World) recompute(e *Entity, fill bool) {
 			}
 		}
 	}
+	_, petAttack, _ := w.petPower(e)
+	dmgMin += petAttack
+	dmgMax += petAttack
+	matk += petAttack
 	dmgMin += e.territoryAttack
 	dmgMax += e.territoryAttack
 	matk += e.territoryAttack
@@ -524,6 +528,19 @@ func pickupCount(e *Entity, tpl int) int {
 	return bagCount(e, tpl)
 }
 
+// Ordinary automatic pickups require a free slot even for stackable items.
+func (w *World) autoPickupFits(e *Entity, d *Drop) bool {
+	if d.TplID == 0 || w.reachBonus(d) != 0 {
+		return true
+	}
+	for _, it := range bagItems(e) {
+		if slotEmpty(it) {
+			return w.canFit(e, d.TplID, d.Count)
+		}
+	}
+	return false
+}
+
 func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64, auto bool) {
 	if sess == nil {
 		return
@@ -535,18 +552,9 @@ func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64, auto b
 		return
 	}
 	// Recheck on the world loop: a preceding pickup may have filled the last slot.
-	if auto && e != nil && drop != nil && drop.TplID != 0 && w.reachBonus(drop) == 0 {
-		full := true
-		for _, it := range bagItems(e) {
-			if slotEmpty(it) {
-				full = false
-				break
-			}
-		}
-		if full || !w.canFit(e, drop.TplID, drop.Count) {
-			_ = sess.Send(proto.CmdS2CPickUpResult, seq, proto.PickUpResult{DropID: dropID, TplID: drop.TplID, Msg: msgBagFull})
-			return
-		}
+	if auto && e != nil && drop != nil && !w.autoPickupFits(e, drop) {
+		_ = sess.Send(proto.CmdS2CPickUpResult, seq, proto.PickUpResult{DropID: dropID, TplID: drop.TplID, Msg: msgBagFull})
+		return
 	}
 	before := 0
 	if e != nil && drop != nil {
@@ -935,6 +943,11 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	}
 	data.SkillLevels = copyIntMap(e.SkillLevel)
 	data.SkillExp = copyIntMap(e.SkillExp)
+	data.SkillPractice = copyIntMap(e.SkillPractice)
+	data.SkillVariants = copyIntMap(e.SkillVariants)
+	if !e.ultimateReady.IsZero() {
+		data.UltimateReadyMS = e.ultimateReady.UnixMilli()
+	}
 	data.AFKHistory = e.afkHistory
 	data.ComboBest = e.comboBest
 	data.TravelReadyMS = e.travelReadyMS
@@ -1089,6 +1102,12 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 		e.SkillLevel[id] = lv
 	}
 	e.SkillExp = copyIntMap(data.SkillExp)
+	e.SkillPractice = copyIntMap(data.SkillPractice)
+	e.SkillVariants = copyIntMap(data.SkillVariants)
+	e.ultimateReady = time.Time{}
+	if data.UltimateReadyMS > 0 {
+		e.ultimateReady = time.UnixMilli(data.UltimateReadyMS)
+	}
 	e.afkHistory = data.AFKHistory
 	e.comboBest = data.ComboBest
 	e.travelReadyMS = data.TravelReadyMS

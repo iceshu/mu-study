@@ -175,6 +175,7 @@ func _ready() -> void:
 	GameApp.aoi_despawn.connect(_on_aoi_despawn)
 	GameApp.entity_move.connect(_on_entity_move)
 	GameApp.follow_move.connect(_on_follow_move)
+	GameApp.mount_jump.connect(_on_mount_jump)
 	GameApp.dash_move.connect(func(id: int, path: Array, speed: float) -> void: _on_entity_move(id, path, speed, true))
 	add_child(preload("res://scripts/game/boss_warnings.gd").new())
 	GameApp.damage_event.connect(_on_damage)
@@ -187,6 +188,11 @@ func _ready() -> void:
 	_sync_rain()
 	GameApp.drop_despawn.connect(_on_drop_despawn)
 	GameApp.attack_result.connect(_on_attack_result)
+	# EnterGame may deliver SkillSync before the map is instantiated.
+	for id in ServerRules.cast_costs:
+		var left := int(ServerRules.cast_costs[id].get("ready_at", 0)) - Time.get_ticks_msec()
+		if left > 0:
+			_skill_cd[id] = left / 1000.0
 	GameApp.skill_sync.connect(func(skills: Array) -> void:
 		for sk in skills:
 			_skill_cd[int(sk.get("skillId", 0))] = float(sk.get("cooldownMs", 0)) / 1000.0
@@ -1760,6 +1766,16 @@ var _move_pending: Array = []
 func send_predicted_move(path: Array) -> void: return _move.send_predicted_move(path)
 
 func reconcile_move(seq: int, state: Dictionary) -> void: return _move.reconcile_move(seq, state)
+
+func _on_mount_jump(id: int, path: Array, speed: float) -> void:
+	var rider: EntityView = _me if id == GameApp.my_entity_id else _entities.get(id)
+	if rider == null or path.size() != 2: return
+	rider.set_tile_instant(int(path[0].x), int(path[0].y))
+	rider.follow_path([path[1]], speed, 0.0, true)
+	if rider == _me:
+		_move_pending.clear()
+		_dash_until = Time.get_ticks_msec() + 250
+		GameApp.my_pos = Vector2i(int(path[1].x), int(path[1].y))
 
 func _on_follow_move(move: Dictionary) -> void:
 	# Do not overwrite a newer local prediction with the follow-stop packet.

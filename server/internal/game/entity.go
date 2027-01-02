@@ -105,17 +105,20 @@ type Entity struct {
 	// SkillLevel 0 / missing means unlearned (except innate 0/1). Combat still
 	// treats a learned missing entry as level 1 via skillLevel(). SkillExp>0
 	// also marks a skill learned for legacy rows. Both are per skill id.
-	SkillLevel map[int]int
-	SkillExp   map[int]int
-	afk        *afkSession
-	afkHistory []proto.AFKReport
-	combo      comboChain
-	comboBest  int
-	streak     store.StreakProgress
-	honor      store.HonorProgress
-	RuneStock  [4]int
-	RuneMasks  map[int]int
-	Quests     map[int]*QuestState
+	SkillLevel    map[int]int
+	SkillExp      map[int]int
+	SkillPractice map[int]int
+	SkillVariants map[int]int
+	ultimateReady time.Time
+	afk           *afkSession
+	afkHistory    []proto.AFKReport
+	combo         comboChain
+	comboBest     int
+	streak        store.StreakProgress
+	honor         store.HonorProgress
+	RuneStock     [4]int
+	RuneMasks     map[int]int
+	Quests        map[int]*QuestState
 
 	travelReadyMS int64
 
@@ -140,6 +143,7 @@ type Entity struct {
 	mounts         store.Mounts
 	sprites        store.Sprites
 	riding         int
+	rideEffort     mountEffort
 	race           *raceRun
 	hunter         store.HunterProgress
 	blackMarket    store.BlackMarketProgress

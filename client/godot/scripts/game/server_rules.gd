@@ -204,6 +204,13 @@ static func skill(skill_id: int) -> Dictionary:
 
 const PETRIFY_SKILL_ID := 9001
 
+static func skill_icon_id(id: int) -> int:
+	# Reuse the class attack art, distinguished by the ultimate badge.
+	return int({150: 104, 250: 205, 350: 301, 750: 101}.get(id, id))
+
+static func cast_stat(id: int, key: String, fallback: Variant) -> Variant:
+	return cast_costs.get(id, {}).get(key, skill(id).get(key, fallback))
+
 static func skill_name(skill_id: int) -> String:
 	if skill_id == PETRIFY_SKILL_ID:
 		return "石化"
@@ -211,7 +218,7 @@ static func skill_name(skill_id: int) -> String:
 
 ## Legacy catalogs omit aoeRadius; keep their original splash size.
 static func aoe_radius(skill_id: int) -> int:
-	var radius := int(skill(skill_id).get("aoeRadius", 0))
+	var radius := int(cast_stat(skill_id, "aoeRadius", 0))
 	return radius if radius > 0 else skill_range(skill_id)
 
 static func aoe_on_caster(skill_id: int) -> bool:
@@ -219,7 +226,7 @@ static func aoe_on_caster(skill_id: int) -> bool:
 
 ## range: 服务端用 chebyshev 距离（格），超出即 "out of range"。
 static func skill_range(skill_id: int) -> int:
-	return int(skill(skill_id).get("range", 1))
+	return int(cast_stat(skill_id, "range", 1))
 
 ## 有效攻击距离：法师(2/5)与弓箭手/圣射手(3/6)的普攻为 5 格远程投射，剑士保持 1 格近战。
 static func effective_skill_range(skill_id: int, class_id: int) -> int:
@@ -234,7 +241,7 @@ static func skill_mp(skill_id: int) -> int:
 	return int(cast_costs.get(skill_id, skill(skill_id)).get("mp", 0))
 
 static func skill_duration_ms(skill_id: int) -> int:
-	return int(skill(skill_id).get("durationMs", 0))
+	return int(cast_stat(skill_id, "durationMs", 0))
 
 ## kind: phys | magic | heal | buff | dot
 static func skill_kind(skill_id: int) -> String:
@@ -314,7 +321,7 @@ static func skill_upgrade_gold(skill_id: int, target_level: int) -> int:
 	return int(arr[idx])
 
 static func skill_mult(skill_id: int) -> float:
-	return float(skill(skill_id).get("mult", 1.0))
+	return float(cast_stat(skill_id, "mult", 1.0))
 
 static func item_data(tpl_id: int) -> Dictionary:
 	return ITEMS.get(str(tpl_id), {})

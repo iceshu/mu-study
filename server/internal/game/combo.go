@@ -36,13 +36,18 @@ func (c *Content) loadCombo(path string) error {
 }
 
 type comboChain struct {
-	last time.Time
-	hits int
+	skill, link int
+	last        time.Time
+	hits        int
 }
 
 // All targets of a single splash/cleave share the cast timestamp. Award one
 // step and apply the same tier to each target, independent of iteration order.
 func (r ComboRules) hit(e *Entity, now time.Time) *proto.Combo {
+	return r.skillHit(e, now, 0)
+}
+
+func (r ComboRules) skillHit(e *Entity, now time.Time, id int) *proto.Combo {
 	if r.WindowMS == 0 || e == nil || e.Kind != "player" || e.Dead {
 		return nil
 	}
@@ -52,6 +57,11 @@ func (r ComboRules) hit(e *Entity, now time.Time) *proto.Combo {
 		chain.hits = 0
 	}
 	if chain.hits == 0 || gap != 0 {
+		chain.link = 0
+		if chain.hits > 0 && chain.skill > 1 && id > 1 && chain.skill != id {
+			chain.link = 10
+		}
+		chain.skill = id
 		chain.hits++
 		chain.last = now
 	}
@@ -67,5 +77,7 @@ func (r ComboRules) hit(e *Entity, now time.Time) *proto.Combo {
 		}
 		state.Bonus = tier.Bonus
 	}
+	state.LinkBonus = chain.link
+	state.Bonus += chain.link
 	return state
 }

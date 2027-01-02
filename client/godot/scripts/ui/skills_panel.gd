@@ -90,7 +90,7 @@ func _ready() -> void:
 	route.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	layout.add_child(route)
 	# Direct hits and highest tier only: server/configs/combo.yaml
-	var note := _label("连击  ·  3 秒内再命中，冷却时用普攻续连  |  3 / 5 / 10 连击增伤 5% / 10% / 20%（取最高）")
+	var note := _label("3 秒内命中续连  ·  3 / 5 / 10 击增伤 5% / 10% / 20%  ·  连接不同职业技能，本击另加 10%")
 	note.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	note.add_theme_color_override("font_color", MuTheme.TEXT_OK)
 	layout.add_child(note)
@@ -230,6 +230,8 @@ func _on_learn_result(payload: Dictionary) -> void:
 
 func _msg_cn(msg: String) -> String:
 	match msg:
+		"skill cooling":
+			return "冷却结束后可切换流派"
 		"not enough gold":
 			return "金币不足"
 		"level too low":
@@ -318,7 +320,7 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 	icon.custom_minimum_size = Vector2(48, 48)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var path := ICON_DIR + "skill_%d.webp" % skill_id
+	var path := ICON_DIR + "skill_%d.webp" % ServerRules.skill_icon_id(skill_id)
 	if ResourceLoader.exists(path):
 		icon.texture = load(path)
 	if not learned and not available:
@@ -345,7 +347,8 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 		box.set_corner_radius_all(5)
 		badge.add_theme_stylebox_override("normal", box)
 		heading.add_child(badge)
-	var name_l := _label("%s%s    %s" % [ServerRules.skill_name(skill_id), state, _slot_hint(skill_id, proposed)])
+	var prefix := "奥义 · " if sk.get("ultimate", false) else ""
+	var name_l := _label("%s%s%s    %s" % [prefix, ServerRules.skill_name(skill_id), state, _slot_hint(skill_id, proposed)])
 	name_l.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_l.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	heading.add_child(name_l)
@@ -389,6 +392,9 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 		req.add_theme_color_override("font_color", MuTheme.TEXT_MUTED)
 		info.add_child(req)
 
+	var stats: Dictionary = ServerRules.cast_costs.get(skill_id, {})
+	if learned and stats.has("mastery"):
+		_add_mastery(info, skill_id, stats)
 	var advice := Build.rune(skill_id, path_index)
 	var equipped := false
 	for slot in range(1, 5):
@@ -444,11 +450,40 @@ func _show_budget(btn: Button, req_lv: int, cost: int) -> void:
 	tip.add_theme_color_override("font_color", MuTheme.TEXT_WARN if btn.disabled else MuTheme.TEXT_OK)
 	btn.get_parent().add_child(tip)
 
-func _request(skill_id: int, level: int) -> void:
+func _add_mastery(info: Control, id: int, stats: Dictionary) -> void:
+	var rank := int(stats.mastery)
+	var next := int(stats.get("nextPractice", 0))
+	var progress := "%d/%d 次" % [int(stats.get("practice", 0)), next] if next else "已圆满"
+	var effect := "倍率 +"
+	var power := "强效 +15%"
+	if ServerRules.skill(id).get("aoe", false):
+		power = "半径 +1 格"
+	elif ServerRules.skill_kind(id) == "dash":
+		power = "位移 +1 格"
+		effect = "冷却 -"
+	elif ServerRules.skill_kind(id) == "buff":
+		power = "持续 +15%"
+		effect = "持续 +"
+	var line := _label("精通 M%d  ·  %s%d%%  ·  %s  |  冷却后可切换" % [rank, effect, rank * 3, progress])
+	line.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	line.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
+	info.add_child(line)
+	var choices := HBoxContainer.new()
+	info.add_child(choices)
+	for i in [1, 2]:
+		var active: bool = int(stats.get("variant", 0)) == i
+		var title := power if i == 1 else "冷却 -20%"
+		var button := _button(choices, ("已选 · " if active else "") + title, _request.bind(id, 0, i))
+		button.name = "Variant%d_%d" % [id, i]
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		MuTheme.apply_chrome_button(button, "tab_active" if active else "tab")
+		button.disabled = active or GameApp.level < ServerRules.skill_req_level(id)
+
+func _request(skill_id: int, level: int, variant := 0) -> void:
 	if pending:
 		return
 	pending = true
 	status.text = "处理中…"
-	if not GameApp.send_learn_skill(skill_id, level):
+	if not GameApp.send_learn_skill(skill_id, level, variant):
 		pending = false
 		status.text = "未连接服务器"

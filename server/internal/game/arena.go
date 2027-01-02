@@ -312,7 +312,11 @@ func (w *World) tickArena(now time.Time) {
 	var best SkillTpl
 	var mult, priority float64
 	for _, s := range w.content.Skills {
-		if !hasLearnedSkill(b, s.ID) || !w.content.allowsClass(s.Classes, b.Class) || s.MP > b.MP || now.Sub(b.SkillCD[s.ID]) < w.effectiveSkillCD(b, s) {
+		if !hasLearnedSkill(b, s.ID) || !w.content.allowsClass(s.Classes, b.Class) || (s.Ultimate && b.Level < s.ReqLevel) {
+			continue
+		}
+		s = w.castSkill(b, s)
+		if s.MP > b.MP || now.Before(w.skillReady(b, s)) {
 			continue
 		}
 		m := effectiveMult(s.Mult, skillLevel(b, s.ID))
@@ -345,6 +349,9 @@ func (w *World) tickArena(now time.Time) {
 	}
 	b.LastAttack = now
 	b.SkillCD[best.ID] = now
+	if best.Ultimate {
+		b.ultimateReady = now.Add(w.effectiveSkillCD(b, best))
+	}
 	b.MP -= best.MP
 	switch best.Kind {
 	case "heal":

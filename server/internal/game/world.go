@@ -59,6 +59,7 @@ type World struct {
 	passSwept       int
 	passRetry       time.Time
 	nextAchievement time.Time
+	nextPetLoot     time.Time
 	players         playerDB
 
 	// realm is nil for a standalone world. instance marks an event copy that
@@ -359,6 +360,7 @@ func (w *World) tick(dt float64) {
 	w.tickRespawn(now)
 	w.tickTame(now)
 	w.tickDrops(now)
+	w.tickPetLoot(now)
 	w.tickRevive(now)
 	w.tickMerc(now)
 	w.tickDaily(now)
@@ -384,7 +386,7 @@ func (w *World) tickMove(dt float64) {
 			continue
 		}
 		oldX, oldY := e.X, e.Y
-		e.advance(dt)
+		w.advanceRide(e, dt)
 		if e.X == oldX && e.Y == oldY {
 			continue
 		}

@@ -147,7 +147,7 @@ func _paint() -> void:
 			var id := int(row.bar[j])
 			if id == 0: continue
 			var x := 78 + 118 * j
-			var path := "res://assets/ui/skills/skill_%d.webp" % id
+			var path := "res://assets/ui/skills/skill_%d.webp" % ServerRules.skill_icon_id(id)
 			if ResourceLoader.exists(path):
 				panel.draw_texture_rect(load(path), Rect2(x, y - 18, 36, 36), false)
 			_text(x + 41, y, ServerRules.skill_name(id), 16, MU.TEXT_GOLD if active else MU.TEXT_MAIN)

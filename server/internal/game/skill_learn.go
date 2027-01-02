@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"time"
 
 	"mirserver/internal/net"
 	"mirserver/internal/proto"
@@ -68,18 +69,18 @@ func upgradeGoldCost(sk SkillTpl, targetLevel int) int {
 }
 
 func (w *World) onLearnSkill(sess *net.Session, f proto.Frame) {
-	var req proto.LearnSkillReq
+	req := proto.LearnSkillReq{SkillID: -1}
 	if err := json.Unmarshal(f.Payload, &req); err != nil {
 		_ = sess.Send(proto.CmdS2CLearnSkillResult, f.Seq, proto.LearnSkillResult{OK: false, Msg: msgBadPayload})
 		return
 	}
 	seq := f.Seq
-	w.post(func(w *World) { w.handleLearnSkill(sess, seq, req.SkillID, req.Level) })
+	w.post(func(w *World) { w.handleLearnSkill(sess, seq, req) })
 }
 
-func (w *World) handleLearnSkill(sess *net.Session, seq uint32, skillID, targetLevel int) {
+func (w *World) handleLearnSkill(sess *net.Session, seq uint32, req proto.LearnSkillReq) {
 	e := w.playerOf(sess)
-	res := w.tryLearnSkill(e, skillID, targetLevel)
+	res := w.skillRequest(e, req, time.Now())
 	if res.OK {
 		w.savePlayer(e)
 		w.publishDefense(e)
@@ -95,7 +96,12 @@ func (w *World) handleLearnSkill(sess *net.Session, seq uint32, skillID, targetL
 
 // tryLearnSkill learns (target 1) or gold-upgrades (target = current+1 ≤ 3).
 func (w *World) tryLearnSkill(e *Entity, skillID, targetLevel int) proto.LearnSkillResult {
-	res := proto.LearnSkillResult{SkillID: skillID, Level: 0, Gold: 0}
+	return w.skillRequest(e, proto.LearnSkillReq{SkillID: skillID, Level: targetLevel}, time.Now())
+}
+
+func (w *World) skillRequest(e *Entity, req proto.LearnSkillReq, now time.Time) proto.LearnSkillResult {
+	skillID, targetLevel := req.SkillID, req.Level
+	res := proto.LearnSkillResult{SkillID: skillID}
 	if e == nil {
 		res.Msg = msgNotInGame
 		return res
@@ -116,6 +122,31 @@ func (w *World) tryLearnSkill(e *Entity, skillID, targetLevel int) proto.LearnSk
 	}
 	if !w.catalog().allowsClass(skill.Classes, e.Class) {
 		res.Msg = msgClassMismatch
+		return res
+	}
+	if skill.Ultimate && e.Level < skill.ReqLevel {
+		res.Msg = msgLevelTooLow
+		return res
+	}
+	if req.Variant != nil {
+		res.Level = reportedSkillLevel(e, skillID)
+		switch {
+		case targetLevel != 0 || (*req.Variant != 1 && *req.Variant != 2):
+			res.Msg = msgBadPayload
+		case res.Level == 0:
+			res.Msg = msgSkillNotLearned
+		case e.Level < skill.ReqLevel:
+			res.Msg = msgLevelTooLow
+		case now.Before(w.skillReady(e, w.castSkill(e, skill))):
+			res.Msg = msgSkillCooling
+		default:
+			if e.SkillVariants == nil {
+				e.SkillVariants = make(map[int]int)
+			}
+			delete(e.SkillCD, skillID) // changing away from haste must not restart an expired CD
+			e.SkillVariants[skillID] = *req.Variant
+			res.OK, res.Msg = true, msgOK
+		}
 		return res
 	}
 	if targetLevel < 1 || targetLevel > skillLevelMax {

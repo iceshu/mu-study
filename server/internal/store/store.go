@@ -64,9 +64,11 @@ type SpriteArena struct {
 }
 
 type Pets struct {
-	Eggs   int    `json:"eggs"`
-	Active int    `json:"active"`
-	Levels [4]int `json:"levels"`
+	AutoLoot    bool   `json:"autoLoot"`
+	HealReadyAt int64  `json:"healReadyAt"` // Unix milliseconds, shared across followers
+	Eggs        int    `json:"eggs"`
+	Active      int    `json:"active"`
+	Levels      [4]int `json:"levels"`
 }
 
 type Expedition struct {
@@ -229,7 +231,10 @@ type HonorProgress struct {
 
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
-	TravelReadyMS int64 `json:"travelReadyMs,omitempty"`
+	SkillPractice   map[int]int `json:"skillPractice,omitempty"`
+	SkillVariants   map[int]int `json:"skillVariants,omitempty"`
+	UltimateReadyMS int64       `json:"ultimateReadyMs,omitempty"`
+	TravelReadyMS   int64       `json:"travelReadyMs,omitempty"`
 
 	QuickPhrases [3]string             `json:"quickPhrases"`
 	BlackMarket  BlackMarketProgress   `json:"blackmarket"`

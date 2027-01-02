@@ -146,6 +146,7 @@ type ExpCurve struct {
 // second for DurationMs (minimum 1). Buff cuts incoming damage by ShieldPct
 // percent until DurationMs elapses. AOERadius controls splash independently of cast range.
 type SkillTpl struct {
+	Ultimate  bool    `yaml:"ultimate" json:"ultimate,omitempty"`
 	ID        int     `yaml:"id" json:"id"`
 	Name      string  `yaml:"name" json:"name"`
 	Range     int     `yaml:"range" json:"range"`
@@ -1185,6 +1186,9 @@ func validItem(it ItemTpl) error {
 }
 
 func validSkill(sk *SkillTpl) error {
+	if sk.Ultimate && (sk.ReqLevel != 50 || len(sk.Classes) != 1 || sk.CDMs < 60000 || sk.ID <= 1) {
+		return fmt.Errorf("skill %d needs a single class, Lv50 and a long ultimate cooldown", sk.ID)
+	}
 	if sk.AOERadius < 0 {
 		return fmt.Errorf("skill %d has negative aoeRadius", sk.ID)
 	}

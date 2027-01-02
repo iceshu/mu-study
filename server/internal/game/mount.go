@@ -90,6 +90,13 @@ func (w *World) equippedMount(e *Entity) Mount {
 
 // Never use request speed or a persisted riding flag. Dash is a separate mechanic.
 func (e *Entity) walkSpeed() float64 {
+	speed := e.rideSpeed()
+	if speed > tilePerSec && e.rideEffort.sprint > 0 {
+		return speed * 1.25
+	}
+	return speed
+}
+func (e *Entity) rideSpeed() float64 {
 	if c := e.captured(e.mounts.ActiveCapture); c != nil && e.riding > 0 && c.Skin == e.riding {
 		return tilePerSec * float64(100+c.Speed) / 100
 	}
@@ -110,13 +117,14 @@ func (w *World) ride(e *Entity, id int) {
 	}
 	if id == 0 {
 		e.race = nil
+		e.rideEffort.sprint = 0
 	}
 	e.riding = id
 	w.syncRide(e)
 }
 func (w *World) syncRide(e *Entity) {
 	e.Speed = e.walkSpeed()
-	change := map[string]any{"id": e.ID, "mount": e.riding, "star": e.riderStar(), "mountTint": w.mountTint(e)}
+	change := w.riderState(e)
 	for _, other := range w.othersNear(e.X, e.Y, e.ID) {
 		w.sendID(other, proto.CmdS2CRider, 0, change)
 	}
@@ -124,6 +132,10 @@ func (w *World) syncRide(e *Entity) {
 		w.broadcastAt(e.X, e.Y, proto.CmdS2CEntityMove, proto.EntityMove{EntityID: e.ID, Path: toProtoPath(path), Speed: e.Speed})
 	}
 }
+func (w *World) riderState(e *Entity) map[string]any {
+	return map[string]any{"id": e.ID, "mount": e.riding, "star": e.riderStar(), "mountTint": w.mountTint(e)}
+}
+
 func (w *World) dismount(e *Entity) {
 	if e.riding != 0 {
 		w.ride(e, 0)
@@ -140,6 +152,9 @@ func (w *World) mountAction(e *Entity, action string, id, fee int) string {
 	}
 	if e.Dead || e.HP <= 0 || w.trades[e.ID] != nil {
 		return "当前状态不可操作"
+	}
+	if action == "sprint" || action == "jump" {
+		return w.rideMove(e, action, time.Now())
 	}
 	if action == "skin_unlock" || action == "skin_equip" {
 		return w.skinAction(e, action, id, fee)
@@ -227,6 +242,10 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 	if w.content == nil || len(w.content.Mounts) == 0 {
 		return
 	}
+	w.send(e, proto.CmdS2CMountState, seq, w.mountState(e, msg))
+}
+
+func (w *World) mountState(e *Entity, msg string) map[string]any {
 	type row struct {
 		Mount
 		Star   int           `json:"star"`
@@ -244,8 +263,9 @@ func (w *World) sendMounts(e *Entity, seq uint32, msg string) {
 		}
 		rows = append(rows, r)
 	}
-	w.send(e, proto.CmdS2CMountState, seq, map[string]any{
+	return map[string]any{
+		"stamina": mountCapacity - e.rideEffort.spent, "sprinting": e.rideEffort.sprint > 0,
 		"growth": e.mountGrowth(),
 		"skins":  w.skinRows(e), "dye": e.mounts.Dye, "skinDefense": w.skinDefense(e), "mountTint": w.mountTint(e),
-		"race": w.raceState(e, time.Now()), "rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg})
+		"race": w.raceState(e, time.Now()), "rows": rows, "stable": w.stableState(e), "star": e.riderStar(), "gold": e.Gold, "wings": w.wingState(e), "equipped": w.equippedMount(e).ID, "mount": e.riding, "speed": e.walkSpeed(), "msg": msg}
 }

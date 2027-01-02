@@ -418,7 +418,10 @@ func _paint_pets(data: Dictionary) -> void:
 			_pet_line(x,239,"塔外首领掉蛋 %d%%" % rules.get("chance",25),GOLD)
 	_text(24,78,"蛋 ×%d   金币 %d   防御 +%d" % [p.eggs,data.get("gold",0),data.bonus],GOLD,16)
 	_text(332,78,Growth.summary(track,owned),Growth.MINT if owned == 4 else DIM,16)
-	_text(281,326,"收藏加成永久叠加，不必跟随。批量按逐级总价一次扣款。",DIM,15)
+	if int(data.get("heal",0)) > 0:
+		_text(281,326,"跟随 %d 阶 · 攻击 +%d · 宠疗 %d%%（%d秒）· 自动拾取%s" % [data.stage,data.attack,data.heal,rules.cooldown,"开" if p.get("autoLoot",false) else "关"],Growth.MINT,15)
+	else:
+		_text(281,326,"收藏加成永久叠加，不必跟随。批量按逐级总价一次扣款。",DIM,15)
 	var msg := str(state.get("msg",""))
 	_text(281,347,Growth.roadmap(track,"级") if msg.is_empty() else msg,GOLD,15)
 	_text(281,365,"来源 · 塔外首领掉落宠物蛋（%d%%）  ·  孵化后喂养金币成长" % rules.get("chance",25),DIM,14)

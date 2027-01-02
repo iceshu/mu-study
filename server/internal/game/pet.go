@@ -1,14 +1,20 @@
 package game
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 type PetConfig struct {
-	Names   []string `json:"names"`
-	Chance  int      `json:"chance"`
-	Cap     int      `json:"cap"`
-	Feed    int      `json:"feed"`
-	Defense int      `json:"defense"`
-	Step    int      `json:"step"`
+	Attack   []int    `json:"attack"`
+	Heal     []int    `json:"heal"`
+	Cooldown int      `json:"cooldown"`
+	Names    []string `json:"names"`
+	Chance   int      `json:"chance"`
+	Cap      int      `json:"cap"`
+	Feed     int      `json:"feed"`
+	Defense  int      `json:"defense"`
+	Step     int      `json:"step"`
 }
 
 func (c *Content) loadPets(path string) error {
@@ -19,6 +25,14 @@ func (c *Content) loadPets(path string) error {
 	if len(p.Names) != 4 || p.Chance < 1 || p.Chance > 100 || p.Cap < 2 || p.Cap > 50 || p.Feed < 1 || p.Feed > 100000 || p.Defense < 1 || p.Defense > 10 || p.Step < 1 || p.Step >= p.Cap {
 		return fmt.Errorf("pet.yaml: invalid collection rules")
 	}
+	if len(p.Attack) != 4 || len(p.Heal) != 4 || p.Cooldown < 1 || p.Cooldown > 300 {
+		return fmt.Errorf("pet.yaml: invalid evolution rules")
+	}
+	for i, atk := range p.Attack {
+		if atk < 0 || atk > 100 || p.Heal[i] < 1 || p.Heal[i] > 100 || i > 0 && (atk <= p.Attack[i-1] || p.Heal[i] < p.Heal[i-1]) {
+			return fmt.Errorf("pet.yaml: invalid stage %d", i)
+		}
+	}
 	seen := map[string]bool{}
 	for _, name := range p.Names {
 		if name == "" || len([]rune(name)) > 4 || seen[name] {
@@ -28,6 +42,42 @@ func (c *Content) loadPets(path string) error {
 	}
 	c.Pets = p
 	return nil
+}
+
+// One nearest eligible drop per follower per scan. Use the normal automatic
+// pickup path for party distribution, capacity checks, rewards and despawn.
+func (w *World) tickPetLoot(now time.Time) {
+	if len(w.drops) == 0 || now.Before(w.nextPetLoot) {
+		return
+	}
+	w.nextPetLoot = now.Add(500 * time.Millisecond)
+	for _, e := range w.entities {
+		if !e.sprites.Pets.AutoLoot || e.Kind != "player" || e.sess == nil || w.bySession[e.sess.ID()] != e.ID || e.Dead || e.HP <= 0 || petrified(e, now) || w.trades[e.ID] != nil {
+			continue
+		}
+		if _, _, heal := w.petPower(e); heal == 0 {
+			continue
+		}
+		radius := pickupRange + w.spriteBonus(e, 4)
+		var best int64
+		distance := 0
+		for id, d := range w.drops {
+			if d == nil || d.roll != nil || !now.Before(d.Expire) {
+				continue
+			}
+			dist := chebyshevXY(e.X, e.Y, d.X, d.Y)
+			if best != 0 && (dist > distance || dist == distance && id >= best) {
+				continue
+			}
+			if dist > radius+w.reachBonus(d) || !w.autoPickupFits(e, d) {
+				continue
+			}
+			best, distance = id, dist
+		}
+		if best != 0 {
+			w.handlePickUp(e.sess, 0, best, true)
+		}
+	}
 }
 
 func (w *World) dropPetEgg(e *Entity) {
@@ -55,18 +105,55 @@ func (w *World) petDefense(e *Entity) int {
 	return total
 }
 
-func (w *World) petState(e *Entity) map[string]any {
-	return map[string]any{"growth": e.petGrowth(), "gold": e.Gold, "rules": w.content.Pets, "collection": e.sprites.Pets, "bonus": w.petDefense(e)}
+// Derive the stage instead of storing a second, potentially stale level track.
+func (w *World) petPower(e *Entity) (stage, attack, heal int) {
+	p := e.sprites.Pets
+	if w.content == nil || p.Active < 1 || p.Active > len(p.Levels) || e.away(p.Active) {
+		return
+	}
+	lv, c := p.Levels[p.Active-1], w.content.Pets
+	if lv < 1 || lv > c.Cap || len(c.Attack) != 4 || len(c.Heal) != 4 {
+		return
+	}
+	for _, gate := range e.petGrowth().Gates {
+		if lv >= gate {
+			stage++
+		}
+	}
+	return stage, c.Attack[stage], c.Heal[stage]
+}
+
+func (w *World) petState(e *Entity, now time.Time) map[string]any {
+	stage, attack, heal := w.petPower(e)
+	return map[string]any{"growth": e.petGrowth(), "gold": e.Gold, "rules": w.content.Pets, "collection": e.sprites.Pets, "bonus": w.petDefense(e),
+		"stage": stage, "attack": attack, "heal": heal, "serverNowMs": now.UnixMilli()}
 }
 
 // Mutate only the sprite transaction's copy; level binds paid requests to the displayed price.
-func (w *World) petAction(e *Entity, q spriteRequest) string {
+func (w *World) petAction(e *Entity, q spriteRequest, now time.Time) string {
 	p, c := &e.sprites.Pets, w.content.Pets
-	if q.ID < 1 || q.ID > len(c.Names) {
+	if q.ID < 1 || q.ID > len(c.Names) || q.ID > len(p.Levels) {
 		return "无效宠物"
 	}
 	lv := &p.Levels[q.ID-1]
 	switch q.Action {
+	case "pet_heal", "pet_loot_on", "pet_loot_off":
+		_, _, heal := w.petPower(e)
+		if p.Active != q.ID || heal == 0 || petrified(e, now) {
+			return "需要可行动的跟随宠物"
+		}
+		if q.Action != "pet_heal" {
+			p.AutoLoot = q.Action == "pet_loot_on"
+			break
+		}
+		if now.UnixMilli() < p.HealReadyAt {
+			return "宠物治疗冷却中"
+		}
+		if e.HP >= e.MaxHP {
+			return "生命已满"
+		}
+		e.HP = min(e.MaxHP, e.HP+max(1, e.MaxHP*heal/100))
+		p.HealReadyAt = now.Add(time.Duration(c.Cooldown) * time.Second).UnixMilli()
 	case "pet_hatch":
 		if *lv != 0 || p.Eggs < 1 {
 			return "已收藏或缺少宠物蛋"

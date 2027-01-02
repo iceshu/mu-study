@@ -285,6 +285,7 @@ func sprite_action(action := "info", id := 0, fee := 0, lv := 0) -> void:
 
 signal merc_changed(payload: Dictionary)
 signal mounts_changed(state: Dictionary)
+signal mount_jump(entity_id: int, path: Array, speed: float)
 signal rider_changed(id: int, tier: int, star: int, tint: String)
 var mounts: Dictionary = {}
 
@@ -1625,8 +1626,8 @@ func can_learn_class_skill(skill_id: int) -> bool:
 func skill_exp(skill_id: int) -> int:
 	return _combat_handler.skill_exp(skill_id)
 
-func send_learn_skill(skill_id: int, level: int) -> bool:
-	return _combat_handler.send_learn_skill(skill_id, level)
+func send_learn_skill(skill_id: int, level: int, variant := 0) -> bool:
+	return _combat_handler.send_learn_skill(skill_id, level, variant)
 
 func apply_skill_level_up(payload: Dictionary) -> void:
 	_combat_handler.apply_skill_level_up(payload)

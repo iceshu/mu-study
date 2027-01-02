@@ -210,13 +210,19 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	if !hasLearnedSkill(e, skill.ID) {
 		return false, msgSkillNotLearned, false, false
 	}
-	skill = w.content.Rune.apply(e, skill)
+	if skill.Ultimate && e.Level < skill.ReqLevel {
+		return false, msgLevelTooLow, false, false
+	}
+	skill = w.castSkill(e, skill)
 	if skill.Kind == "dash" {
 		var dir *proto.Point
 		if len(direction) > 0 {
 			dir = direction[0]
 		}
 		ok, msg := w.tryDash(e, skill, dir, now)
+		if ok {
+			practiceSkill(e, skill.ID)
+		}
 		return ok, msg, false, false
 	}
 	var target *Entity
@@ -241,15 +247,16 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	if e.SkillCD == nil {
 		e.SkillCD = make(map[int]time.Time)
 	}
-	cd := w.effectiveSkillCD(e, skill)
-	if last, hit := e.SkillCD[skill.ID]; hit && now.Sub(last) < cd {
+	if now.Before(w.skillReady(e, skill)) {
 		return false, msgSkillCooling, false, false
 	}
 	e.MP -= skill.MP
 	e.SkillCD[skill.ID] = now
+	if skill.Ultimate {
+		e.ultimateReady = now.Add(w.effectiveSkillCD(e, skill))
+	}
 	if skill.Kind != "heal" && skill.Kind != "buff" {
 		e.LastCombatAt = now
-		w.dismount(e)
 	}
 	mult := effectiveMult(skill.Mult, skillLevel(e, skill.ID))
 	if skill.Kind == "magic" || skill.Kind == "phys" {
@@ -277,7 +284,11 @@ func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time,
 	default:
 		crit, miss = w.strike(e, target, skill, mult, now)
 	}
+	practiceSkill(e, skill.ID)
 	w.gainSkillExp(e, skill.ID)
+	if skill.Ultimate {
+		w.savePlayer(e)
+	}
 	return true, msgOK, crit, miss
 }
 
@@ -555,13 +566,14 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 	}
 	var combo *proto.Combo
 	if direct && w.content != nil {
-		combo = w.content.Combo.hit(attacker, now)
+		combo = w.content.Combo.skillHit(attacker, now, skillID)
 		if combo != nil {
 			combo.BaseDamage = amount
 			amount += amount * combo.Bonus / 100
 		}
 	}
 	amount, element := w.elementalDamage(attacker, target, amount)
+	amount = mountedDamage(attacker, target, amount)
 	cut := min(target.Gear.Absorb+target.Gear.DmgRed, 90)
 	if shieldActive(target, now) {
 		cut = min(cut+target.ShieldPct, 100)
@@ -571,7 +583,6 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 	}
 	if attacker != nil && attacker.Kind == "player" {
 		attacker.LastCombatAt = now
-		w.dismount(attacker)
 		if target.Kind == "player" {
 			w.notePlayerHit(attacker, target, now)
 		}
@@ -579,7 +590,9 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 	if target.Kind == "player" {
 		w.stopFollow(target, "受到攻击，停止跟随")
 		target.LastCombatAt = now
-		w.dismount(target)
+		if amount >= target.HP || amount*100 >= target.MaxHP*unseatPct {
+			w.dismount(target)
+		}
 	}
 	if c := w.contest; c != nil && c.mob == target && attacker != nil && attacker.Kind == "player" {
 		c.hit(attacker, amount)
@@ -634,7 +647,6 @@ func (w *World) broadcastElementDamage(attacker, target *Entity, skillID, amount
 	if miss && target.Kind == "player" {
 		w.stopFollow(target, "受到攻击，停止跟随")
 		target.LastCombatAt = time.Now()
-		w.dismount(target)
 	}
 	msg := proto.Damage{
 		Combo:       combo,

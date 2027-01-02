@@ -59,6 +59,11 @@ func skill_badge_text(index: int) -> String:
 		return ""
 	if not GameApp.skill_learned(skill_id):
 		return "锁"
+	if ServerRules.skill(skill_id).get("ultimate", false):
+		return "奥"
+	var rank := int(ServerRules.cast_costs.get(skill_id, {}).get("mastery", 0))
+	if rank > 0:
+		return "M%d" % rank
 	var level := GameApp.skill_level(skill_id)
 	return "Lv%d" % level if level > 1 else ""
 
@@ -257,7 +262,7 @@ func _skill_icon_path(index: int) -> String:
 	if index >= 4:
 		return hud.ICON_DIR + "potion_%s.webp" % str(hud.SKILLS[index]["potion"])
 	var server_id = ServerRules.slot_skill_id(GameApp.my_class, index + 1)
-	return hud.ICON_DIR + "skill_%d.webp" % server_id if server_id != 0 else ""
+	return hud.ICON_DIR + "skill_%d.webp" % ServerRules.skill_icon_id(server_id) if server_id != 0 else ""
 
 # Circular UV-mapped polygon clips square artwork without changing touch targets.
 func _draw_round_icon(path: String, center: Vector2, radius: float) -> void:

@@ -219,7 +219,10 @@ func NewRealm(opt RealmOptions) (*Realm, error) {
 			r.Stop()
 			return nil, err
 		}
+		// Earlier worlds can already announce a wild mount via allWorlds.
+		r.mu.Lock()
 		r.worlds[id] = w
+		r.mu.Unlock()
 	}
 	for _, d := range opt.Events {
 		if def, ok := r.defs[d.Map]; !ok || !def.Instance {

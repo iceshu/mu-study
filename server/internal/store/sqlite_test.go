@@ -30,10 +30,11 @@ func samplePlayer(accountID int64) PlayerData {
 			{Slot: 0, TplID: 201, Count: 7},
 			{Slot: 3, TplID: 13, Count: 1, Level: 7, Exc: []string{"hpPct", "dmgRed"}},
 		},
-		Equipment:   []EquipSlot{{Slot: "wings", TplID: 402, Level: 2}, {Slot: "weapon", TplID: 9, Level: 9, Exc: []string{"excDmg"}}},
-		SkillLevels: map[int]int{201: 3, 202: 1},
-		SkillExp:    map[int]int{202: 17},
-		Quests:      map[int]QuestProgress{1: {Kills: map[int]int{1: 4}}, 2: {Done: true}},
+		Equipment:     []EquipSlot{{Slot: "wings", TplID: 402, Level: 2}, {Slot: "weapon", TplID: 9, Level: 9, Exc: []string{"excDmg"}}},
+		SkillLevels:   map[int]int{201: 3, 202: 1},
+		SkillExp:      map[int]int{202: 17},
+		SkillPractice: map[int]int{202: 137}, SkillVariants: map[int]int{202: 2}, UltimateReadyMS: 1730000000123,
+		Quests: map[int]QuestProgress{1: {Kills: map[int]int{1: 4}}, 2: {Done: true}},
 	}
 }
 

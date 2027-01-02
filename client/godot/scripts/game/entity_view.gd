@@ -63,6 +63,7 @@ static var _fill_texture: ImageTexture
 var _foot_ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _move_tween: Tween
+var _walk_tween_speed := 0.0
 var _anim: AnimationPlayer
 var _moving: bool = false
 var _key_light: OmniLight3D
@@ -1445,12 +1446,13 @@ var pet: Companion
 
 func _sync_pet(data: Dictionary) -> void:
 	var tier := int(data.get("pets", {}).get("collection", {}).get("active", 0))
+	var stage := clampi(int(data.get("pets", {}).get("stage", 0)), 0, 3)
 	if pet:
-		if pet.tier == tier: return
+		if pet.tier == tier and pet.stage == stage: return
 		pet.queue_free()
 		pet = null
 	if tier in [1, 2, 3, 4]:
-		pet = Companion.new(tier, 0, true)
+		pet = Companion.new(tier, stage, true)
 		add_child(pet)
 
 func _on_companion(id: int, tier: int, stage: int) -> void:
@@ -1471,7 +1473,11 @@ var mount_star := 0
 var mount_tint := ""
 
 func _on_rider(id: int, tier: int, star: int, dye: String) -> void:
-	if entity_id == id: set_mount(tier, star, dye)
+	if entity_id != id: return
+	set_mount(tier, star, dye)
+	# A sprint can begin or expire halfway through a predicted click path.
+	if id == GameApp.my_entity_id and _walk_tween_speed > 0 and _move_tween and _move_tween.is_running():
+		_move_tween.set_speed_scale(GameApp.walk_speed() / _walk_tween_speed)
 
 func set_mount(tier: int, star := 0, dye := "") -> void:
 	if kind != 0 or (tier == mount_tier and star == mount_star and dye == mount_tint) or tier < 0 or tier > 4: return
@@ -1989,7 +1995,7 @@ func reconcile_walk(anchor: Dictionary, remaining: Array, speed: float) -> void:
 	_move_tween.tween_callback(func() -> void: walk_recovering = false)
 
 ## 核心修复：按每一步动态更新 _target_yaw，彻底解决原地瞬移转身和滑步
-func follow_path(path: Array, speed: float, idle_delay: float = 0.0) -> void:
+func follow_path(path: Array, speed: float, idle_delay: float = 0.0, jumping := false) -> void:
 	if _petrified:
 		return
 	walk_recovering = false
@@ -2004,6 +2010,7 @@ func follow_path(path: Array, speed: float, idle_delay: float = 0.0) -> void:
 	# The controller renews steps on the physics clock. Use that same clock
 	# for movement and its idle grace period: render-frame catch-up can otherwise
 	# expire a valid generation before the next physics input renewal.
+	_walk_tween_speed = 0.0 if jumping else speed
 	_move_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	var from := position
 	for step in path:
@@ -2025,7 +2032,12 @@ func follow_path(path: Array, speed: float, idle_delay: float = 0.0) -> void:
 		var dur: float = dist / maxf(speed, 0.1)
 		# 在踏出这一步的瞬间才通过回调设置目标朝向，由 _process 平滑转向
 		_move_tween.tween_callback(func() -> void: _target_yaw = step_yaw)
-		_move_tween.tween_property(self, "position", to, dur)
+		if jumping:
+			var apex := from.lerp(to, 0.5) + Vector3.UP * 1.15
+			_move_tween.tween_property(self, "position", apex, dur * 0.5)
+			_move_tween.tween_property(self, "position", to, dur * 0.5)
+		else:
+			_move_tween.tween_property(self, "position", to, dur)
 		from = to
 		_move_tween.tween_callback(func() -> void: tile = Vector2i(sx, sy))
 	# A new step invalidates this completion, including any grace interval.

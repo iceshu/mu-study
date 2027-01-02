@@ -97,8 +97,8 @@ func (w *World) spriteActionAt(e *Entity, q spriteRequest, now time.Time) string
 		if msg := w.expeditionAction(&next, q, now); msg != "" {
 			return msg
 		}
-	case "pet_hatch", "pet_feed", "pet_feed_gate", "pet_follow", "pet_rest":
-		if msg := w.petAction(&next, q); msg != "" {
+	case "pet_heal", "pet_loot_on", "pet_loot_off", "pet_hatch", "pet_feed", "pet_feed_gate", "pet_follow", "pet_rest":
+		if msg := w.petAction(&next, q, now); msg != "" {
 			return msg
 		}
 	case "beast":
@@ -255,7 +255,7 @@ func (w *World) sendSprites(e *Entity, seq uint32, msg string) {
 	p, c := e.sprites, w.content.SpriteEvo
 	w.send(e, proto.CmdS2CSpriteState, seq, map[string]any{
 		"expedition": w.expeditionState(e, time.Now()),
-		"pets":       w.petState(e),
+		"pets":       w.petState(e, time.Now()),
 		"beast":      w.beastState(e, time.Now()),
 		"arena":      w.spriteArenaState(e, time.Now()),
 		"stage":      w.spriteStage(e), "stages": c.Stages, "eggs": p.Eggs, "essence": p.Essence,

@@ -134,6 +134,13 @@ func handle_sprites(_cmd: int, _seq: int, payload: Variant) -> void:
 		app.sprite_season_changed.emit(payload)
 		return
 	if not payload is Dictionary or not payload.get("rows") is Array: return
+	if payload.get("pets") is Dictionary:
+		# Both timestamps are server Unix ms. Anchor their difference to monotonic
+		# ticks at receipt; the device clock never decides whether a cast succeeds.
+		var pets: Dictionary = payload.pets
+		var now := int(pets.get("serverNowMs", 0))
+		var ready := int(pets.get("collection", {}).get("healReadyAt", 0))
+		pets["heal_deadline_ticks"] = Time.get_ticks_msec() + maxi(0, ready - now) if now > 0 else 0
 	app.sprites = payload
 	app.sprites_changed.emit(payload)
 	app.companion_changed.emit(app.my_entity_id, int(payload.active), int(payload.get("stage",0)))
@@ -470,7 +477,9 @@ func handle_move_result(_cmd: int, seq: int, payload: Variant) -> void:
 
 func handle_entity_move(_cmd: int, _seq: int, payload: Variant) -> void:
 	var p3: Dictionary = payload if payload is Dictionary else {}
-	if ServerRules.skill_kind(int(p3.get("skillId", 0))) == "dash":
+	if p3.get("mountJump", false):
+		app.mount_jump.emit(int(p3.entityId), p3.path, float(p3.speed))
+	elif ServerRules.skill_kind(int(p3.get("skillId", 0))) == "dash":
 		app.dash_move.emit(int(p3.get("entityId", 0)), p3.get("path", []), float(p3.get("speed", GameConfig.MOVE_SPEED)))
 	else:
 		app.entity_move.emit(int(p3.get("entityId", 0)), p3.get("path", []), float(p3.get("speed", GameConfig.MOVE_SPEED)))

@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "9f49b44a4a804cf6",
+  "version": "ad9b1fe4810814e6",
   "classes": [
     {
       "advanceFrom": 0,
@@ -787,6 +787,22 @@
       ]
     },
     {
+      "ultimate": true,
+      "id": 150,
+      "name": "天崩斩",
+      "range": 2,
+      "cdMs": 75000,
+      "mp": 20,
+      "mult": 6,
+      "aoe": true,
+      "aoeRadius": 4,
+      "classes": [
+        1
+      ],
+      "kind": "phys",
+      "reqLevel": 50
+    },
+    {
       "id": 201,
       "name": "雷电术",
       "range": 6,
@@ -909,6 +925,22 @@
       ]
     },
     {
+      "ultimate": true,
+      "id": 250,
+      "name": "星陨风暴",
+      "range": 6,
+      "cdMs": 75000,
+      "mp": 40,
+      "mult": 5.5,
+      "aoe": true,
+      "aoeRadius": 5,
+      "classes": [
+        2
+      ],
+      "kind": "magic",
+      "reqLevel": 50
+    },
+    {
       "id": 301,
       "name": "穿透箭",
       "range": 6,
@@ -1006,6 +1038,37 @@
         2000,
         5000
       ]
+    },
+    {
+      "ultimate": true,
+      "id": 350,
+      "name": "逐日神箭",
+      "range": 8,
+      "cdMs": 75000,
+      "mp": 25,
+      "mult": 8,
+      "aoe": false,
+      "classes": [
+        3
+      ],
+      "kind": "phys",
+      "reqLevel": 50
+    },
+    {
+      "ultimate": true,
+      "id": 750,
+      "name": "裂空魔刃",
+      "range": 4,
+      "cdMs": 75000,
+      "mp": 30,
+      "mult": 6.5,
+      "aoe": true,
+      "aoeRadius": 3,
+      "classes": [
+        7
+      ],
+      "kind": "phys",
+      "reqLevel": 50
     }
   ],
   "items": [

@@ -167,10 +167,10 @@ func apply_skill_sync(skills: Variant) -> void:
 			if sid < 0:
 				continue
 			if sk.has("mp") and sk.has("cdMs"):
-				ServerRules.cast_costs[sid] = {"mp": int(sk.mp), "cdMs": int(sk.cdMs)}
+				ServerRules.cast_costs[sid] = sk.duplicate()
+				ServerRules.cast_costs[sid].ready_at = Time.get_ticks_msec() + int(sk.get("cooldownMs", 0))
 			app.skill_levels[sid] = int(sk.get("level", 0))
-			if sk.has("exp"):
-				app.skill_exps[sid] = int(sk.get("exp", 0))
+			app.skill_exps[sid] = int(sk.get("exp", 0))
 		app.skill_levels_version += 1
 		app.skills_synced = true
 		app.skill_sync.emit(skills)
@@ -206,6 +206,8 @@ func apply_learn_skill_result(payload: Dictionary) -> void:
 
 func _learn_msg_cn(msg: String) -> String:
 	match msg:
+		"skill cooling":
+			return "冷却结束后可切换流派"
 		"not enough gold":
 			return "金币不足"
 		"level too low":
@@ -225,11 +227,16 @@ func _learn_msg_cn(msg: String) -> String:
 		_:
 			return msg if not msg.is_empty() else "学习失败"
 
-func send_learn_skill(skill_id: int, level: int) -> bool:
+func send_learn_skill(skill_id: int, level: int, variant := 0) -> bool:
 	if app.offline or not app.client.is_open():
 		app.toast.emit("未连接服务器")
 		return false
-	return app.client.send_cmd(Proto.C2S_LEARN_SKILL, {"skillId": skill_id, "level": level}) >= 0
+	var request := {"skillId": skill_id}
+	if variant:
+		request.variant = variant
+	else:
+		request.level = level
+	return app.client.send_cmd(Proto.C2S_LEARN_SKILL, request) >= 0
 
 func clear_skill_levels() -> void:
 	ServerRules.cast_costs.clear()

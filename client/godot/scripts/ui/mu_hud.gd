@@ -160,7 +160,12 @@ var _auto_battle_button: Button
 var _mount_button: Button
 var _sprite_button: Button
 var _quick_pet := Button.new()
+var _pet_heal := Button.new()
+var _pet_loot := Button.new()
+var _pet_seconds := -1
 var _quick_ride := Button.new()
+var _sprint := Button.new()
+var _jump := Button.new()
 var _camera_height_button: Button
 var _height_camera: CameraFollow
 var _menu_button: Button                 ## 右上单一菜单钮
@@ -814,6 +819,7 @@ var _icon_geometry: Dictionary = {}
 var _redraw_elapsed := 0.0
 
 func _process(delta: float) -> void:
+	if _pet_seconds > 0: _refresh_pet_timer()
 	if _pending_hud_phase2:
 		_ensure_hud_phase2()
 	var static_key := [_vp(), active_skill_idx, GameApp.my_class, GameApp.skill_levels_version, _skill_icon_path(0), _skill_icon_path(1), _skill_icon_path(2), _skill_icon_path(3)]
@@ -1257,10 +1263,43 @@ func _next_pet() -> int:
 		if not away: return i+1
 	return 0
 
+func _refresh_pet_timer() -> void:
+	var pets: Dictionary = GameApp.sprites.get("pets", {})
+	var left := maxi(0, int(pets.get("heal_deadline_ticks", 0)) - Time.get_ticks_msec())
+	var seconds := ceili(left / 1000.0)
+	if seconds == _pet_seconds: return
+	_pet_seconds = seconds
+	_pet_heal.disabled = seconds > 0
+	_pet_heal.text = "宠疗%d" % seconds if seconds else "宠疗"
+
+func _pet_command(heal: bool) -> void:
+	var p: Dictionary = GameApp.sprites.get("pets", {}).get("collection", {})
+	var action := "pet_loot_off" if p.get("autoLoot", false) else "pet_loot_on"
+	GameApp.sprite_action("pet_heal" if heal else action, int(p.get("active", 0)))
+
 func _refresh_companion_keys(_data: Dictionary = {}) -> void:
+	var pets: Dictionary = GameApp.sprites.get("pets", {})
+	var loot := bool(pets.get("collection", {}).get("autoLoot", false))
+	_pet_loot.text = "拾开" if loot else "拾关"
+	_pet_loot.tooltip_text = "宠物自动拾取 · 独立于角色拾取"
+	_top_bar._apply_menu_chrome_style(_pet_loot, loot)
+	_pet_heal.tooltip_text = "宠物治疗 · 回复最大生命 %d%%" % int(pets.get("heal", 0))
+	_refresh_pet_timer()
 	var active := int(GameApp.sprites.get("pets",{}).get("collection",{}).get("active",0))
 	_quick_pet.text = ("换宠" if _next_pet() else "收宠") if active else "唤宠"
+	_pet_heal.visible = _quick_pet.visible and active > 0 and int(pets.get("heal", 0)) > 0
+	_pet_loot.visible = _pet_heal.visible
 	_quick_ride.text = "下骑" if int(GameApp.mounts.get("mount",0)) else "上骑"
+	var stamina := int(GameApp.mounts.get("stamina", 0))
+	var boosted := bool(GameApp.mounts.get("sprinting", false))
+	_sprint.text = ("疾驰中" if boosted else "疾驰") + " · %d" % stamina
+	_sprint.disabled = boosted or stamina < 40
+	_jump.disabled = stamina < 20
+	_show_ride_actions(_quick_ride.visible)
+
+func _show_ride_actions(chrome: bool) -> void:
+	_sprint.visible = chrome and int(GameApp.mounts.get("mount", 0)) > 0 and GameApp.mounts.has("stamina")
+	_jump.visible = _sprint.visible and GameApp.map_id == "dungeon"
 
 func _swap_pet() -> void:
 	var id := _next_pet()
@@ -1832,14 +1871,23 @@ func _build_touch_ui_secondary() -> void:
 	_sprite_button.pressed.connect(open_sprite)
 	add_child(_sprite_button)
 	_wire_press_scale(_sprite_button)
-	for key in [_quick_pet,_quick_ride]:
+	for key in [_quick_pet,_quick_ride,_pet_heal,_pet_loot,_sprint,_jump]:
 		key.focus_mode = Control.FOCUS_NONE
 		key.z_index = 12
 		_apply_menu_chrome_style(key)
 		add_child(key)
 		_wire_press_scale(key)
+	_pet_heal.add_theme_font_size_override("font_size", 12)
+	_pet_heal.add_theme_color_override("font_disabled_color", Color("ffcf90"))
+	_pet_heal.pressed.connect(_pet_command.bind(true))
+	_pet_loot.pressed.connect(_pet_command.bind(false))
 	_quick_pet.pressed.connect(_swap_pet)
 	_quick_ride.pressed.connect(_toggle_ride)
+	_sprint.tooltip_text = "坐骑体力 · 消耗40，移速+25%持续3秒，休息每秒恢复10"
+	_sprint.pressed.connect(func(): GameApp.mount_action("sprint"))
+	_jump.text = "跳跃"
+	_jump.tooltip_text = "消耗20体力，跨越相邻的独立矮石"
+	_jump.pressed.connect(func(): GameApp.mount_action("jump"))
 	GameApp.sprites_changed.connect(_refresh_companion_keys)
 	GameApp.mounts_changed.connect(_refresh_companion_keys)
 	_refresh_companion_keys()
@@ -2155,10 +2203,18 @@ func _layout_touch_ui() -> void:
 		_quick_pet.size = _menu_button.size
 		_quick_ride.size = _menu_button.size
 		_quick_pet.position = _sprite_button.position - Vector2(MENU_BTN_SIZE + 4, 0)
-		# Short-screen chat and emotes occupy x=390..544 on this row.
-		if safe.size.y < 520 and _quick_pet.position.x < safe.position.x + 596:
-			_quick_pet.position.x = safe.position.x + 342
+		# Fit the entire row clear of short-screen chat, emotes and quest card.
+		if safe.size.y < 520 and _quick_pet.position.x < safe.position.x + 692:
+			_quick_pet.position = safe.position + Vector2(342, 180)
 		_quick_ride.position = _quick_pet.position - Vector2(MENU_BTN_SIZE + 4, 0)
+		_pet_loot.size = _menu_button.size
+		_pet_heal.size = _menu_button.size
+		_pet_loot.position = _quick_ride.position - Vector2(MENU_BTN_SIZE + 4, 0)
+		_pet_heal.position = _pet_loot.position - Vector2(MENU_BTN_SIZE + 4, 0)
+		_sprint.size = Vector2(104, MENU_BTN_SIZE)
+		_sprint.position = _pet_heal.position - Vector2(108, 0)
+		_jump.size = _menu_button.size
+		_jump.position = _sprint.position - Vector2(MENU_BTN_SIZE + 4, 0)
 		_sync_auto_battle_label()
 		_auto_battle_button.size = _auto_battle_button.custom_minimum_size
 		_auto_battle_button.position = _menu_button.position - Vector2(_auto_battle_button.size.x + 4, 0)
@@ -2326,7 +2382,10 @@ func _sync_panel_chrome_visibility() -> void:
 		_mount_button.visible = show_chrome
 		_sprite_button.visible = show_chrome
 		_quick_pet.visible = show_chrome
+		_pet_heal.visible = show_chrome and int(GameApp.sprites.get("pets", {}).get("heal", 0)) > 0
+		_pet_loot.visible = _pet_heal.visible
 		_quick_ride.visible = show_chrome
+		_show_ride_actions(show_chrome)
 	if _camera_height_button:
 		_camera_height_button.visible = show_chrome
 	if quest_tracker:

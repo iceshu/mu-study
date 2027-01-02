@@ -24,7 +24,8 @@ func run() -> void:
 	for job in extras:
 		app.my_class = job
 		var ids := ServerRules.class_skill_ids(job)
-		check(ids.size() == 2 + ServerRules.CLASS_SKILL_ORDER[job].size() + extras[job].size(), "class %d kit" % job)
+		check(ids.filter(func(id): return ServerRules.skill(id).get("ultimate", false)).size() == 1, "one ultimate per kit")
+		check(ids.size() == 3 + ServerRules.CLASS_SKILL_ORDER[job].size() + extras[job].size(), "class %d kit" % job)
 		check(ids == ServerRules.class_skill_ids(job + (1 if job == 7 else 3)), "promotion inherits skills")
 		var ui = load("res://scripts/ui/skills_panel.gd").new()
 		root.add_child(ui)
@@ -34,7 +35,7 @@ func run() -> void:
 			var id: int = extras[job][i]
 			var body: Control = ui.rows.get_child(start + i).get_child(0)
 			check(id in ids and body.get_child(0).texture != null, "icon %d" % id)
-			check(body.get_child(1).get_child(0).text.begins_with(ServerRules.skill_name(id)), "row %d" % id)
+			check(body.get_child(1).get_child(0).get_child(-1).text.begins_with(ServerRules.skill_name(id)), "row %d" % id)
 			var button: Button = body.get_child(-1).get_child(0)
 			check(button.disabled == (id == 206) and str(ServerRules.skill_learn_gold(id)) in button.text, "gate %d" % id)
 		if not output.is_empty() and job != 7:

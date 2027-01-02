@@ -64,7 +64,7 @@ func TestMountLifecycle(t *testing.T) {
 	if restored.mounts != e.mounts || restored.riding != 0 {
 		t.Fatal("save/transfer")
 	}
-	w.applyDamage(nil, e, 0, 1, time.Now(), false)
+	w.applyDamage(nil, e, 0, e.MaxHP/2, time.Now(), false)
 	if e.riding != 0 || e.Speed != 8 {
 		t.Fatal("combat")
 	}

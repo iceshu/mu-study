@@ -48,6 +48,9 @@ func _damage(p: Dictionary) -> void:
 			preview = "减免前  %d → 下档 %d" % [current, base + floori(base * next_bonus / 100.0)]
 		else:
 			preview = "减免前  %d（连击 +%d）" % [current, current - base]
+	var link := int(state.get("linkBonus", 0))
+	if link > 0:
+		preview = "异技衔接 +%d%%  ·  已计入本击增伤" % link
 	duration = float(state.windowMs) / 1000.0
 	remaining = duration
 	visible = chrome and remaining > 0

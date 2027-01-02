@@ -40,7 +40,7 @@ func run() -> void:
 	app.skill_levels[202] = 1
 	check(build.order(2, 0) == [202,201,203,0] and build.order(2, 1)[0] == 201, "mob vs burst")
 	check(build.order(3, 2)[0] == 303, "elf sustain opener")
-	check(build.preview(201, 2, app.latest_attrs) == "DPS 234.0", "level-scaled magic")
+	check(build.preview(201, 2, app.latest_attrs) == "DPS 135.0", "level-scaled magic (351 damage / 2.6s)")
 	check(build.preview(101, 0, app.latest_attrs) == "DPS 22.5", "locked physical at level one")
 	check(build.rune(303, 0).is_empty() and build.rune(203, 1).is_empty() and build.rune(202, 2).contains("凝神"), "legal sockets only")
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
@@ -51,7 +51,7 @@ func run() -> void:
 	ui.path_buttons[0].pressed.emit()
 	check(row_text(ui, 0).contains("栏位 2 → 推荐 1") and row_text(ui, 1).contains("栏位 1 → 推荐 2"), "recommendation does not replace current slots")
 	check(row_text(ui, 0).contains("DPS 30.0") and row_text(ui, 0).contains("升至 Lv2  →  DPS 39.0"), "next rank at current magic attack")
-	check(row_text(ui, 1).contains("升至 Lv3  →  DPS 288.0"), "last upgrade preview")
+	check(row_text(ui, 1).contains("升至 Lv3  →  DPS 166.2"), "last upgrade preview")
 	check(row_text(ui, 2).contains("未学习") and row_text(ui, 2).contains("角色等级 18 / 20"), "locked requirements")
 	var dash := row_text(ui, -2) # last skill before the footer
 	check(dash.contains("天生技能") and dash.contains("（不变）") and not dash.contains("自动升级"), "dash bypasses proficiency")

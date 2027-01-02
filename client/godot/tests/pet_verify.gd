@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/pet-g211/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/pet2-mech-g344/after/"
 var failures := 0
 
 func _initialize() -> void:
@@ -48,12 +48,46 @@ func run() -> void:
 	data.erase("expedition")
 	var me = world._me
 	check(me.pet.tier == 2 and me.pet.is_pet and me.companion.tier == 1 and me.pet.position.distance_to(me.companion.position)>1,"distinct companion and pet")
-	for size in [Vector2i(1280,720),Vector2i(844,390)]:
+	var hatch_scale: float = me.pet.creature.scale.x
+	pets.stage = 1
+	pets.attack = 3
+	pets.heal = 18
+	pets.rules.cooldown = 30
+	pets.collection.autoLoot = false
+	handler.handle_sprites(1130,2,data)
+	check(me.pet.stage == 1 and me.pet.creature.scale.x > hatch_scale,"same follower grows at evolution")
+	check(hud._pet_heal.text == "宠疗" and not hud._pet_heal.disabled and hud._pet_loot.text == "拾关","ready and loot off")
+	hud._pet_loot.pressed.emit()
+	check(hud._pet_loot.text == "拾关","offline request cannot change loot")
+	pets.collection.autoLoot = true
+	pets.serverNowMs = 1800000000000
+	pets.collection.healReadyAt = pets.serverNowMs + 30000
+	handler.handle_sprites(1130,3,data)
+	check(hud._pet_heal.disabled and hud._pet_heal.text == "宠疗30" and hud._pet_loot.text == "拾开","server cooldown and loot on")
+	pets.serverNowMs += 29999
+	handler.handle_sprites(1130,4,data)
+	await frame()
+	check(not hud._pet_heal.disabled and hud._pet_heal.text == "宠疗","countdown expires without another packet")
+	pets.collection.autoLoot = false
+	pets.collection.healReadyAt = pets.serverNowMs
+	handler.handle_sprites(1130,5,data)
+	check(hud._pet_loot.text == "拾关", "server confirms loot off")
+	pets.collection.autoLoot = true
+	pets.collection.healReadyAt += 30000
+	for size in [Vector2i(1280,844),Vector2i(844,390)]:
+		handler.handle_sprites(1130,4,data)
 		root.size = size
 		await frame()
 		check(hud._quick_pet.visible and hud._quick_ride.visible and not hud._quick_pet.get_global_rect().intersects(hud._quick_ride.get_global_rect()),"quick actions visible")
 		var chat = hud.get_node("ChatBox")
-		for key in [hud._quick_pet,hud._quick_ride]:
+		check(hud._pet_heal.visible and hud._pet_loot.visible and not hud._pet_heal.get_global_rect().intersects(hud._pet_loot.get_global_rect()),"pet commands visible and distinct")
+		var keys := [hud._quick_pet,hud._quick_ride,hud._pet_heal,hud._pet_loot]
+		for key in keys:
+			print(size, " ", key.text, " ", key.get_global_rect())
+			for other in keys + [hud._mount_button, hud._sprite_button, hud._menu_button]:
+				if key != other and key.get_global_rect().intersects(other.get_global_rect()):
+					check(false, key.text + " overlaps " + other.text)
+			check(Rect2(Vector2.ZERO,Vector2(size)).encloses(key.get_global_rect()),"HUD key fits")
 			check(not key.get_global_rect().intersects(chat.get_global_rect()) and not key.get_global_rect().intersects(chat.emote_button.get_global_rect()),"quick action clear of chat")
 		check(root.get_texture().get_image().save_png(OUT+"hud-%dx%d.png" % [size.x,size.y])==OK,"hud capture")
 		world._hud._sprite_button.pressed.emit()
@@ -63,7 +97,7 @@ func run() -> void:
 		await frame()
 		check(Rect2(Vector2.ZERO,Vector2(size)).encloses(ui.panel.get_global_rect()),"panel fits")
 		check(ui.buttons.size()==9 and ui.buttons[0].disabled and ui.buttons[2].text.contains("4000") and ui.buttons[3].text=="收回" and not ui.buttons[4].disabled,"cap, fee, follow and hatch")
-		check(ui.buttons[5].text.contains("进化") and not hud._quick_pet.visible,"evolution preview and overlay")
+		check(ui.buttons[5].text.contains("进化") and not hud._pet_loot.visible and not hud._pet_heal.visible and not hud._quick_pet.visible,"evolution preview and overlay")
 		for b in ui.buttons:
 			check(ui.panel.get_global_rect().encloses(b.get_global_rect()),"button inside")
 		var image := root.get_texture().get_image()
@@ -95,8 +129,9 @@ func run() -> void:
 		stable.queue_free()
 		await frame()
 	pets.collection.active = 0
+	pets.heal = 0
 	handler.handle_sprites(1130,1,data)
-	check(me.pet==null and me.companion.tier==1,"pet rest preserves sprite")
+	check(not hud._pet_heal.visible and not hud._pet_loot.visible and me.pet==null and me.companion.tier==1,"pet rest preserves sprite")
 	world.queue_free()
 	await frame()
 	print("pet_verify: ","PASS" if not failures else "FAIL")

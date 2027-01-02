@@ -15,7 +15,7 @@ func _init(id: int, evolution := 0, ground := false) -> void:
 	stage = clampi(evolution, 0, 3)
 	is_pet = ground
 	creature = Animal.new((PETS if ground else SPRITES)[tier - 1])
-	creature.scale = Vector3.ONE * (.75 if ground else .55 + .075 * stage)
+	creature.scale = Vector3.ONE * (.75 + .14 * stage if ground else .55 + .075 * stage)
 	add_child(creature)
 
 func _process(delta: float) -> void:

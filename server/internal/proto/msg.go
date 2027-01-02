@@ -351,10 +351,11 @@ type MovePosition struct {
 
 // EntityMove is S2C_EntityMove (1009).
 type EntityMove struct {
-	SkillID  int     `json:"skillId,omitempty"`
-	EntityID int64   `json:"entityId"`
-	Path     []Point `json:"path"`
-	Speed    float64 `json:"speed"`
+	MountJump bool    `json:"mountJump,omitempty"`
+	SkillID   int     `json:"skillId,omitempty"`
+	EntityID  int64   `json:"entityId"`
+	Path      []Point `json:"path"`
+	Speed     float64 `json:"speed"`
 }
 
 type Appearance struct {
@@ -431,6 +432,7 @@ type Damage struct {
 }
 
 type Combo struct {
+	LinkBonus  int `json:"linkBonus,omitempty"` // included in bonus
 	Hits       int `json:"hits"`
 	Best       int `json:"best"`
 	Bonus      int `json:"bonus"`
@@ -1119,12 +1121,20 @@ type QuestResult struct {
 // SkillState is one skill this class can cast. Level 0 means unlearned
 // (except innate 普攻/突进 which always report at least 1).
 type SkillState struct {
-	MP         int   `json:"mp"`
-	CDMs       int   `json:"cdMs"`
-	CooldownMs int64 `json:"cooldownMs"`
-	SkillID    int   `json:"skillId"`
-	Level      int   `json:"level"`
-	Exp        int   `json:"exp,omitempty"`
+	Mastery      int     `json:"mastery"`
+	Practice     int     `json:"practice,omitempty"`
+	NextPractice int     `json:"nextPractice,omitempty"`
+	Variant      int     `json:"variant,omitempty"`
+	Mult         float64 `json:"mult,omitempty"`
+	DurationMs   int     `json:"durationMs,omitempty"`
+	Range        int     `json:"range,omitempty"`
+	AOERadius    int     `json:"aoeRadius,omitempty"`
+	MP           int     `json:"mp"`
+	CDMs         int     `json:"cdMs"`
+	CooldownMs   int64   `json:"cooldownMs"`
+	SkillID      int     `json:"skillId"`
+	Level        int     `json:"level"`
+	Exp          int     `json:"exp,omitempty"`
 }
 
 // SkillSync is S2C_SkillSync (1042), sent after EnterGame.
@@ -1141,8 +1151,9 @@ type SkillLevelUp struct {
 
 // LearnSkillReq is C2S_LearnSkill (1100): learn (level=1) or gold-upgrade to Level.
 type LearnSkillReq struct {
-	SkillID int `json:"skillId"`
-	Level   int `json:"level"`
+	Variant *int `json:"variant,omitempty"` // 1 potency / 2 haste instead of level
+	SkillID int  `json:"skillId"`
+	Level   int  `json:"level"`
 }
 
 // LearnSkillResult is S2C_LearnSkillResult (1101).

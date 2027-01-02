@@ -148,6 +148,8 @@ func clonePlayer(p PlayerData) PlayerData {
 	}
 	p.SkillLevels = copyIntMap(p.SkillLevels)
 	p.SkillExp = copyIntMap(p.SkillExp)
+	p.SkillPractice = copyIntMap(p.SkillPractice)
+	p.SkillVariants = copyIntMap(p.SkillVariants)
 	p.RuneMasks = copyIntMap(p.RuneMasks)
 	if p.Quests != nil {
 		q := make(map[int]QuestProgress, len(p.Quests))

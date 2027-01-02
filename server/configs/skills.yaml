@@ -222,3 +222,8 @@ skills:
     reqLevel: 25
     learnGold: 8000
     upgradeGold: [2000, 5000]
+  # Free to learn at 50; upgrades by practice only. Promotions inherit the kit.
+  - {id: 150, name: 天崩斩, classes: [1], ultimate: true, reqLevel: 50, kind: phys, range: 2, aoe: true, aoeRadius: 4, cdMs: 75000, mp: 20, mult: 6.0}
+  - {id: 250, name: 星陨风暴, classes: [2], ultimate: true, reqLevel: 50, kind: magic, range: 6, aoe: true, aoeRadius: 5, cdMs: 75000, mp: 40, mult: 5.5}
+  - {id: 350, name: 逐日神箭, classes: [3], ultimate: true, reqLevel: 50, kind: phys, range: 8, cdMs: 75000, mp: 25, mult: 8.0}
+  - {id: 750, name: 裂空魔刃, classes: [7], ultimate: true, reqLevel: 50, kind: phys, range: 4, aoe: true, aoeRadius: 3, cdMs: 75000, mp: 30, mult: 6.5}
