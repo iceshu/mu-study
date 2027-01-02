@@ -46,6 +46,8 @@ func run() -> void:
 	for band in ["入门", "进阶", "困难"]:
 		check(has_label(ui.panel, band), "difficulty " + band)
 	check(has_label(ui.panel, "声望  +20  →  165"), "single offer reputation projection")
+	var reset := "北京时间 0 点重置任务与次数 · 未领奖励失效，声望保留"
+	check(has_label(ui.panel, reset) and has_label(ui.panel, "可领 1 单合计 · 金币 +2500  声望 +10"), "reset and earned rewards exclude open offers")
 	var out := OS.get_environment("BOUNTY_OUT")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
@@ -61,6 +63,7 @@ func run() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		check(has_label(ui.panel, data.rows[0].next.title) and has_label(ui.panel, "金币  +11000"), "replacement and reward preview")
+		check(has_label(ui.panel, reset) and has_label(ui.panel, "换入 · 金币 +5000") and has_label(ui.panel, "声望 -20"), "refresh shows gains and losses before spending")
 		check(has_label(ui.panel, "已接保留") and not ui.panel.has_node(accept), "pinned progress and no preview acceptance")
 		if out:
 			var filename := "refresh-%dx%d.png" % [dims.x,dims.y]
@@ -72,9 +75,17 @@ func run() -> void:
 	app._on_frame(1186,0,data)
 	check(not ui.panel.has_node("confirm_0") and ui.panel.get_node("refresh_0").disabled, "server update invalidates preview when exhausted")
 	data.remaining = 1
-	data.rows[2].claimed = true
 	data.rows[1].accepted = true
+	data.rows[1].count = 2
 	data.accepted = 2
+	app._on_frame(1186,0,data)
+	check(has_label(ui.panel, "可领 2 单合计 · 金币 +20500  声望 +60"), "sum multiple completed offers")
+	data.rows[2].claimed = true
+	data.rows[1].count = 1
+	data.msg = "已接取 · 双王陨落"
+	app._on_frame(1186,0,data)
+	check(has_label(ui.panel, reset) and ui.panel.get_node("claim_%d" % data.rows[1].id).text == "还差 1", "progress and reset survive status message")
+	data.msg = ""
 	app._on_frame(1186,0,data)
 	check(ui.panel.get_node(claim).disabled and ui.panel.get_node(accept).disabled and ui.panel.get_node("refresh_0").disabled,"claimed and capped")
 	ui.panel.get_node("close_0").pressed.emit()

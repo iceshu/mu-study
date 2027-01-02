@@ -22,7 +22,7 @@ func TestStoryChain(t *testing.T) {
 			t.Fatal("wrong recap", state)
 		}
 		next, hasNext := state["next"].(map[string]any)
-		if hasNext != (ch.ID < len(w.content.Story)) || hasNext && (next["title"] != w.content.Story[ch.ID].Title || next["lines"] != nil) {
+		if hasNext != (ch.ID < len(w.content.Story)) || hasNext && (next["title"] != w.content.Story[ch.ID].Title || next["gold"] != w.content.Story[ch.ID].Gold || next["lines"] != nil) {
 			t.Fatal("wrong preview", state)
 		}
 		w.claimStory(e, ch.ID+1)

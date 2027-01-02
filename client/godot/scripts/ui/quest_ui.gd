@@ -9,6 +9,8 @@ var _name_label: Label
 var _location: Label
 var _reward: QuestRewards
 var _reward_title: Label
+var _chain: Label
+var _balance: Label
 var _detail_scroll: ScrollContainer
 var panel: Control
 var rows: VBoxContainer
@@ -103,11 +105,21 @@ func _ready() -> void:
 	_location.add_theme_color_override("font_color", MuTheme.TEXT_SUB)
 	_location.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(_location)
+	_chain = _label("")
+	_chain.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_chain.add_theme_color_override("font_color", MuTheme.GOLD_HI)
+	_chain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_chain)
 	_reward_title = _label("交付奖励预览")
 	_reward_title.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	right.add_child(_reward_title)
 	_reward = QuestRewards.new()
 	right.add_child(_reward)
+	_balance = _label("")
+	_balance.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+	_balance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_balance)
+	GameApp.inventory.changed.connect(_update_balance)
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
 	action = _button(actions, "接受", _act)
@@ -226,6 +238,34 @@ func _map_cn_name(mid: String) -> String:
 	}
 	return str(NAMES.get(mid, mid))
 
+func _update_balance() -> void:
+	var rewards: Dictionary = state.definition(selected).get("rewards", {})
+	var parts := PackedStringArray()
+	var inv = GameApp.inventory
+	var gold := int(rewards.get("gold", 0))
+	if gold > 0:
+		parts.append("金币 %d → %d" % [inv.gold, inv.gold + gold])
+	var full := false
+	if not rewards.get("items", []).is_empty():
+		var free := maxi(0, inv.capacity - inv.bag.size())
+		full = free == 0
+		parts.append("背包已满，留意堆叠空间" if full else "背包空位 %d" % free)
+	_balance.text = "    ·    ".join(parts)
+	_balance.visible = not state.is_finished(selected) and not parts.is_empty()
+	_balance.add_theme_color_override("font_color", Color("ffac82") if full else MuTheme.TEXT_SUB)
+
+func _chain_hint(id: int) -> String:
+	var links := PackedStringArray()
+	for next in ServerRules.QUESTS.values():
+		if int(next.get("requires", 0)) != id: continue
+		var next_id := int(next.id)
+		var hint := "交付后续接" if not state.is_finished(id) else "下一环"
+		var status := state.status_text(next_id) if state.quests.has(next_id) else "等级 %d" % int(next.minLevel)
+		links.append("%s：%s · %s" % [hint, next.name, status])
+	if links.is_empty() and int(state.definition(id).get("requires", 0)) > 0:
+		return "任务链已完成" if state.is_finished(id) else "任务链最后一环"
+	return "\n".join(links)
+
 func _update_detail() -> void:
 	for row in rows.get_children():
 		if row is Button:
@@ -245,6 +285,9 @@ func _update_detail() -> void:
 				face.border_width_left = 4
 				row.add_theme_stylebox_override("normal", face)
 	var data := state.definition(selected)
+	_update_balance()
+	_chain.text = "" if data.is_empty() else _chain_hint(selected)
+	_chain.visible = not _chain.text.is_empty()
 	if data.is_empty():
 		_name_label.text = "任务详情"
 		_location.text = ""
@@ -264,9 +307,16 @@ func _update_detail() -> void:
 	_name_label.text = "%s · %s" % [data.name, state.status_text(selected)]
 	detail.text = state.objectives_text(selected)
 	_location.text = "等级要求：%d%s" % [int(data.minLevel), loc_line]
-	_reward_title.text = "任务奖励" if state.is_finished(selected) else "交付奖励预览"
+	_reward_title.text = "已领取奖励" if state.is_finished(selected) else "交付奖励预览"
+	if data.get("autoComplete", false) and not state.is_finished(selected):
+		_reward_title.text = "奖励预览 · 达成后自动结算"
 	_reward.display(data.get("rewards", {}))
 	_reward_title.visible = _reward.visible
+	if state.is_finished(selected):
+		action.hide()
+		nav_btn.hide()
+		message.text = ""
+		return
 	action.show()
 	var accepted := state.quests.has(selected)
 	if accepted:

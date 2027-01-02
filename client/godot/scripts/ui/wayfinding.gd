@@ -101,9 +101,16 @@ func sample(world, safe: Array) -> void:
 		elif state.complete_reason(id).is_empty(): action = "交付"
 		else:
 			for obj in state.definition(id).get("objectives", []):
-				if obj.get("type", "kill") == "kill" and state.progress(id, obj.tplId) < obj.count:
-					action = "击杀" + str(obj.get("name", "目标")).left(5)
-					break
+				var kind := str(obj.get("type", "kill"))
+				if kind == "kill":
+					var left := int(obj.count) - state.progress(id, int(obj.tplId))
+					if left <= 0: continue
+					action = "%s剩%d" % [str(obj.get("name", "目标")).left(4), left]
+				elif state.guide_progress(id, kind) < int(obj.count):
+					action = str(QuestState.GUIDE_VERBS.get(kind, action))
+				else:
+					continue
+				break
 		symbol = "?" if action == "交付" else ("!" if action == "接取" else "")
 		pins[quest] = symbol
 		var running: bool = adventure.navigation_id == id and goal == quest
@@ -113,8 +120,8 @@ func sample(world, safe: Array) -> void:
 		var reach := 0 if dest.map != _map else (3 if dest.has("npc") else 1)
 		if maxi(absi(delta.x), absi(delta.y)) <= reach: cue = "已到达"
 		route_text = cue + " · " + action
-		if delta != Vector2i.ZERO:
-			route_text += " · " + direction(delta).replace(" · ", "")
+		if cue != "已到达":
+			route_text += "  " + direction(delta).replace(" · ", "")
 	elif not dest.is_empty():
 		route_text = "无直达路线 · 请先换图"
 	elif GameApp.quest_state.tracked_id():

@@ -73,6 +73,18 @@ func run() -> void:
 	ui.open_quest()
 	check(app.quest_state.tracked_id() == 1 and ui.selected == 1 and ui._location.text.contains("(50, 68) · 1 格"), "movement reranks prefetched rows and updates destination")
 	check(ui._reward.get_child_count() == 3 and ui._reward_title.text.contains("预览"), "exp, gold and item preview")
+	var wallet: int = app.inventory.gold
+	app.inventory.gold = 300
+	app.inventory.changed.emit()
+	check(ui._balance.text.contains("300 → 350") and ui._balance.text.contains("背包空位"), "reward forecast follows inventory sync")
+	app.inventory.gold = wallet
+	app.quest_state.apply_sync({"quests":[{"id":200}]})
+	ui.open_quest(200)
+	check(ui._chain.text.contains("勇者大陆的毒牛怪") and ui._chain.text.contains("等级 6"), "regional chain previews next requirement")
+	app.quest_state.apply_sync({"quests":[{"id":200,"done":true},{"id":201}]})
+	check(ui._chain.text.contains("进行中") and not ui._balance.visible and not ui.action.visible, "turned-in quest shows successor progress without a second payout")
+	ui.open_quest(108)
+	check(ui._chain.text.contains("最后一环") and ui._reward_title.text.contains("自动结算"), "guide finale and automatic settlement")
 	ui.queue_free()
 	await process_frame
 	var turns := []
@@ -168,7 +180,7 @@ func capture_x7_nav_screenshots() -> void:
 		var guide = hud._top_bar.guide
 		guide.sample(world, world.PVP_SAFE.lorencia)
 		check(guide.quest == Vector2i(50, 68) and guide.goal == guide.quest, "radar uses the catalog target and live destination")
-		check(guide.route_text.contains("寻路中"), "tracker identifies active quest path")
+		check(guide.route_text.contains("寻路中") and guide.route_text.contains("攻击"), "tracker identifies active quest path and guide action")
 		check(guide.terrain != null and not guide.path.is_empty(), "radar relief and route available")
 		check(is_equal_approx(guide.bearing.length(), 1.0), "off-screen quest has a normalized screen direction")
 		var terrain = guide.terrain
@@ -218,7 +230,10 @@ func capture_x7_nav_screenshots() -> void:
 			root.content_scale_size = dims
 			hud._test_vp = Vector2(dims)
 			hud._layout_touch_ui()
+			journal.open_quest(1)
 			await capture(out.path_join("journal_%d.png" % dims.x))
+			journal.open_quest(100)
+			await capture(out.path_join("chain_%d.png" % dims.x))
 		journal.queue_free()
 		await process_frame
 		app.quest_state.apply_sync({"quests":[{"id":1,"done":true}]})

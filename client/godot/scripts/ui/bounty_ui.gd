@@ -35,11 +35,15 @@ func _draw_board() -> void:
 	for row in GameApp.bounty.get("rows", []):
 		var y := 68 + 78 * i
 		var ink: Color = INKS[int(_offer(row).tier)]
-		panel.draw_style_box(MU._flat_box(Color("26211c"), Color("55452f"), 1, 4), Rect2(18, y, 764, 70))
+		var ready_now := _claimable(row)
+		var fill := Color("20312b") if ready_now else Color("26211c")
+		var edge := Color("6bbda1") if ready_now else Color("55452f")
+		panel.draw_style_box(MU._flat_box(fill, edge, 1, 4), Rect2(18, y, 764, 70))
 		panel.draw_rect(Rect2(19, y + 4, 3, 62), ink)
 		panel.draw_line(Vector2(99, y + 12), Vector2(99, y + 58), Color("594933"))
-		panel.draw_rect(Rect2(367, y + 47, 94, 4), Color("514536"))
-		panel.draw_rect(Rect2(367, y + 47, 94 * float(row.count) / row.goal, 4), ink)
+		if row.accepted:
+			panel.draw_rect(Rect2(367, y + 47, 94, 4), Color("514536"))
+			panel.draw_rect(Rect2(367, y + 47, 94 * float(row.count) / row.goal, 4), ink)
 		i += 1
 
 func _label(value: String, x: int, y: int, px: int, ink: Color) -> void:
@@ -94,6 +98,9 @@ func _open_wanted() -> void:
 	ui.tree_exiting.connect(panel.show)
 	add_child(ui)
 
+func _claimable(row: Dictionary) -> bool:
+	return row.accepted and not row.claimed and row.count >= row.goal
+
 func _offer(row: Dictionary) -> Dictionary:
 	return row.get("next", row) if preview else row
 
@@ -133,6 +140,9 @@ func _render() -> void:
 	elif not can_refresh:
 		refresh_text = "刷新已用完"
 	_button("取消预览" if preview else refresh_text, 590, 9, 130, "refresh", 0, can_refresh)
+	var ready_count := 0
+	var gold := 0
+	var points := 0
 	for i in range(s.rows.size()):
 		var r: Dictionary = s.rows[i]
 		var y := 68 + 78 * i
@@ -147,31 +157,43 @@ func _render() -> void:
 		_label(offer.title, 119, y + 7, 19, MU.TEXT_MAIN)
 		_label(TIERS[tier], 222, y + 11, 14, ink)
 		_label(offer.objective, 119, y + 36, 15, SOFT)
-		_label("%d  /  %d" % [r.count, offer.goal], 389, y + 12, 16, ink)
+		if r.accepted:
+			_label("%d  /  %d" % [r.count, offer.goal], 389, y + 12, 16, ink)
+		else:
+			_label("目标 ×%d" % offer.goal, 383, y + 22, 16, ink)
 		_label("金币  +%d" % offer.gold, 483, y + 10, 16, MU.TEXT_GOLD)
 		var rep: String = "声望  +%d" % offer.points
 		if not r.claimed:
 			rep += "  →  %d" % (s.points + offer.points)
 		_label(rep, 483, y + 36, 14, SOFT)
 		if preview:
-			var status := "已接保留" if r.accepted else "将换入"
-			_label(status, 672, y + 22, 16, SOFT if r.accepted else ink)
+			if r.accepted:
+				_label("已接保留", 672, y + 22, 16, SOFT)
+			else:
+				_label("换入 · 金币 %+d" % (offer.gold - r.gold), 637, y + 10, 14, ink)
+				_label("声望 %+d" % (offer.points - r.points), 682, y + 36, 14, SOFT)
 			continue
-		var ready_now: bool = r.count >= r.goal and not r.claimed
-		var title := "已领取" if r.claimed else ("领取奖励" if ready_now else "进行中")
+		var ready_now := _claimable(r)
+		if ready_now:
+			ready_count += 1
+			gold += int(r.gold)
+			points += int(r.points)
+		var title: String = "已领取" if r.claimed else ("领取奖励" if ready_now else "还差 %d" % (r.goal - r.count))
 		if not r.accepted:
 			title = "接取" if s.accepted < s.limit else "已达上限"
 		_button(title, 647, y + 13, 118, "claim" if r.accepted else "accept", r.id, ready_now if r.accepted else s.accepted < s.limit)
+	_label("北京时间 0 点重置任务与次数 · 未领奖励失效，声望保留", 145, 327, 14, SOFT)
 	if preview:
-		_label("消耗 1 次刷新（当前 %d 次） · 仅更换未接悬赏，保留已接进度" % s.remaining, 28, 314, 16, MU.TEXT_GOLD)
+		_label("确认消耗 1 次刷新（剩 %d 次） · 仅换未接单，右侧为奖励差额" % (s.remaining - 1), 145, 303, 15, MU.TEXT_GOLD)
 		_button("确认刷新", 647, 305, 118, "confirm", 0, can_refresh)
 		return
 	_button("猎人公会", 20, 305, 110, "hunter", 0, true)
-	var hint := "接取后计数 · 刷新只换未接单 · 声望按单预估"
-	if capped:
-		hint = "今日接取已满，无法刷新 · 请在重置前领奖"
+	var hint := "接取后计数 · 刷新只换未接单 · 箭头为单笔领奖后声望"
+	if ready_count > 0:
+		hint = "可领 %d 单合计 · 金币 +%d  声望 +%d" % [ready_count, gold, points]
+	elif capped:
+		hint = "今日接取已满 · 领奖后不返还名额"
 	elif not can_refresh:
 		hint = "今日刷新已用完 · 接取后开始计数"
-	_label(s.msg if s.msg != "" else hint, 145, 313, 15, MU.TEXT_GOLD)
-	_label("北京时间 0 点重置", 521, 314, 14, SOFT)
+	_label(s.msg if s.msg != "" else hint, 145, 303, 15, MU.TEXT_GOLD)
 	_button("赛季榜", 660, 305, 110, "season", 0, true)

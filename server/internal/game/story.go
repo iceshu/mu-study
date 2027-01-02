@@ -149,10 +149,10 @@ func (w *World) storyState(e *Entity, msg string) map[string]any {
 	if done > 0 && done <= len(chapters) {
 		state["previous"] = chapters[done-1]
 	}
-	// Preview only the destination and task, not future dialogue.
+	// Preview the task and reward without revealing future dialogue.
 	if done >= 0 && done < len(chapters)-1 {
 		next := chapters[done+1]
-		state["next"] = map[string]any{"title": next.Title, "region": next.Region, "objective": next.Objective, "goal": next.Goal}
+		state["next"] = map[string]any{"title": next.Title, "region": next.Region, "objective": next.Objective, "goal": next.Goal, "gold": next.Gold}
 	}
 	return state
 }

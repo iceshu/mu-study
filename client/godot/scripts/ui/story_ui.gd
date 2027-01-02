@@ -16,6 +16,8 @@ var recap_page := 0
 var chapter := {}
 var page := 0
 var art: Texture2D
+var preview := Label.new()
+const JADE := Color("93e5c2")
 
 func _ready() -> void:
 	z_index = 23
@@ -35,6 +37,11 @@ func _ready() -> void:
 	speech.add_theme_font_override("font", MuTheme.body_font())
 	speech.add_theme_font_size_override("font_size", 19)
 	speech.add_theme_color_override("font_color", IVORY)
+	panel.add_child(preview)
+	preview.position = Vector2(280, 300)
+	preview.add_theme_font_override("font", MuTheme.body_font())
+	preview.add_theme_font_size_override("font_size", 16)
+	preview.add_theme_color_override("font_color", MUTED)
 	recap = _button("上章回顾", 428, 6, 132)
 	recap.pressed.connect(func():
 		reviewing = not reviewing
@@ -44,7 +51,7 @@ func _ready() -> void:
 	replay.pressed.connect(func(): _show_page(0))
 	skip = _button("仅跳过对话", 500, 183, 127)
 	advance = _button("下一句", 636, 183, 120)
-	claim = _button("领取奖励", 616, 298, 140)
+	claim = _button("领取奖励", 606, 248, 150)
 	skip.pressed.connect(func(): _show_page(chapter.lines.size()))
 	advance.pressed.connect(func():
 		if reviewing:
@@ -110,12 +117,34 @@ func _show_page(index: int) -> void:
 		speech.text = chapter.lines[page]
 		advance.text = "下一句" if page+1 < chapter.lines.size() else "结束对话"
 	else:
-		speech.text = "目标已达成，领取奖励后继续旅程。" if GameApp.story.count >= chapter.goal else "前往%s · %s" % [chapter.region, chapter.objective]
+		speech.text = _guidance()
+	preview.visible = claim.visible
 	if claim.visible:
-		claim.disabled = GameApp.story.count < chapter.goal or reading
-		claim.text = "目标未完成" if GameApp.story.count < chapter.goal else "领取奖励"
+		preview.text = _unlock_preview()
+		var remaining := maxi(0, chapter.goal - GameApp.story.count)
+		claim.disabled = remaining > 0 or reading
+		claim.text = "还差 %d" % remaining if remaining else ("结束对话后领取" if reading else "领取奖励")
 		PanelSkin.chip(claim, not claim.disabled)
 	panel.queue_redraw()
+
+func _guidance() -> String:
+	var remaining := maxi(0, chapter.goal - GameApp.story.count)
+	if chapter.get("kind") == "collect":
+		return ("已备齐。" if not remaining else "背包还缺 %d 件。" % remaining) + "领奖时核对背包，不扣除物品。"
+	if not remaining:
+		return "目标已达成，领取奖励后继续旅程。"
+	if chapter.get("kind") == "kill":
+		return "在%s%s，还需击败 %d 只。" % [chapter.region, chapter.objective, remaining]
+	return "前往%s · %s" % [chapter.region, chapter.objective]
+
+func _unlock_preview() -> String:
+	if not GameApp.story.has("next"):
+		return "终章 · 领奖后阅读尾声" if chapter.id == GameApp.story.total else ""
+	var hint: Dictionary = GameApp.story.next
+	var task := str(hint.objective)
+	if hint.goal > 1: task += " ×%d" % hint.goal
+	var reward: String = "    +%d 金币" % hint.gold if hint.has("gold") else ""
+	return "领奖解锁  /  第 %02d 章  %s%s\n%s · %s" % [chapter.id + 1, hint.title, reward, hint.region, task]
 
 func _text(x: int, y: int, s: String, px: int, ink: Color) -> void:
 	panel.draw_string(MuTheme.body_font(), Vector2(x,y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
@@ -135,7 +164,11 @@ func _paint() -> void:
 	_text(38, 274, "终章  /  尾声" if shown.is_empty() else "第 %02d 章  /  %s" % [shown.id, shown.region], 16, GOLD)
 	_text(38, 315, shown.get("title", "归来的人"), 24, IVORY)
 	for i in int(state.total):
-		panel.draw_rect(Rect2(280 + i*24, 241, 20, 4), GOLD if i < state.completed else Color("55462d"))
+		var segment := Rect2(222 + i*10, 26, 7, 10)
+		panel.draw_rect(segment, GOLD if i < state.completed else Color("55462d"))
+		if i == state.completed:
+			panel.draw_rect(segment, JADE, false, 1)
+	panel.draw_rect(Rect2(280, 236, 476, 1), Color("806334"))
 	if reviewing:
 		_text(280, 96, "回顾  /  " + shown.speaker, 20, GOLD)
 		_text(280, 212, "对话   %02d / %02d" % [recap_page+1, shown.lines.size()], 16, MUTED)
@@ -144,19 +177,16 @@ func _paint() -> void:
 		return
 	if chapter.is_empty():
 		_text(280, 96, "全篇完成", 21, GOLD)
+		_text(280, 274, "全部章节奖励已领取", 18, JADE)
 		return
 	_text(280, 96, chapter.speaker if advance.visible else "章节目标", 20, GOLD)
 	if advance.visible:
 		_text(280, 201, "对话   %02d / %02d" % [page+1, chapter.lines.size()], 16, MUTED)
 		_text(280, 224, "跳过不影响目标进度，可重读", 15, MUTED)
-	elif state.has("next"):
-		_text(280, 212, "领奖解锁  /  " + state.next.title, 17, GOLD)
-	_text(280, 275, "%s    %d / %d" % [chapter.objective, state.count, chapter.goal], 18, IVORY)
-	_text(280, 303, "章节奖励    +%d 金币" % chapter.gold, 17, GOLD)
-	if state.has("next"):
-		var hint: Dictionary = state.next
-		var task := str(hint.objective)
-		if hint.goal > 1: task += " ×%d" % hint.goal
-		_text(280, 333, "下章  %s · %s" % [hint.region, task], 15, MUTED)
-	elif chapter.id == state.total:
-		_text(280, 333, "终章 · 领奖后阅读尾声", 15, MUTED)
+	else:
+		_text(280, 212, "已达成 · 可领奖" if not claim.disabled else "进行中 · 完成目标后领取", 17, JADE if not claim.disabled else MUTED)
+	_text(280, 260, "%s    %d / %d" % [chapter.objective, state.count, chapter.goal], 17, IVORY)
+	panel.draw_rect(Rect2(280, 277, 146, 6), Color("55462d"))
+	var ratio := clampf(float(state.count) / chapter.goal, 0, 1)
+	panel.draw_rect(Rect2(280, 277, 146 * ratio, 6), JADE)
+	_text(444, 286, "本章 +%d 金币" % chapter.gold, 17, GOLD)
