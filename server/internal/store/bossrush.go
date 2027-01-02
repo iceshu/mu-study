@@ -84,8 +84,8 @@ func (s *SQLiteStore) RecordRush(event SpeedEvent, week string, ms int64, ids ..
 
 func recordRushTx(tx *sql.Tx, event SpeedEvent, week string, ms, id int64) error {
 	_, err := tx.Exec(`INSERT INTO weekly_speed(event,week,id,ms)
- SELECT ?,?,?,? WHERE ?>0 AND NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
- ON CONFLICT(event,week,id) DO UPDATE SET ms=excluded.ms WHERE excluded.ms<ms`, event, week, id, ms, ms, event, week)
+ SELECT ?,?,?,? WHERE (? > 0 OR ? = ?) AND NOT EXISTS(SELECT 1 FROM weekly_speed_clock WHERE event=? AND week>?)
+ ON CONFLICT(event,week,id) DO UPDATE SET ms=excluded.ms WHERE excluded.ms<ms`, event, week, id, ms, ms, event, TowerSeason, event, week)
 	return err
 }
 

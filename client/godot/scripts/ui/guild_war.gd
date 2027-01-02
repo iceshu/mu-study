@@ -23,6 +23,8 @@ var countdown: Label
 var rules: Label
 var reward_preview: Label
 var siege_entry: Label
+var catapult: Button
+var ballista: Button
 var personal: Label
 var roster_id := 0
 var member_count := 0
@@ -128,6 +130,8 @@ func _ready() -> void:
 	season.hide()
 	siege_entry = _label(panel, "", Rect2(24,310,318,54), 15, JADE)
 	siege_entry.hide()
+	catapult = _button(panel, "造投石车", Rect2(365,320,152,44), GameApp.send_war.bind("catapult"))
+	ballista = _button(panel, "造弩炮", Rect2(528,320,152,44), GameApp.send_war.bind("ballista"))
 	personal = _label(panel, "", Rect2(24,340,318,48), 15, JADE)
 	flag_preview = _label(panel, "", Rect2(24,310,318,26), 15, GOLD)
 	flag_preview.hide()
@@ -365,7 +369,32 @@ func _siege_preview(s: Dictionary, bidding: bool, qualified: bool) -> void:
 	siege_entry.text = "入场时段   " + window + "\n" + hint
 	reward_preview.text = "胜盟全员平分 %s 金币 · 邮件发放\n正分最高夺城 · 获城主称号\n在任盟员打怪：金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp]
 
+func _workshop(s: Dictionary) -> void:
+	var r: Dictionary = s.siege
+	var target := int(r.target)
+	var rally: String = FLAGS[int(r.rally)] if r.rally >= 0 else "大营"
+	var wave := int(s.revive) if s.revive > 0 else int(r.wave)
+	siege_entry.text = "复活波次   %d 秒  ·  %s集结\n我的战功   %d   ·   MVP 邮件 %s 金币" % [wave,rally,r.merit,_gold(r.gold)]
+	heading.text = "战盟积分   ·   MVP %s  %d" % [_short(r.leader,6) if r.leader else "待定",r.best]
+	enter.hide()
+	season.hide()
+	catapult.show()
+	ballista.show()
+	var own := target >= 0 and int(s.flags[target].owner) == GameApp.guild_id
+	var blocked: bool = target < 0 or r.has("engine") or s.revive > 0 or int(s.flags[target].get("hp",0)) == 0
+	catapult.disabled = blocked or own
+	ballista.disabled = blocked
+	lord.text = "攻城工坊   ·   " + (FLAGS[target] if target >= 0 else "靠近城门 8 格内")
+	if r.has("engine"):
+		var m: Dictionary = r.engine
+		lord.text = "%s  ·  %s   %s" % [FLAGS[int(m.gate)],"投石车" if m.kind == "catapult" else "弩炮", "建造中 %d 秒" % m.build if m.build > 0 else "余 %d 发" % m.shots]
+	rules.text = "每盟限一台，连射 5 发。投石车每发 −20\n弩炮攻门 −10，守己方门每发修复 15\n破门后独占 %d 秒，持门可夺水晶" % s.capture
+	reward_preview.text = "城门过半且无争夺，可在门前复活\n战功   夺点 +20   击杀 +%d   炮击 +2\n最高战功获 MVP，同分账号编号小者优先" % s.kill
+
 func _refresh() -> void:
+	catapult.hide()
+	ballista.hide()
+	enter.show()
 	var s := GameApp.war_state
 	strip.visible = GameApp.map_id == "loren" and s.get("inside", false)
 	result.text = GameApp.war_result
@@ -470,6 +499,17 @@ func _refresh() -> void:
 		cards[i].text = "%s   %d,%d\n%s" % [FLAGS[i],f.x,f.y,state]
 		meters[i].max_value = s.capture
 		meters[i].value = f.progress if f.challenger else (s.capture if f.owner else 0)
+		if f.get("maxHp",0) > 0 and not f.challenger:
+			var hp := int(f.get("hp",0))
+			var phase := "坚固" if hp > 50 else ("受损" if hp > 0 else "已破")
+			if f.get("contested",false): phase = "争夺"
+			var tint := JADE if hp > 50 else CORAL
+			state = "%s  %s %d/%d" % [_short(owner),phase,hp,f.maxHp]
+			cards[i].text = "%s   %d,%d\n%s" % [FLAGS[i],f.x,f.y,state]
+			cards[i].add_theme_color_override("font_color",tint)
+			meters[i].max_value = f.maxHp
+			meters[i].value = hp
+			meters[i].add_theme_stylebox_override("fill", _box(tint,tint))
 		summary.append(FLAGS[i].left(1)+"·"+(_short(owner,3) if not f.challenger else "%d%%" % (100*f.progress/s.capture)))
 		if strip.visible and world.is_inside_tree(): _flag(i, Vector3(f.x,0,f.y), FLAGS[i]+" · "+state, int(s.radius))
 	if not s.open and s.now < s.start:
@@ -483,7 +523,10 @@ func _refresh() -> void:
 	if GameApp.map_id == "lorencia" and winner: _flag(0, Vector3(50,0,51), "罗兰城主 · "+winner, 0)
 	var timer: String = "%d 秒复活" % s.revive if s.revive > 0 else countdown.text
 	if siege:
+		if strip.visible and s.open and s.has("siege"): _workshop(s)
 		battle_summary = "攻城战    %s    我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
+		if s.has("siege"):
+			battle_summary = "攻城工坊  ·  %s  ·  我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
 		compact_score = "战报\n%d 分" % mine
 	else:
 		var rate := held * int(s.hold)

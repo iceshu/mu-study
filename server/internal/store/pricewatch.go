@@ -21,6 +21,9 @@ func recordSale(ctx context.Context, tx *sql.Tx, l Listing, month string) error 
 			return err
 		}
 	}
+	if err := recordCandle(ctx, tx, l); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO price_history(tpl,unit,sold) VALUES(?,?,unixepoch())`, l.Item.TplID, unitPrice(l)); err != nil {
 		return err
 	}
@@ -29,7 +32,7 @@ func recordSale(ctx context.Context, tx *sql.Tx, l Listing, month string) error 
 }
 
 func priceAlerts(ctx context.Context, tx *sql.Tx, l Listing, owner int64, cooldown int) ([]MailDraft, error) {
-	if l.Increment != 0 {
+	if l.Increment != 0 || l.Order {
 		return nil, nil
 	}
 	rows, err := tx.QueryContext(ctx, `UPDATE price_watch SET notified=unixepoch() WHERE tpl=? AND ceiling>=? AND viewer<>? AND notified<=unixepoch()-? RETURNING viewer`, l.Item.TplID, unitPrice(l), owner, cooldown)
@@ -59,7 +62,7 @@ var ErrWatchLimit = errors.New("监控数量已达上限")
 func (s *SQLiteStore) MarketFloor(ctx context.Context, viewer int64, tpl int) (int, error) {
 	var floor int
 	err := s.db.QueryRowContext(ctx, `SELECT coalesce(min(1+(price-1)/max(1,json_extract(item,'$.count'))),0)
- FROM market WHERE increment=0 AND expires>unixepoch() AND seller<>? AND json_extract(item,'$.tplId')=?`, viewer, tpl).Scan(&floor)
+ FROM market WHERE buy_order=0 AND increment=0 AND expires>unixepoch() AND seller<>? AND json_extract(item,'$.tplId')=?`, viewer, tpl).Scan(&floor)
 	return floor, err
 }
 

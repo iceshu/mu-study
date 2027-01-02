@@ -33,9 +33,10 @@ func run() -> void:
 		await process_frame
 		var hud = world._hud
 		hud._ensure_hud_phase2()
-		var data := {"best": 38, "floor": 0, "remaining": 0, "free": 1, "fee": 0, "swept": false, "sweepPercent": 50}
-		data.merge({"previewEnemy":"蜘蛛 ×4", "preview":"1 层 · 37 金币 · 18 经验", "milestone":40, "milestoneGold":2500, "gemPercent":35,
+		var data := {"best": 38, "entry": 31, "seals": 53, "floor": 0, "remaining": 0, "free": 1, "fee": 0, "swept": false, "sweepPercent": 50}
+		data.merge({"previewEnemy":"蜘蛛 ×4", "preview":"31 层 · 1162 金币 · 581 经验", "milestone":40, "milestoneGold":2500, "gemPercent":35,
 			"sweepGold":11115, "sweepExp":5557, "affix":{"name":"狂怒", "hp":0, "attack":20, "reward":25}})
+		data.shop = [{"tpl":37,"name":"守塔之戒","cost":30,"stats":"防御 +12   生命 +80"}, {"tpl":38,"name":"深渊王戒","cost":120,"stats":"防御 +18   攻击 +24   魔攻 +24"}]
 		var ui
 		if mid == "lorencia":
 			hud.open_menu()
@@ -44,7 +45,11 @@ func run() -> void:
 			hud._tower_button.pressed.emit()
 			ui = hud.get_node("TowerUI")
 		else:
-			data.floor = 24
+			data.floor = 114
+			data.best = 113
+			data.entry = 111
+			data.depth = {"name":"血怒", "hp":10, "attack":16, "reward":10}
+			data.warning = "火焰精英"
 			data.remaining = 3
 			ui = hud.get_node("TowerBanner")
 			for i in 3:
@@ -54,6 +59,17 @@ func run() -> void:
 			root.size = dims
 			await shot("panel" if mid == "lorencia" else "hud")
 			check(ui.visible and Rect2(Vector2.ZERO,Vector2(dims)).encloses(ui.panel.get_global_rect()), "fits %s" % dims)
+			if mid == "lorencia":
+				check(ui.primary.text.contains("31"), "server checkpoint")
+				ui.shop.pressed.emit()
+				await shot("shop")
+				check(ui.buys[0].visible and not ui.buys[0].disabled and ui.buys[1].disabled and not ui.primary.visible, "shop affordability")
+				ui.shop.pressed.emit()
+				var deep := data.duplicate()
+				deep.merge({"best":113,"entry":111,"milestone":120,"preview":"111 层 · 4578 金币 · 2289 经验","previewEnemy":"魔王扎坎 ×4","depth":{"name":"血怒","hp":10,"attack":16,"reward":10}}, true)
+				app._on_frame(1115, 0, deep)
+				await shot("endless")
+				app._on_frame(1115, 0, data)
 			check(ui.secondary.size.y >= 44 and not ui.secondary.disabled, "touch control")
 		if mid == "lorencia":
 			check(ui._milestone(38).contains("2500") and ui._sweep_hint(38).contains("11115"), "server rewards")
@@ -97,7 +113,7 @@ func run() -> void:
 			await shot("milestone")
 			data.floor = 100
 			app._on_frame(1115, 0, data)
-			check(ui.primary.disabled, "summit")
+			check(not ui.primary.disabled and ui.primary.text == "下一层", "continue beyond 100")
 		world.queue_free()
 		await process_frame
 	print("tower_verify: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])

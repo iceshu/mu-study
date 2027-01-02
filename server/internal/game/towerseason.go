@@ -29,7 +29,7 @@ const towerScoreBase = 10001
 
 func (w *World) recordTowerSeason(id int64, floor int, now time.Time) {
 	db, ok := w.players.(*store.SQLiteStore)
-	if !ok || id == 0 || floor < 1 || floor > towerTop || len(w.content.TowerSeason) == 0 {
+	if !ok || id == 0 || floor < 1 || len(w.content.TowerSeason) == 0 {
 		return
 	}
 	if err := db.RecordRush(store.TowerSeason, raceMonth(now), int64(towerScoreBase-floor), id); err != nil {

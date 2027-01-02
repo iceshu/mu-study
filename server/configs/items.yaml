@@ -330,6 +330,10 @@ items:
     classes: [1, 2, 3, 7]
     price: 800
 
+  # 万魔塔专属兑换
+  - {tplId: 37, name: 守塔之戒, type: equip, slot: ring, def: 12, hp: 80}
+  - {tplId: 38, name: 深渊王戒, type: equip, slot: ring, atk: 24, matk: 24, def: 18}
+
   # 青铜套装（setId 1）：同套 2/4/6 件激活加成，见 sets.yaml。
   # 需求高于新手属性，不会改动 starter 数值断言。
   - tplId: 30

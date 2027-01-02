@@ -140,6 +140,7 @@ type SecretProgress struct {
 }
 
 type TowerProgress struct {
+	Spent int    `json:"spent,omitempty"` // Tower seals earned are derived from lifetime Best.
 	Best  int    `json:"best"`
 	Day   string `json:"day"`
 	Used  int    `json:"used"`

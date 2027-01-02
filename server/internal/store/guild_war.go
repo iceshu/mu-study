@@ -24,6 +24,11 @@ func (s *SQLiteStore) LastLord() (CastleLord, error) {
 // Day is the Shanghai calendar date. Crown and offline mail commit together;
 // a duplicate settlement cannot issue a second pool, even after a restart.
 func (s *SQLiteStore) Crown(l CastleLord, pool int) error {
+	return s.CrownWithMVP(l, pool, 0, 0)
+}
+
+// CrownWithMVP includes the personal award in the same daily idempotency boundary.
+func (s *SQLiteStore) CrownWithMVP(l CastleLord, pool int, mvp int64, bonus int) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -68,6 +73,15 @@ func (s *SQLiteStore) Crown(l CastleLord, pool int) error {
 			return err
 		}
 		if _, err = tx.Exec(`INSERT INTO mails(account_id,sender,title,body,attachments) VALUES(?,?,?,?,?)`, id, "罗兰城", "城主税金", fmt.Sprintf("%s · %s 战盟分得 %d 金币", l.Day, l.Name, gold), string(raw)); err != nil {
+			return err
+		}
+	}
+	if mvp > 0 && bonus > 0 {
+		raw, err := json.Marshal([]MailAttachment{{Gold: bonus}})
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(`INSERT INTO mails(account_id,sender,title,body,attachments) VALUES(?,?,?,?,?)`, mvp, "罗兰城", "攻城 MVP", fmt.Sprintf("%s · 全场最高战功，奖励 %d 金币", l.Day, bonus), string(raw)); err != nil {
 			return err
 		}
 	}

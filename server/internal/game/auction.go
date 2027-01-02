@@ -32,6 +32,7 @@ func minimumBid(l store.Listing, limit int) int {
 }
 
 func auctionSale(l store.Listing, taxRate int) []store.MailDraft {
+	taxRate = tradeRate(taxRate, l.Origin, l.BidMap, l.Price)
 	tax := int(int64(l.Price) * int64(taxRate) / 100)
 	return []store.MailDraft{
 		marketReturn(l, l.Bidder, "竞拍成功"),
@@ -71,6 +72,7 @@ func (w *World) bid(ctx context.Context, next *Entity, q marketRequest, c Market
 		next.Gold -= cost
 		l.Price = q.Price
 		l.Bidder = next.AccountID
+		l.BidMap = w.mapID
 		window := int64(c.ExtensionMinutes) * 60
 		if instant {
 			st.SaleMonth = w.marketSaleMonth()

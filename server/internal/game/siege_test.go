@@ -100,6 +100,12 @@ func TestSiegeObjectivesScoreAndWave(t *testing.T) {
 		t.Fatal("bypassed gates")
 	}
 	p.X = 24
+	for range 10 {
+		a.step([]*Entity{p})
+	}
+	if a.flags[0].HP != 0 || a.flags[0].Progress != 0 {
+		t.Fatal("breach before capture", a.flags)
+	}
 	for range c.Capture {
 		a.step([]*Entity{p})
 	}
@@ -110,7 +116,7 @@ func TestSiegeObjectivesScoreAndWave(t *testing.T) {
 	if a.flags[1].Owner != 1 || a.score[1] != (1+c.Capture)*c.Hold+c.Crystal {
 		t.Fatal(a.flags, a.score)
 	}
-	for range c.Capture {
+	for range 10 + c.Capture {
 		a.step([]*Entity{p, q})
 	}
 	if a.flags[1].Owner != 0 || a.score[2] != c.Hold {
@@ -138,8 +144,14 @@ func TestSiegeOwnershipRestart(t *testing.T) {
 	}
 	c := siegeCfg(t)
 	lord := store.CastleLord{Day: "2026-01-04", ID: g.ID, Name: g.Name}
-	if err := db.Crown(lord, c.Tax); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := db.CrownWithMVP(lord, c.Tax, 1, 100000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mails, err := db.ListMails(ctx, 1, 10)
+	if err != nil || len(mails) != 2 || mails[0].Title != "攻城 MVP" || mails[0].Attachments[0].Gold != 100000 {
+		t.Fatal(mails, err)
 	}
 	db.Close()
 	db, err = store.OpenSQLite(ctx, path)

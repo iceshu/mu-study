@@ -38,7 +38,7 @@ func (s *SQLiteStore) Bid(ctx context.Context, id int64, prepare func(*Listing, 
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM market WHERE id=?`, id)
 	} else {
-		_, err = tx.ExecContext(ctx, `UPDATE market SET price=?,bidder=?,expires=?,extensions=? WHERE id=?`, l.Price, l.Bidder, l.Expires, l.Extensions, id)
+		_, err = tx.ExecContext(ctx, `UPDATE market SET price=?,bidder=?,expires=?,extensions=?,bid_map=? WHERE id=?`, l.Price, l.Bidder, l.Expires, l.Extensions, l.BidMap, id)
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `INSERT INTO auction_interest(listing,viewer,bid) VALUES(?,?,?) ON CONFLICT(listing,viewer) DO UPDATE SET bid=excluded.bid`, id, l.Bidder, l.Price)
 		}

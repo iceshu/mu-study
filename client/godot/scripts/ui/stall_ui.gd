@@ -5,10 +5,10 @@ static func suggest(ui, line: HBoxContainer) -> void:
 	for child in line.get_children():
 		line.remove_child(child)
 		child.queue_free()
-	ui._text(line, "整组建议", ui.GOLD)
+	ui._text(line, "每批建议" if ui.batches > 1 else "整组建议", ui.GOLD)
 	var recent := 0 if ui.history.is_empty() else int(ui.history.back().unit)
 	for source in [["跟最低", ui.floor_price], ["按最近成交", recent]]:
-		var total := int(source[1]) * int(ui.chosen.count)
+		var total := int(source[1]) * (int(ui.chosen.count) / int(ui.batches))
 		if total > 0 and total <= int(ui.rules.maxPrice):
 			var button: Button = ui._button(line, "%s  %s 金" % [source[0], ui._amount(total)], apply.bind(ui, total))
 			button.name = source[0]

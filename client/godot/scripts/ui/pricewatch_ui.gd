@@ -12,6 +12,8 @@ var price := LineEdit.new()
 var status: Label
 var state := {}
 var selected := 0
+var daily := false
+var interval: Button
 
 static func trend(history: Array) -> String:
 	if history.size() < 2:
@@ -31,6 +33,7 @@ func _ready() -> void:
 	_fit()
 	_label("价格监控 · 行情历史", 22, 10, 240, 24, GOLD)
 	_label("监控清单", 22, 42, 180, 15, SOFT)
+	interval = _button("30 日日线",526,10,104,_toggle_daily)
 	_button("刷新",640,10,80,func(): GameApp.request_pricewatch("info",selected))
 	_button("×",732,10,46,queue_free).name = "close"
 	_field(search,22,64,212,"搜索物品")
@@ -102,6 +105,14 @@ func _list(query: String) -> void:
 		if item.price: caption += "   ≤ %d" % item.price
 		_button(caption,0,0,188,GameApp.request_pricewatch.bind("info",item.id),item.id == selected,items)
 
+func _toggle_daily() -> void:
+	if state.is_empty(): return
+	daily = not daily
+	interval.text = "逐笔走势" if daily else "30 日日线"
+	var draft := price.text
+	_reply(state)
+	price.text = draft
+
 func _reply(data: Dictionary) -> void:
 	status.text = data.msg
 	if not data.has("items"): return
@@ -118,7 +129,17 @@ func _reply(data: Dictionary) -> void:
 			_label(item.name,268,74,218,20,GOLD).set_meta("dynamic",true)
 	_label("监控 %d / %d" % [data.count,data.limit],150,20,115,15,SOFT).set_meta("dynamic",true)
 	var h: Array = data.history
-	if h.is_empty():
+	if daily:
+		var days: Array = data.get("daily",[])
+		if days.is_empty():
+			_label("近 30 日暂无日线数据",440,145,280,18,SOFT).set_meta("dynamic",true)
+		else:
+			var d: Dictionary = days.back()
+			var stamp := Time.get_date_string_from_unix_time(int(d.day))
+			_label("收盘  %s 金" % _amount(int(d.close)),512,78,256,16,JADE).set_meta("dynamic",true)
+			_label("最近交易日  %s UTC   ·   成交 %s 件" % [stamp,_amount(int(d.volume))],268,222,490,14,SOFT).set_meta("dynamic",true)
+			_label("开 %s     高 %s     低 %s     收 %s" % [d.open,d.high,d.low,d.close],268,244,490,14,JADE).set_meta("dynamic",true)
+	elif h.is_empty():
 		_label("暂无成交记录\n上架前可先关注，积累同款价格",454,145,280,18,SOFT).set_meta("dynamic",true)
 	else:
 		var values: Array = h.map(func(p): return int(p.unit))
@@ -149,6 +170,9 @@ func _amount(value: int) -> String:
 func _board() -> void:
 	panel.draw_style_box(MuTheme._flat_box(Color("101013"),GOLD,2,8),Rect2(Vector2.ZERO,DESIGN))
 	panel.draw_style_box(MuTheme._flat_box(Color("201d1b"),EDGE,1,6),Rect2(252,64,524,192))
+	if daily:
+		_candles(state.get("daily",[]))
+		return
 	var h: Array = state.get("history",[])
 	if h.is_empty(): return
 	var values := h.map(func(p): return int(p.unit))
@@ -166,3 +190,23 @@ func _board() -> void:
 		if i: panel.draw_line(prev,point,JADE,2,true)
 		panel.draw_circle(point,4,GOLD)
 		prev = point
+
+func _candles(days: Array) -> void:
+	if days.is_empty(): return
+	var low: int = days.map(func(d): return int(d.low)).min()
+	var high: int = days.map(func(d): return int(d.high)).max()
+	var y := func(v): return 162.0 if low == high else 206.0 - 88.0 * (float(v)-low)/(high-low)
+	for i in 3:
+		var height := 118 + 44*i
+		panel.draw_line(Vector2(365,height),Vector2(755,height),EDGE)
+		panel.draw_string(MuTheme.body_font(),Vector2(268,height+5),str(roundi(lerpf(high,low,i*0.5))),HORIZONTAL_ALIGNMENT_LEFT,-1,13,SOFT)
+	var spacing := 390.0 / days.size()
+	for i in days.size():
+		var d: Dictionary = days[i]
+		var x := 365.0 + spacing * (i+0.5)
+		var tint := JADE if d.close >= d.open else Color("ff9871")
+		panel.draw_line(Vector2(x,y.call(d.low)),Vector2(x,y.call(d.high)),tint,1.5)
+		var a: float = y.call(d.open)
+		var b: float = y.call(d.close)
+		var width := minf(16,spacing*0.65)
+		panel.draw_rect(Rect2(x-width/2,minf(a,b),width,maxf(2,absf(a-b))),tint)

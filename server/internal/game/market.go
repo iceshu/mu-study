@@ -58,6 +58,8 @@ func (s StallConfig) valid() bool {
 }
 
 type marketRequest struct {
+	Batches  int                  `json:"batches"`
+	Rate     int                  `json:"rate"`
 	StallID  int64                `json:"stallId"`
 	Scope    string               `json:"scope"`
 	Auction  bool                 `json:"auction"`
@@ -78,15 +80,16 @@ type marketRequest struct {
 }
 
 type marketReply struct {
-	Sales  []store.StallSale `json:"sales,omitempty"`
-	Season *marketBoard      `json:"season,omitempty"`
-	Action string            `json:"action"`
-	OK     bool              `json:"ok"`
-	Msg    string            `json:"msg"`
-	Config MarketConfig      `json:"config"`
-	Rows   []store.Listing   `json:"rows,omitempty"`
-	More   bool              `json:"more"`
-	Now    int64             `json:"now"`
+	Catalog []int             `json:"catalog,omitempty"`
+	Sales   []store.StallSale `json:"sales,omitempty"`
+	Season  *marketBoard      `json:"season,omitempty"`
+	Action  string            `json:"action"`
+	OK      bool              `json:"ok"`
+	Msg     string            `json:"msg"`
+	Config  MarketConfig      `json:"config"`
+	Rows    []store.Listing   `json:"rows,omitempty"`
+	More    bool              `json:"more"`
+	Now     int64             `json:"now"`
 }
 
 func (w *World) onMarket(sess *net.Session, f proto.Frame) {
@@ -162,6 +165,14 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			out.Msg = msgBadPayload
 			return out
 		}
+		if q.Scope == "orders" {
+			for id, t := range w.content.Items {
+				if stacks(t) {
+					out.Catalog = append(out.Catalog, id)
+				}
+			}
+			slices.Sort(out.Catalog)
+		}
 		var owner int64
 		if stall {
 			owner = q.StallID
@@ -180,6 +191,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		}
 		for i := range rows {
 			rows[i].Mine = rows[i].Owner == e.AccountID
+			rows[i].Rate = tradeRate(c.Tax, rows[i].Origin, w.mapID, rows[i].Price)
 			if rows[i].Increment > 0 {
 				rows[i].Minimum = minimumBid(rows[i], c.MaxPrice)
 			}
@@ -199,6 +211,20 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	var err error
 	var sent []store.Mail
 	switch q.Action {
+	case "order":
+		t, ok := w.itemTpl(q.Item.TplID)
+		if stall || !ok || !stacks(t) || q.Item.Count < 1 || q.Item.Count > stackMax || q.Price < 1 || q.Price > c.MaxPrice || !slices.Contains(c.AuctionHours, q.Hours) {
+			out.Msg = msgBadPayload
+			return out
+		}
+		if next.Gold < q.Price {
+			out.Msg = errMarketGold.Error()
+			return out
+		}
+		next.Gold -= q.Price
+		l := store.Listing{Order: true, Origin: w.mapID, Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600, Item: store.MailAttachment{TplID: q.Item.TplID, Count: q.Item.Count}}
+		sent, err = db.ListWithAlerts(ctx, l, c.Limit, w.snapshotPlayer(&next), 0)
+		out.Msg = "求购已发布，金币已托管"
 	case "watch":
 		err = db.Watch(ctx, q.ID, e.AccountID, q.Watching)
 		out.Msg = "已取消关注"
@@ -231,7 +257,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			return out
 		}
 		next.Gold -= fee
-		l := store.Listing{Stall: stall, Price: q.Price, Expires: now + int64(q.Hours)*3600}
+		l := store.Listing{Origin: w.mapID, Stall: stall, Price: q.Price, Expires: now + int64(q.Hours)*3600}
 		if q.Action == "relist" {
 			sent, err = db.Relist(ctx, q.ID, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60)
 			out.Msg = "重新上架成功"
@@ -247,16 +273,30 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		next.Inv[q.Slot] = Item{}
 		l.Name, l.Category = t.Name, marketCategory(t)
 		l.Item = store.MailAttachment{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Luck: it.Luck, Exc: it.Exc}
+		if q.Batches != 0 {
+			if !stall || !stacks(t) || q.Batches < 1 || q.Batches > it.Count || it.Count%q.Batches != 0 {
+				out.Msg = "必须等分整组库存"
+				return out
+			}
+			l.Reserve = q.Batches - 1
+			l.Item.Count /= q.Batches
+		}
 		if q.Auction {
 			l.Increment = c.Increment
 			l.Buyout = q.Buyout
 		}
 		sent, err = db.ListWithAlerts(ctx, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60)
 		out.Msg = "上架成功"
-	case "buy", "cancel":
+	case "buy", "cancel", "fill":
 		sent, err = db.Settle(ctx, q.ID, false, func(l store.Listing) (store.Settlement, error) {
 			var st store.Settlement
 			if l.Stall != stall {
+				return st, store.ErrGone
+			}
+			if l.Order {
+				return w.settleOrder(&next, l, q, c, &out)
+			}
+			if q.Action == "fill" {
 				return st, store.ErrGone
 			}
 			if l.Increment > 0 && (q.Action != "cancel" || l.Bidder != 0) {
@@ -267,6 +307,8 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 					return st, errMarketOwner
 				}
 				out.Msg = "已下架"
+				l.Item.Count *= 1 + l.Reserve
+				l.Reserve = 0
 			} else {
 				if l.Owner == e.AccountID {
 					return st, errMarketOwner
@@ -278,7 +320,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				next.ach.Trades++
 				st.Sold = true
 				st.SaleMonth = w.marketSaleMonth()
-				tax := int(int64(l.Price) * int64(c.Tax) / 100)
+				tax := int(int64(l.Price) * int64(tradeRate(c.Tax, l.Origin, w.mapID, l.Price)) / 100)
 				st.SaleTax = tax
 				st.Mail = append(st.Mail, store.MailDraft{
 					AccountID: l.Owner, Title: venue + " · 出售成功",
@@ -287,6 +329,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 				})
 				out.Msg = "购买成功"
 			}
+			l.Reserve = 0 // delivery is only the purchased batch (or combined cancellation above)
 			it := l.Item
 			if !w.addItem(&next, Item{Pity: it.Pity, Reforge: it.Reforge, TplID: it.TplID, Count: it.Count, Level: it.Level, Exc: it.Exc, Luck: it.Luck}) {
 				st.Mail = append(st.Mail, marketReturn(l, e.AccountID, out.Msg))
@@ -302,7 +345,7 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 	}
 	if err != nil {
 		switch err {
-		case errAuction, errBid, store.ErrGone, store.ErrLimit, errMarketOwner, errMarketGold:
+		case errFill, errAuction, errBid, store.ErrGone, store.ErrLimit, errMarketOwner, errMarketGold:
 			out.Msg = err.Error()
 		default:
 			w.log.Error("market transaction", "err", err)
@@ -321,7 +364,11 @@ var errMarketGold = errors.New("金币不足")
 
 func marketReturn(l store.Listing, owner int64, title string) store.MailDraft {
 	venue := "交易行"
+	if l.Order {
+		return store.MailDraft{AccountID: owner, Title: "求购 · " + title, Body: l.Name, Attachments: []store.MailAttachment{{Gold: l.Price}}}
+	}
 	if l.Stall {
+		l.Item.Count *= 1 + l.Reserve
 		venue = "玩家摆摊"
 	}
 	return store.MailDraft{AccountID: owner, Title: venue + " · " + title, Body: l.Name, Attachments: []store.MailAttachment{l.Item}}

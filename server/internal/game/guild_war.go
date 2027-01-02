@@ -54,6 +54,8 @@ func (c GuildWarConfig) window(now, boot time.Time) (time.Time, time.Time) {
 }
 
 type warFlag struct {
+	HP         int   `json:"hp,omitempty"`
+	MaxHP      int   `json:"maxHp,omitempty"`
 	X          int   `json:"x"`
 	Y          int   `json:"y"`
 	Owner      int64 `json:"owner"`
@@ -67,6 +69,7 @@ type warRank struct {
 	Score int    `json:"score"`
 }
 type warState struct {
+	Siege *siegeReport `json:"siege,omitempty"`
 	SiegeRules
 	Bids    []store.SiegeBid `json:"bids"`
 	Ready   bool             `json:"ready"`
@@ -97,6 +100,7 @@ type warState struct {
 // Only the private Loren world's goroutine mutates a match. Other maps read
 // immutable snapshots, never another world's entities or live score table.
 type guildWar struct {
+	siegeBattle
 	cfg                    GuildWarConfig
 	db                     *store.SQLiteStore
 	world                  *World
@@ -139,6 +143,7 @@ func (a *guildWar) reset(now time.Time) {
 	a.running = false
 	a.bids = []store.SiegeBid{}
 	a.flags = [3]warFlag{{X: 24, Y: 40}, {X: 40, Y: 40}, {X: 56, Y: 40}}
+	a.resetSiege()
 	a.score = map[int64]int{}
 	a.kills = nil
 	a.names = map[int64]string{}
@@ -212,6 +217,9 @@ func (w *World) sendWar(e *Entity, seq uint32, msg string) {
 		s.MyKills = &kills
 	}
 	if s.Inside {
+		if s.Slots > 0 && s.Open {
+			s.Siege = w.war.report(e, time.Now())
+		}
 		for _, other := range w.entities {
 			if other.warGuild == e.warGuild {
 				s.Allies = append(s.Allies, other.ID)
@@ -256,6 +264,12 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 			a.bid(w, e, f.Seq)
 			return
 		}
+		if q.Action == "catapult" || q.Action == "ballista" {
+			msg = "请先进入攻城战场"
+			if w.war == a {
+				msg = a.build(e, q.Action, time.Now())
+			}
+		}
 		if q.Action == "enter" {
 			s := a.view.Load()
 			now := time.Now().Unix()
@@ -281,6 +295,9 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 // One uncontested guild advances per second. An empty/contested circle or
 // a change of challenger breaks the streak. Ownership survives abandonment.
 func (a *guildWar) step(players []*Entity) {
+	if a.cfg.Slots > 0 {
+		a.fireEngines()
+	}
 	// Resolve both gates before the crystal so neither side gets a tick advantage.
 	for _, i := range [...]int{0, 2, 1} {
 		f := &a.flags[i]
@@ -299,7 +316,7 @@ func (a *guildWar) step(players []*Entity) {
 				continue
 			}
 			if id != 0 && id != e.warGuild {
-				f.Contested = a.cfg.Slots == 0
+				f.Contested = true
 				id = 0
 				break
 			}
@@ -308,6 +325,13 @@ func (a *guildWar) step(players []*Entity) {
 		if id == f.Owner {
 			id = 0
 		}
+		if id != 0 && f.HP > 0 {
+			f.HP = max(0, f.HP-10)
+			id = 0
+		}
+		if f.MaxHP > 0 && f.HP == 0 {
+			f.Owner = 0
+		}
 		if id != f.Challenger {
 			f.Challenger = id
 			f.Progress = 0
@@ -315,6 +339,10 @@ func (a *guildWar) step(players []*Entity) {
 		if id != 0 {
 			f.Progress++
 			if f.Progress >= a.cfg.Capture {
+				if a.cfg.Slots > 0 {
+					a.captureMerit(players, f, id)
+				}
+				f.HP = f.MaxHP
 				f.Owner = id
 				f.Progress = 0
 				f.Challenger = 0
@@ -391,7 +419,7 @@ func (a *guildWar) finish(w *World) bool {
 			continue
 		}
 		lord := store.CastleLord{Day: a.start.Format("2006-01-02"), ID: row.ID, Name: row.Name}
-		if err := a.db.Crown(lord, a.cfg.Tax); err != nil {
+		if err := a.db.CrownWithMVP(lord, a.cfg.Tax, a.mvp, a.mvpGold()); err != nil {
 			w.log.Error("guild war settlement", "err", err)
 			return false
 		}
@@ -402,6 +430,9 @@ func (a *guildWar) finish(w *World) bool {
 		a.lord = last
 		s.Lord = last
 		s.Result = "罗兰城主 · " + last.Name
+		if a.mvp != 0 {
+			s.Result += fmt.Sprintf("\nMVP %s · +%d 金币", a.hero[a.mvp], a.mvpGold())
+		}
 		break
 	}
 	a.publish()

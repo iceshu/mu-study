@@ -11,7 +11,7 @@ import (
 	"mirserver/internal/store"
 )
 
-const towerTop = 100
+const towerTop = 100 // End of authored bands and sweep ceiling, not a play limit.
 
 type TowerConfig struct {
 	Free, Fee, Wave int
@@ -78,7 +78,7 @@ func (w *World) towerStats(m MonsterTpl) MonsterTpl {
 		m.Atk = m.Atk * scale / 100
 		m.DamageMin = m.DamageMin * scale / 100
 		m.DamageMax = m.DamageMax * scale / 100
-		return affixStats(m, r.affix)
+		return affixStats(affixStats(m, r.affix), towerDepth(r.floor))
 	}
 	return m
 }
@@ -86,7 +86,7 @@ func (w *World) towerStats(m MonsterTpl) MonsterTpl {
 // Keep the preview and spawn selection on the same band boundaries.
 func (c TowerConfig) encounter(floor int) (mob, tpl, count int) {
 	for _, b := range c.Bands {
-		if floor <= b.End {
+		if floor <= b.End || b.End == towerTop {
 			if floor%5 == 0 {
 				return b.Mob, b.Boss, 1
 			}
@@ -98,7 +98,7 @@ func (c TowerConfig) encounter(floor int) (mob, tpl, count int) {
 
 func (w *World) startFloor(e *Entity) {
 	r := w.tower
-	if r.remaining != 0 || r.floor >= towerTop || e.Dead {
+	if r.remaining != 0 || e.Dead {
 		return
 	}
 	r.floor++
@@ -122,7 +122,7 @@ func (w *World) startFloor(e *Entity) {
 
 func (e *Entity) towerPrice(c TowerConfig, now time.Time) (free, fee int) {
 	if day := dailyDate(now); e.tower.Day != day {
-		e.tower = store.TowerProgress{Day: day, Best: e.tower.Best}
+		e.tower = store.TowerProgress{Day: day, Best: e.tower.Best, Spent: e.tower.Spent}
 	}
 	free = max(0, c.Free-e.tower.Used)
 	if free == 0 {
@@ -142,6 +142,10 @@ func (w *World) sendTowerState(e *Entity, seq uint32, msg string, season bool) {
 	s := proto.TowerState{Affix: w.content.weeklyAffix(now), Best: e.tower.Best, Free: free, Fee: fee, Swept: e.tower.Swept, SweepPercent: c.Sweep, Msg: msg}
 	if r := w.tower; r != nil {
 		s.Affix, s.Floor, s.Remaining = r.affix, r.floor, r.remaining
+	}
+	s.Seals = towerBalance(e.tower)
+	if w.tower == nil && len(c.Bands) > 0 {
+		s.Shop = w.content.towerShop()
 	}
 	w.towerEncounter(&s)
 	if season {
@@ -177,6 +181,12 @@ func towerKill(w *World, _ *Entity, killer *Entity) {
 	}
 	if w.dropEgg(killer, w.content.SpriteEvo.Tower) {
 		msg += " · 精灵蛋"
+	}
+	if f > killer.tower.Best {
+		msg += fmt.Sprintf(" · 塔印 +%d", towerSeals(f)-towerSeals(killer.tower.Best))
+		if f%10 == 0 {
+			msg += " · 已存档"
+		}
 	}
 	killer.tower.Best = max(killer.tower.Best, f)
 	w.rewardNamed(killer, exp, gold, w.rollGem(items, w.content.Gems.Tower), "万魔塔")
@@ -270,6 +280,8 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 	}
 	_, fee := e.towerPrice(c, time.Now())
 	switch req.Action {
+	case "buy":
+		return w.buyTower(e, req.Tpl), false
 	case "sweep":
 		return w.sweepTower(e, c), false
 	case "enter":
@@ -284,7 +296,7 @@ func (w *World) towerAction(e *Entity, req proto.TowerRequest) (string, bool) {
 			return "副本繁忙，请重试", false
 		}
 		arena, err := w.realm.createInstanceLocked(kindDevilSquare, func(a *World) {
-			a.tower = &towerRun{cfg: c, affix: w.content.weeklyAffix(time.Now())}
+			a.tower = &towerRun{cfg: c, floor: towerEntry(e.tower.Best) - 1, affix: w.content.weeklyAffix(time.Now())}
 			a.OnKill = towerKill
 			a.OnTick = towerTick
 			a.OnDamage = towerDamage

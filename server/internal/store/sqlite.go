@@ -178,6 +178,7 @@ var migrations = []string{
 	 DROP TABLE bossrush_clock;`,
 	stallSalesMigration,
 	guildOpsMigration,
+	tradeDepthMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

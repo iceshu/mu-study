@@ -1292,12 +1292,12 @@ func trial_action(action: String) -> void:
 		return
 	client.send_cmd(Proto.C2S_TRIAL, {"action": action})
 
-func tower_action(action: String) -> void:
+func tower_action(action: String, tpl := 0) -> void:
 	if offline or not client.is_open():
 		if action != "info":
 			toast.emit("请连接服务器")
 		return
-	client.send_cmd(Proto.C2S_TOWER, {"action": action, "fee": int(tower_state.get("fee", 0))})
+	client.send_cmd(Proto.C2S_TOWER, {"action": action, "tpl": tpl, "fee": int(tower_state.get("fee", 0))})
 
 func send_rank_query() -> bool:
 	return _social_handler.send_rank_query()

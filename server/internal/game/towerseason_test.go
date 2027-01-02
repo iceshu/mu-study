@@ -27,13 +27,13 @@ func TestTowerSeason(t *testing.T) {
 			t.Fatal(err)
 		}
 		ids = append(ids, p.ID)
-		w.recordTowerSeason(p.ID, []int{99, 100, 99, 42}[i], now)
+		w.recordTowerSeason(p.ID, []int{101, 10002, 101, 42}[i], now)
 	}
 	w.recordTowerSeason(ids[2], 2, now)
-	w.recordTowerSeason(ids[3], 101, now)
+	w.recordTowerSeason(ids[3], 100, now)
 	board := w.towerSeasonBoard(ids[3], now)
 	top := board["top"].([]towerPlace)
-	if board["month"] != "2027-01" || len(top) != 3 || top[0].Name != "Bravo" || top[1].Name != "Alpha" || top[2].Floor != 99 || board["me"].(towerPlace).Rank != 4 {
+	if board["month"] != "2027-01" || len(top) != 3 || top[0].Name != "Bravo" || top[1].Name != "Alpha" || top[0].Floor != 10002 || top[2].Floor != 101 || board["me"].(towerPlace).Rank != 4 {
 		t.Fatal(board)
 	}
 	w.recordTowerSeason(ids[3], 1, next)

@@ -102,6 +102,7 @@ func (w *World) notePlayerKill(killer, victim *Entity, now time.Time) {
 	if w.war != nil {
 		if w.pvpBlock(killer, victim, now) == "" {
 			w.war.score[killer.warGuild] += w.war.cfg.Kill
+			w.war.earn(killer, w.war.cfg.Kill)
 			if w.content != nil {
 				amount := w.content.Honor.War
 				if w.war.cfg.Slots > 0 {

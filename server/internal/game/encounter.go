@@ -121,20 +121,19 @@ func (c TowerConfig) payout(f, best int, a proto.Affix) (int, int) {
 	if f%10 == 0 && best < f {
 		gold += c.Bonus
 	}
-	return affixRewards(gold, c.Exp*f, a)
+	gold, xp := affixRewards(gold, c.Exp*f, a)
+	return affixRewards(gold, xp, towerDepth(f))
 }
 
 func (w *World) towerEncounter(s *proto.TowerState) {
-	f, c := 1, w.content.Tower
+	s.Entry = towerEntry(s.Best)
+	f, c := s.Entry, w.content.Tower
 	p := &s.Encounter
 	if r := w.tower; r != nil {
 		f, c = r.floor, r.cfg
 		switch {
 		case r.remaining == 0:
 			s.CanRepeat = true
-			if f >= towerTop {
-				return
-			}
 			f++
 		case r.boss != nil:
 			p.Warning = "50% 狂暴"
@@ -152,7 +151,8 @@ func (w *World) towerEncounter(s *proto.TowerState) {
 		s.PreviewEnemy = fmt.Sprintf("%s ×%d", w.content.Monsters[tpl].Name, count)
 	}
 	s.GemPercent = c.Gem
-	if s.Best < towerTop {
+	s.Depth = towerDepth(f)
+	if len(c.Bands) > 0 {
 		s.Milestone = (s.Best/10 + 1) * 10
 		first, _ := c.payout(s.Milestone, s.Best, s.Affix)
 		replay, _ := c.payout(s.Milestone, s.Milestone, s.Affix)

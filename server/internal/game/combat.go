@@ -874,7 +874,7 @@ func (w *World) revivePlayer(e *Entity) {
 		x, y = 20, 7
 	}
 	if w.war != nil {
-		x, y = warSpawn(e.warGuild)
+		x, y = w.war.respawn(e.warGuild)
 	}
 	e.X, e.Y = x, y
 	e.HP = e.MaxHP

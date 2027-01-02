@@ -74,6 +74,22 @@ func run() -> void:
 		app._dispatch_frame(1135,0,data)
 		check(ui.strip.visible and ui.strip.text.contains("8 秒复活") and ui.markers.size()==3,"wave and objectives")
 		await capture("wave",ui)
+		var live := data.duplicate(true)
+		live.revive = 0
+		live.flags[0].merge({"hp":85,"maxHp":100})
+		live.flags[2].merge({"hp":40,"maxHp":100})
+		live.siege = {"target":2,"wave":5,"rally":0,"merit":42,"leader":"苍穹之翼","best":88,"gold":100000}
+		app._dispatch_frame(1135,0,live)
+		app.open_war.emit()
+		check(ui.catapult.visible and not ui.catapult.disabled and not ui.ballista.disabled and ui.meters[2].value==40,"workshop and gate HP")
+		await capture("workshop",ui)
+		live.siege.engine = {"kind":"catapult","gate":2,"shots":5,"build":2}
+		app._dispatch_frame(1135,0,live)
+		check(ui.catapult.disabled and ui.ballista.disabled and ui.lord.text.contains("建造中"),"shared engine locks controls")
+		live.siege.erase("engine")
+		live.siege.target = 0
+		app._dispatch_frame(1135,0,live)
+		check(ui.catapult.disabled and not ui.ballista.disabled,"defensive ballista")
 	world.queue_free()
 	await process_frame
 	print("siege_verify: ","PASS" if failures==0 else "FAIL")

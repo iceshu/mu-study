@@ -1,7 +1,8 @@
 package proto
 
 type TowerRequest struct {
-	Action string `json:"action"` // info, season, enter, repeat, next, leave, sweep
+	Tpl    int    `json:"tpl"`    // buy
+	Action string `json:"action"` // info, season, enter, repeat, next, leave, sweep, buy
 	Fee    int    `json:"fee"`    // enter requires acknowledgement of current price
 }
 
@@ -13,7 +14,18 @@ type Affix struct {
 	Reward int    `json:"reward"`
 }
 
+type TowerOffer struct {
+	Tpl   int    `json:"tpl"`
+	Cost  int    `json:"cost"`
+	Name  string `json:"name"`
+	Stats string `json:"stats"`
+}
+
 type TowerState struct {
+	Entry int          `json:"entry"`
+	Seals int          `json:"seals"`
+	Shop  []TowerOffer `json:"shop,omitempty"`
+	Depth Affix        `json:"depth"`
 	Encounter
 	PreviewEnemy  string         `json:"previewEnemy,omitempty"`
 	SweepGold     int            `json:"sweepGold,omitempty"`

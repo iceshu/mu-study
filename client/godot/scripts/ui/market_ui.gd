@@ -52,7 +52,9 @@ var buyout: LineEdit
 var bid_overlay: ColorRect
 var bid_input: LineEdit
 var bid_panel: PanelContainer
-const SCOPES := ["", "", "", "auction", "bids", "watch"]
+const SCOPES := ["", "", "", "auction", "bids", "watch", "orders"]
+var catalog := []
+var batches := 1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -179,11 +181,14 @@ func _reply(seq: int, data: Dictionary) -> void:
 		return
 	if data.action != "browse":
 		GameApp.toast.emit(str(data.msg))
-		if data.action in ["list", "relist"]:
+		if data.action == "order":
+			_change_tab(6)
+		elif data.action in ["list", "relist"]:
 			_change_tab(1)
 		else:
 			_refresh()
 		return
+	catalog = data.get("catalog", [])
 	listings = data.get("rows", [])
 	more = data.get("more", false)
 	offset = int(data.now) - int(Time.get_ticks_msec() / 1000)
@@ -304,7 +309,7 @@ func _render() -> void:
 		search.text_submitted.connect(func(_s): _filter(category))
 		_button(filters, "搜索", _filter.bind(category))
 		var sort := OptionButton.new()
-		for s in ["按摊主排列" if stall else "最新上架", "价格从低到高", "价格从高到低", "强化从高到低"]:
+		for s in ["按摊主排列" if stall else ("最高求购" if tab == 6 else "最新上架"), "价格从低到高", "价格从高到低", "强化从高到低"]:
 			sort.add_item(s)
 		if tab >= 3:
 			sort.add_item("即将结束优先")
@@ -324,10 +329,12 @@ func _render() -> void:
 	elif tab == 2:
 		_sell()
 	else:
+		if tab == 6 and not catalog.is_empty():
+			_order_form()
 		for listing in listings:
 			_listing(listing)
 		if listings.is_empty() and message.is_empty():
-			_text(rows, "\n暂无在售物品", MUTED, 18, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_text(rows, "\n暂无求购" if tab == 6 else "\n暂无在售物品", MUTED, 18, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var foot := _line(layout)
 	status = _text(foot, message, MUTED, 14, true)
 	if message.is_empty() and not rules.is_empty():
@@ -338,6 +345,9 @@ func _render() -> void:
 	if not stall and tab >= 3 and message.is_empty() and rules.has("increment"):
 		status.text = "加价 ≥ %d%%   ·   最后 %d 分钟出价延时 %d 分钟（限 %d 次）" % [rules.increment, rules.extensionMinutes, rules.extensionMinutes, rules.extensionCap]
 	if not stall:
+		if tab == 6 and message.is_empty():
+			status.text = "整单托管  ·  供货扣税  ·  到货或退款查邮件"
+		_button(foot, "求购", _change_tab.bind(6), tab == 6).name = "Orders"
 		_button(foot, "赛季榜", _toggle_season, true, 86).name = "Season"
 	if ledger:
 		if message.is_empty():
@@ -448,7 +458,9 @@ func _listing(l: Dictionary) -> void:
 		var visit := _button(info, str(l.seller) + " 的摊位", _visit.bind(l), false, 144)
 		visit.clip_text = true
 	else:
-		_text(info, "卖家  " + str(l.seller), IVORY, 14, true)
+		_text(info, ("求购  " if tab == 6 else "卖家  ") + str(l.seller), IVORY, 14, true)
+	if l.has("reserve"):
+		_text(info, "自动补货 × %d" % l.reserve, JADE, 13)
 	var remaining := _text(info, "", MUTED, 13)
 	remaining.set_meta("expires", int(l.expires))
 	clocks.append(remaining)
@@ -491,6 +503,13 @@ func _listing(l: Dictionary) -> void:
 	_text(prices, _amount(int(l.price)) + " 金", GOLD, 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var unit := ceili(float(l.price) / int(l.item.count))
 	_text(prices, _amount(unit) + " 金 / 件", MUTED, 13).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if tab == 6:
+		var rate := int(l.rate)
+		var net := int(l.price) - int(l.price) * rate / 100
+		_text(row, "已托管" if l.mine else "税 %d%%\n实收 %s" % [rate,_amount(net)], JADE, 14).custom_minimum_size.x = 106
+		_button(row, "行情", _watch.bind(int(l.item.tplId)))
+		_button(row, "撤单" if l.mine else "供货", _order_confirm.bind(l,net), not l.mine, 84)
+		return
 	_button(row, "行情提醒", _watch.bind(int(l.item.tplId)))
 	if l.mine:
 		_button(row, "重挂", _relist.bind(l))
@@ -518,6 +537,7 @@ func _relist(listing: Dictionary) -> void:
 	if committing:
 		return
 	tab = 2
+	batches = 1
 	auction_sale = false
 	selected = -1
 	relist = listing
@@ -542,6 +562,7 @@ func _prices(data: Dictionary) -> void:
 		_quote(price.text)
 
 func _select(slot: int) -> void:
+	batches = 1
 	relist = {}
 	chosen = GameApp.inventory.bag.get(slot, {}).duplicate(true)
 	selected = slot if not chosen.is_empty() else -1
@@ -574,8 +595,17 @@ func _sell() -> void:
 	if stall:
 		suggestions = _line(rows)
 		StallUI.suggest(self, suggestions)
+	if stall and relist.is_empty() and int(chosen.count) > 1:
+		var batch := OptionButton.new()
+		for n in range(1, int(chosen.count)+1):
+			if int(chosen.count) % n == 0:
+				batch.add_item("整组出售" if n == 1 else "每批 %d 件 · 自动补 %d 次" % [int(chosen.count)/n,n-1],n)
+				if batches == n:
+					batch.select(batch.item_count-1)
+		batch.item_selected.connect(func(i): batches = batch.get_item_id(i); _render())
+		line.add_child(batch)
 	var form := _line(rows)
-	_text(form, "起拍价" if auction_sale else "整组一口价", GOLD)
+	_text(form, "起拍价" if auction_sale else ("每批售价" if batches > 1 else "整组一口价"), GOLD)
 	price = _edit(form, "输入金币数量")
 	price.max_length = 10
 	if auction_sale:
@@ -612,7 +642,7 @@ func _quote(value: String) -> void:
 		preview.text = "请输入 1 至 %s 的整数" % _amount(int(rules.maxPrice))
 		return
 	var fee := (n * int(rules.fee) + 99) / 100
-	var unit := ceili(float(n) / int(chosen.count))
+	var unit := ceili(float(n) * batches / int(chosen.count))
 	var baseline := floor_price if floor_price else (0 if history.is_empty() else int(history.back().unit))
 	if unit < baseline:
 		warning.text = "低价提醒：单价 %s 金低于%s %s 金，请核对整组价格。" % [_amount(unit), "在售最低" if floor_price else "最近成交", _amount(baseline)]
@@ -621,14 +651,48 @@ func _quote(value: String) -> void:
 	var expiry := _expiry_preview(duration)
 	preview.text = "现在扣上架费 %s 金（%d%%）   ·   售出后扣税   ·   单价 %s 金 / 件" % [_amount(fee), rules.fee, _amount(unit)]
 	preview.text += "\n" + _proceeds("起拍成交" if auction_sale else "成交", n, fee)
+	if batches > 1:
+		preview.text += "\n共 %d 批 · 每批 %d 件 · 售完补下一批，原到期时间不变" % [batches,int(chosen.count)/batches]
 	if not expiry.is_empty():
 		preview.text += "\n" + expiry
 	if auction_sale and buyout.text.is_valid_int() and int(buyout.text) > n and int(buyout.text) <= int(rules.maxPrice):
 		preview.text += "\n" + _proceeds("一口价", int(buyout.text), fee)
 
+func _order_form() -> void:
+	var bar := _line(rows)
+	_text(bar, "发布求购", GOLD, 18)
+	var pick := OptionButton.new()
+	for id in catalog:
+		pick.add_item(ServerRules.item_name(int(id)),int(id))
+	bar.add_child(pick)
+	var qty := _edit(bar, "数量 1–99")
+	qty.max_length = 2
+	var total := _edit(bar, "整单金币")
+	total.max_length = 10
+	var duration := OptionButton.new()
+	for h in rules.auctionHours:
+		duration.add_item("%d 小时" % h,int(h))
+	bar.add_child(duration)
+	_button(bar, "托管发布", func():
+		var n := int(qty.text)
+		var cost := int(total.text)
+		if not qty.text.is_valid_int() or not total.text.is_valid_int() or n < 1 or n > 99 or cost < 1 or cost > mini(int(rules.maxPrice),GameApp.inventory.gold):
+			status.text = "请核对数量、总价与金币余额"
+			return
+		var item := {"tplId":pick.get_selected_id(),"count":n}
+		_confirm("发布求购", "%s · 托管 %s 金 · %d 小时\n成交物品、撤单或到期退款请查邮件。" % [_item_name(item),_amount(cost),duration.get_selected_id()], {"action":"order","price":cost,"item":item,"hours":duration.get_selected_id()})
+	, true, 104)
+	_text(rows, "跨图成交加税  ·  不足 1 万 +1%   /   1 万起 +2%   /   10 万起 +3%", MUTED, 14)
+
+func _order_confirm(l: Dictionary, net: int) -> void:
+	if l.mine:
+		_confirm("撤销求购", "撤单后 %s 金退至邮箱。" % _amount(int(l.price)), {"action":"cancel","id":int(l.id)})
+	else:
+		_confirm("确认供货", "从背包交付 %s\n成交税 %d%% · 邮件实收 %s 金" % [_item_name(l.item),l.rate,_amount(net)], {"action":"fill","id":int(l.id),"rate":int(l.rate)})
+
 func _proceeds(basis: String, n: int, fee: int) -> String:
 	var tax := n * int(rules.tax) / 100
-	return "%s   ·   成交税 %s 金（%d%%）   ·   到账 %s 金   ·   扣费后净得 %s 金" % [basis, _amount(tax), rules.tax, _amount(n-tax), _amount(n-tax-fee)]
+	return "%s（同图）   ·   成交税 %s 金（%d%%）   ·   到账 %s 金   ·   扣费后净得 %s 金" % [basis, _amount(tax), rules.tax, _amount(n-tax), _amount(n-tax-fee)]
 
 func _expiry_preview(duration: int) -> String:
 	if duration <= 0:
@@ -643,6 +707,8 @@ func _confirm_sale() -> void:
 	var item := {"tplId":int(chosen.tplId), "count":int(chosen.count), "level":int(chosen.get("lvl", 0)), "exc":chosen.get("exc", []), "luck":chosen.get("luck", false)}
 	var request := {"action":"list", "slot":selected, "item":item, "hours":hours.get_selected_id(), "price":n}
 	var note := preview.text
+	if stall and batches > 1:
+		request.batches = batches
 	if not relist.is_empty():
 		request = {"action":"relist", "id":int(relist.id), "hours":hours.get_selected_id(), "price":n}
 		note = ("替换原挂单，免费重新计时。\n" if stall else "替换原挂单，重新计时并扣费。\n") + note
@@ -663,7 +729,7 @@ func _confirm_sale() -> void:
 	_confirm("确认拍卖" if auction_sale else title, "%s  ·  %d 小时  ·  %s 金\n%s" % [_item_name(item), hours.get_selected_id(), _amount(n), note], request)
 
 func _confirm_listing(l: Dictionary) -> void:
-	var note := ("退回物品。" if stall else "退回物品，上架费不退。") if l.mine else "支付 %s 金，卖家承担 %d%% 成交税。" % [_amount(int(l.price)), rules.tax]
+	var note := ("退回物品。" if stall else "退回物品，上架费不退。") if l.mine else "支付 %s 金，卖家承担 %d%% 成交税。" % [_amount(int(l.price)), l.get("rate",rules.tax)]
 	_confirm("确认下架" if l.mine else "确认购买", "%s  %s\n%s\n背包满时，物品将寄至邮箱。" % [_item_name(l.item), _options(l.item), note], {"action":"cancel" if l.mine else "buy", "id":int(l.id)})
 
 func _confirm(title: String, body: String, request: Dictionary) -> void:

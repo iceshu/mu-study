@@ -22,6 +22,7 @@ func TestTowerVisit(t *testing.T) {
 		e := eventPlayer(w, "solo", 50, 55)
 		e.sess = sess
 		e.Gold = w.content.Tower.Fee
+		e.tower.Best = 108
 		w.bySession[sess.ID()] = e.ID
 		return nil
 	})
@@ -46,14 +47,14 @@ func TestTowerVisit(t *testing.T) {
 		})
 		callWorld(t, arena, func(w *World) error {
 			e := w.playerOf(sess)
-			if !w.instance || w.tower.floor != 1 || w.tower.remaining != 4 || e.tower.Used != i {
+			if !w.instance || w.tower.floor != 101 || w.tower.remaining != 4 || e.tower.Used != i {
 				return fmt.Errorf("bad admission")
 			}
 			if i == 3 && e.Gold != 0 {
 				return fmt.Errorf("fee not paid: %d", e.Gold)
 			}
 			w.startFloor(e)
-			if w.tower.floor != 1 {
+			if w.tower.floor != 101 {
 				return fmt.Errorf("skipped live wave")
 			}
 			if i == 2 {
@@ -110,8 +111,16 @@ func TestTowerFloors(t *testing.T) {
 			}
 		}
 		w.startFloor(e)
-		if w.tower.floor != 100 || w.tower.remaining != 0 {
-			return fmt.Errorf("past summit")
+		if w.tower.floor != 101 || w.tower.remaining != c.Wave {
+			return fmt.Errorf("endless wave missing")
+		}
+		for _, m := range w.entities {
+			if m.Kind == "monster" {
+				base := w.content.Monsters[m.TplID]
+				if m.MaxHP != base.HP*(100+100*c.HPStep)/100*125/100 {
+					return fmt.Errorf("missing ironwall")
+				}
+			}
 		}
 		return nil
 	})
@@ -128,7 +137,7 @@ func TestTowerPreview(t *testing.T) {
 	}
 	s = proto.TowerState{Best: towerTop, Swept: true}
 	w.towerEncounter(&s)
-	if s.SweepGold != 0 || s.SweepExp != 0 || s.Milestone != 0 {
+	if s.SweepGold != 0 || s.SweepExp != 0 || s.Milestone != 110 || s.Entry != 101 || s.Depth.HP != 25 || s.PreviewGold != 101*c.Gold*105/100 {
 		t.Fatalf("completed: %+v", s)
 	}
 	w.tower = &towerRun{cfg: c, floor: 39}
