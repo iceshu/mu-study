@@ -96,9 +96,10 @@ func _draw_preview() -> void:
 	var direction: Vector3 = aim.get("direction", Vector3(sin(ctrl.player._target_yaw), 0, cos(ctrl.player._target_yaw)))
 	var kind := ServerRules.skill_kind(preview_skill)
 	if bool(ServerRules.skill(preview_skill).get("aoe", false)):
-		# Same radius contract as PlayerController.skill_visual_spec; no invented AoE size.
-		var center := direction * float(aim.get("distance", 0.0)) + Vector3(0, 0.025, 0)
-		_circle(mesh, center, range_radius)
+		var center := Vector3(0, 0.025, 0)
+		if not ServerRules.aoe_on_caster(preview_skill):
+			center += direction * float(aim.get("distance", 0.0))
+		_circle(mesh, center, ServerRules.aoe_radius(preview_skill) * GameConfig.TILE)
 		mesh.surface_add_vertex(Vector3.ZERO)
 		mesh.surface_add_vertex(center)
 	elif kind not in ["buff", "heal"]:

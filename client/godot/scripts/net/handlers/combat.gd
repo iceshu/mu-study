@@ -167,6 +167,7 @@ func apply_skill_sync(skills: Variant) -> void:
 			if sk.has("exp"):
 				app.skill_exps[sid] = int(sk.get("exp", 0))
 		app.skill_levels_version += 1
+		app.skills_synced = true
 		app.skill_sync.emit(skills)
 
 func apply_skill_level_up(payload: Dictionary) -> void:

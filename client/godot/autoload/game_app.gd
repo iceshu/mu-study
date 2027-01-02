@@ -37,6 +37,9 @@ signal learn_skill_result(payload: Dictionary) ## S2C_LearnSkillResult 1101
 var skill_levels: Dictionary = {}
 var skill_exps: Dictionary = {}
 var skill_levels_version: int = 0
+# Login snapshot can arrive before or after HUD creation. Keep reminders across maps.
+var skills_synced := false
+var skill_notices_seen := {}
 signal attack_result(ok: bool, msg: String)   ## S2C_AttackResult 1025
 signal enhance_result(payload: Dictionary)
 signal inherit_result(payload: Dictionary)
@@ -1596,6 +1599,10 @@ func skill_level(skill_id: int) -> int:
 func skill_learned(skill_id: int) -> bool:
 	return _combat_handler.skill_learned(skill_id)
 
+func can_learn_class_skill(skill_id: int) -> bool:
+	# Gold affects payment, not discovery. Caller enumerates the current class kit.
+	return not skill_learned(skill_id) and level >= ServerRules.skill_req_level(skill_id)
+
 func skill_exp(skill_id: int) -> int:
 	return _combat_handler.skill_exp(skill_id)
 
@@ -1606,6 +1613,8 @@ func apply_skill_level_up(payload: Dictionary) -> void:
 	_combat_handler.apply_skill_level_up(payload)
 
 func _clear_skill_levels() -> void:
+	skills_synced = false
+	skill_notices_seen.clear()
 	_combat_handler.clear_skill_levels()
 
 func enhance_payload(item_slot: int, jewel_slot: int, use_charm := false) -> Dictionary:

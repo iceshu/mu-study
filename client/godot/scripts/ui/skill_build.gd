@@ -1,12 +1,16 @@
 extends RefCounted
 
-# Priorities reorder the class kit only. Keep locked placeholders and pad the wire bar.
+# Preserve default placeholders; learned extras compete for four wire slots.
 const PATHS := ["群攻清怪", "单体爆发", "持续作战"]
 
 static func order(job: int, path: int) -> Array:
 	var kit: Array = ServerRules.CLASS_SKILL_ORDER.get(job, []).duplicate()
 	if path >= 0:
+		for id in ServerRules.class_skill_ids(job):
+			if id > 1 and id not in kit and GameApp.skill_learned(id):
+				kit.append(id)
 		kit.sort_custom(func(a, b): return _priority(a, path) > _priority(b, path))
+		kit = kit.slice(0, 4)
 	while kit.size() < 4:
 		kit.append(0)
 	return kit

@@ -53,7 +53,8 @@ func run() -> void:
 	check(row_text(ui, 0).contains("DPS 30.0") and row_text(ui, 0).contains("升至 Lv2  →  DPS 39.0"), "next rank at current magic attack")
 	check(row_text(ui, 1).contains("升至 Lv3  →  DPS 288.0"), "last upgrade preview")
 	check(row_text(ui, 2).contains("未学习") and row_text(ui, 2).contains("角色等级 18 / 20"), "locked requirements")
-	check(row_text(ui, 4).contains("天生技能") and row_text(ui, 4).contains("（不变）") and not row_text(ui, 4).contains("自动升级"), "dash bypasses proficiency")
+	var dash := row_text(ui, -2) # last skill before the footer
+	check(dash.contains("天生技能") and dash.contains("（不变）") and not dash.contains("自动升级"), "dash bypasses proficiency")
 	var dir := OS.get_environment("G181_OUT")
 	for dims in [Vector2i(1280,844), Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims

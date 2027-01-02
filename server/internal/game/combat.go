@@ -182,7 +182,7 @@ func (w *World) handleAttack(sess *net.Session, seq uint32, targetID int64, skil
 // kind buff ignores the target and shields the caster. kind heal may target the
 // caster or another living player inside range. phys/magic/dot reject npcs.
 // AOE needs one legal target, then also hits monsters and legal PvP targets
-// within skill.Range of the caster.
+// around the caster (melee) or the primary target (ranged).
 func (w *World) tryAttack(e *Entity, targetID int64, skillID int, now time.Time, direction ...*proto.Point) (ok bool, msg string, crit bool, miss bool) {
 	if e == nil {
 		return false, msgNotInGame, false, false
@@ -410,6 +410,10 @@ func (w *World) strike(attacker, target *Entity, skill SkillTpl, mult float64, n
 func (w *World) splash(e, target *Entity, skill SkillTpl, mult float64, now time.Time) (crit, miss bool) {
 	// The primary target was validated by attackTarget. Include it exactly once,
 	// independently of the secondary-target radius scan.
+	center := target
+	if skill.Range <= 2 {
+		center = e
+	}
 	hits := []*Entity{target}
 	for _, other := range w.entities {
 		if other == nil || other.ID == e.ID || other.ID == target.ID || other.Dead || other.HP <= 0 || other.Invulnerable {
@@ -418,7 +422,7 @@ func (w *World) splash(e, target *Entity, skill SkillTpl, mult float64, now time
 		if other.Kind != "monster" && other.Kind != "player" {
 			continue
 		}
-		if chebyshevXY(e.X, e.Y, other.X, other.Y) > skill.Range {
+		if chebyshevXY(center.X, center.Y, other.X, other.Y) > skill.AOERadius {
 			continue
 		}
 		if other.Kind == "player" && w.pvpBlock(e, other, now) != "" {
@@ -1359,6 +1363,9 @@ func (w *World) tryDash(e *Entity, skill SkillTpl, direction *proto.Point, now t
 	if last, ok := e.SkillCD[skill.ID]; ok && now.Sub(last) < time.Duration(skill.CDMs)*time.Millisecond {
 		return false, msgSkillCooling
 	}
+	if e.MP < skill.MP {
+		return false, msgNotEnoughMP
+	}
 	dir := e.Facing
 	if direction != nil {
 		dir = Point{X: direction.X, Y: direction.Y}
@@ -1401,6 +1408,7 @@ func (w *World) tryDash(e *Entity, skill SkillTpl, direction *proto.Point, now t
 	if e.SkillCD == nil {
 		e.SkillCD = make(map[int]time.Time)
 	}
+	e.MP -= skill.MP
 	e.SkillCD[skill.ID] = now
 	e.LastCombatAt = now
 	w.dismount(e)
@@ -1422,7 +1430,12 @@ func (w *World) tryDash(e *Entity, skill SkillTpl, direction *proto.Point, now t
 		}
 	}
 	// 突进穿过怪物与落地时触发小型顺劈冲击，让前期低等级也能用位移穿过怪群并打伤害
-	w.dashCleave(e, traversed, skill, now)
+	if skill.ID == 1 {
+		w.dashCleave(e, traversed, skill, now)
+	}
+	if skill.MP > 0 {
+		w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncAt(e, now))
+	}
 	return true, msgOK
 }
 

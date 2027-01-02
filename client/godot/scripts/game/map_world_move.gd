@@ -57,13 +57,19 @@ func dash_busy() -> bool:
 	return world._dash_pending or Time.get_ticks_msec() < world._dash_until
 
 
-func request_dash(dir: Vector2i) -> bool:
+func request_dash(dir: Vector2i, skill_id := 1) -> bool:
 	if GameApp.is_petrified():
 		return false
 	if not world._me or world._me.hp <= 0:
 		world.show_tip("已死亡", true)
 		return false
-	if dash_busy() or dash_cooldown() > 0.0:
+	if skill_id != 1 and not GameApp.skill_learned(skill_id):
+		world.show_tip("未学习该技能", true)
+		return false
+	if not GameApp.offline and GameApp.mp < ServerRules.skill_mp(skill_id):
+		world.show_tip("魔力不足", true)
+		return false
+	if dash_busy() or float(world._skill_cd.get(skill_id, 0.0)) > 0.0:
 		world.show_tip("技能冷却中", true)
 		return false
 	if absi(dir.x) > 1 or absi(dir.y) > 1 or dir == Vector2i.ZERO:
@@ -77,7 +83,7 @@ func request_dash(dir: Vector2i) -> bool:
 		if not GameApp.client.game_commands_enabled:
 			world.show_tip("会话未就绪，正在恢复连接", true)
 			return false
-		var seq := GameApp.client.send_cmd(Proto.C2S_ATTACK, {"targetId": 0, "skillId": 1, "direction": {"x": dir.x, "y": dir.y}})
+		var seq := GameApp.client.send_cmd(Proto.C2S_ATTACK, {"targetId": 0, "skillId": skill_id, "direction": {"x": dir.x, "y": dir.y}})
 		if seq < 0:
 			world.show_tip("突进发送失败")
 			return false
@@ -87,7 +93,7 @@ func request_dash(dir: Vector2i) -> bool:
 	var start := world._me.tile
 	var cur := start
 	var end := start
-	for i in range(3):
+	for i in range(ServerRules.skill_range(skill_id)):
 		var next := cur + dir
 		if world.is_blocked(next.x, next.y) or (dir.x != 0 and dir.y != 0 and (world.is_blocked(cur.x + dir.x, cur.y) or world.is_blocked(cur.x, cur.y + dir.y))):
 			break
@@ -107,7 +113,7 @@ func request_dash(dir: Vector2i) -> bool:
 	if end == start:
 		world.show_tip("突进受阻")
 		return false
-	world._skill_cd[1] = 3.0
+	world._skill_cd[skill_id] = ServerRules.skill_cd_ms(skill_id) / 1000.0
 	world._on_entity_move(world._me.entity_id, [{"x": start.x, "y": start.y}, {"x": end.x, "y": end.y}], Vector2(end-start).length() / 0.2, true)
 	return true
 

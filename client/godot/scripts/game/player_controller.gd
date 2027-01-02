@@ -241,6 +241,12 @@ func trigger_mu_skill(slot: int, aim: Dictionary = {}) -> void:
 	if slot == 5:
 		map_world.request_dash(dash_direction())
 		return
+	if ServerRules.skill_kind(server_skill) == "dash":
+		var wish: Vector3 = aim.get("direction", Vector3.ZERO)
+		var dir := dash_direction() if wish.is_zero_approx() else _dash_step(wish.normalized())
+		if map_world.request_dash(dir, server_skill):
+			play_skill_vfx(server_skill, player.position, player.position)
+		return
 	# 真实请求由 map_world 发给服务端（C2S_Attack 1015）。
 	var sent := false
 	if map_world.has_method("request_skill"):
@@ -283,13 +289,14 @@ func trigger_mu_skill(slot: int, aim: Dictionary = {}) -> void:
 func skill_vfx_spec(id: int) -> Dictionary:
 	var kind := ServerRules.skill_kind(id)
 	var effect := "projectile"
-	if kind in ["buff", "heal"]:
+	if kind in ["buff", "heal", "dash"]:
 		effect = "aura"
 	elif bool(ServerRules.skill(id).get("aoe", false)):
 		effect = "ring"
 	elif kind == "phys" and not ServerRules.skill(id).is_empty() and ServerRules.skill_range(id) <= 2:
 		effect = "slash"
-	return {"effect": effect, "radius": ServerRules.skill_range(id) * GameConfig.TILE}
+	var radius := ServerRules.aoe_radius(id) if effect == "ring" else ServerRules.skill_range(id)
+	return {"effect": effect, "radius": radius * GameConfig.TILE}
 
 static func _tint_fx(fx: CombatEffect, col: Color, energy: float = 2.0) -> void:
 	if fx == null:
@@ -313,8 +320,18 @@ static func _skill_fx_color(id: int) -> Color:
 		301: return Color(1.0, 0.88, 0.32)  # 穿透箭：星芒金箭
 		302: return Color(0.38, 1.0, 0.58)  # 多重箭：风灵翠箭
 		303: return Color(0.32, 1.0, 0.52)  # 治疗术：圣佑翠光
+		103: return Color("ff4877")
+		104: return Color("4ee6cf")
+		204: return Color("ff882d")
+		205: return Color("ff2918")
+		206: return Color("c17bff")
+		304: return Color("83faff")
+		305: return Color("b1f53f")
 		1:   return Color(0.85, 0.92, 1.0)  # 突进：破风气浪
-		_:   return Color(0.4, 0.75, 1.0)
+		_:
+			if bool(ServerRules.skill(id).get("aoe", false)):
+				return Color.from_hsv(fposmod(id * 0.618034, 1.0), 0.72, 1.0)
+			return Color(0.4, 0.75, 1.0)
 
 func play_skill_vfx(id: int, center: Vector3, target: Vector3) -> void:
 	if id == 0:
@@ -324,7 +341,8 @@ func play_skill_vfx(id: int, center: Vector3, target: Vector3) -> void:
 	var col := _skill_fx_color(id)
 	match spec.effect:
 		"ring":
-			_vfx_aoe_skill(id, center, float(spec.radius), col, target - center)
+			var impact := center if ServerRules.aoe_on_caster(id) else target
+			_vfx_aoe_skill(id, impact, float(spec.radius), col, target - center)
 		"aura":
 			_vfx_aura_skill(id, center if ServerRules.skill_kind(id) == "buff" else target, col)
 		"slash":
@@ -366,11 +384,37 @@ func _spawn_sky_strike(pos: Vector3, col: Color, radius: float, height: float, d
 	tw.tween_method(func(a: float) -> void: CombatEffect.fade_sky_beam(strike, a), 1.0, 0.0, dur)
 	tw.chain().tween_callback(strike.queue_free)
 
+func _aoe_sparks(radius: float, col: Color) -> CPUParticles3D:
+	var sparks := CPUParticles3D.new()
+	sparks.one_shot = true
+	sparks.amount = 48
+	sparks.lifetime = 0.46
+	sparks.explosiveness = 0.9
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	sparks.emission_ring_axis = Vector3.UP
+	sparks.emission_ring_radius = radius * 0.94
+	sparks.emission_ring_inner_radius = radius * 0.45
+	sparks.emission_ring_height = 0.08
+	sparks.direction = Vector3.UP
+	sparks.spread = 12.0
+	sparks.initial_velocity_min = 1.8
+	sparks.initial_velocity_max = 5.5
+	sparks.gravity = Vector3.DOWN * 5.0
+	var shard := PrismMesh.new()
+	shard.size = Vector3(0.075, 0.24, 0.075)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	shard.material = mat
+	sparks.mesh = shard
+	return sparks
+
 func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color, direction: Vector3) -> void:
 	var root := CombatEffect.new()
 	map_world.add_child(root)
 	root.position = pos + Vector3(0, 0.15, 0)
 	root.add_child(_make_torus_mesh(radius, col))
+	root.add_child(_aoe_sparks(radius, col))
 	var extras: Array[CombatEffect] = []
 	match id:
 		102: # 半月弯刀：六向旋刃风暴 + 炽金劈天光柱 + 强震屏
@@ -479,7 +523,7 @@ func _vfx_projectile_skill(id: int, pos: Vector3, target: Vector3, col: Color) -
 		_spawn_sky_strike(target, Color(1.0, 0.86, 0.28), 0.40, 8.5, 0.42, true, 0.18)
 	else:
 		_spawn_sky_strike(target, col, 0.42, 7.5, 0.40, false, 0.14)
-	var model_key := "lightning" if id == 201 else ("arrow" if id == 301 else "fireball")
+	var model_key := "lightning" if id == 201 else ("arrow" if id in [301, 304] else "fireball")
 	var delta := target - pos
 	var ang := atan2(delta.x, delta.z)
 	var proj := CombatEffect.make(model_key)
@@ -598,7 +642,9 @@ func dash_direction() -> Vector2i:
 	wish.y = 0.0
 	if wish.length_squared() < 0.0001:
 		wish = Vector3(sin(player._target_yaw), 0, cos(player._target_yaw))
-	wish = wish.normalized()
+	return _dash_step(wish.normalized())
+
+func _dash_step(wish: Vector3) -> Vector2i:
 	var dir := Vector2i(int(signf(wish.x)) if absf(wish.x) >= 0.38 else 0, int(signf(wish.z)) if absf(wish.z) >= 0.38 else 0)
 	# Cardinal fallback: unit wish can still quantize to ZERO with float noise.
 	if dir == Vector2i.ZERO:

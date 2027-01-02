@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "4b3f0d74e912abd8",
+  "version": "5783f1496ef02a3c",
   "classes": [
     {
       "advanceFrom": 0,
@@ -732,6 +732,7 @@
       "mp": 8,
       "mult": 1.2,
       "aoe": true,
+      "aoeRadius": 2,
       "classes": [
         1,
         7
@@ -739,6 +740,47 @@
       "kind": "phys",
       "reqLevel": 15,
       "learnGold": 3000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 103,
+      "name": "攻杀剑术",
+      "range": 1,
+      "cdMs": 1800,
+      "mp": 4,
+      "mult": 1.35,
+      "aoe": false,
+      "classes": [
+        1,
+        7
+      ],
+      "kind": "phys",
+      "reqLevel": 5,
+      "learnGold": 500,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 104,
+      "name": "旋风斩",
+      "range": 2,
+      "cdMs": 7500,
+      "mp": 16,
+      "mult": 1.65,
+      "aoe": true,
+      "aoeRadius": 2,
+      "classes": [
+        1,
+        7
+      ],
+      "kind": "phys",
+      "reqLevel": 25,
+      "learnGold": 8000,
       "upgradeGold": [
         2000,
         5000
@@ -772,6 +814,7 @@
       "mp": 20,
       "mult": 1.2,
       "aoe": true,
+      "aoeRadius": 3,
       "classes": [
         2
       ],
@@ -806,6 +849,66 @@
       ]
     },
     {
+      "id": 204,
+      "name": "火球术",
+      "range": 6,
+      "cdMs": 1300,
+      "mp": 7,
+      "mult": 1.25,
+      "aoe": false,
+      "classes": [
+        2
+      ],
+      "kind": "magic",
+      "reqLevel": 5,
+      "learnGold": 500,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 205,
+      "name": "地狱火",
+      "range": 3,
+      "cdMs": 9000,
+      "mp": 30,
+      "mult": 1.75,
+      "aoe": true,
+      "aoeRadius": 4,
+      "classes": [
+        2,
+        7
+      ],
+      "kind": "magic",
+      "reqLevel": 25,
+      "learnGold": 8000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 206,
+      "name": "瞬移",
+      "range": 6,
+      "cdMs": 8500,
+      "mp": 18,
+      "mult": 0,
+      "aoe": false,
+      "classes": [
+        2,
+        7
+      ],
+      "kind": "dash",
+      "reqLevel": 30,
+      "learnGold": 12000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
       "id": 301,
       "name": "穿透箭",
       "range": 6,
@@ -832,6 +935,7 @@
       "mp": 10,
       "mult": 0.8,
       "aoe": true,
+      "aoeRadius": 3,
       "classes": [
         3
       ],
@@ -858,6 +962,46 @@
       "healFlat": 20,
       "reqLevel": 20,
       "learnGold": 5000,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 304,
+      "name": "冰箭",
+      "range": 6,
+      "cdMs": 1400,
+      "mp": 5,
+      "mult": 1.25,
+      "aoe": false,
+      "classes": [
+        3
+      ],
+      "kind": "phys",
+      "reqLevel": 5,
+      "learnGold": 500,
+      "upgradeGold": [
+        2000,
+        5000
+      ]
+    },
+    {
+      "id": 305,
+      "name": "召唤兽",
+      "range": 0,
+      "cdMs": 30000,
+      "mp": 20,
+      "mult": 1,
+      "aoe": false,
+      "classes": [
+        3
+      ],
+      "kind": "buff",
+      "durationMs": 20000,
+      "shieldPct": 30,
+      "reqLevel": 25,
+      "learnGold": 8000,
       "upgradeGold": [
         2000,
         5000

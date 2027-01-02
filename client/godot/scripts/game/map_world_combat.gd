@@ -123,7 +123,7 @@ func _is_attack_candidate(entity: EntityView) -> bool:
 
 func skill_target_out_of_range(skill_id: int) -> bool:
 	if not is_instance_valid(world._me) or not is_instance_valid(world._selected_target): return false
-	if ServerRules.skill_kind(skill_id) == "buff": return false
+	if ServerRules.skill_kind(skill_id) in ["buff", "dash"]: return false
 	if not world._is_attack_candidate(world._selected_target): return false
 	return world._chebyshev(world._me.tile, world._selected_target.tile) > ServerRules.effective_skill_range(skill_id, GameApp.my_class)
 
@@ -486,7 +486,7 @@ func _send_skill(skill_id: int, aimed_target: EntityView = null) -> bool:
 			world._sync_hud_vitals()
 		return false
 	if kind not in ["buff", "heal"] and target_id != GameApp.my_entity_id:
-		var is_proj := (skill_id == 301) or (kind == "magic" and not bool(ServerRules.skill(skill_id).get("aoe", false)))
+		var is_proj := (skill_id in [301, 304]) or (kind == "magic" and not bool(ServerRules.skill(skill_id).get("aoe", false)))
 		_record_impact_window(target_id, skill_id, 0.28 if is_proj else 0.20)
 	return true
 

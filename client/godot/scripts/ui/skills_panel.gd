@@ -154,6 +154,13 @@ func _fit() -> void:
 	panel.size = Vector2(minf(size.x - 24.0, 900.0), minf(size.y - 24.0, 680.0))
 	panel.position = (size - panel.size) * 0.5
 
+func focus_learnable() -> void:
+	await get_tree().process_frame
+	for row in rows.get_children():
+		if row.find_child("LearnBadge", true, false):
+			(rows.get_parent() as ScrollContainer).ensure_control_visible(row)
+			break
+
 func _select_path(index: int) -> void:
 	path_index = index
 	_rebuild()
@@ -162,11 +169,22 @@ func _select_path(index: int) -> void:
 func _apply_bar(reset: bool) -> void:
 	if changing or has_node("SkillPresetUI"):
 		return
+	_submit_bar(Build.order(GameApp.my_class, -1 if reset else path_index))
+
+func _equip_first(id: int) -> void:
+	if changing or has_node("SkillPresetUI"):
+		return
+	var bar := [id]
+	for slot in range(1, 4):
+		bar.append(ServerRules.slot_skill_id(GameApp.my_class, slot))
+	_submit_bar(bar)
+
+func _submit_bar(bar: Array) -> void:
 	changing = true
 	apply_btn.disabled = true
 	reset_btn.disabled = true
 	status.text = "正在同步技能栏…"
-	GameApp.skill_preset_action("apply", 0, Build.order(GameApp.my_class, -1 if reset else path_index))
+	GameApp.skill_preset_action("apply", 0, bar)
 
 func _on_bar_reply(data: Dictionary) -> void:
 	if not changing:
@@ -247,11 +265,18 @@ func _rebuild() -> void:
 		var active := ServerRules.slot_skill_name(job, slot)
 		if not active.is_empty():
 			current.append("%d %s" % [slot, active])
-	for sid in Build.order(job, path_index):
+	var bar := Build.order(job, path_index)
+	for sid in bar:
 		if sid == 0:
 			continue
-		recommended.append(ServerRules.skill_name(sid) + ("" if GameApp.skill_learned(sid) else "（锁）"))
+		var tag := ""
+		if not GameApp.skill_learned(sid):
+			tag = "（可学）" if GameApp.can_learn_class_skill(sid) else "（锁）"
+		recommended.append(ServerRules.skill_name(sid) + tag)
 		rows.add_child(_make_row(sid, recommended.size()))
+	for id in ServerRules.class_skill_ids(job):
+		if id > 1 and id not in bar:
+			rows.add_child(_make_row(id))
 	for id in [0, 1]:
 		rows.add_child(_make_row(id))
 	var footer := _label("脱战后可免费调序，不改等级、符文或预设。DPS 按单目标满攻、无防无暴击、无增伤估算。")
@@ -267,8 +292,8 @@ func _slot_hint(skill_id: int, proposed: int) -> String:
 		return "天生技能"
 	for slot in range(1, 5):
 		if ServerRules.slot_skill_id(GameApp.my_class, slot) == skill_id:
-			return "栏位 %d" % slot if slot == proposed else "栏位 %d → 推荐 %d" % [slot, proposed]
-	return "未上栏 → 推荐 %d" % proposed
+			return "栏位 %d" % slot if proposed in [0, slot] else "栏位 %d → 推荐 %d" % [slot, proposed]
+	return "未上栏 → 推荐 %d" % proposed if proposed else "未上栏"
 
 func _make_row(skill_id: int, proposed := 0) -> Control:
 	var sk: Dictionary = ServerRules.skill(skill_id)
@@ -279,7 +304,12 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 
 	var row := PanelContainer.new()
 	row.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_theme_stylebox_override("panel", MuTheme.card_style(learned))
+	var available := GameApp.can_learn_class_skill(skill_id)
+	var card := MuTheme.card_style(learned)
+	if available:
+		card.bg_color = Color("123534")
+		card.border_color = MuTheme.TEXT_OK
+	row.add_theme_stylebox_override("panel", card)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
 	row.add_child(body)
@@ -291,7 +321,7 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 	var path := ICON_DIR + "skill_%d.webp" % skill_id
 	if ResourceLoader.exists(path):
 		icon.texture = load(path)
-	if not learned:
+	if not learned and not available:
 		icon.modulate = Color(0.45, 0.45, 0.5, 0.85)
 	body.add_child(icon)
 
@@ -300,12 +330,25 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 	body.add_child(info)
 	var req_lv := ServerRules.skill_req_level(skill_id)
 	var cost := ServerRules.skill_learn_gold(skill_id)
-	var state := "Lv%d" % level if learned else "未学习"
-	if not learned and GameApp.level >= req_lv and GameApp.inventory.gold >= cost:
-		state = "可学习"
-	var name_l := _label("%s · %s    %s" % [ServerRules.skill_name(skill_id), state, _slot_hint(skill_id, proposed)])
+	var heading := HBoxContainer.new()
+	info.add_child(heading)
+	var state := " · Lv%d" % level if learned else " · 未学习 · Lv%d 解锁" % req_lv
+	if available:
+		state = ""
+		var badge := _label(" 可学习 ")
+		badge.name = "LearnBadge"
+		badge.autowrap_mode = TextServer.AUTOWRAP_OFF
+		badge.size_flags_vertical = SIZE_SHRINK_CENTER
+		badge.add_theme_color_override("font_color", Color("123534"))
+		var box := StyleBoxFlat.new()
+		box.bg_color = MuTheme.TEXT_OK
+		box.set_corner_radius_all(5)
+		badge.add_theme_stylebox_override("normal", box)
+		heading.add_child(badge)
+	var name_l := _label("%s%s    %s" % [ServerRules.skill_name(skill_id), state, _slot_hint(skill_id, proposed)])
+	name_l.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_l.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
-	info.add_child(name_l)
+	heading.add_child(name_l)
 	var range_tiles := ServerRules.effective_skill_range(skill_id, int(GameApp.my_class))
 	var aoe_tag := "群攻" if bool(sk.get("aoe", false)) else ""
 	var range_txt := " 射程%d格" % range_tiles if range_tiles > 0 else ""
@@ -347,7 +390,17 @@ func _make_row(skill_id: int, proposed := 0) -> Control:
 		info.add_child(req)
 
 	var advice := Build.rune(skill_id, path_index)
-	if not advice.is_empty():
+	var equipped := false
+	for slot in range(1, 5):
+		if ServerRules.slot_skill_id(GameApp.my_class, slot) == skill_id:
+			equipped = true
+	if learned and skill_id > 1 and not equipped:
+		var equip := _button(body, "置于首位", _equip_first.bind(skill_id))
+		equip.custom_minimum_size.x = 112
+		equip.size_flags_vertical = SIZE_SHRINK_CENTER
+		equip.tooltip_text = "原技能依次后移，第四栏移出"
+		MuTheme.apply_chrome_button(equip, "secondary")
+	elif not advice.is_empty():
 		var hint := _label("推荐符文\n" + advice)
 		hint.custom_minimum_size.x = 112
 		hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -36,14 +36,12 @@ func (w *World) validBar(e *Entity, bar [4]int) bool {
 		return false
 	}
 	for i, id := range bar {
-		if i >= len(kit) {
-			if id != 0 {
-				return false
-			}
-			continue
+		if id == 0 && i >= len(kit) {
+			return !slices.ContainsFunc(bar[i:], func(v int) bool { return v != 0 })
 		}
 		sk, ok := w.content.Skills[id]
-		if !ok || id <= 1 || !slices.Contains(kit, id) || slices.Contains(bar[:i], id) || !w.content.allowsClass(sk.Classes, e.Class) {
+		// Only the original kit may occupy a slot while locked.
+		if !ok || id <= 1 || (!slices.Contains(kit, id) && !hasLearnedSkill(e, id)) || slices.Contains(bar[:i], id) || !w.content.allowsClass(sk.Classes, e.Class) {
 			return false
 		}
 	}

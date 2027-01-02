@@ -255,8 +255,21 @@ func tick(delta: float) -> void:
 			skill_wait = 0.40
 			world._controller.trigger_mu_skill(slot)
 
+func _has_aoe_pack(sid: int) -> bool:
+	if not is_instance_valid(world._selected_target): return false
+	var center: Vector2i = world._me.tile if ServerRules.aoe_on_caster(sid) else world._selected_target.tile
+	var splash := ServerRules.aoe_radius(sid)
+	var count := 0
+	for mob in world._entities.values():
+		if not is_instance_valid(mob) or mob.kind != 1 or mob.hp <= 0: continue
+		if world._chebyshev(center, mob.tile) <= splash:
+			count += 1
+			if count >= 3: return true
+	return false
+
 func rotation_slot(distance: int) -> int:
 	var best := 0
+	var best_pack := false
 	var mult := 0.0
 	for slot in range(1, 5):
 		var sid := ServerRules.slot_skill_id(GameApp.my_class, slot)
@@ -273,7 +286,10 @@ func rotation_slot(distance: int) -> int:
 						break
 				if not active: return slot
 			'phys', 'magic', 'dot':
-				if distance <= ServerRules.effective_skill_range(sid, GameApp.my_class) and ServerRules.skill_mult(sid) > mult:
+				if distance > ServerRules.effective_skill_range(sid, GameApp.my_class): continue
+				var pack := bool(ServerRules.skill(sid).get('aoe', false)) and _has_aoe_pack(sid)
+				if (pack and not best_pack) or (pack == best_pack and ServerRules.skill_mult(sid) > mult):
+					best_pack = pack
 					best = slot
 					mult = ServerRules.skill_mult(sid)
 	return best

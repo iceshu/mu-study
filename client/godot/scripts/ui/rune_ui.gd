@@ -128,6 +128,17 @@ func _render() -> void:
 	_label("攻击技能",16,68,156,DIM)
 	var skill := {}
 	var row := 0
+	var list: VBoxContainer
+	var scroll: ScrollContainer
+	if state.skills.size() > 3:
+		scroll = ScrollContainer.new()
+		scroll.position = Vector2(20, 99)
+		scroll.size = Vector2(148, 194)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		board.add_child(scroll)
+		list = VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
 	for sk in state.skills:
 		var current := selected == int(sk.id)
 		if current: skill = sk
@@ -135,6 +146,11 @@ func _render() -> void:
 		b.icon = load("res://assets/ui/skills/skill_%d.webp" % sk.id)
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width",34)
+		if list:
+			b.custom_minimum_size.y = 44
+			b.reparent(list, false)
+			if current:
+				scroll.ensure_control_visible.call_deferred(b)
 		row += 1
 	if skill.is_empty(): return
 	var mask := int(skill.mask)

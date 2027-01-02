@@ -134,15 +134,16 @@ type ExpCurve struct {
 // The cast multiplier is Mult * (10+3*(level-1)) / 10, level 1..3.
 // Heal restores round(matk*mult)+HealFlat. Dot deals round(matk*mult) each
 // second for DurationMs (minimum 1). Buff cuts incoming damage by ShieldPct
-// percent until DurationMs elapses. AOE still hits only monsters, centered on the caster.
+// percent until DurationMs elapses. AOERadius controls splash independently of cast range.
 type SkillTpl struct {
-	ID    int     `yaml:"id" json:"id"`
-	Name  string  `yaml:"name" json:"name"`
-	Range int     `yaml:"range" json:"range"`
-	CDMs  int     `yaml:"cdMs" json:"cdMs"`
-	MP    int     `yaml:"mp" json:"mp"`
-	Mult  float64 `yaml:"mult" json:"mult"`
-	AOE   bool    `yaml:"aoe" json:"aoe"`
+	ID        int     `yaml:"id" json:"id"`
+	Name      string  `yaml:"name" json:"name"`
+	Range     int     `yaml:"range" json:"range"`
+	CDMs      int     `yaml:"cdMs" json:"cdMs"`
+	MP        int     `yaml:"mp" json:"mp"`
+	Mult      float64 `yaml:"mult" json:"mult"`
+	AOE       bool    `yaml:"aoe" json:"aoe"`
+	AOERadius int     `yaml:"aoeRadius" json:"aoeRadius,omitempty"`
 	// Classes lists who may cast it; empty means every class. ReqClass is the
 	// legacy single-class form, folded into Classes at load.
 	Classes    []int  `yaml:"classes,flow" json:"classes,omitempty"`
@@ -1165,6 +1166,12 @@ func validItem(it ItemTpl) error {
 }
 
 func validSkill(sk *SkillTpl) error {
+	if sk.AOERadius < 0 {
+		return fmt.Errorf("skill %d has negative aoeRadius", sk.ID)
+	}
+	if sk.AOE && sk.AOERadius == 0 {
+		sk.AOERadius = sk.Range
+	}
 	if sk.Kind == "" {
 		sk.Kind = "phys"
 	}

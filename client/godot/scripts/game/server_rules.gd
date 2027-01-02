@@ -14,7 +14,7 @@ const CACHE_PATH := "user://catalog.json"
 static var version: String = ""
 ## class id -> {id, key, name, str, agi, vit, ene, skills: [int], wings, ...}
 static var CLASSES: Dictionary = {}
-## skill id -> {name, kind, range, cdMs, mp, aoe, classes: [int]}
+## skill id -> {name, kind, range, cdMs, mp, aoe, aoeRadius, classes: [int]}
 static var SKILLS: Dictionary = {}
 static var cast_costs: Dictionary = {}
 ## class id -> [skill id]；HUD 第 N 个技能槽按下标取（不足则留空）。
@@ -209,6 +209,14 @@ static func skill_name(skill_id: int) -> String:
 		return "石化"
 	return str(skill(skill_id).get("name", "技能 %d" % skill_id))
 
+## Legacy catalogs omit aoeRadius; keep their original splash size.
+static func aoe_radius(skill_id: int) -> int:
+	var radius := int(skill(skill_id).get("aoeRadius", 0))
+	return radius if radius > 0 else skill_range(skill_id)
+
+static func aoe_on_caster(skill_id: int) -> bool:
+	return skill_range(skill_id) <= 2
+
 ## range: 服务端用 chebyshev 距离（格），超出即 "out of range"。
 static func skill_range(skill_id: int) -> int:
 	return int(skill(skill_id).get("range", 1))
@@ -275,6 +283,17 @@ static func class_skill_ids(class_id: int) -> Array:
 			continue
 		seen[id] = true
 		ids.append(id)
+	# The default HUD kit is not the complete learnable list. Promotions
+	# inherit their ancestor's permissions, just like Content.allowsClass.
+	var job := class_id
+	var visited := {}
+	while job > 0 and CLASSES.has(job) and not visited.has(job):
+		visited[job] = true
+		for id in SKILLS:
+			if not seen.has(id) and job in SKILLS[id].get("classes", []):
+				ids.append(id)
+				seen[id] = true
+		job = int(CLASSES[job].get("advanceFrom", 0))
 	ids.sort()
 	return ids
 

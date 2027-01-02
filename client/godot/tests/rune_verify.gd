@@ -62,6 +62,15 @@ func run() -> void:
 		low.skills[1].learned = false
 		app._on_frame(1201,4,low)
 		check(board.get_node("Buy3").disabled and board.get_node("Socket1").disabled,"insufficient and unlearned guards")
+		for id in [103,104,201,205]:
+			low.skills.append({"id":id,"name":rules.skill_name(id),"learned":true,"mask":0})
+		app._on_frame(1201,5,low)
+		await process_frame
+		board.find_child("Skill205",true,false).pressed.emit()
+		for i in 4: await process_frame
+		var last := board.find_child("Skill205",true,false) as Button
+		var list := last.get_parent().get_parent() as ScrollContainer
+		check(list.get_global_rect().encloses(last.get_global_rect()),"expanded kit scrolls to selected rune skill")
 		panel.queue_free()
 		await process_frame
 	hud.queue_free()

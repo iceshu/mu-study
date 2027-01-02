@@ -464,7 +464,7 @@ func handle_move_result(_cmd: int, seq: int, payload: Variant) -> void:
 
 func handle_entity_move(_cmd: int, _seq: int, payload: Variant) -> void:
 	var p3: Dictionary = payload if payload is Dictionary else {}
-	if int(p3.get("skillId", 0)) == 1:
+	if ServerRules.skill_kind(int(p3.get("skillId", 0))) == "dash":
 		app.dash_move.emit(int(p3.get("entityId", 0)), p3.get("path", []), float(p3.get("speed", GameConfig.MOVE_SPEED)))
 	else:
 		app.entity_move.emit(int(p3.get("entityId", 0)), p3.get("path", []), float(p3.get("speed", GameConfig.MOVE_SPEED)))

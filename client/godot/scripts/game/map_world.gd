@@ -1754,6 +1754,6 @@ func dash_cooldown() -> float: return _move.dash_cooldown()
 
 func dash_busy() -> bool: return _move.dash_busy()
 
-func request_dash(dir: Vector2i) -> bool: return _move.request_dash(dir)
+func request_dash(dir: Vector2i, skill_id := 1) -> bool: return _move.request_dash(dir, skill_id)
 
 func _dash_trail(ev: EntityView) -> void: return _move._dash_trail(ev)

@@ -17,15 +17,18 @@ func run() -> void:
 	controller.map_world = stage
 	for class_id in ServerRules.class_ids():
 		root.get_node("GameApp").my_class = class_id
-		for id in ServerRules.CLASS_SKILL_ORDER[class_id]:
-			var radius := float(ServerRules.skill_range(id)) * GameConfig.TILE
+		for id in ServerRules.class_skill_ids(class_id):
+			if id <= 1:
+				continue
+			var cast_range := float(ServerRules.skill_range(id)) * GameConfig.TILE
+			var radius := float(ServerRules.skill(id).get("aoeRadius", ServerRules.skill_range(id))) * GameConfig.TILE
 			var spec: Dictionary = controller.call("skill_vfx_spec", id)
 			check(is_equal_approx(float(spec.get("radius", -1)), radius), "skill %d radius matches catalog" % id)
 			var kind := ServerRules.skill_kind(id)
 			var aoe := bool(ServerRules.skill(id).get("aoe", false))
-			var expected := "aura" if kind in ["buff", "heal"] else ("ring" if aoe else ("slash" if kind == "phys" and ServerRules.skill_range(id) <= 2 else "projectile"))
+			var expected := "aura" if kind in ["buff", "heal", "dash"] else ("ring" if aoe else ("slash" if kind == "phys" and ServerRules.skill_range(id) <= 2 else "projectile"))
 			check(spec.effect == expected, "skill %d selects by data" % id)
-			controller.call("play_skill_vfx", id, Vector3.ZERO, Vector3(radius, 0, 0))
+			controller.call("play_skill_vfx", id, Vector3.ZERO, Vector3(cast_range, 0, 0))
 			var count := 0
 			for child in stage.get_children():
 				if child is CombatEffect:
@@ -33,6 +36,9 @@ func run() -> void:
 					if id == 302:
 						check((child.basis * Vector3.BACK).is_equal_approx(Vector3.RIGHT), "arrow fan faces resolved target")
 					if aoe:
+						var center_x := 0.0 if ServerRules.skill_range(id) <= 2 else cast_range
+						check(is_equal_approx(child.position.x, center_x), "AOE center matches cast type")
+						check(child.get_child(1) is CPUParticles3D, "AOE has particle burst")
 						var torus := child.get_child(0).mesh as TorusMesh
 						check(torus != null and is_equal_approx(torus.outer_radius, radius), "actual AOE mesh outer radius equals hit range")
 			check(count == 1, "one skill effect, including single projectile")

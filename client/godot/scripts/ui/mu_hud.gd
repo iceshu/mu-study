@@ -199,6 +199,9 @@ var _level_banner_title: Label
 var _level_banner_sub: Label
 var _level_banner_btn: Button
 var _level_banner_action := "equip"
+var _skill_badges: Array[Label] = []
+var _login_skills_checked := false
+var _notice_skills: Array[int] = []
 
 # U14 modules (logic extracted; public API stays on this Control).
 var _vitals
@@ -265,8 +268,77 @@ func guidance_toast(message: String) -> void:
 		strip.get_node("Strip").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.configure(message, 3.2)
 
+func _add_skill_badge(button: Button, compact := false) -> void:
+	var badge := Label.new()
+	badge.name = "LearnBadge"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.custom_minimum_size = Vector2(22, 22)
+	badge.add_theme_font_size_override("font_size", 14)
+	badge.add_theme_color_override("font_color", Color.WHITE)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("b43225")
+	box.border_color = MuTheme.GOLD_HI
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(11)
+	badge.add_theme_stylebox_override("normal", box)
+	button.add_child(badge)
+	badge.set_anchors_preset(Control.PRESET_TOP_LEFT if compact else Control.PRESET_TOP_RIGHT)
+	badge.position = Vector2(-9 if compact else button.size.x - 16, -7)
+	_skill_badges.append(badge)
+
+func _available_skills() -> Array[int]:
+	var available: Array[int] = []
+	if GameApp.skills_synced:
+		for sid in ServerRules.class_skill_ids(GameApp.my_class):
+			if GameApp.can_learn_class_skill(sid):
+				available.append(sid)
+	return available
+
+func _refresh_skill_guide() -> void:
+	var available := _available_skills()
+	for badge in _skill_badges:
+		badge.visible = not available.is_empty()
+		badge.text = str(available.size())
+	if not GameApp.skills_synced:
+		return
+	if not _login_skills_checked:
+		# Login sends skill sync before the attribute packet carrying character level.
+		if not GameApp.offline and not GameApp.latest_attrs.has("level"):
+			return
+		if _panel != "" or _has_blocking_overlay():
+			return
+		_login_skills_checked = true
+		_show_banner(0, available)
+	elif _level_banner_action == "skills" and _level_banner.visible:
+		for sid in _notice_skills.duplicate():
+			if sid not in available:
+				_notice_skills.erase(sid)
+		if _notice_skills.is_empty():
+			_level_banner.hide()
+		else:
+			_update_skill_names()
+
+func _update_skill_names() -> void:
+	var names := PackedStringArray()
+	for sid in _notice_skills:
+		names.append(ServerRules.skill_name(sid))
+	_level_banner_sub.text = "可学习：" + "、".join(names)
+
 func show_level_up_banner(new_level: int) -> void:
+	_show_banner(new_level, _available_skills())
+
+func _show_banner(new_level: int, available: Array[int]) -> void:
 	if not is_inside_tree():
+		return
+	if _level_banner_action != "skills" or not _level_banner.visible:
+		_notice_skills.clear()
+	for sid in available:
+		if not GameApp.skill_notices_seen.has(sid):
+			_notice_skills.append(sid)
+			GameApp.skill_notices_seen[sid] = true
+	if new_level == 0 and _notice_skills.is_empty():
 		return
 	if not is_instance_valid(_level_banner):
 		_level_banner = PanelContainer.new()
@@ -291,46 +363,56 @@ func show_level_up_banner(new_level: int) -> void:
 		_level_banner_title.add_theme_color_override("font_color", MuTheme.GOLD_HI)
 		col_box.add_child(_level_banner_title)
 		_level_banner_sub = Label.new()
-		_level_banner_sub.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+		_level_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_level_banner_sub.add_theme_font_size_override("font_size", MuTheme.FS_BODY)
 		_level_banner_sub.add_theme_color_override("font_color", MuTheme.TEXT_MAIN)
 		col_box.add_child(_level_banner_sub)
 		_level_banner_btn = Button.new()
-		_level_banner_btn.custom_minimum_size = Vector2(88, 38)
+		_level_banner_btn.custom_minimum_size = Vector2(112, 44)
 		_level_banner_btn.focus_mode = Control.FOCUS_NONE
 		MuTheme.apply_chrome_button(_level_banner_btn, "primary")
 		_level_banner_btn.pressed.connect(func() -> void:
 			_level_banner.hide()
 			if _level_banner_action == "skills":
 				open_skills()
+				get_node("SkillsPanel").focus_learnable()
 			else:
 				open_equip()
 		)
 		row.add_child(_level_banner_btn)
+		var dismiss := Button.new()
+		dismiss.name = "Dismiss"
+		dismiss.text = "✕"
+		MuTheme.apply_close_button(dismiss)
+		dismiss.custom_minimum_size = Vector2(44, 44)
+		dismiss.pressed.connect(_level_banner.hide)
+		row.add_child(dismiss)
 		add_child(_level_banner)
+		# Wrapped labels initially measure at zero width. Shrink after layout settles.
+		_level_banner.minimum_size_changed.connect(_level_banner.reset_size)
 	_level_banner_id += 1
 	var token := _level_banner_id
-	var unlocked: Array[String] = []
-	for sid in ServerRules.class_skill_ids(GameApp.my_class):
-		if ServerRules.skill_req_level(int(sid)) == new_level and not GameApp.skill_learned(int(sid)):
-			unlocked.append(ServerRules.skill_name(int(sid)))
-	_level_banner_title.text = "✦  境界突破 · Lv.%d  ✦" % new_level
-	if not unlocked.is_empty():
-		_level_banner_sub.text = "已解锁新技能：%s（+%d自由属性点 · 状态已回满）" % ["、".join(unlocked), GameApp.free_points]
+	_level_banner_title.text = "境界突破 · Lv.%d" % new_level if new_level > 0 else "新技能已解锁"
+	if not _notice_skills.is_empty():
+		_update_skill_names()
 		_level_banner_action = "skills"
-		_level_banner_btn.text = "去学技能"
+		_level_banner_btn.text = "打开技能面板"
 	else:
 		_level_banner_sub.text = "生命/魔力已回满 · 剩余 %d 点自由属性点可分配" % maxi(5, GameApp.free_points)
 		_level_banner_action = "equip"
 		_level_banner_btn.text = "立即加点"
-	var goal: String = GameApp.quest_state.tracker_text()
-	if goal.is_empty(): goal = "查看日常任务" if not GameApp.daily_state.is_empty() else "找酒吧老板接任务"
-	guidance_toast("Lv.%d · 下一步：%s" % [new_level, goal])
-	var bw := minf(420.0, _vp().x - 32.0)
-	_level_banner.size = Vector2(bw, 66)
+	if new_level > 0:
+		var goal: String = GameApp.quest_state.tracker_text()
+		if goal.is_empty(): goal = "查看日常任务" if not GameApp.daily_state.is_empty() else "找酒吧老板接任务"
+		guidance_toast("Lv.%d · 下一步：%s" % [new_level, goal])
+	var bw := minf(470.0, _vp().x - 32.0)
+	_level_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_level_banner.custom_minimum_size = Vector2(bw, 66)
+	_level_banner.reset_size()
 	_level_banner.position = Vector2((_vp().x - bw) * 0.5, 98.0)
 	_level_banner.modulate = Color(1, 1, 1, 1)
 	_level_banner.show()
-	await get_tree().create_timer(3.8, true, false, true).timeout
+	await get_tree().create_timer(8.0 if _level_banner_action == "skills" else 3.8, true, false, true).timeout
 	if token == _level_banner_id and is_instance_valid(_level_banner):
 		_level_banner.hide()
 
@@ -489,6 +571,12 @@ func _build_hud_phase2() -> void:
 		for i in range(mini(4, _skill_buttons.size())):
 			_skill_aim.bind_button(_skill_buttons[i], i)
 	_build_touch_ui_secondary()
+	GameApp.attr_sync.connect(func(_attrs: Dictionary):
+		if not _login_skills_checked: _refresh_skill_guide())
+	GameApp.skill_sync.connect(func(_skills: Array): _refresh_skill_guide())
+	GameApp.learn_skill_result.connect(func(_result: Dictionary): _refresh_skill_guide())
+	GameApp.exp_gain.connect(func(data: Dictionary):
+		if data.get("leveledUp", false): _refresh_skill_guide())
 	_npc_text_scroll = ScrollContainer.new()
 	_npc_text_scroll.name = "NpcTextScroll"
 	_npc_text_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -639,6 +727,7 @@ func _build_hud_phase2() -> void:
 	_refresh_journey()
 	GameApp.offline_rewards_changed.connect(_refresh_offline_rewards)
 	_refresh_offline_rewards()
+	_refresh_skill_guide()
 
 func _refresh_offline_rewards() -> void:
 	if GameApp.offline_rewards.is_empty():
@@ -948,6 +1037,8 @@ func open_guild() -> void:
 
 func open_skills() -> void:
 	_ensure_hud_phase2()
+	if _level_banner_action == "skills":
+		_level_banner.hide()
 	close_panel()
 	var existing := get_node_or_null("SkillsPanel")
 	if existing:
@@ -1586,6 +1677,7 @@ func _build_touch_ui_secondary() -> void:
 		_panel_host.add_child(b)
 		_wire_press_scale(b)
 		_fn_buttons.append(b)
+		if keys[i] == "skills": _add_skill_badge(b)
 	_event_button = Button.new()
 	_event_button.name = "FnButton_event"
 	_event_button.text = "活动"
@@ -1701,6 +1793,7 @@ func _build_touch_ui_secondary() -> void:
 	_menu_button.pressed.connect(open_menu)
 	add_child(_menu_button)
 	_wire_press_scale(_menu_button)
+	_add_skill_badge(_menu_button, true)
 	_menu_button.add_child(_friend_badge)
 	_friend_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_friend_badge.position = Vector2(30, -5)
@@ -1846,6 +1939,7 @@ func _build_touch_ui_secondary() -> void:
 		add_child(qb)
 		_wire_press_scale(qb)
 		_quick_bar_buttons.append(qb)
+		if action_key == "skills": _add_skill_badge(qb)
 
 	# --- 模态面板左侧外挂竖向页签（角色 / 背包 / 技能，对齐参考图） ---
 	for tab_def in [["角\n色", "equip"], ["背\n包", "bag"], ["技\n能", "skills"]]:
@@ -2185,6 +2279,8 @@ func _sync_panel_chrome_visibility() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	var show_chrome := (_panel == "") and not _has_blocking_overlay()
+	if show_chrome and not _login_skills_checked and GameApp.skills_synced:
+		call_deferred("_refresh_skill_guide")
 	if is_instance_valid(_online_toast): _online_toast.visible = show_chrome
 	_combo.chrome = show_chrome
 	_combo.visible = show_chrome and _combo.remaining > 0

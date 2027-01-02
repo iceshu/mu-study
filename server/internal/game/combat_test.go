@@ -114,6 +114,44 @@ func TestAOESpendsMPOnce(t *testing.T) {
 	})
 }
 
+func TestAOERadiusAndCenter(t *testing.T) {
+	for _, tc := range []struct{ id, inside, outside int }{
+		{102, 31, 35}, // caster at 32, primary at 34
+		{202, 36, 33}, // primary at 35, not centered on caster
+	} {
+		w := newCombatWorld(t)
+		content := loadTestContent(t)
+		sk := content.Skills[tc.id]
+		sk.AOERadius = 0
+		if err := validSkill(&sk); err != nil || sk.AOERadius != sk.Range {
+			t.Fatalf("legacy radius: %+v, %v", sk, err)
+		}
+		sk.AOERadius = 1
+		content.Skills[tc.id] = sk
+		callWorld(t, w, func(w *World) error {
+			w.content = content
+			caster := &Entity{ID: 1, X: 32, Y: 32, SpawnIdx: -1}
+			initPlayer(caster)
+			caster.Class, caster.Matk, caster.MP = sk.Classes[0], 20, 100
+			grantLearned(caster, sk.ID, 1)
+			w.entities[1] = caster
+			w.grid.Add(1, 32, 32)
+			for i, x := range []int{32 + sk.Range, tc.inside, tc.outside} {
+				m := &Entity{ID: int64(i + 2), Kind: "monster", X: x, Y: 32, HP: 100, MaxHP: 100, SpawnIdx: -1}
+				w.entities[m.ID] = m
+				w.grid.Add(m.ID, x, 32)
+			}
+			if ok, msg, _, _ := w.tryAttack(caster, 2, sk.ID, time.Now()); !ok {
+				return fmt.Errorf("skill %d rejected: %s", sk.ID, msg)
+			}
+			if w.entities[2].HP >= 100 || w.entities[3].HP >= 100 || w.entities[4].HP != 100 {
+				return fmt.Errorf("skill %d primary/inside/outside HP: %d/%d/%d", sk.ID, w.entities[2].HP, w.entities[3].HP, w.entities[4].HP)
+			}
+			return nil
+		})
+	}
+}
+
 func TestAOESplashPlayers(t *testing.T) {
 	for _, skillID := range []int{102, 202, 302} {
 		for _, pk := range []bool{false, true} {
@@ -133,6 +171,10 @@ func TestAOESplashPlayers(t *testing.T) {
 					primary := &Entity{ID: 3, Kind: "player", X: 32 + skill.Range, Y: 32 + skill.Range, HP: 100, MaxHP: 100}
 					secondary := &Entity{ID: 4, Kind: "player", X: 31, Y: 32, HP: 100, MaxHP: 100}
 					outside := &Entity{ID: 5, Kind: "player", X: 32 + skill.Range + 1, Y: 32, HP: 100, MaxHP: 100}
+					if skill.Range > 2 {
+						secondary.X = primary.X + skill.AOERadius
+						outside.X = secondary.X + 1
+					}
 					npc := &Entity{ID: 6, Kind: "npc", X: 33, Y: 33, HP: 100, MaxHP: 100}
 					invulnerable := &Entity{ID: 7, Kind: "monster", X: 33, Y: 33, HP: 100, MaxHP: 100, Invulnerable: true}
 					dead := &Entity{ID: 8, Kind: "player", X: 33, Y: 33, HP: 100, MaxHP: 100, Dead: true}
