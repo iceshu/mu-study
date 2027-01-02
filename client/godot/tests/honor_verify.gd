@@ -31,10 +31,11 @@ func run() -> void:
 	ui.honor_tab.pressed.emit()
 	var data := {"ok":true, "balance":165, "earned":575, "tier":2, "arena":10, "war":15, "siege":25,
 		"ranks":[{"name":"新兵","min":0},{"name":"卫士","min":100},{"name":"骑士","min":300},{"name":"统领","min":800},{"name":"元帅","min":2000}],
-		"offers":[{"id":201,"name":"祝福宝石","cost":20,"limit":5,"left":3},{"id":202,"name":"灵魂宝石","cost":30,"limit":4,"left":0},{"id":204,"name":"生命宝石","cost":50,"limit":3,"left":2},{"id":205,"name":"攻防种子宝石","cost":80,"limit":2,"left":2}]}
+		"offers":[{"id":201,"name":"祝福宝石","cost":20,"limit":5,"left":3},{"id":202,"name":"灵魂宝石","cost":30,"limit":4,"left":0},{"id":204,"tier":1,"count":2,"name":"生命宝石","cost":50,"limit":3,"left":2},{"id":205,"tier":3,"count":3,"name":"攻防种子宝石","cost":80,"limit":2,"left":2}]}
 	app._on_frame(1205, 0, data)
 	check(ui.shopping and ui.honor.tier == 2 and not ui.refresh.visible, "honor route and rank")
 	check(ui.purchases[1].disabled and not ui.purchases[0].disabled, "weekly stock")
+	check(ui.purchases[3].disabled and ui.purchases[3].text == "统领解锁" and not ui.purchases[2].disabled, "rank gates")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		for i in 5:

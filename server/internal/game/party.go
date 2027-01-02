@@ -38,6 +38,7 @@ type partyMember struct {
 	fire      proto.Campfire
 	entryDay  string
 	entries   int
+	keystone  int
 	accountID int64
 	name      string
 	class     int
@@ -77,7 +78,7 @@ func newPartyBook() *partyBook {
 
 func memberOf(e *Entity, mapID string) partyMember {
 	return partyMember{
-		entryDay: e.dungeonUsage.Day, entries: e.dungeonUsage.Used,
+		entryDay: e.dungeonUsage.Day, entries: e.dungeonUsage.Used, keystone: e.dungeonUsage.Keystone,
 		accountID: e.AccountID, name: e.Name, class: e.Class, level: e.Level,
 		hp: e.HP, maxHP: e.MaxHP, mapID: mapID, sess: e.sess,
 	}

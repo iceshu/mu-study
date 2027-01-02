@@ -18,6 +18,7 @@ type RaidProgress struct {
 
 // Lifetime experience and contribution stay intact for levels and rankings.
 type GuildSupply struct {
+	Allied    bool `json:"-"` // Read within ChangeSupply, never persisted in JSON.
 	FeastDay  string
 	MapWeek   string
 	Captured  [5]bool
@@ -111,6 +112,9 @@ func (db *SQLiteStore) ChangeSupply(ctx context.Context, gid, id int64, day stri
 	}
 	_, q, err := quotaRow(tx.QueryRowContext(ctx, quotaSQL+` AND m.account_id=?`, day, gid, id))
 	if err != nil {
+		return 0, err
+	}
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM guild_pacts WHERE active AND (sender=?1 OR recipient=?1))`, gid).Scan(&s.Allied); err != nil {
 		return 0, err
 	}
 	mail, err := change(exp, points, leader, &s, &q)

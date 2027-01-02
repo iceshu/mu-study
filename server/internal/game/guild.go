@@ -90,6 +90,8 @@ type guildDB interface {
 	PublishPin(context.Context, int64, int64, string, int64) error
 	ReadPin(context.Context, int64, int64, int64, int64) error
 	SetOfficer(context.Context, int64, int64, int64, bool) error
+	GuildPartners(context.Context, int64) ([]proto.GuildPartner, error)
+	ChangePact(context.Context, int64, int64, int64, string) ([]int64, error)
 	GuildSupply(context.Context, int64, string) (store.GuildSupply, map[int64]store.GuildQuota, error)
 	ChangeSupply(context.Context, int64, int64, string, store.SupplyChange) (int64, error)
 	Donate(context.Context, int64, int64, string, int, int) (int, int, int, error)
@@ -269,6 +271,11 @@ func (b *guildBook) syncOf(guildID int64) (proto.GuildSync, error) {
 		}
 		if cfg.Shop != nil {
 			out.Supply = cfg.supplySnapshot(g.Exp, s, &bonus)
+			out.Supply.Partners, err = b.db.GuildPartners(context.Background(), guildID)
+			if err != nil {
+				return proto.GuildSync{}, err
+			}
+			out.Supply.PactRaid = pactRaidPct
 		}
 		if cfg.Raid != nil {
 			out.RaidResetIn = hallMonday(now).AddDate(0, 0, 7).Unix() - now.Unix()
@@ -658,7 +665,7 @@ func (w *World) guildLeave(e *Entity) string {
 			// MU 惯例：盟主不能直接退，须先转让或解散。
 			return msgGuildLeaderOut
 		}
-		if err := b.db.DisbandGuild(context.Background(), m.GuildID, e.AccountID); err != nil {
+		if err := b.disband(m.GuildID, e.AccountID); err != nil {
 			return err.Error()
 		}
 		e.warGuild = 0
@@ -737,6 +744,23 @@ func (w *World) onGuildDisband(sess *net.Session, f proto.Frame) {
 	})
 }
 
+func (b *guildBook) disband(gid, actor int64) error {
+	ctx := context.Background()
+	partners, err := b.db.GuildPartners(ctx, gid)
+	if err != nil {
+		return err
+	}
+	if err = b.db.DisbandGuild(ctx, gid, actor); err != nil {
+		return err
+	}
+	for _, partner := range partners {
+		if partner.State != "open" {
+			b.pushGuild(partner.ID)
+		}
+	}
+	return nil
+}
+
 func (w *World) guildDisband(e *Entity) string {
 	if e == nil {
 		return msgNotInGame
@@ -756,7 +780,7 @@ func (w *World) guildDisband(e *Entity) string {
 	if err != nil {
 		return err.Error()
 	}
-	if err := b.db.DisbandGuild(context.Background(), m.GuildID, e.AccountID); err != nil {
+	if err := b.disband(m.GuildID, e.AccountID); err != nil {
 		if err.Error() == "not guild leader" {
 			return msgNotGuildLeader
 		}

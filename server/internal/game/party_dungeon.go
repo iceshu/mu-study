@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -13,6 +14,13 @@ import (
 
 type DungeonConfig struct {
 	Mechanics                           *dungeonMechanics
+	ChestGold                           []int `yaml:"chestGold"`
+	MaxDepth                            int   `yaml:"maxDepth"`
+	DepthHP                             int   `yaml:"depthHP"`
+	DepthAttack                         int   `yaml:"depthAttack"`
+	ChestGoldThreshold                  int   `yaml:"chestGoldThreshold"`
+	ChestSilverThreshold                int   `yaml:"chestSilverThreshold"`
+	ChestMythicThreshold                int   `yaml:"chestMythicThreshold"`
 	Free, Fee, Seconds, Gold, Exp, Item int
 	HPMember                            int `yaml:"hpMember"`
 	HPLevel                             int `yaml:"hpLevel"`
@@ -31,8 +39,22 @@ func (c *Content) loadDungeon(path string) error {
 	}
 	if d.Free < 0 || d.Fee <= 0 || d.Seconds < 1 || d.Seconds > 3600 ||
 		d.Gold < 1 || d.Exp < 1 || c.Items[d.Item].Name == "" || len(d.Waves) < 2 || len(d.Waves) > 30 ||
-		min(d.HPMember, d.HPLevel, d.AttackMember, d.AttackLevel) < 0 {
+		min(d.HPMember, d.HPLevel, d.AttackMember, d.AttackLevel, d.DepthHP, d.DepthAttack) < 0 || d.MaxDepth < 0 || d.MaxDepth > 100 || d.ChestGoldThreshold < 0 || d.ChestSilverThreshold < 0 || d.ChestMythicThreshold < 0 {
 		return fmt.Errorf("party_dungeon.yaml: invalid settings")
+	}
+	if d.MaxDepth > 0 {
+		if d.DepthHP < 1 || d.DepthAttack < 1 || max(d.DepthHP, d.DepthAttack) > 100 ||
+			d.ChestSilverThreshold < 1 || d.ChestSilverThreshold >= d.ChestGoldThreshold ||
+			d.ChestGoldThreshold >= d.ChestMythicThreshold || d.ChestMythicThreshold > d.Seconds || len(d.ChestGold) != 4 {
+			return fmt.Errorf("party_dungeon.yaml: invalid mythic settings")
+		}
+		prev := 0
+		for _, gold := range d.ChestGold {
+			if gold <= prev || gold > 100000 {
+				return fmt.Errorf("party_dungeon.yaml: invalid chest gold")
+			}
+			prev = gold
+		}
 	}
 	for i, v := range d.Waves {
 		m := c.Monsters[v.Mob]
@@ -42,6 +64,28 @@ func (c *Content) loadDungeon(path string) error {
 		}
 	}
 	return d.Mechanics.validate(*d)
+}
+
+func (c DungeonConfig) chest(s *proto.DungeonState, remaining int) {
+	if s.Depth <= 0 || len(c.ChestGold) != 4 {
+		return
+	}
+	i := 0
+	for _, threshold := range []int{c.ChestSilverThreshold, c.ChestGoldThreshold, c.ChestMythicThreshold} {
+		if remaining >= threshold {
+			i++
+		}
+	}
+	s.ChestTier = [...]string{"bronze", "silver", "gold", "mythic"}[i]
+	s.ChestGold = c.ChestGold[i] * s.Depth
+	s.RewardPreview = fmt.Sprintf("%s宝箱 · 金币 +%d", [...]string{"青铜", "白银", "黄金", "神话"}[i], s.ChestGold)
+}
+
+func (c DungeonConfig) charges(day string, balance int, now time.Time) int {
+	if day != dailyDate(now) {
+		return c.MaxDepth
+	}
+	return balance
 }
 
 func (c DungeonConfig) price(day string, used int, now time.Time) (int, int) {
@@ -62,6 +106,7 @@ type dungeonCheck struct {
 	until  time.Time
 	origin string
 	fees   map[int64]int
+	depth  int
 }
 
 func (p *party) cancelCheck() {
@@ -135,7 +180,8 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 		now := time.Now()
 		team, msg := w.dungeonLobby(e, req, now)
 		if len(team) > 0 {
-			msg = w.launchDungeonMode(team, req.Raid, req.Couple, now)
+			// The ready check only returns a team for an exact depth match.
+			msg = w.launchDungeonDepth(team, req.Raid, req.Couple, now, req.Depth)
 			if msg == "" {
 				return
 			}
@@ -198,6 +244,16 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 	}
 	state := func(m partyMember) proto.DungeonState {
 		s := p.lobby(c, m, now, w.content.weeklyAffix(now))
+		if !q.Raid && !q.Couple {
+			s.MaxDepth = c.MaxDepth
+			s.Keystone = c.charges(m.entryDay, m.keystone, now)
+			if p != nil && p.check != nil {
+				s.Depth = p.check.depth
+			} else if q.Action == "info" && s.Leader && q.Depth >= 0 && q.Depth <= c.MaxDepth {
+				s.Depth = q.Depth
+			}
+			c.chest(&s, c.Seconds)
+		}
 		if q.Couple {
 			s.Couple = true
 			s.Boss = w.content.Monsters[w.content.Couple.Boss].Name
@@ -244,7 +300,13 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		if p.check != nil {
 			return reply("已有集结，请先取消")
 		}
-		p.check = &dungeonCheck{couple: q.Couple, raid: q.Raid, id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
+		if q.Depth < 0 || q.Depth > c.MaxDepth {
+			return reply("钥石层级无效")
+		}
+		if q.Depth > c.charges(me.entryDay, me.keystone, now) {
+			return reply("钥石不足")
+		}
+		p.check = &dungeonCheck{couple: q.Couple, raid: q.Raid, depth: q.Depth, id: w.allocID(), until: now.Add(time.Minute), origin: w.mapID, fees: map[int64]int{}}
 	} else {
 		d := p.check
 		if d == nil || q.Check != d.id {
@@ -252,6 +314,9 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		}
 		if q.Action != "decline" && d.origin != w.mapID {
 			return reply("请前往队长所在地图：" + d.origin)
+		}
+		if q.Action != "decline" && q.Depth != d.depth {
+			return reply("请重新确认钥石层级")
 		}
 		switch {
 		case q.Action == "decline" && lead:
@@ -263,6 +328,9 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 			_, fee := c.price(me.entryDay, me.entries, now)
 			if q.Fee != fee || e.Gold < fee || e.Dead || w.trades[e.ID] != nil {
 				return reply("请确认费用、金币及角色状态")
+			}
+			if d.depth > c.charges(me.entryDay, me.keystone, now) {
+				return reply("钥石不足")
 			}
 			d.fees[e.AccountID] = fee
 		case q.Action == "start" && lead:
@@ -281,6 +349,9 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 				_, fee := c.price(v.dungeonUsage.Day, v.dungeonUsage.Used, now)
 				if paid != fee || v.Gold < fee {
 					return reply(m.name + " 金币不足或费用已变更")
+				}
+				if d.depth > c.charges(v.dungeonUsage.Day, v.dungeonUsage.Keystone, now) {
+					return reply(m.name + " 钥石不足")
 				}
 				team = append(team, v)
 			}
@@ -309,6 +380,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 
 type dungeonRun struct {
 	dungeonEvents
+	depth                          int
 	pulses                         int
 	council                        *raidCouncil
 	couple                         [2]int64
@@ -323,8 +395,8 @@ type dungeonRun struct {
 
 func (d *dungeonRun) hasSeat(id int64) bool { _, ok := d.seats[id]; return ok && !d.done }
 func (d *dungeonRun) scale(m MonsterTpl) MonsterTpl {
-	hp := 100 + (d.size-1)*d.cfg.HPMember + (d.average-1)*d.cfg.HPLevel
-	atk := 100 + (d.size-1)*d.cfg.AttackMember + (d.average-1)*d.cfg.AttackLevel
+	hp := 100 + (d.size-1)*d.cfg.HPMember + (d.average-1)*d.cfg.HPLevel + d.depth*d.cfg.DepthHP
+	atk := 100 + (d.size-1)*d.cfg.AttackMember + (d.average-1)*d.cfg.AttackLevel + d.depth*d.cfg.DepthAttack
 	m.HP = m.HP * hp / 100
 	if g := d.cfg.Mechanics; g != nil && d.wave == len(d.cfg.Waves)-1 {
 		m.HP = m.HP * g.GuardHP / 100
@@ -342,8 +414,17 @@ func (w *World) launchDungeon(team []*Entity, raid bool, now time.Time) string {
 	return w.launchDungeonMode(team, raid, false, now)
 }
 func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Time) string {
+	return w.launchDungeonDepth(team, raid, couple, now, 0)
+}
+func (w *World) launchDungeonDepth(team []*Entity, raid, couple bool, now time.Time, depth int) string {
 	r, c := w.realm, w.content.Dungeon
-	d := &dungeonRun{cfg: c, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
+	if depth < 0 || depth > c.MaxDepth {
+		return "钥石层级无效"
+	}
+	if (raid || couple) && depth != 0 {
+		return "该副本不支持钥石"
+	}
+	d := &dungeonRun{cfg: c, depth: depth, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
 	if couple {
 		if raid || len(team) != 2 {
 			return "夫妻副本仅限两人"
@@ -373,11 +454,30 @@ func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Ti
 		d.cfg = c
 		d.affix = proto.Affix{}
 	}
+	if !raid && !couple && (len(team) < 2 || len(team) > 5) {
+		return "普通副本需要 2–5 人"
+	}
 	for _, e := range team {
+		if e == nil || e.AccountID <= 0 {
+			return "无效队员"
+		}
+		if _, duplicate := d.seats[e.AccountID]; duplicate {
+			return "队员重复"
+		}
 		d.average += e.Level
 		d.seats[e.AccountID] = nil
 	}
 	d.average = max(1, d.average/d.size)
+	// Origin-world commands are serialized. Reject a replay during handoff,
+	// even before the destination has admitted the party.
+	r.mu.Lock()
+	for id := range d.seats {
+		if r.dungeonSeats[id] != nil {
+			r.mu.Unlock()
+			return "队员已在副本中"
+		}
+	}
+	r.mu.Unlock()
 	if !r.npcUpdateMu.TryLock() {
 		return "副本繁忙，请重试"
 	}
@@ -386,37 +486,18 @@ func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Ti
 	if err != nil {
 		return "副本不可用"
 	}
-	// Stage every debit before moving anyone. Compensate earlier saves on failure.
-	staged := make([]Entity, len(team))
-	for i, e := range team {
-		v := *e
-		if raid || couple {
-			staged[i] = v
-			continue
-		}
-		_, fee := c.price(v.dungeonUsage.Day, v.dungeonUsage.Used, now)
-		if v.dungeonUsage.Day != dailyDate(now) {
-			v.dungeonUsage = store.TowerProgress{Day: dailyDate(now)}
-		}
-		v.dungeonUsage.Used++
-		w.gainPass(&v, now, "dungeon", 1)
-		v.Gold -= fee
-		if err := w.persistBag(&v); err != nil {
-			for _, prior := range team[:i] {
-				w.savePlayer(prior)
-			}
+	if !raid && !couple {
+		if msg := w.chargeDungeon(team, depth, now); msg != "" {
 			r.DestroyInstance(a)
-			return "保存失败，请重试"
+			return msg
 		}
-		staged[i] = v
 	}
 	r.mu.Lock()
 	for _, e := range team {
 		r.dungeonSeats[e.AccountID] = a
 	}
 	r.mu.Unlock()
-	for i, e := range team {
-		*e = staged[i]
+	for _, e := range team {
 		if !w.transfer(e, a, 20, 7) {
 			a.post(func(a *World) {
 				// A reconnect can already be queued behind the failed handoff.
@@ -436,6 +517,53 @@ func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Ti
 	})
 	return ""
 }
+
+// Validate the entire roster before staging. Never compensate with fallible
+// individual saves: publish live balances only after the batch commits.
+func (w *World) chargeDungeon(team []*Entity, depth int, now time.Time) string {
+	c := w.content.Dungeon
+	fees := make([]int, len(team))
+	for i, e := range team {
+		u := e.dungeonUsage
+		_, fees[i] = c.price(u.Day, u.Used, now)
+		if e.Gold < fees[i] {
+			return e.Name + " 金币不足"
+		}
+		if c.charges(u.Day, u.Keystone, now) < depth {
+			return e.Name + " 钥石不足"
+		}
+	}
+	staged := make([]Entity, len(team))
+	data := make([]store.PlayerData, len(team))
+	for i, e := range team {
+		v := *e
+		if v.dungeonUsage.Day != dailyDate(now) {
+			v.dungeonUsage = store.TowerProgress{Day: dailyDate(now), Keystone: c.MaxDepth}
+		}
+		v.dungeonUsage.Used++
+		v.dungeonUsage.Keystone -= depth
+		v.Gold -= fees[i]
+		v.dirty = true
+		w.gainPass(&v, now, "dungeon", 1)
+		staged[i] = v
+		if w.players != nil {
+			data[i] = w.snapshotPlayer(&v)
+		}
+	}
+	if w.players != nil {
+		db, ok := w.players.(interface {
+			SavePlayers(context.Context, []store.PlayerData) error
+		})
+		if !ok || db.SavePlayers(context.Background(), data) != nil {
+			return "保存失败，请重试"
+		}
+	}
+	for i, e := range team {
+		*e = staged[i]
+	}
+	return ""
+}
+
 func (w *World) joinDungeon(e *Entity) {
 	d := w.dungeon
 	old := d.seats[e.AccountID]
@@ -501,8 +629,13 @@ func dungeonKill(w *World, mob, _ *Entity) {
 }
 func (w *World) pushDungeon(e *Entity, now time.Time) {
 	d := w.dungeon
-	s := proto.DungeonState{Phase: "run", Couple: d.isCouple(), Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
+	s := proto.DungeonState{Phase: "run", Couple: d.isCouple(), Depth: d.depth, Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
 	d.describe(w, &s, now)
+	if d.depth > 0 {
+		s.Seconds = max(0, int(d.ends.Sub(now)/time.Second))
+		d.cfg.chest(&s, s.Seconds)
+		s.Keystone = e.dungeonUsage.Keystone
+	}
 	if d.raid != nil && d.wave > 0 {
 		s.Raid = true
 		s.Form = d.raid.Forms[d.wave-1].Name
@@ -612,8 +745,11 @@ func (w *World) endDungeon(reason string) {
 	c := d.cfg
 	c.Gold, c.Exp = affixRewards(c.Gold, c.Exp, d.affix)
 	msg := reason
+	result := proto.DungeonState{Phase: "result", Depth: d.depth, Affix: d.affix, Grade: d.rating.Grade, Bonus: d.rating.Gold, Elapsed: d.elapsed}
 	if reason == "" && d.raid == nil && !d.isCouple() {
-		c.Gold += d.rating.Gold
+		result.Seconds = max(0, c.Seconds-d.elapsed)
+		c.chest(&result, result.Seconds)
+		c.Gold += d.rating.Gold + result.ChestGold
 		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
 	}
 	now := time.Now()
@@ -656,7 +792,8 @@ func (w *World) endDungeon(reason string) {
 		if reason == "" || e.dirty {
 			w.savePlayer(e)
 		}
-		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Affix: d.affix, Msg: msg, Grade: d.rating.Grade, Bonus: d.rating.Gold, Elapsed: d.elapsed})
+		result.Regroup, result.Msg, result.Keystone = regroup, msg, e.dungeonUsage.Keystone
+		w.send(e, proto.CmdS2CPartyDungeon, 0, result)
 	}
 	for _, e := range w.playerEntities() {
 		settle(e)

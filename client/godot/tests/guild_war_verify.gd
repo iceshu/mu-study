@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/gwar3-g300/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/pvp2-mech-g356/after/"
 var failures := 0
 
 func check(ok: bool, msg: String) -> void:
@@ -72,7 +72,17 @@ func run() -> void:
 	for dims in [Vector2i(1280,844),Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		await frame()
+		var front := data.duplicate(true)
+		front.merge({"streak":3,"pointHonor":10,"outpost":{"x":40,"y":48,"owner":7,"challenger":0,"progress":0,"guarded":true,"rate":2,"until":44160,"reward":5}})
+		app._dispatch_frame(1135,0,front)
+		check(ui.strip.text.contains("3连杀") and ui.schedule.text.contains("南哨") and ui.outpost_marker.position.z == 48, "live outpost & streak")
 		await capture("hud")
+		front.outpost.y = 32
+		front.outpost.contested = true
+		front.outpost.guarded = false
+		app._dispatch_frame(1135,0,front)
+		check(ui.outpost_marker.position.z == 32 and ui.schedule.text.contains("混战"), "rotation and contested objective")
+		app._dispatch_frame(1135,0,data)
 		data.inside = false
 		app._dispatch_frame(1135,0,data)
 		app.open_war.emit()

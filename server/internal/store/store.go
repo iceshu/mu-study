@@ -140,11 +140,12 @@ type SecretProgress struct {
 }
 
 type TowerProgress struct {
-	Spent int    `json:"spent,omitempty"` // Tower seals earned are derived from lifetime Best.
-	Best  int    `json:"best"`
-	Day   string `json:"day"`
-	Used  int    `json:"used"`
-	Swept bool   `json:"swept"`
+	Spent    int    `json:"spent,omitempty"` // Tower seals earned are derived from lifetime Best.
+	Best     int    `json:"best"`
+	Keystone int    `json:"keystone,omitempty"` // Mythic keystones reserved for party dungeon depth.
+	Day      string `json:"day"`
+	Used     int    `json:"used"`
+	Swept    bool   `json:"swept"`
 }
 
 type ChainProgress struct {

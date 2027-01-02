@@ -39,6 +39,7 @@ var ranks: VBoxContainer
 var cards: Array[Label] = []
 var meters: Array[ProgressBar] = []
 var markers: Array[Label3D] = []
+var outpost_marker: Label3D
 var elapsed := 0.0
 
 func _box(bg: Color, edge: Color) -> StyleBoxFlat:
@@ -342,7 +343,10 @@ func _war_preview(s: Dictionary, held: int) -> void:
 		enter.text = "请先复活"
 	lord.text = "贡献预览   ·   每旗 +%d 分/秒" % s.hold
 	if s.open and joined:
-		lord.text = "我盟持旗 %d/3   ·   当前 +%d 分/秒" % [held, held * int(s.hold)]
+		var bonus := 0
+		if s.has("outpost") and s.outpost.guarded and int(s.outpost.owner) == GameApp.guild_id:
+			bonus = int(s.outpost.rate)
+		lord.text = "我盟持旗 %d/3   ·   当前 +%d 分/秒" % [held, held * int(s.hold) + bonus]
 	rules.text = "三旗独立 · 进圈 %d 格内独占 %d 秒\n混战或空圈重置进度，原主继续得分\n每旗每分钟 +%d 分 · 击杀 +%d 分\n正分最高者胜 · 同分战盟编号小者优先" % [s.radius, s.capture, 60 * int(s.hold), s.kill]
 	if s.open and not strip.visible and not enter.disabled:
 		enter.text = "普通地图 · 进入战场"
@@ -401,6 +405,7 @@ func _refresh() -> void:
 	result.visible = Time.get_ticks_msec() < GameApp.war_result_until
 	enter.disabled = not s.get("open",false) or strip.visible or GameApp.guild_id <= 0
 	enter.text = "已在战场" if strip.visible else ("请先加入战盟" if GameApp.guild_id <= 0 else ("尚未开战" if enter.disabled else "进入战场"))
+	if is_instance_valid(outpost_marker): outpost_marker.hide()
 	if s.is_empty(): return
 	var siege := int(s.get("slots",0)) > 0
 	if s.open: confirm_until = 0
@@ -419,6 +424,7 @@ func _refresh() -> void:
 	reward_preview.size.y = 64 if siege else 52
 	enter.position.y = 320 if siege else 340
 	season.position.y = enter.position.y
+	title.add_theme_font_size_override("font_size", 16 if strip.visible and s.has("outpost") else 26)
 	title.text = "罗兰攻城战" if siege else "盟战夺旗"
 	season.text = "赛季榜" if siege else "赛季击杀榜"
 	season.show()
@@ -460,6 +466,8 @@ func _refresh() -> void:
 	var place := 0
 	var rates := {}
 	if not siege and s.open:
+		if s.has("outpost") and s.outpost.guarded:
+			rates[int(s.outpost.owner)] = int(s.outpost.rate)
 		for flag in s.flags:
 			var owner_id := int(flag.owner)
 			if owner_id > 0: rates[owner_id] = int(rates.get(owner_id, 0)) + int(s.hold)
@@ -529,10 +537,47 @@ func _refresh() -> void:
 			battle_summary = "攻城工坊  ·  %s  ·  我盟 %d 分\n%s" % [timer,mine,"    ".join(summary)]
 		compact_score = "战报\n%d 分" % mine
 	else:
-		var rate := held * int(s.hold)
+		var rate := int(rates.get(GameApp.guild_id, 0))
 		battle_summary = "夺旗  %s  我盟 %d 分  +%d 分/秒\n%s" % [timer,mine,rate,"  ".join(summary)]
 		compact_score = "%s\n+%d 分/秒" % [priority_hint,rate]
+	if s.open and s.has("outpost"):
+		var p: Dictionary = s.outpost
+		var side := "北哨" if int(p.y) < 40 else "南哨"
+		var status := "待占"
+		if p.get("contested", false): status = "混战"
+		elif p.challenger: status = ("我占" if int(p.challenger) == GameApp.guild_id else "敌占") + "%d/%d" % [p.progress, s.capture]
+		elif p.owner: status = ("我方" if int(p.owner) == GameApp.guild_id else "敌方") + ("+%d/s" % p.rate if p.guarded else "空守")
+		schedule.text = "%s (%d,%d) %s · %d秒" % [side,p.x,p.y,status,maxi(0,int(p.until)-int(s.now))]
+		if strip.visible:
+			title.text = "%d连杀 · 哨站+%d" % [s.get("streak",0),s.get("pointHonor",0)]
+			battle_summary = "%s %s  %d分  %d连杀\n%s" % [timer if s.revive > 0 else side + "(%d,%d)" % [p.x,p.y],status,mine,s.get("streak",0),"  ".join(summary)]
+			if world.is_inside_tree(): _outpost(p, int(s.radius), side + " · " + status)
 	_layout()
+
+func _outpost(p: Dictionary, radius: int, caption: String) -> void:
+	if not is_instance_valid(outpost_marker):
+		outpost_marker = Label3D.new()
+		outpost_marker.font = Mu.title_font()
+		outpost_marker.font_size = 42
+		outpost_marker.outline_size = 10
+		outpost_marker.pixel_size = 0.009
+		outpost_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		var ring := TorusMesh.new()
+		ring.inner_radius = radius - 0.08
+		ring.outer_radius = radius + 0.08
+		var zone := MeshInstance3D.new()
+		zone.mesh = ring
+		zone.position.y = -2.4
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = JADE
+		zone.material_override = mat
+		outpost_marker.add_child(zone)
+		world.add_child.call_deferred(outpost_marker)
+	outpost_marker.position = Vector3(p.x, world.height_at(p.x,p.y)+2.5, p.y)
+	outpost_marker.text = caption + "\n驻守 +%d分/秒 · 每轮首夺 +%d荣誉" % [p.rate,p.reward]
+	outpost_marker.modulate = JADE
+	outpost_marker.show()
 
 func _gold(value: int) -> String:
 	return "%d万" % (value / 10000) if value >= 10000 and value % 10000 == 0 else "%d" % value

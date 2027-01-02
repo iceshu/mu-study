@@ -12,7 +12,10 @@ import (
 	"mirserver/internal/store"
 )
 
+const pactRaidPct = 10
+
 type RaidConfig struct {
+	shop                        *proto.GuildSupply
 	Auction                     *GuildAuctionConfig `yaml:"-"`
 	Boss                        string
 	HP, Daily, Base, Cap, Funds int
@@ -36,6 +39,7 @@ func (c *GuildConfig) LoadRaid(path string, items map[int]ItemTpl) error {
 		last = t.Damage
 		r.Tiers[i].Name = items[t.Tpl].Name
 	}
+	r.shop = c.Shop
 	c.Raid = &r
 	return nil
 }
@@ -70,7 +74,18 @@ func (r *RaidConfig) strike(e *Entity, req proto.GuildRaidReq, now time.Time, de
 			return nil, supplyDenied("本周首领已讨伐")
 		}
 		power := min(r.Cap, r.Base+e.Level+max(e.Atk, e.Matk))
-		*dealt = min(r.HP-p.Damage, max(1, power*view.Scale/100))
+		boost := 0
+		if s.Allied {
+			boost = pactRaidPct
+		}
+		if r.shop != nil {
+			for _, k := range r.shop.Skills {
+				if s.Active[k.ID] {
+					boost += k.Raid
+				}
+			}
+		}
+		*dealt = min(r.HP-p.Damage, max(1, power*view.Scale*(100+boost)/10000))
 		q.RaidHits++
 		p.Damage += *dealt
 		id := e.AccountID

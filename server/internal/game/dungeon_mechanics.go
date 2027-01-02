@@ -49,15 +49,15 @@ type dungeonEvents struct {
 }
 
 func (d *dungeonRun) rate(now time.Time) (int, dungeonRating) {
+	elapsed := max(0, d.cfg.Seconds-int(d.ends.Sub(now)/time.Second))
 	if d.cfg.Mechanics != nil {
-		elapsed := max(0, int(math.Ceil((time.Duration(d.cfg.Seconds)*time.Second - d.ends.Sub(now)).Seconds())))
 		for _, r := range d.cfg.Mechanics.Ratings {
 			if elapsed <= r.Seconds {
 				return elapsed, r
 			}
 		}
 	}
-	return 0, dungeonRating{}
+	return elapsed, dungeonRating{}
 }
 
 func (d *dungeonRun) stage(w *World, wave int) string {

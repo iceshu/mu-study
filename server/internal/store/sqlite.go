@@ -184,6 +184,7 @@ var migrations = []string{
 	 day TEXT NOT NULL, used INTEGER NOT NULL, points INTEGER NOT NULL, peak INTEGER NOT NULL,
 	 draft TEXT NOT NULL, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(month,id));
 	 CREATE INDEX IF NOT EXISTS trio_pending ON arena_trio(paid,month);`,
+	guildPactMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character
@@ -319,16 +320,23 @@ func (s *SQLiteStore) SaveWanted(ctx context.Context, a, b PlayerData) error {
 	if a.AccountID <= 0 || b.AccountID <= 0 || a.AccountID == b.AccountID {
 		return errors.New("invalid wanted transfer")
 	}
+	return s.SavePlayers(ctx, []PlayerData{a, b})
+}
+
+// SavePlayers commits a party's character snapshots as one entry charge.
+func (s *SQLiteStore) SavePlayers(ctx context.Context, players []PlayerData) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := savePlayerTx(ctx, tx, a); err != nil {
-		return err
-	}
-	if err := savePlayerTx(ctx, tx, b); err != nil {
-		return err
+	for _, p := range players {
+		if p.AccountID <= 0 {
+			return errors.New("invalid player")
+		}
+		if err := savePlayerTx(ctx, tx, p); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

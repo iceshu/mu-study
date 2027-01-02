@@ -111,7 +111,7 @@ func _ready() -> void:
 	layout.add_child(strip)
 	tabs.size_flags_horizontal = SIZE_EXPAND_FILL
 	strip.add_child(tabs)
-	for pair in [["日常", "daily"], ["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["技能", "skills"], ["仓库", "warehouse"], ["远征", "raid"], ["战图", "map"], ["拍卖", "auction"], ["宴会", "feast"], ["赛季", "season"]]:
+	for pair in [["日常", "daily"], ["成员", "members"], ["公告", "pin"], ["聊天", "chat"], ["建盟", "create"], ["捐献", "donate"], ["商店", "shop"], ["科技", "skills"], ["联盟", "pact"], ["仓库", "warehouse"], ["远征", "raid"], ["战图", "map"], ["拍卖", "auction"], ["宴会", "feast"], ["赛季", "season"]]:
 		var tb := _button(tabs, pair[0], func() -> void: _show_tab(pair[1]))
 		tb.custom_minimum_size.x = 44
 		tb.add_theme_font_size_override("font_size", 15)
@@ -212,7 +212,10 @@ func _fit() -> void:
 		available -= 252
 	panel.size = Vector2(minf(available - 24, 720), minf(size.y - 24, 560))
 	tabs.add_theme_constant_override("separation", 0 if panel.size.x < 620 else 3)
-	compact_chat.visible = guild_id > 0 and panel.size.x < 620 and tabs.get_node("season").visible
+	var compact := panel.size.x < 620
+	for tab in tabs.get_children():
+		tab.custom_minimum_size.x = 40 if compact and tabs.get_node("pact").visible else 44
+	compact_chat.visible = guild_id > 0 and compact and (tabs.get_node("season").visible or tabs.get_node("pact").visible)
 	tabs.get_node("chat").visible = guild_id > 0 and not compact_chat.visible
 	PanelSkin.chip(compact_chat, _tab == "chat")
 	panel.position = (Vector2(available, size.y) - panel.size) / 2
@@ -497,6 +500,7 @@ func _on_guild_sync(payload: Dictionary) -> void:
 	for tab in tabs.get_children():
 		tab.visible = guild_id > 0 or tab.name in ["members", "create"]
 	tabs.get_node("create").visible = guild_id <= 0
+	tabs.get_node("pact").visible = guild_id > 0 and payload.get("supply", {}).has("partners")
 	tabs.get_node("feast").visible = guild_id > 0
 	tabs.get_node("season").visible = guild_id > 0 and payload.get("season") is Dictionary
 	_fit()

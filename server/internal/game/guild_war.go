@@ -69,7 +69,10 @@ type warRank struct {
 	Score int    `json:"score"`
 }
 type warState struct {
-	Siege *siegeReport `json:"siege,omitempty"`
+	Outpost    *battleOutpost `json:"outpost,omitempty"`
+	Streak     int            `json:"streak,omitempty"`
+	PointHonor int            `json:"pointHonor,omitempty"`
+	Siege      *siegeReport   `json:"siege,omitempty"`
 	SiegeRules
 	Bids    []store.SiegeBid `json:"bids"`
 	Ready   bool             `json:"ready"`
@@ -100,6 +103,7 @@ type warState struct {
 // Only the private Loren world's goroutine mutates a match. Other maps read
 // immutable snapshots, never another world's entities or live score table.
 type guildWar struct {
+	battlefront
 	siegeBattle
 	cfg                    GuildWarConfig
 	db                     *store.SQLiteStore
@@ -141,6 +145,7 @@ func (r *Realm) startWar(c GuildWarConfig) error {
 func (a *guildWar) reset(now time.Time) {
 	a.start, a.end = a.cfg.window(now, a.boot)
 	a.running = false
+	a.battlefront = battlefront{}
 	a.bids = []store.SiegeBid{}
 	a.flags = [3]warFlag{{X: 24, Y: 40}, {X: 40, Y: 40}, {X: 56, Y: 40}}
 	a.resetSiege()
@@ -161,7 +166,7 @@ func (a *guildWar) publish() {
 		}
 		return rows[i].Score > rows[j].Score
 	})
-	a.view.Store(&warState{kills: maps.Clone(a.kills), SiegeRules: a.cfg.SiegeRules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
+	a.view.Store(&warState{Outpost: a.outpostSnapshot(), kills: maps.Clone(a.kills), SiegeRules: a.cfg.SiegeRules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
 }
 func (w *World) refreshWarGuild(e *Entity) {
 	if w.realm == nil || w.realm.war == nil {
@@ -217,6 +222,8 @@ func (w *World) sendWar(e *Entity, seq uint32, msg string) {
 		s.MyKills = &kills
 	}
 	if s.Inside {
+		s.Streak = len(w.war.runs[e.AccountID])
+		s.PointHonor = w.war.pointHonor[e.AccountID]
 		if s.Slots > 0 && s.Open {
 			s.Siege = w.war.report(e, time.Now())
 		}
@@ -395,6 +402,7 @@ func (a *guildWar) tick(w *World, now time.Time) {
 		}
 	}
 	a.step(players)
+	a.advanceOutpost(players, now, w.content != nil && len(w.content.Honor.Ranks) > 0)
 	a.publish()
 	for _, e := range players {
 		if e.warGuild != 0 {

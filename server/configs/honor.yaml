@@ -12,5 +12,5 @@ ranks:
 offers:
   - {id: 201, cost: 20, limit: 5}
   - {id: 202, cost: 30, limit: 4}
-  - {id: 204, cost: 50, limit: 3}
-  - {id: 205, cost: 80, limit: 2}
+  - {id: 204, cost: 50, limit: 3, tier: 1, count: 2}
+  - {id: 205, cost: 80, limit: 2, tier: 3, count: 3}

@@ -13,6 +13,8 @@ var deadline := 0
 var primary := Button.new()
 var skip_roll := Button.new()
 var mode := Button.new()
+var lower := Button.new()
+var raise_depth := Button.new()
 const SeasonBoard = preload("res://scripts/ui/countseason_ui.gd")
 var season := Button.new()
 var speed := Button.new()
@@ -33,11 +35,16 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.draw.connect(_paint)
-	for b in [primary, mode, speed, season, finder, close, skip_roll]:
+	for b in [primary, mode, speed, season, finder, close, skip_roll, lower, raise_depth]:
 		panel.add_child(b)
 		PanelSkin.chip(b, b == primary)
 		b.add_theme_font_override("font", MU.body_font())
 		b.add_theme_font_size_override("font_size", 17)
+	for step in [lower, raise_depth]:
+		step.size = Vector2(44, 44)
+		step.position = Vector2(214 if step == lower else 262, 310)
+		step.text = "−" if step == lower else "+"
+		step.pressed.connect(_change_depth.bind(-1 if step == lower else 1))
 	season.text = "赛季榜"
 	season.position = Vector2(224, 288)
 	season.size = Vector2(154, 44)
@@ -65,6 +72,9 @@ func _ready() -> void:
 	GameApp.dungeon_changed.connect(_update)
 	GameApp.party_changed.connect(_roster_changed)
 	hide()
+
+func _change_depth(delta: int) -> void:
+	GameApp.dungeon_action("info", false, false, int(state.get("depth", 0)) + delta)
 
 func _find_party() -> void:
 	hide()
@@ -104,6 +114,8 @@ func _open_season() -> void:
 
 func _open_speed() -> void:
 	speed_open = true
+	lower.hide()
+	raise_depth.hide()
 	finder.hide()
 	mode.hide()
 	primary.hide()
@@ -172,6 +184,11 @@ func _update(data: Dictionary) -> void:
 	finder.position = Vector2(486 if raid else 296, 8)
 	season.visible = mode.visible and raid
 	speed.visible = mode.visible and not raid
+	var depth := int(data.get("depth", 0))
+	lower.visible = speed.visible and data.get("leader", false) and int(data.get("maxDepth", 0)) > 0
+	raise_depth.visible = lower.visible
+	lower.disabled = depth <= 0
+	raise_depth.disabled = depth >= mini(int(data.get("maxDepth", 0)), int(data.get("keystone", 0)))
 	speed.text = "副本竞速"
 	mode.text = "普通副本" if raid else "团队副本 · 4–10 人"
 	mode.position = Vector2(24, 288)
@@ -184,13 +201,13 @@ func _update(data: Dictionary) -> void:
 		primary.text = "已表决" if primary.disabled else "参与掷点"
 		action = "roll"
 	elif phase == "run":
-		panel.size = Vector2(336, 58)
+		panel.size = Vector2(482, 108) if depth > 0 else Vector2(336, 58)
 		primary.position = Vector2(258, 7)
 		primary.size = Vector2(68, 44)
 		primary.text = "退出"
 		action = "leave"
 	elif phase == "result":
-		panel.size = Vector2(492, 62)
+		panel.size = Vector2(560, 110 if depth > 0 else 92)
 		if data.get("regroup", false):
 			action = "regroup"
 			primary.show()
@@ -246,6 +263,9 @@ func _update(data: Dictionary) -> void:
 		if ordinary and phase == "check" and check_left <= 0:
 			primary.disabled = true
 			primary.text = "集结已过期"
+		if ordinary and depth > int(data.get("keystone", depth)) and action != "decline":
+			primary.disabled = true
+			primary.text = "钥石不足"
 		if data.get("locked", false):
 			primary.disabled = true
 			primary.text = "不可参加"
@@ -275,12 +295,19 @@ func _paint() -> void:
 		return
 	if not shade.visible:
 		panel.draw_style_box(PanelSkin.frame(), rect)
+		var level := int(state.get("depth", 0))
+		if level > 0:
+			var result: bool = state.get("phase") == "result"
+			var reward := str(state.get("rewardPreview", "未获得宝箱"))
+			var label := "已含" if result and state.has("chestTier") else ("" if result else "当前")
+			_text(16, 70, "深度 +%d   ·   %s%s" % [level, label, reward], 16, MU.GOLD_HI)
+			_text(16, 94, Affix.caption(state), 14, MU.TEXT_SUB, 452)
 		if state.get("phase") == "result":
 			if state.has("rolls"):
 				_text(20, 26, "议会胜者 · " + str(state.get("winner", "全员放弃")), 17, MU.GOLD_HI, 410)
 				_text(20, 48, str(state.msg), 15, MU.TEXT_MAIN, 410)
 			elif state.has("grade"):
-				_text(18, 26, "%s 级   ·   %d 秒通关   ·   含评级金币 +%d" % [state.grade, state.elapsed, state.bonus], 17, MU.GOLD_HI, 410, true)
+				_text(18, 26, "%s 级   ·   %d 秒通关   ·   含评级金币 +%d" % [state.grade, state.get("elapsed", 0), state.get("bonus", 0)], 17, MU.GOLD_HI, 410, true)
 				_text(18, 48, str(state.msg), 15, MU.TEXT_MAIN, 410)
 			elif state.get("regroup", false):
 				_text(20, 27, str(state.msg) + "   ·   回城重整", 18, MU.GOLD_HI, 264, true)
@@ -343,6 +370,7 @@ func _paint() -> void:
 	var members: Array = state.get("members", [])
 	_text(24, 39, "出发确认" if checking else "组队副本", 26, MU.GOLD_HI, -1, true)
 	_text(149, 37, "%d 波   /   %s" % [state.waves, clock], 16, MU.TEXT_SUB)
+	var depth := int(state.get("depth", 0))
 	if checking:
 		var tint := MU.TEXT_WARN if check_left <= 10 else MU.GOLD_HI
 		_text(302, 34, "就绪 %d/%d   ·   %02d 秒后取消" % [_signed_up(members), members.size(), check_left], 16, tint)
@@ -388,6 +416,12 @@ func _paint() -> void:
 			guide = "已超过 5 人，请部分队员取消确认后再出发。"
 	elif members.size() < 2:
 		guide = "点击上方「找队伍」加入组队副本，至少需要两人。"
+	if depth > 0:
+		guide = "深度 +%d · 每人扣 %d 钥石（余 %d） · 最快%s" % [depth, depth, int(state.get("keystone", 0)), state.get("rewardPreview", "")]
+		if hint:
+			hint = "深度 +%d · %s" % [depth, hint]
+	elif lower.visible:
+		guide = "普通 · 用 − / + 选择深度 · 今日可用钥石 %d" % int(state.get("keystone", 0))
 	_text(25, 296, hint if hint else guide, 15, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
 
 func score_hint() -> String:

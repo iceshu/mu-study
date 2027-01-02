@@ -358,6 +358,10 @@ func _honor_update(data: Dictionary) -> void:
 			jewels.append(load(path) if ResourceLoader.exists(path) else null)
 			b.disabled = int(row.left) <= 0 or int(data.balance) < int(row.cost)
 			b.text = "已兑完" if int(row.left) <= 0 else ("荣誉不足" if b.disabled else "兑换")
+			var required := int(row.get("tier", 0))
+			if required > int(data.tier):
+				b.disabled = true
+				b.text = "%s解锁" % data.ranks[required].name
 	panel.queue_redraw()
 
 func _paint_shop() -> void:
@@ -369,8 +373,7 @@ func _paint_shop() -> void:
 	var ranks: Array = honor.ranks
 	var earned := int(honor.earned)
 	_text(164, 36, "可用荣誉   %d" % int(honor.balance), 19, MU.GOLD_HI)
-	_text(320, 36, "胜场 +10 · 战盟击杀 +15 · 攻城击杀 +25", 14, MU.TEXT_SUB, 380)
-	_text(20, 314, "兑换前确认：每件只扣可用荣誉；每周一 00:00 补货", 14, MU.TEXT_MAIN, 680)
+	_text(20, 317, "按组兑换 · 只扣可用荣誉，军衔不降 · 每周一 00:00 补货", 14, MU.TEXT_MAIN, 680)
 	if not str(honor.get("msg", "")).is_empty():
 		_text(320, 36, str(honor.get("msg", "")), 16, MU.TEXT_MAIN, 210)
 	panel.draw_style_box(PanelSkin.face(false), Rect2(20, 60, 240, 240))
@@ -392,10 +395,10 @@ func _paint_shop() -> void:
 		panel.draw_style_box(PanelSkin.face(false), Rect2(274, y, 426, 54))
 		if jewels[i]:
 			panel.draw_texture_rect(jewels[i], Rect2(282, y+5, 44, 44), false)
-		_text(335, y+23, str(row.name), 18, MU.TEXT_MAIN)
+		_text(332, y+23, "%s ×%d" % [row.name, int(row.get("count", 1))], 16, MU.TEXT_MAIN)
 		_text(335, y+44, "本周剩余 %d / %d" % [int(row.left), int(row.limit)], 15, MU.TEXT_SUB)
 		_text(462, y+34, "%d 荣誉" % int(row.cost), 18, MU.GOLD_HI, 100)
-	_text(0, 333, "荣誉来源：竞技场胜利 +%d    ·    战盟战击杀 +%d    ·    攻城击杀 +%d    /    每周一 00:00 补货" % [int(honor.arena), int(honor.war), int(honor.siege)], 15, MU.TEXT_MAIN, 720)
+	_text(0, 340, "竞技场胜利 +%d    ·    盟战击杀 +%d    ·    攻城击杀 +%d    ·    战场轮换哨站首夺 +5" % [int(honor.arena), int(honor.war), int(honor.siege)], 15, MU.TEXT_MAIN, 720)
 
 func _usage() -> String:
 	if not state.has("free"):

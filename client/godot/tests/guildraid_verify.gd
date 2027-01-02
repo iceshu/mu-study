@@ -24,6 +24,7 @@ func run() -> void:
 		{"accountId":9,"name":"微澜","raidDamage":6040},
 		{"accountId":10,"name":"星落","raidDamage":3280},
 		{"accountId":11,"name":"凛冬","raidDamage":3150}],
+		"supply":{"partners":[{"state":"allied","name":"星火","id":10}],"pactRaid":10,"skills":[{"active":true,"raid":8},{"active":false,"raid":12}]},
 		"raid":{"boss":"深渊魔龙","day":"2026-01-04","hp":60000,"damage":24960,"phase":2,"scale":85,"daily":3,"funds":180,
 		"tiers":[{"damage":500,"tpl":201,"name":"祝福宝石"},{"damage":3000,"tpl":202,"name":"灵魂宝石"},{"damage":7500,"tpl":204,"name":"生命宝石"}]}}
 	var path := OS.get_environment("GUILD_SHOTS")
@@ -40,6 +41,8 @@ func run() -> void:
 		check(ui.panel.get_global_rect().encloses(ui.tabs.get_global_rect()), "tabs fit")
 		check(ui.body.get_global_rect().encloses(raid.get_global_rect()), "raid fits")
 		check(raid.visible and raid.health.value == 35040 and raid.rewards.get_child_count() == 3, "pool and tiers")
+		var labels: Array = raid.find_children("*", "Label", true, false)
+		check(labels.any(func(label): return label.text.contains("联盟与科技 +18%")), "active research and pact boost")
 		var bars: Array = raid.rewards.find_children("*", "ProgressBar", true, false)
 		check(bars.size() == 3 and bars[0].value == 500 and bars[2].value == 4260 and bars[2].max_value == 7500, "earned and partial contribution preview")
 		check(not raid.attack.disabled and raid.board.visible == (res.x == 1280), "layout and attack")

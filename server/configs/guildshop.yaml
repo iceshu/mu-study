@@ -1,9 +1,14 @@
 # IDs are persistent. Buying and stocking share the daily quota per item.
 offers:
   - {tpl: 201, level: 1, cost: 30, daily: 3}
-  - {tpl: 202, level: 2, cost: 60, daily: 2}
-  - {tpl: 204, level: 3, cost: 100, daily: 1}
+  - {tpl: 202, level: 2, earned: 100, cost: 60, daily: 2}
+  - {tpl: 204, level: 3, earned: 300, cost: 100, daily: 1}
+  - {tpl: 203, level: 3, earned: 300, cost: 120, daily: 2}
+  - {tpl: 205, level: 4, earned: 600, cost: 180, daily: 1}
 skills:
   - {id: 1, name: 同心, level: 1, cost: 80, exp: 2}
   - {id: 2, name: 聚财, level: 2, cost: 200, parent: 1, gold: 5}
   - {id: 3, name: 传承, level: 3, cost: 350, parent: 1, exp: 3}
+  - {id: 4, name: 军需, level: 3, cost: 250, parent: 2, raid: 8}
+  - {id: 5, name: 战术, level: 4, cost: 300, parent: 3, raid: 12}
+  - {id: 6, name: 破阵, level: 5, cost: 500, parent: 4, also: 5, raid: 15}

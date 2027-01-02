@@ -80,10 +80,23 @@ func (m *MemoryStore) SaveWanted(ctx context.Context, a, b PlayerData) error {
 	if a.AccountID <= 0 || b.AccountID <= 0 || a.AccountID == b.AccountID {
 		return errors.New("invalid wanted transfer")
 	}
+	return m.SavePlayers(ctx, []PlayerData{a, b})
+}
+
+func (m *MemoryStore) SavePlayers(ctx context.Context, players []PlayerData) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, p := range players {
+		if p.AccountID <= 0 {
+			return errors.New("invalid player")
+		}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.saveLocked(a)
-	m.saveLocked(b)
+	for _, p := range players {
+		m.saveLocked(p)
+	}
 	return nil
 }
 

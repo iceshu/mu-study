@@ -46,6 +46,11 @@ func run() -> void:
 		check(Rect2(Vector2.ZERO, Vector2(dims)).encloses(ui.panel.get_global_rect()), "lobby fits %s" % dims)
 		if not out.is_empty():
 			check(root.get_texture().get_image().save_png(out.path_join("lobby-%dx%d.png" % [dims.x,dims.y])) == OK, "lobby screenshot")
+	var mythic := lobby.duplicate(true)
+	mythic.merge({"depth":3, "maxDepth":20, "keystone":7, "chestTier":"mythic", "rewardPreview":"神话宝箱 · 金币 +2400"})
+	app._on_frame(1122, 0, mythic)
+	check(ui.lower.visible and not ui.raise_depth.disabled and ui.action == "open", "leader depth selection")
+	await capture(ui, "depth")
 	lobby.members = []
 	app._on_frame(1122, 0, lobby)
 	check(ui.primary.disabled and ui.finder.visible and ui.primary.text.contains("找队伍"), "solo matchmaking hint")
@@ -80,6 +85,14 @@ func run() -> void:
 	check(ui.visible and not ui.primary.visible and ui.close.visible, "result")
 	ui.close.pressed.emit()
 	check(not ui.visible, "dismiss")
+	mythic.merge({"phase":"run", "seconds":198, "wave":2, "remaining":3, "stage":"黑熊", "dead":false, "grade":"A", "bonus":750, "chestTier":"gold", "rewardPreview":"黄金宝箱 · 金币 +1500"}, true)
+	app._on_frame(1122, 0, mythic)
+	check(not ui.lower.visible and ui.action == "leave", "locked depth HUD")
+	await capture(ui, "timed")
+	mythic.merge({"phase":"result", "elapsed":102, "msg":"通关 · 经验 +1500 · 金币 +6625 · 祝福宝石 ×1"}, true)
+	app._on_frame(1122, 0, mythic)
+	check(ui.close.visible and not ui.result_timer.is_stopped(), "chest result stays dismissible")
+	await capture(ui, "chest")
 	app._on_frame(1122, 0, {"phase":"result", "raid":true, "msg":"队伍覆灭", "regroup":true})
 	check(ui.action == "regroup" and ui.primary.visible and ui.result_timer.is_stopped(), "wipe recovery persists")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
@@ -96,3 +109,13 @@ func run() -> void:
 	await process_frame
 	print("party_dungeon_verify: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)
+
+func capture(ui, tag: String) -> void:
+	for dims in [Vector2i(1280,844), Vector2i(844,390)]:
+		root.size = dims
+		await process_frame
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(Rect2(Vector2.ZERO, Vector2(dims)).encloses(ui.panel.get_global_rect()), tag + " fits " + str(dims))
+		if not out.is_empty():
+			check(root.get_texture().get_image().save_png(out.path_join("%s-%dx%d.png" % [tag,dims.x,dims.y])) == OK, tag + " screenshot")

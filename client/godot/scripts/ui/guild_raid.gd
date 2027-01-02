@@ -80,7 +80,16 @@ func render(tab: String, data: Dictionary) -> void:
 	var hp := _text(health, "%d / %d" % [left, raid.hp], MU.TEXT_MAIN)
 	hp.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_text(info, "全盟伤害  %d     ·     击破获战盟资金  +%d" % [raid.damage, raid.funds], MU.TEXT_SUB)
+	var supply: Dictionary = data.get("supply", {})
+	var boost := 0
+	for tech in supply.get("skills", []):
+		if tech.active:
+			boost += int(tech.get("raid", 0))
+	for peer in supply.get("partners", []):
+		if peer.state == "allied":
+			boost += int(supply.pactRaid)
+	var effect := "   ·   联盟与科技 +%d%%" % boost if boost else ""
+	_text(info, "全盟伤害 %d   ·   击破资金 +%d" % [raid.damage, raid.funds] + effect, MU.TEXT_SUB)
 	rewards = HBoxContainer.new()
 	rewards.add_theme_constant_override("separation", 8)
 	add_child(rewards)

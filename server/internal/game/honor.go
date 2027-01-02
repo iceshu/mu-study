@@ -36,7 +36,7 @@ func (c *Content) loadHonor(path string) error {
 	seen := map[int]bool{}
 	for i, o := range h.Offers {
 		item, ok := c.Items[o.ID]
-		if !ok || !stacks(item) || seen[o.ID] || o.Cost < 1 || o.Limit < 1 {
+		if o.Tier < 0 || o.Tier >= len(h.Ranks) || o.Count < 0 || o.Count > stackMax || !ok || !stacks(item) || seen[o.ID] || o.Cost < 1 || o.Limit < 1 {
 			return fmt.Errorf("%s: invalid offer %d", path, o.ID)
 		}
 		seen[o.ID] = true
@@ -78,6 +78,7 @@ func (w *World) tryHonor(e *Entity, q proto.HonorReq, now time.Time) proto.Honor
 	var offer *proto.HonorOffer
 	v.Offers = make([]proto.HonorOffer, len(h.Offers))
 	for i, o := range h.Offers {
+		o.Count = max(1, o.Count)
 		o.Left = max(0, o.Limit-bought[o.ID])
 		v.Offers[i] = o
 		if o.ID == q.ID {
@@ -91,13 +92,15 @@ func (w *World) tryHonor(e *Entity, q proto.HonorReq, now time.Time) proto.Honor
 		v.Msg = msgBadPayload
 	case e.Dead || w.trades[e.ID] != nil:
 		v.Msg = "死亡或交易中无法兑换"
+	case v.Tier < offer.Tier:
+		v.Msg = "需要军衔：" + h.Ranks[offer.Tier].Name
 	case offer.Left == 0:
 		v.Msg = "本周已兑完"
 	case v.Balance < offer.Cost:
 		v.Msg = "荣誉不足"
 	default:
 		next := *e
-		if !w.addItem(&next, Item{TplID: q.ID, Count: 1}) {
+		if !w.addItem(&next, Item{TplID: q.ID, Count: offer.Count}) {
 			v.Msg = "背包空间不足"
 			return v
 		}
@@ -114,7 +117,7 @@ func (w *World) tryHonor(e *Entity, q proto.HonorReq, now time.Time) proto.Honor
 		}
 		*e = next
 		v.OK = true
-		v.Msg = "已兑换" + offer.Name
+		v.Msg = fmt.Sprintf("已兑换%s ×%d", offer.Name, offer.Count)
 		v.Balance = next.honor.Balance
 		offer.Left--
 	}

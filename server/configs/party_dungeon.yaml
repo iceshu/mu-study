@@ -2,6 +2,17 @@
 free: 2
 fee: 5000
 seconds: 300
+# Daily Shanghai reset grants maxDepth charges; each participant pays depth.
+# HP and attack add percentage points per depth before the weekly affix.
+maxDepth: 20
+depthHP: 12
+depthAttack: 8
+# Remaining seconds, inclusive, select mythic/gold/silver/bronze chest.
+chestGoldThreshold: 180
+chestSilverThreshold: 90
+chestMythicThreshold: 240
+# Extra gold per depth (bronze, silver, gold, mythic), after all multipliers.
+chestGold: [150, 300, 500, 800]
 # Percentage points per extra teammate and per average level above 1.
 hpMember: 55
 hpLevel: 4

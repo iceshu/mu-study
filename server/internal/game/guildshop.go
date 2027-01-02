@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"mirserver/internal/net"
@@ -49,7 +50,7 @@ func (c *GuildConfig) LoadShop(path string, items map[int]ItemTpl) error {
 	}
 	seen := map[int]bool{}
 	for i, o := range shop.Offers {
-		if seen[o.Tpl] || items[o.Tpl].Name == "" || o.Cost < 1 || o.Level < 1 || o.Level > len(c.LevelExp)+1 || o.Daily < 1 {
+		if o.Earned < 0 || seen[o.Tpl] || items[o.Tpl].Name == "" || o.Cost < 1 || o.Level < 1 || o.Level > len(c.LevelExp)+1 || o.Daily < 1 {
 			return fmt.Errorf("invalid guild offer %+v", o)
 		}
 		seen[o.Tpl] = true
@@ -57,7 +58,7 @@ func (c *GuildConfig) LoadShop(path string, items map[int]ItemTpl) error {
 	}
 	seen = map[int]bool{0: true}
 	for _, s := range shop.Skills {
-		if s.ID <= 0 || seen[s.ID] || !seen[s.Parent] || s.Name == "" || s.Cost < 1 || s.Level < 1 || s.Level > len(c.LevelExp)+1 || s.Exp < 0 || s.Gold < 0 || (s.Exp > 0) == (s.Gold > 0) {
+		if s.ID <= 0 || seen[s.ID] || !seen[s.Parent] || !seen[s.Also] || (s.Also != 0 && (s.Parent == 0 || s.Parent == s.Also)) || s.Name == "" || s.Cost < 1 || s.Level < 1 || s.Level > len(c.LevelExp)+1 || s.Exp < 0 || s.Gold < 0 || s.Raid < 0 || s.Raid > 100 || s.Exp+s.Gold+s.Raid == 0 {
 			return fmt.Errorf("invalid guild skill %+v", s)
 		}
 		seen[s.ID] = true
@@ -101,7 +102,7 @@ func (c GuildConfig) changeSupply(req proto.GuildShopReq) store.SupplyChange {
 					return nil, supplyDenied("技能已激活")
 				case level < k.Level:
 					return nil, supplyDenied("战盟等级不足")
-				case k.Parent != 0 && !s.Active[k.Parent]:
+				case k.Parent != 0 && !s.Active[k.Parent] || k.Also != 0 && !s.Active[k.Also]:
 					return nil, supplyDenied("请先激活前置技能")
 				case exp+s.RaidFunds-s.Used < k.Cost:
 					return nil, supplyDenied("可用盟经验不足")
@@ -118,6 +119,9 @@ func (c GuildConfig) changeSupply(req proto.GuildShopReq) store.SupplyChange {
 			}
 			if level < o.Level {
 				return nil, supplyDenied("战盟等级不足")
+			}
+			if points < o.Earned {
+				return nil, supplyDenied(fmt.Sprintf("本盟累计贡献需达到 %d", o.Earned))
 			}
 			switch req.Action {
 			case "take":
@@ -159,6 +163,16 @@ func (w *World) guildShop(e *Entity, req proto.GuildShopReq) proto.GuildResult {
 		return proto.GuildResult{Msg: msgGuildNoStore}
 	}
 	b := w.realm.guilds
+	if strings.HasPrefix(req.Action, "pact_") {
+		ids, err := b.db.ChangePact(context.Background(), req.GuildID, e.AccountID, int64(req.ID), req.Action)
+		if err != nil {
+			return proto.GuildResult{Msg: "仅盟主可操作，请刷新联盟状态"}
+		}
+		for _, gid := range ids {
+			b.pushGuild(gid)
+		}
+		return proto.GuildResult{OK: true, Msg: "联盟关系已更新"}
+	}
 	mid, err := b.db.ChangeSupply(context.Background(), req.GuildID, e.AccountID, dailyDate(time.Now()), b.cfg.changeSupply(req))
 	if err != nil {
 		var denied supplyDenied

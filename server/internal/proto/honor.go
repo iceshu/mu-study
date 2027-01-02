@@ -16,6 +16,8 @@ type HonorRank struct {
 }
 
 type HonorOffer struct {
+	Tier  int    `json:"tier"`
+	Count int    `json:"count"`
 	ID    int    `json:"id"`
 	Name  string `json:"name"`
 	Cost  int    `json:"cost"`
