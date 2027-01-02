@@ -239,6 +239,14 @@ func (w *World) recompute(e *Entity, fill bool) {
 			}
 		}
 	}
+	bonus := talentBonus(e)
+	hp += bonus[life]
+	mp += bonus[mana]
+	dmgMin += bonus[physical]
+	dmgMax += bonus[physical]
+	matk += bonus[arcane]
+	def += bonus[armor]
+	mdef += bonus[ward]
 	_, petAttack, _ := w.petPower(e)
 	dmgMin += petAttack
 	dmgMax += petAttack
@@ -948,6 +956,7 @@ func (w *World) snapshotPlayer(e *Entity) store.PlayerData {
 	data.SkillLevels = copyIntMap(e.SkillLevel)
 	data.SkillExp = copyIntMap(e.SkillExp)
 	data.SkillPractice = copyIntMap(e.SkillPractice)
+	data.Talents, data.TalentRevision = e.Talents, e.TalentRevision
 	data.SkillVariants = copyIntMap(e.SkillVariants)
 	if !e.ultimateReady.IsZero() {
 		data.UltimateReadyMS = e.ultimateReady.UnixMilli()
@@ -1107,6 +1116,7 @@ func (w *World) applyPlayerData(e *Entity, data store.PlayerData) {
 	}
 	e.SkillExp = copyIntMap(data.SkillExp)
 	e.SkillPractice = copyIntMap(data.SkillPractice)
+	e.Talents, e.TalentRevision = data.Talents, data.TalentRevision
 	e.SkillVariants = copyIntMap(data.SkillVariants)
 	e.ultimateReady = time.Time{}
 	if data.UltimateReadyMS > 0 {

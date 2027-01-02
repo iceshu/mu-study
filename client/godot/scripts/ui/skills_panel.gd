@@ -59,6 +59,13 @@ func _ready() -> void:
 	MuTheme.style_title(title)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
+	var talents := _button(header, "职业天赋", func() -> void:
+		if GameApp.talent_tree.is_empty():
+			GameApp.toast.emit("等待服务器同步天赋")
+		elif not has_node("TalentPanel"):
+			add_child(preload("res://scripts/ui/talent_panel.gd").new()))
+	talents.name = "TalentEntry"
+	MuTheme.apply_chrome_button(talents, "primary")
 	var presets := _button(header, "技能栏预设", func() -> void:
 		if not changing and not has_node("SkillPresetUI"):
 			add_child(preload("res://scripts/ui/skillpreset_ui.gd").new()))

@@ -27,6 +27,8 @@ var guidance := ""
 var remaining_rewards := ""
 
 var jumps: Array[Button] = []
+var gifts: Array[Button] = []
+const GIFT_NAMES := ["灵魂宝石 ×3", "玛雅之石 ×2"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -90,6 +92,10 @@ func _ready() -> void:
 		var b := _button("兑换", 350, 111 + i*70, 96, true)
 		b.pressed.connect(_exchange.bind(i))
 		buy.append(b)
+	for i in 2:
+		var gift := _button(GIFT_NAMES[i], 488+i*141, 310, 135, true)
+		gift.pressed.connect(_claim.bind(i))
+		gifts.append(gift)
 	GameApp.mentor_changed.connect(_update)
 	_update({})
 	GameApp.mentor_action("info")
@@ -143,6 +149,14 @@ func _exchange(i: int) -> void:
 		status = "花 %d 点换 %s ×1 · %s，确认？" % [int(offer.cost), offer.name, _balance_preview(int(offer.cost))]
 	panel.queue_redraw()
 
+func _claim(i: int) -> void:
+	if gifts[i].text == "确认领取":
+		GameApp.mentor_gift(["soul", "chaos"][i], int(state.giftSerial))
+		return
+	for j in 2: gifts[j].text = "确认领取" if i == j else GIFT_NAMES[j]
+	status = "本份出师礼选择「%s」？" % GIFT_NAMES[i]
+	panel.queue_redraw()
+
 func _update(data: Dictionary) -> void:
 	state = data
 	status = str(data.get("msg", ""))
@@ -151,6 +165,9 @@ func _update(data: Dictionary) -> void:
 	var shop: Dictionary = data.get("rules", {}).get("shop", {})
 	shop_tab.visible = data.has("serial") and shop.get("offers", []).size() == 3
 	shopping = shopping and shop_tab.visible
+	for i in 2:
+		gifts[i].visible = not shopping and int(data.get("gifts",0)) > 0
+		gifts[i].text = GIFT_NAMES[i]
 	shop_tab.text = "返回师徒堂" if shopping else "师徒商店"
 	for i in 3:
 		buy[i].visible = shopping
@@ -292,8 +309,11 @@ func _paint() -> void:
 		if i < bonuses.size(): _text(644,y+22,"师父 +%d 师徒值" % int(bonuses[i]),14,DIM)
 		var amount := _gold_amount(int(r.gold))
 		_text(500,y+46,"金币 %s   ·   祝福宝石 ×%d" % [amount,int(r.gems)],15)
+	if gifts[0].visible:
+		_text(490,300,"出师礼 ×%d  ·  每份任选其一" % int(state.gifts),16,JADE)
+		return
 	_text(490,300,remaining_rewards if rows else "每名徒弟每档仅结算一次",15,JADE)
-	_text(490,325,"百级出师  ·  解锁专属称号",17,MU.TEXT_GOLD)
+	_text(490,325,"百级出师  ·  称号与自选宝石",17,MU.TEXT_GOLD)
 	_text(490,347,"师  一代名师     /     徒  青出于蓝",15,DIM)
 
 func _paint_shop(cfg: Dictionary) -> void:

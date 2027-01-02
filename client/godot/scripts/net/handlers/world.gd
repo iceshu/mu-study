@@ -292,7 +292,13 @@ func handle_escort(_cmd: int, _seq: int, payload: Variant) -> void:
 		app.escort_changed.emit(payload)
 
 func handle_treasure(_cmd: int, _seq: int, payload: Variant) -> void:
-	if payload is Dictionary and payload.has("stage"):
+	if not payload is Dictionary:
+		return
+	if payload.get("field") is Dictionary and payload.field.get("map") == app.map_id:
+		app.field_changed.emit(payload.field)
+		if payload.get("notice", ""):
+			app.toast.emit(payload.notice)
+	if payload.has("stage"):
 		app.treasure = payload
 		app.treasure_changed.emit(payload)
 

@@ -407,6 +407,7 @@ func (w *World) strike(attacker, target *Entity, skill SkillTpl, mult float64, n
 	} else {
 		amount = computeDamage(attacker.Atk, mult, target.Def, nil)
 	}
+	amount = w.weatherStrike(attacker, target, isMagic, amount, now)
 	// Gear on the attacker: wings raise every hit, excDmg rolls 卓越一击.
 	amount = amount * (100 + attacker.Gear.DmgUp) / 100
 	exc := attacker.Gear.ExcRate > 0 && w.rollIntn(100) < attacker.Gear.ExcRate
@@ -712,7 +713,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		return
 	}
 	// Trials and raids pay at settlement, never for farming partial runs.
-	ordinary := w.trial == nil && (w.dungeon == nil || w.dungeon.raid == nil && !w.dungeon.isCouple())
+	ordinary := w.cave == nil && w.trial == nil && (w.dungeon == nil || w.dungeon.raid == nil && !w.dungeon.isCouple())
 	if ordinary && killer != nil && killer.Kind == "player" && w.content != nil {
 		w.advanceKill(killer)
 		w.dropSecretKey(killer)
@@ -806,6 +807,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	if c := w.contest; c != nil && c.mob == e {
 		c.finish(w, killer, now)
 	}
+	w.caveKill(e, killer, now)
 	w.secretKill(killer, now)
 	if w.OnKill != nil {
 		w.OnKill(w, e, killer)
@@ -982,6 +984,7 @@ func (w *World) applyExp(e *Entity, gain int) bool {
 
 func (w *World) sendExpGain(e *Entity, leveled bool) {
 	if leveled {
+		w.send(e, proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 		w.reportMarriage(e)
 		w.reportMentor(e)
 		w.publishDefense(e)

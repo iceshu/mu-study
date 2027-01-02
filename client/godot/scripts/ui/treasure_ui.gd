@@ -18,7 +18,7 @@ func _ready() -> void:
 	z_index = 16
 	GameApp.treasure = {}
 	GameApp.treasure_changed.connect(_update)
-	GameApp.treasure_action("info")
+	_request_route()
 	add_child(hint)
 	PanelSkin.chip(hint, true)
 	for mode in ["normal", "hover", "pressed"]:
@@ -60,6 +60,14 @@ func _ready() -> void:
 			_route())
 	set_process(false)
 
+# Map construction can finish before the login bootstrap unlocks commands.
+func _request_route() -> void:
+	if GameApp.offline: return
+	if not GameApp.client.game_commands_enabled:
+		get_tree().create_timer(0.5).timeout.connect(_request_route)
+		return
+	GameApp.treasure_action("info")
+
 func _update(state: Dictionary) -> void:
 	tile = Vector2i(int(state.x), int(state.y))
 	var mult := int(state.stage) + 1 if state.stages == 3 else 1
@@ -70,7 +78,7 @@ func _update(state: Dictionary) -> void:
 		preview += " · %d%% 高级图" % state.advancedPct
 	if state.get("ambushPct", 0) > 0:
 		preview += " · %d%% 伏击" % state.ambushPct
-	hint.visible = int(state.stage) > 0
+	hint.visible = int(state.stage) > 0 and not state.get("field", {}).has("cave")
 	panel.visible = not str(state.get("msg", "")).is_empty()
 	if hint.visible or panel.visible:
 		move_to_front()
@@ -108,6 +116,8 @@ func _act() -> void:
 
 func _process(_delta: float) -> void:
 	panel.position = ((size - panel.size) / 2).round()
+	hint.modulate.a = 0.0 if get_parent()._panel == "map" else 1.0
+	hint.mouse_filter = MOUSE_FILTER_IGNORE if get_parent()._panel == "map" else MOUSE_FILTER_STOP
 	if not hint.visible:
 		return
 	var state := GameApp.treasure
@@ -120,6 +130,8 @@ func _process(_delta: float) -> void:
 	if near and world and world.PVP_SAFE.has(GameApp.map_id) and world._in_pvp_safe(here):
 		near = false
 	var route := "挖宝" if near else ("寻路  %d 格" % distance if local else "返回 " + str(state.mapId))
+	if near and distance == 0 and state.get("field", {}).has("exactGold"):
+		route = "精准挖宝 +%d" % state.field.exactGold
 	if state.left <= 0:
 		route = "明日续挖 · 刷新"
 	hint.text = "%s %d/%d (%d,%d) · 余%d次 | %s\n%s" % ["高级图" if state.stages == 3 else "藏宝图", state.stage, state.stages, tile.x, tile.y, state.left, route, preview]

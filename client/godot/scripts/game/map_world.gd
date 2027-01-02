@@ -163,6 +163,7 @@ func _ready() -> void:
 	preload("res://scripts/game/ground_details.gd").build(self)
 	_entry_step("ground_details")
 	add_child(preload("res://scripts/game/mining_markers.gd").new())
+	add_child(preload("res://scripts/game/field_markers.gd").new())
 	add_to_group("movement_authority")
 	_controller = PlayerController.new()
 	add_child(_controller)
@@ -864,6 +865,10 @@ func _build_ground_skirt() -> void:
 	add_child(skirt)
 
 func map_display_name() -> String:
+	if is_instance_valid(_hud):
+		var guide = _hud.get_node_or_null("FieldGuide")
+		if guide and guide.state.has("cave"):
+			return guide.state.cave
 	if GameApp.dungeon_state.get("phase") == "run":
 		return "组队副本"
 	if GameApp.arena_state.get("active", false):

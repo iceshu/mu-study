@@ -235,6 +235,8 @@ type HonorProgress struct {
 // PlayerData is the persisted character. SQLite stores it as one JSON document.
 type PlayerData struct {
 	SkillPractice   map[int]int `json:"skillPractice,omitempty"`
+	Talents         [6]int      `json:"talents"`
+	TalentRevision  int         `json:"talentRevision,omitempty"`
 	SkillVariants   map[int]int `json:"skillVariants,omitempty"`
 	UltimateReadyMS int64       `json:"ultimateReadyMs,omitempty"`
 	TravelReadyMS   int64       `json:"travelReadyMs,omitempty"`

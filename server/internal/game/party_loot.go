@@ -26,7 +26,7 @@ func (b *partyBook) setLoot(id int64, mode string) string {
 		return "只有队长可以设置分配"
 	}
 	switch mode {
-	case "free", "round", "roll":
+	case "free", "round", "roll", "random", "hybrid":
 	default:
 		return "无效分配方式"
 	}
@@ -74,7 +74,7 @@ func (w *World) sharePickup(e *Entity, d *Drop, now time.Time) bool {
 	b := w.realm.parties
 	b.mu.Lock()
 	p := b.byAccount[e.AccountID]
-	if p == nil || (p.lootMode != "round" && p.lootMode != "roll") {
+	if p == nil || p.lootMode == "" || p.lootMode == "free" {
 		b.mu.Unlock()
 		return false
 	}
@@ -93,7 +93,17 @@ func (w *World) sharePickup(e *Entity, d *Drop, now time.Time) bool {
 		r.votes[m.ID] = ""
 	}
 	var winner *Entity
-	if p.lootMode == "round" || len(nearby) == 1 {
+	// Hybrid reserves ballots for excellent, +7, jewels and wings.
+	if p.lootMode == "random" {
+		index := rand.Intn(len(nearby))
+		for _, m := range nearby {
+			if index == 0 {
+				winner = m
+				break
+			}
+			index--
+		}
+	} else if p.lootMode == "round" || len(nearby) == 1 || (p.lootMode == "hybrid" && w.reachBonus(d) < 2) {
 		for i := range p.members {
 			idx := (p.lootNext + i) % len(p.members)
 			if m := nearby[p.members[idx].accountID]; m != nil {

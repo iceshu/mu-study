@@ -207,6 +207,7 @@ func (b *mentorBook) progress(t, p store.MentorRecord, joining bool) string {
 		msg = fmt.Sprintf("师徒 · Lv.%d 奖励已寄送", r.Level)
 		if r.Level == 100 {
 			p.Teacher = 0
+			t.Graduates++
 			t.Title = "一代名师"
 			p.Title = "青出于蓝"
 			msg = "出师成功 · 称号已解锁，奖励已寄送"
@@ -224,6 +225,39 @@ func (b *mentorBook) progress(t, p store.MentorRecord, joining bool) string {
 	b.push(p.ID, 0, msg)
 	return ""
 }
+
+// Paid also credits pupils who graduated before the gift system launched.
+func graduationCredits(m store.MentorRecord) int {
+	n := m.Graduates - m.GiftsClaimed
+	if m.Paid >= 100 {
+		n++
+	}
+	return n
+}
+
+func (b *mentorBook) graduateGift(id int64, choice string, serial int64) string {
+	m := b.records[id]
+	if graduationCredits(m) <= 0 || serial != int64(m.GiftsClaimed+1) {
+		return "出师礼已领取或尚未解锁"
+	}
+	gift := store.MailAttachment{}
+	switch choice {
+	case "soul":
+		gift.TplID, gift.Count = tplSoul, 3
+	case "chaos":
+		gift.TplID, gift.Count = tplChaos, 2
+	default:
+		return "请选择出师礼"
+	}
+	m.GiftsClaimed++
+	mail := store.MailDraft{AccountID: id, Title: "百级出师礼", Body: "师徒堂 · 自选宝石", Attachments: []store.MailAttachment{gift}}
+	if err := b.db.SaveMentors([]store.MentorRecord{m}, []store.MailDraft{mail}); err != nil {
+		return "寄送失败，请重试"
+	}
+	b.records[id] = m
+	return "出师礼已寄送，请查收邮件"
+}
+
 func (b *mentorBook) eligible(t, p int64, now time.Time) string {
 	a, c := b.online[t], b.online[p]
 	cfg := b.cfg
@@ -365,7 +399,7 @@ func (b *mentorBook) snapshot(id int64, seq uint32, msg, suggestion string) {
 	if i := b.invites[id]; time.Since(i.at) < partyInviteTTL {
 		invite = b.online[i.from].name
 	}
-	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "serial": m.ShopSerial + 1, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg, "suggestion": suggestion})
+	_ = s.Send(proto.CmdS2CMentor, seq, map[string]any{"rows": rows, "level": b.online[id].level, "points": m.Points, "gifts": graduationCredits(m), "giftSerial": m.GiftsClaimed + 1, "serial": m.ShopSerial + 1, "title": m.Title, "paid": m.Paid, "cooldown": max(0, m.Until-time.Now().Unix()), "rules": b.cfg, "invite": invite, "msg": msg, "suggestion": suggestion})
 }
 
 // Caller holds the mentor lock. Snapshot the destination under the same
@@ -441,6 +475,11 @@ func (w *World) onMentor(s *net.Session, f proto.Frame) {
 				msg = "已填入在线师父，确认后再发起邀请"
 			}
 			b.snapshot(e.AccountID, f.Seq, msg, name)
+			return
+		}
+		if q.Action == "graduate" {
+			msg := b.graduateGift(e.AccountID, q.Name, q.Serial)
+			b.push(e.AccountID, f.Seq, msg)
 			return
 		}
 		if q.Action == "buy" {

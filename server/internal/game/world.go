@@ -64,14 +64,16 @@ type World struct {
 
 	// realm is nil for a standalone world. instance marks an event copy that
 	// is never persisted as a location (see snapshotPlayer).
-	realm    *Realm
-	instance bool
-	war      *guildWar
-	duel     *arenaRun
-	dungeon  *dungeonRun
-	secret   *secretRun
-	tower    *towerRun
-	trial    *trialRun
+	realm       *Realm
+	instance    bool
+	war         *guildWar
+	duel        *arenaRun
+	dungeon     *dungeonRun
+	secret      *secretRun
+	cave        *caveRun
+	weatherSlot int64
+	tower       *towerRun
+	trial       *trialRun
 	// OnTick runs on the world goroutine after the built-in tick steps.
 	// Event scripts use it to drive waves and timers.
 	OnTick func(w *World, now time.Time)
@@ -300,6 +302,14 @@ func (w *World) tick(dt float64) {
 		return
 	}
 	now := time.Now()
+	if slot := now.Unix() / skySeconds; slot != w.weatherSlot {
+		w.weatherSlot = slot
+		if _, ok := w.field(); ok && w.content != nil {
+			for _, id := range w.bySession {
+				w.sendField(w.entities[id], now, "")
+			}
+		}
+	}
 	w.tickDuels(now)
 	w.tickInvasion(now)
 	w.tickMapEvent(now)
@@ -552,6 +562,9 @@ func (w *World) admit(sess *net.Session, data store.PlayerData) {
 	}
 	if w.secret != nil {
 		w.startSecret(e, time.Now())
+	}
+	if w.cave != nil {
+		w.startCave(e, time.Now())
 	}
 	if w.trial != nil {
 		w.trial.player = e.ID
@@ -811,7 +824,7 @@ func (w *World) removePlayer(sessionID string) *Entity {
 			w.realm.arenaLive.Delete(b.ID)
 		}
 	}
-	if w.secret != nil || w.tower != nil || w.trial != nil || w.duel != nil {
+	if w.cave != nil || w.secret != nil || w.tower != nil || w.trial != nil || w.duel != nil {
 		w.realm.DestroyInstance(w)
 	}
 	e := w.entities[id]

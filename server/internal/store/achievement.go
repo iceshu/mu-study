@@ -118,6 +118,8 @@ type Journal struct {
 }
 
 type Achievements struct {
+	CaveDay                                                 string
+	CaveClears                                              uint32
 	Journal                                                 Journal
 	ExcellentMisses                                         int        `json:"excellentMisses,omitempty"`
 	LootTarget                                              int        `json:"lootTarget,omitempty"`

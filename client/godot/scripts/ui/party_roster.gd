@@ -76,10 +76,12 @@ func _ready() -> void:
 	close.pressed.connect(set_open.bind(false))
 	header.add_child(close)
 	col.add_child(_loot)
-	for mode in ["free", "round", "roll"]:
+	for mode in ["free", "round", "roll", "random", "hybrid"]:
 		var b := Button.new()
 		b.name = mode
-		b.text = {"free":"自由拾取", "round":"轮流分配", "roll":"需求 / 贪婪"}[mode]
+		b.text = {"free":"自由", "round":"轮流", "roll":"掷点", "random":"随机", "hybrid":"混合"}[mode]
+		b.tooltip_text = {"free":"自由拾取", "round":"轮流分配", "roll":"需求优先于贪婪", "random":"附近合资格队员随机获得", "hybrid":"卓越、+7 以上、宝石和翅膀掷点，其余轮流"}[mode]
+		b.add_theme_font_size_override("font_size", 15)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.pressed.connect(GameApp.request_loot.bind({"mode":mode}))
 		_loot.add_child(b)

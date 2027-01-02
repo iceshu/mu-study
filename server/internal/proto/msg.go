@@ -222,8 +222,8 @@ const (
 	CmdS2CCraft              uint16 = 1176 // recipe states, progression, quality, message and optional season {month,gold,top,me}
 	CmdC2SFishing            uint16 = 1171 // {action: info|cast|reel|upgrade|sell|cook, species?:1..4}
 	CmdS2CFishing            uint16 = 1172 // timing, stock, records and leaderboard
-	CmdC2STreasure           uint16 = 1163 // {action: info|dig}
-	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush,revealed,season}
+	CmdC2STreasure           uint16 = 1163 // {action: info|dig|cave|claimCave|leaveCave}
+	CmdS2CTreasure           uint16 = 1164 // {mapId,x,y,stage,stages,left,msg,ambush,revealed,season,field} or {field,notice}
 	CmdC2SSweep              uint16 = 1155 // {action:info|claim|sweep|first, kind?, fee?, id?}
 	CmdS2CSweep              uint16 = 1156 // {rows,msg,claimed,first,best}
 	CmdC2SStory              uint16 = 1182 // {action:info|claim,id?:one-based chapter}
@@ -1156,8 +1156,9 @@ type SkillState struct {
 
 // SkillSync is S2C_SkillSync (1042), sent after EnterGame.
 type SkillSync struct {
-	Bar    [4]int       `json:"bar"`
-	Skills []SkillState `json:"skills"`
+	Talents *TalentTree  `json:"talents,omitempty"`
+	Bar     [4]int       `json:"bar"`
+	Skills  []SkillState `json:"skills"`
 }
 
 // SkillLevelUp is S2C_SkillLevelUp (1041), pushed when a cast levels a skill.
@@ -1168,9 +1169,10 @@ type SkillLevelUp struct {
 
 // LearnSkillReq is C2S_LearnSkill (1100): learn (level=1) or gold-upgrade to Level.
 type LearnSkillReq struct {
-	Variant *int `json:"variant,omitempty"` // 1 potency / 2 haste instead of level
-	SkillID int  `json:"skillId"`
-	Level   int  `json:"level"`
+	Talent  *TalentAction `json:"talent,omitempty"`
+	Variant *int          `json:"variant,omitempty"` // 1 potency / 2 haste instead of level
+	SkillID int           `json:"skillId"`
+	Level   int           `json:"level"`
 }
 
 // LearnSkillResult is S2C_LearnSkillResult (1101).

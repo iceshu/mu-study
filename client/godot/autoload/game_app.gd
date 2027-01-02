@@ -36,6 +36,7 @@ signal skill_level_up(skill_id: int, level: int) ## S2C_SkillLevelUp 1041
 signal learn_skill_result(payload: Dictionary) ## S2C_LearnSkillResult 1101
 ## skillId → level（可学技能默认 0=未学习；普攻/突进默认 1）。
 var skill_levels: Dictionary = {}
+var talent_tree: Dictionary = {}
 var skill_exps: Dictionary = {}
 var skill_levels_version: int = 0
 # Login snapshot can arrive before or after HUD creation. Keep reminders across maps.
@@ -332,6 +333,7 @@ signal commission_changed(state: Dictionary)
 signal fishing_changed(state: Dictionary)
 signal journal_changed(state: Dictionary)
 signal escort_changed(state: Dictionary)
+signal field_changed(state: Dictionary)
 signal treasure_changed(state: Dictionary)
 var treasure: Dictionary = {}
 signal housing_changed(state: Dictionary)
@@ -967,6 +969,12 @@ func mentor_action(action: String, target := "") -> void:
 		if action != "info": toast.emit("请连接服务器")
 		return
 	client.send_cmd(Proto.C2S_MENTOR, {"action": action, "name": target.strip_edges()})
+
+func mentor_gift(choice: String, serial: int) -> void:
+	if offline or not client.is_open():
+		toast.emit("请连接服务器")
+		return
+	client.send_cmd(Proto.C2S_MENTOR, {"action":"graduate", "name":choice, "serial":serial})
 
 func mentor_buy(id: int, cost: int, serial: int) -> void:
 	if offline or not client.is_open():

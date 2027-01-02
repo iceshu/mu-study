@@ -11,6 +11,7 @@ type MentorRecord struct {
 	Name, Title, Day                    string
 	Level, High, Activity, Points, Paid int
 	ShopSerial                          int64
+	Graduates, GiftsClaimed             int
 }
 
 func (s *SQLiteStore) Mentors() (map[int64]MentorRecord, error) {

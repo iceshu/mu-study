@@ -82,13 +82,17 @@ func (w *World) handleLearnSkill(sess *net.Session, seq uint32, req proto.LearnS
 	e := w.playerOf(sess)
 	res := w.skillRequest(e, req, time.Now())
 	if res.OK {
-		w.savePlayer(e)
+		if req.Talent == nil {
+			w.savePlayer(e)
+		} else {
+			w.send(e, proto.CmdS2CAttrSync, 0, w.attrSyncOf(e))
+		}
 		w.publishDefense(e)
 	}
 	if sess != nil {
 		_ = sess.Send(proto.CmdS2CLearnSkillResult, seq, res)
 	}
-	if res.OK && e != nil {
+	if (res.OK || req.Talent != nil) && e != nil {
 		w.send(e, proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 		w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	}
@@ -113,6 +117,15 @@ func (w *World) skillRequest(e *Entity, req proto.LearnSkillReq, now time.Time) 
 	}
 	if w.content == nil {
 		res.Msg = msgUnknownSkill
+		return res
+	}
+	if req.Talent != nil {
+		if skillID != -1 || targetLevel != 0 || req.Variant != nil {
+			res.Msg = msgBadPayload
+			return res
+		}
+		res.Msg = w.changeTalent(e, *req.Talent, now)
+		res.OK, res.Gold = res.Msg == msgOK, e.Gold
 		return res
 	}
 	skill, ok := w.content.Skills[skillID]

@@ -244,6 +244,7 @@ func _update(data: Dictionary) -> void:
 	# sends rows in database order: online friends first, then name.
 	if tab == "friend":
 		visible_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a.has("summon") != b.has("summon"): return a.has("summon")
 			if bool(a.get("online", false)) != bool(b.get("online", false)):
 				return bool(a.get("online", false))
 			return str(a.get("name", "")) < str(b.get("name", "")))
@@ -275,11 +276,20 @@ func _row(r: Dictionary) -> void:
 		var online := bool(r.get("online",false))
 		var same := online and _same_map(r)
 		var presence := "在线 · 同图" if same else ("在线" if online else "离线")
-		_label(box,presence,172,6,126,JADE if online else SAND)
+		_label(box,presence,137,6,96,JADE if online else SAND)
 		_label(box,"亲密 %d" % int(r.get("points",0)),14,32,152,SAND,15)
 		if same: _button(box,"邀组队",304,9,84,_act.bind("invite",r.name),true)
 		elif online: _label(box,"同图可邀",306,19,82,SAND,15)
-		_label(box,zone if online else (ago if last else "—"),172,32,126,SAND,15)
+		_label(box,zone if online else (ago if last else "—"),137,32,96,SAND,15)
+		title.size.x = 118
+		var token := str(r.get("summon", ""))
+		if online and token != "":
+			box.custom_minimum_size.y = 114
+			_label(box,"召唤邀请  ·  前往对方身边？",14,71,296,JADE)
+			_button(box,"前往",310,62,100,GameApp.friend_action.bind("travel",r.name,token),true)
+			_button(box,"婉拒",418,62,100,GameApp.friend_action.bind("refuse",r.name,token))
+		elif online:
+			_button(box,"召唤",234,9,66,_act.bind("summon",r.name)).tooltip_text = "邀请好友传送到身边 · 30 秒有效 · 冷却 60 秒"
 		var n := int(r.get("unread",0))
 		_button(box,"私聊 %s" % (str(n) if n < 100 else "99+") if n else "私聊",394,9,96,_chat.bind(r.name),n>0)
 		_button(box,"家园",496,9,68,_farm.bind(r.name))

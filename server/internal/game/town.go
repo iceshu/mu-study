@@ -624,6 +624,7 @@ func skillSyncOf(w *World, e *Entity) proto.SkillSync {
 	if w == nil || w.content == nil || e == nil {
 		return out
 	}
+	out.Talents = talentTree(e)
 	out.Bar = w.skillBar(e)
 	ids := make([]int, 0, len(w.content.Skills))
 	for id, sk := range w.content.Skills {

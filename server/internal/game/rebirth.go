@@ -88,6 +88,8 @@ func (w *World) tryRebirth(e *Entity, q proto.RebirthRequest, now time.Time) str
 	}
 	next.Level, next.Exp = 1, 0
 	next.Rebirth++
+	next.Talents = [6]int{}
+	next.TalentRevision++
 	applyClassBase(w.content, &next)
 	next.FreePoints = next.Rebirth * o.Points
 	next.ach.Unlocked |= Achievement{ID: firstRebirthTitle + e.Rebirth}.bit()
@@ -117,6 +119,7 @@ func (w *World) onRebirth(s *net.Session, f proto.Frame) {
 			r := w.content.Rebirth
 			msg = fmt.Sprintf("转生%d成功 · 解锁〈%s〉 · 重发%d点 · 永久加成+%d%%", e.Rebirth, r.Titles[e.Rebirth-1], e.FreePoints, e.Rebirth*r.Percent)
 			w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+			w.send(e, proto.CmdS2CSkillSync, 0, skillSyncOf(w, e))
 			w.sendAchievements(e, 0, []int{firstRebirthTitle + e.Rebirth - 1}, "")
 			w.broadcastTitle(e)
 		}

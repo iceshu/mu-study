@@ -503,6 +503,7 @@ func _ready() -> void:
 	_contest.visibility_changed.connect(_sync_invasion_lane)
 	resized.connect(_sync_invasion_lane)
 	_sync_invasion_lane()
+	add_child(preload("res://scripts/ui/field_guide.gd").new())
 	add_child(preload("res://scripts/ui/treasure_ui.gd").new())
 	add_child(preload("res://scripts/ui/escort_ui.gd").new())
 	# Bag/equip/npc panels + theme load move to phase 2 (O11).

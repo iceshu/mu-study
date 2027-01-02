@@ -121,6 +121,11 @@ func (w *World) digTreasure(e *Entity, now time.Time) (string, bool) {
 		mult = t.Stage + 1
 	}
 	gold := c.Gold * mult
+	exact := false
+	if _, ok := w.field(); ok && e.X == t.X && e.Y == t.Y {
+		gold += c.Gold / 2
+		exact = true
+	}
 	balance, ok := addGold(e.Gold, gold)
 	if !ok {
 		return "金币已达上限", false
@@ -128,6 +133,9 @@ func (w *World) digTreasure(e *Entity, now time.Time) (string, bool) {
 	next.Gold = balance
 	next.ach.Earned += gold
 	msg := fmt.Sprintf("金币 +%d", gold)
+	if exact {
+		msg = "精准挖掘 · " + msg
+	}
 	rewards := []Item{{TplID: tplBless, Count: mult}, {TplID: 101, Count: mult}}
 	if t.Stages == 1 && w.rollIntn(100) < c.Advanced {
 		rewards = append(rewards, Item{TplID: tplAdvanced, Count: 1})
@@ -175,6 +183,7 @@ func (w *World) digTreasure(e *Entity, now time.Time) (string, bool) {
 func (w *World) sendTreasure(e *Entity, seq uint32, now time.Time, msg string, ambush, revealed bool) {
 	t := e.ach.Treasure
 	w.send(e, proto.CmdS2CTreasure, seq, map[string]any{
+		"field": w.fieldInfo(e, now),
 		"mapId": t.Map, "x": t.X, "y": t.Y, "stage": t.Stage, "stages": t.Stages,
 		"baseGold": w.content.Treasure.Gold, "advancedPct": w.content.Treasure.Advanced, "ambushPct": w.content.Treasure.Ambush,
 		"season": w.treasureSeasonBoard(e.AccountID, now),
@@ -196,6 +205,23 @@ func (w *World) onTreasure(s *net.Session, f proto.Frame) {
 		msg, ambush := "", false
 		switch q.Action {
 		case "info":
+		case "cave", "claimCave", "leaveCave":
+			switch q.Action {
+			case "cave":
+				msg = w.enterCave(e, now)
+				if msg == "" {
+					return
+				}
+			case "claimCave":
+				msg = w.claimCave(e, now)
+			case "leaveCave":
+				if w.cave == nil || w.returnHome(e) {
+					return
+				}
+				msg = "暂时无法离开"
+			}
+			w.sendField(e, now, msg)
+			return
 		case "dig":
 			msg, ambush = w.digTreasure(e, now)
 		default:

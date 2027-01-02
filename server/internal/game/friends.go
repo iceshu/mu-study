@@ -42,15 +42,17 @@ const mutual = -1
 const friendLimit = 50
 
 type friendUser struct {
-	name, zone  string
-	level, x, y int
-	dead        bool
-	world       *World
-	session     *net.Session
-	last        int64
-	next        time.Time
-	pairs       map[int64]store.FriendPair
-	unread      map[int64]int
+	name, zone             string
+	level, x, y            int
+	dead                   bool
+	world                  *World
+	session                *net.Session
+	last                   int64
+	next                   time.Time
+	pairs                  map[int64]store.FriendPair
+	unread                 map[int64]int
+	summon                 partyInvite
+	nextSummon, nextTravel time.Time
 }
 
 // All worlds share this lock. Publish both adjacency entries only after commit.
@@ -139,6 +141,7 @@ type friendRow struct {
 	Last   int64  `json:"last"`
 	Points int    `json:"points"`
 	Unread int    `json:"unread"`
+	Summon string `json:"summon,omitempty"`
 }
 
 func (b *friendBook) rows(id int64) []friendRow {
@@ -159,6 +162,9 @@ func (b *friendBook) rows(id int64) []friendRow {
 			r.Last = v.last
 			r.Points = p.Points
 			r.Unread = u.unread[k]
+			if u.summon.from == k && time.Since(u.summon.at) < partyInviteTTL {
+				r.Summon = summonToken(u.summon)
+			}
 		default:
 			continue
 		}
@@ -203,6 +209,7 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	u := b.user(id, e.Name, 0)
 	msg, onlineFriend := "", ""
 	if zone == "" {
+		u.summon = partyInvite{}
 		u.session = nil
 		u.world = nil
 		u.last = time.Now().Unix()
@@ -222,6 +229,9 @@ func (b *friendBook) presence(e *Entity, zone string) {
 	b.push(id, 0, "", "", nil)
 	for k, p := range u.pairs {
 		if p.Sender == mutual && p.Blocks == 0 {
+			if zone == "" && b.users[k].summon.from == id {
+				b.users[k].summon = partyInvite{}
+			}
 			b.pushState(k, 0, msg, "", nil, onlineFriend)
 			if zone == "" {
 				delete(b.together, [2]int64{p.Lo, p.Hi})
@@ -338,6 +348,12 @@ func (b *friendBook) action(id int64, action, name, text string, now time.Time) 
 	}
 	if p.Sender == 0 {
 		delete(b.together, [2]int64{p.Lo, p.Hi})
+		if u.summon.from == k {
+			u.summon = partyInvite{}
+		}
+		if v.summon.from == id {
+			v.summon = partyInvite{}
+		}
 		delete(u.unread, k)
 		delete(v.unread, id)
 		if b.offers[id].from == k {
@@ -368,6 +384,10 @@ func (b *friendBook) tick(parties *partyBook, now time.Time) {
 	for id, u := range b.users {
 		if u.session == nil {
 			continue
+		}
+		if u.summon.from != 0 && now.Sub(u.summon.at) >= partyInviteTTL {
+			u.summon = partyInvite{}
+			b.push(id, 0, "召唤已过期", "", nil)
 		}
 		for k, p := range u.pairs {
 			if k <= id || p.Sender != mutual {
@@ -449,6 +469,18 @@ func (w *World) onFriend(s *net.Session, f proto.Frame) {
 			return
 		}
 		name := strings.TrimSpace(q.Name)
+		if q.Action == "summon" || q.Action == "travel" || q.Action == "refuse" {
+			b.Lock()
+			to, x, y, msg := b.friendSummon(w, e, q.Action, name, q.Text, time.Now())
+			b.push(e.AccountID, f.Seq, msg, "", nil)
+			b.Unlock()
+			if to == w {
+				w.jumpLocal(e, x, y)
+			} else if to != nil {
+				w.transfer(e, to, x, y)
+			}
+			return
+		}
 		if q.Action == "invite" {
 			w.send(e, proto.CmdS2CFriend, f.Seq, map[string]string{"msg": w.inviteFriend(e, name)})
 			return

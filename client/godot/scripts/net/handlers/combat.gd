@@ -98,6 +98,7 @@ func handle_skill_sync(_cmd: int, _seq: int, payload: Variant) -> void:
 		var bar: Variant = payload.get("bar", [])
 		if bar is Array and bar.size() == 4 and int(bar[0]) > 0:
 			ServerRules.synced_bars[app.my_class] = bar
+		app.talent_tree = payload.get("talents", {})
 		apply_skill_sync(payload.get("skills", []))
 
 func handle_learn_skill_result(_cmd: int, _seq: int, payload: Variant) -> void:
@@ -239,6 +240,7 @@ func send_learn_skill(skill_id: int, level: int, variant := 0) -> bool:
 	return app.client.send_cmd(Proto.C2S_LEARN_SKILL, request) >= 0
 
 func clear_skill_levels() -> void:
+	app.talent_tree = {}
 	ServerRules.cast_costs.clear()
 	ServerRules.synced_bars.clear()
 	app.skill_levels.clear()

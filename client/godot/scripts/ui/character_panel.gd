@@ -413,7 +413,7 @@ func _draw_ritual() -> void:
 		_text(24, 185, 450, "生命、魔力、双攻双防  +%d%%" % (n * pct), IVORY, 17)
 		return
 	if confirm:
-		_text(24, 81, 460, "不可撤销   Lv.1 · 经验、原加点和未用点数清零", red, 16)
+		_text(24, 81, 460, "不可撤销   Lv.1 · 经验、天赋、原加点及未用点数清零", red, 16)
 		_text(24, 105, 460, "保留   装备、技能、公会、已有称号及扣费后背包物品", IVORY, 15)
 		_text(24, 129, 460, "解锁〈%s〉   ·   永久加成升至 +%d%%" % [o.title, (n+1)*pct], GOLD, 16)
 		_text(24, 153, 460, "重发 %d 点   ·   返回角色属性，点击 +1 重新分配" % ((n+1)*pts), mint, 16)
@@ -422,7 +422,7 @@ func _draw_ritual() -> void:
 		_text(212, 81, 270, "累计转生点  %d → %d  (+%d)" % [n*pts, (n+1)*pts, pts], mint, 16, true)
 		_text(24, 105, 290, "永久加成 · 生命、魔力、双攻双防", IVORY, 15)
 		_text(310, 105, 172, "+%d%% → +%d%%" % [n*pct, (n+1)*pct], mint, 16, true)
-		_text(24, 129, 460, "重置至 Lv.1   ·   当前 → 重置后（未加点）", red, 15)
+		_text(24, 129, 460, "重置至 Lv.1，清空天赋   ·   当前 → 重置后（未加点）", red, 15)
 		var base: Dictionary = o.get("base", {})
 		for i in KEYS.size():
 			var key: String = KEYS[i]

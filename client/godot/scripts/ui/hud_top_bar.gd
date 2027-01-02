@@ -21,6 +21,9 @@ func _refresh_map_title() -> void:
 	var world = hud.get_parent().get_parent()
 	if world != null and world.has_method("map_display_name"):
 		hud._map_title.text = world.map_display_name()
+	var guide_ui = hud.get_node_or_null("FieldGuide")
+	if guide_ui and guide_ui.state.get("map") == GameApp.map_id and guide_ui.state.has("weather"):
+		hud._map_title.text += " · " + str(guide_ui.state.weather)
 
 ## 按视口尺寸摆放按钮与屏蔽层（_draw 用的也是同一组常量）。
 func _update_camera_height_label(index: int) -> void:
@@ -313,6 +316,12 @@ func _draw_minimap_on(canvas: Control, rect: Rect2) -> void:
 			_draw_diamond(canvas, npos, 4.2, Color("ffda78"), guide.INK)
 
 	guide.draw_pins(canvas, center, radius, focus, scale)
+	var field = hud.get_node_or_null("FieldGuide")
+	if field and field.state.get("map") == GameApp.map_id and field.state.has("site") and not field.state.done:
+		var cave := center + ((Vector2(field.state.x, field.state.y) - focus) * scale).limit_length(radius - 11)
+		canvas.draw_circle(cave, 10, Color("102925"))
+		canvas.draw_arc(cave, 7, PI, TAU, 14, Color("85e6cf"), 3, true)
+		canvas.draw_line(cave + Vector2(-7,3), cave + Vector2(7,3), Color("85e6cf"), 2)
 	var hunt := GameApp.treasure
 	if int(hunt.get("stage", 0)) > 0 and hunt.mapId == GameApp.map_id:
 		var pin := center + ((Vector2(hunt.x, hunt.y) - focus) * scale).limit_length(radius - 11)

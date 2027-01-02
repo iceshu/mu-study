@@ -10,6 +10,8 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 
 ### 角色与成长
 
+- [x] G361 职业天赋：技能树 → 职业天赋。剑士、魔法师、妖精、魔剑士各有两条三阶路线，转职继承。每 5 级得 1 点（上限 12），每阶最多 3 级，前置 2 级可继续深入；累计投入 4 / 8 / 12 点自动激活职业大师被动。脱战 4 秒后可加点或按每点 500 金币确认洗点；转生清空天赋，随等级重新获取。1042 下发树与报价，1100 `talent` 提交职业、版本、节点及费用，服务端校验并随角色存档。验收：`cd server && go test ./...`；Godot 导入后 Xvfb GL 运行 `talent_verify`、`hud_mobile_verify`、`scene_polish_verify`。
+
 - [x] 四职业（剑士 / 法师 / 妖精 / 魔剑士）、注册选角立绘、加点与属性面板
 - [x] 多角色（每账号 4 个角色槽、删角冷静期、退出到选角）
 - [x] 30 章主线剧情《暮钟之誓》、区域任务链、任务日志与追踪寻路
@@ -282,6 +284,7 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G332 首领机制：生命降到 70% 时召唤两名无掉落侍从，并周期性释放半径 3 格的震荡爆裂；40% 时狂暴，加快攻击并在目标脚下追加半径 2 格的爆裂。阶段横幅与地面光圈提示撤离，服务端按蓄力结束时的位置判定，重叠只受一次伤害。验收 `server/internal/game/boss_cast_test.go`、`client/godot/tests/boss_cast_verify.gd`。
 - [x] G359 任务日志 → 委托与秘闻：勇者大陆每日三单狩猎，共两次免费单格换单，接取后锁定。商队三程依次为亲自送镖、击败 4 只幼龙兽、亲送白银或黄金镖车，逐程领奖解锁；狩猎和护送在北京时间零点重置。击败巫师、亲送耐久 ≥90% 的镖车各触发一条永久秘闻，追猎目标后只领一次。1359/1360，角色成就 JSON 存档，无需迁表。验收 `server/internal/game/journal_test.go`、`client/godot/tests/journal_verify.gd`。
 - [x] G333 任务流：接取狩猎后自动追踪，按镜头方向显示双箭头，击杀/拾取进度在角色上方浮现。击杀达标点追踪条原地交付，续接下一环；完成指定区域链可提前解锁下一地图快速旅行（仍需等级、路费、冷却，不计到访）。验收 `tests/quest_verify.gd`、`server/internal/game/quest_travel_test.go`。
+- [x] G362 地图 → 天气 · 探洞寻宝：17 张共享地图各有隐藏洞口（青色拱门）。可寻路，距洞口一格内进入独立洞穴（复用恶魔广场地形），120 秒内击败 3 只本地守藏者并点击领取。每角色每图每天一张藏宝图，北京时间零点刷新，失败可重试。背包用图后按金色叉号追踪坐标，一格内可挖，正中额外 1250 金币。野外天气每 5 分钟轮换，玩家对怪直击：烈日物理 +20%、雷雨魔法 +20%、飞雪两者 +10%，不影响副本及 PK。1163/1164 扩展，沿用成就 JSON。验收 `TestField*`、`tests/field_guide_verify.gd`。
 - [x] G360 设置 → 挂机 → 定向：选择套装及五件防具之一。正常掉落的非静态首领每次击杀额外 20% 直接入包，同一角色按首领模板独立累计，第 5 次必得，命中清零、满包顺延、停追或换件保留。双倍掉落不翻倍。自动拾取可跳过药水、白装或只收卓越 / +7 以上装备；目标同套与翅膀豁免装备过滤，宠物同步，挂机过滤另计，手拾不限。复用角色成就 JSON，验收 `tests/loot_focus_verify.gd`。
 - [x] G330 掉落：普通白、幸运或强化蓝、宝石金、+7 起紫、翅膀橙、卓越绿，光柱和名称同色。基础拾取半径（含精灵）外蓝 +1 格、金紫橙 +2 格、绿 +3 格，优先远距高品质；满包不自动拾取普通物品，金币照收。按角色统计击杀掉落中可出卓越的装备，连续 19 件未出则第 20 件必出，出卓越即清零，背包显示进度。验收 `tests/loot_verify.tscn`、`server/internal/game/loot_test.go`。
 - [x] G327 新技能指引：登录同步和升级时按职业技能表提示已达等级但未学的技能，每个技能每次会话仅提醒一次；可关闭或直达技能面板。快捷栏及菜单显示可学数量，面板标出可学习技能和未解锁等级，金币不足仍提示。验收 `tests/learn_guide_verify.gd`、`tests/skills_panel_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
@@ -709,6 +712,12 @@ for t in economy shop hud_mobile scene_polish; do
   xvfb-run -a godot --path client/godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1280x844 --script res://tests/${t}_verify.gd || exit 1
 done
 ```
+
+### G363 — 师徒、好友与组队
+- [x] 百级出师时保留原有邮件与称号，师徒各得一份出师礼。师徒堂二次确认选择灵魂宝石 ×3 或玛雅之石 ×2，独立发信。师父按本版本起的出师人数累计，已出师徒弟也可补领一次。
+- [x] 好友录 → 召唤：在线互为好友可发起，接收方 30 秒内选择前往或婉拒。召唤、前往分别冷却 60 秒；服务端复核关系、存活、副本、地图准入与落点。
+- [x] 队长在队伍栏切换自由、轮流、掷点、随机、混合。随机在附近存活且背包可容纳的队员中抽取；混合仅对卓越、+7 及以上、宝石、翅膀开启需求/贪婪，其余轮流。切换不重开已有投票。
+- 验收：`server/` 下 `go test ./...`；Godot `tests/social_g363_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 
 ### G329 — monster AI
 Server monster templates optionally support `packAggroRange`, `ranged`/`kiteDistance`, `fleeHpPercent`/`fleeSeconds`, and elite/Boss `slamRadius`, `slamWindupSec`, `slamCooldownSec`, `slamDamage`. Zero values preserve existing behavior. Slam has a server wind-up and only damages players still inside the radius when it lands.
