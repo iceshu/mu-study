@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/wheel-g246/after"
+const OUT := "/home/hatch/workspace/mu-game-work/wheel3-g318/after"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -41,8 +41,12 @@ func run() -> void:
 	app._dispatch_frame(1230, 1, state.duplicate(true))
 	check(not ui.spin.disabled and ui.spin.text.contains("免费"), "free")
 	check(ui._odds(prizes[0], 100) == "1%" and ui._odds(prizes[1], 100) == "22%", "weighted odds")
+	check(ui._jackpot_preview().contains("金币 +30000") and ui._jackpot_preview().ends_with("1%"), "configured jackpot preview")
+	check(ui._pity_hint().contains("今日第 6 转"), "guarantee on final daily spin")
 	ui.history.pressed.emit()
 	check(ui.showing_history and ui.spin.disabled and not ui.spin.visible, "empty history cannot spin")
+	root.size = Vector2i(844,390)
+	await capture("empty")
 	ui.history.pressed.emit()
 	var sizes := [Vector2i(1280,720), Vector2i(844,390)]
 	for dims in sizes:
@@ -69,6 +73,7 @@ func run() -> void:
 	app._dispatch_frame(1230, 3, state.duplicate(true))
 	check(ui.spin.disabled, "insufficient funds")
 	check(ui._odds(prizes[0], 100) == "100%" and ui._odds(prizes[1], 100) == "0%", "guaranteed odds")
+	check(ui._jackpot_preview().ends_with("100%") and ui._pity_hint().contains("仅出大奖"), "guaranteed preview")
 	state.gold = 56000
 	state.history[0].gold = 1000
 	state.history[0].jackpot = false
@@ -82,6 +87,11 @@ func run() -> void:
 	state.history[0].jackpot = true
 	state.history[0].pity = true
 	app._dispatch_frame(1230, 5, state.duplicate(true))
+	check(ui._pity_hint().contains("再转 16 次"), "carry over after four misses today")
+	var totals: String = ui._history_summary(ui.state.history)
+	check(totals.contains("+20000") and totals.contains("+11000"), "history net gold and exp across days")
+	check(ui._history_summary([state.history[3]]).contains("-5000"), "paid exp spin deducts gold")
+	await capture("carry")
 	ui.history.pressed.emit()
 	check(ui.showing_history and ui.state.history.size() == 5 and ui.state.history[0].pity, "server history")
 	for dims in sizes:
@@ -91,7 +101,7 @@ func run() -> void:
 	check(ui.spin.visible and not ui.spin.disabled and ui._odds(prizes[0], 100) == "1%", "back and reset")
 	state.used = 6
 	app._dispatch_frame(1230, 4, state)
-	check(ui.spin.disabled, "daily cap")
+	check(ui.spin.disabled and ui._pity_hint().contains("明日"), "daily cap")
 	ui.queue_free()
 	await process_frame
 	check(daily.panel.visible, "return to daily")

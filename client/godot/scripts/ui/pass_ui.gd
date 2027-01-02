@@ -19,6 +19,9 @@ var first_ready := -1
 var claims: Array[Button] = []
 var rows: Array = []
 var season := 0
+var ready_counts := [0, 0]
+var preview := ""
+var preview_title := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -32,6 +35,10 @@ func _ready() -> void:
 	add_child(panel)
 	panel.size = Vector2(792,370)
 	panel.draw.connect(_paint)
+	var clock := Timer.new()
+	add_child(clock)
+	clock.timeout.connect(panel.queue_redraw)
+	clock.start(30.0)
 	var close := _button(panel, 734, 6, 44)
 	MuTheme.apply_close_button(close)
 	close.text = "✕"
@@ -99,7 +106,9 @@ func _refresh() -> void:
 	unlock.text = "精英已解锁" if s.elite else "解锁精英  ·  %d 金币" % s.cost
 	jump_next.disabled = s.tier >= 30
 	jump_next.text = "已满阶" if jump_next.disabled else "预览 %d 阶" % (int(s.tier)+1)
-	var count := 0
+	var totals := {}
+	ready_counts = [0, 0]
+	preview_title = ""
 	first_ready = -1
 	for i in rows.size():
 		for j in 2:
@@ -110,8 +119,13 @@ func _refresh() -> void:
 			b.text = "已领取" if cell.claimed else ("领取" if cell.ready else ("未解锁" if j and not s.elite else "未达成"))
 			if cell.claimed: b.add_theme_color_override("font_disabled_color", GREEN)
 			if cell.ready:
-				if count == 0: first_ready = i
-				count += 1
+				if first_ready < 0: first_ready = i
+				ready_counts[j] += 1
+				for key in REWARDS:
+					if cell.has(key): totals[key] = totals.get(key, 0) + int(cell[key])
+				if cell.has("title"): preview_title = cell.title
+	preview = _reward_text(totals, "×")
+	var count := int(ready_counts[0]) + int(ready_counts[1])
 	jump_ready.disabled = count == 0
 	collect.disabled = count == 0
 	collect.text = "一键领取（%d）" % count if count else "暂无可领"
@@ -119,6 +133,18 @@ func _refresh() -> void:
 	if season != int(s.season):
 		season = int(s.season)
 		_show_tier.call_deferred(first_ready if count else int(s.tier))
+
+func _reward_text(reward: Dictionary, separator := " ×") -> String:
+	var parts := PackedStringArray()
+	for key in REWARDS:
+		if reward.has(key): parts.append("%s%s%d" % [REWARDS[key],separator,reward[key]])
+	return "  ".join(parts)
+
+func _expiry_hint(seconds: int) -> String:
+	if seconds <= 0: return "已到期，请刷新"
+	if seconds >= 86400: return "剩余 %d 天" % (seconds / 86400)
+	if seconds >= 3600: return "剩余 %d 小时" % (seconds / 3600)
+	return "剩余 %d 分钟" % ceili(seconds / 60.0)
 
 func _text(c: Control, x: int, y: int, text: String, color := PAPER, px := 16) -> void:
 	c.draw_string(MuTheme.body_font(),Vector2(x,y),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
@@ -137,17 +163,26 @@ func _paint() -> void:
 	panel.draw_rect(Rect2(296,24,100,8),Color("514432"))
 	panel.draw_rect(Rect2(296,24,100.0*progress/s.step,8),GOLD)
 	_text(panel,406,34,"%d / %d" % [progress,s.step],PAPER,14)
-	_text(panel,494,34,"北京时间 %s 00:00 结束" % s.end,GOLD,15)
+	var cutoff := Time.get_unix_time_from_datetime_string(s.end + "T00:00:00") - 8*3600
+	var left := cutoff - int(Time.get_unix_time_from_system())
+	_text(panel,494,24,"北京时间 %s 00:00 结束" % s.end,GOLD,15)
+	_text(panel,494,44,_expiry_hint(left),Color("ffad88") if left < 86400 else DIM,14)
 	_text(panel,30,77,"阶位",DIM)
-	_text(panel,111,77,"免费奖励",PAPER,17)
-	_text(panel,447,77,"精英奖励",GOLD,17)
-	_text(panel,203,76,"到期未领作废",Color("ffad88"),14)
-	_text(panel,543,76,"到期仅补发已解锁可领项至邮箱",DIM,14)
-	var goal: String = "已达满阶" if s.tier >= 30 else "距下一阶还差 %d 经验" % (s.step-progress)
-	_text(panel,390,278,goal,GOLD)
-	_text(panel,390,299,"每日活跃、万魔塔、竞技场、组队副本及活动获取经验",DIM,14)
-	_text(panel,23,332,"30 阶免费称号  ·  %s" % rows[29].free.title,GOLD)
-	_text(panel,23,353,"精英仅本季有效，解锁后可补领已达阶位奖励",DIM,14)
+	_text(panel,94,77,"免费  ·  %d 项可领" % ready_counts[0],PAPER,17)
+	_text(panel,280,76,"到期未领作废",Color("ffad88"),14)
+	_text(panel,432,77,"精英  ·  %d 项可领" % ready_counts[1] if s.elite else "精英  ·  未解锁",GOLD,17)
+	var elite_hint: String = "本季可补领 %d 阶" % s.tier if s.tier else "仅本季有效"
+	_text(panel,585,76,"到期可领项补发至邮箱" if s.elite else elite_hint,DIM,14)
+	var goal: String = "已达满阶" if s.tier >= 30 else "再获 %d 经验升至 %d 阶" % [s.step-progress,s.tier+1]
+	_text(panel,23,327,goal,GOLD)
+	_text(panel,23,350,"经验来源：每日活跃、万魔塔、竞技场、组队副本及活动",DIM,13)
+	panel.draw_rect(Rect2(386,258,386,48),Color("211e1a"))
+	if preview.is_empty():
+		_text(panel,398,278,"暂无可领奖励" if not s.tier else "已解锁轨道的达阶奖励均已领取",DIM,15)
+		_text(panel,398,299,"30 阶免费称号  ·  %s" % rows[29].free.title,GOLD,14)
+	else:
+		_text(panel,398,278,"一键领取预览" + ("  ·  称号「%s」" % preview_title if preview_title else ""),GREEN,15)
+		_text(panel,398,299,preview,PAPER,14)
 
 func _draw_rows() -> void:
 	if rows.size() != 30: return
@@ -155,20 +190,20 @@ func _draw_rows() -> void:
 		var y := i*ROW
 		var reached: bool = i < GameApp.season_pass.tier
 		list.draw_rect(Rect2(0,y,62,52),Color("49351b") if reached else Color("211e1a"))
-		_text(list,18,y+33,"%02d" % (i+1),GOLD if reached else DIM,19)
-		if i == GameApp.season_pass.tier:
-			list.draw_rect(Rect2(0,y,4,52),GOLD)
+		var current := i+1 == int(GameApp.season_pass.tier)
+		var upcoming := i == int(GameApp.season_pass.tier)
+		_text(list,18,y+(23 if current or upcoming else 33),"%02d" % (i+1),GOLD if reached or upcoming else DIM,19)
+		if current or upcoming:
+			list.draw_rect(Rect2(0,y,4,52),GREEN if current else GOLD)
+			_text(list,11,y+43,"当前" if current else "下一阶",GREEN if current else GOLD,13)
 		for j in 2:
 			var cell: Dictionary = rows[i].free if j == 0 else rows[i].elite
 			var x := 66+j*338
 			var rect := Rect2(x,y,330,52)
 			list.draw_rect(rect,Color("312619") if j else Color("231f1b"))
 			list.draw_rect(rect,Color("bc904e") if cell.ready else Color("51412d"),false,1)
-			var parts := PackedStringArray()
-			for key in REWARDS:
-				if cell.has(key): parts.append("%s ×%d" % [REWARDS[key],cell[key]])
-			_text(list,x+22,y+(22 if cell.has("title") else 32),"  ".join(parts),GOLD if j else PAPER)
-			if cell.has("title"): _text(list,x+22,y+43,"称号 · "+cell.title,GOLD,14)
+			_text(list,x+14,y+(22 if cell.has("title") else 32),_reward_text(cell),GOLD if j else PAPER)
+			if cell.has("title"): _text(list,x+14,y+43,"称号 · "+cell.title,GOLD,14)
 			if not reached and not j:
 				var need := (i+1)*int(GameApp.season_pass.step)-int(GameApp.season_pass.xp)
 				_text(list,x+132,y+32,"差 %d 经验" % need,DIM,14)

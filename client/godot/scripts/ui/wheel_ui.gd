@@ -127,7 +127,7 @@ func _land(index: int) -> void:
 	winner = index
 	busy = false
 	var p: Dictionary = prizes[index]
-	message = ("大奖！" if p.jackpot else "获得  ") + ("金币 +%d" % p.gold if p.gold else "经验 +%d" % p.exp)
+	message = ("大奖！" if p.jackpot else "获得  ") + _reward(p)
 	_refresh()
 
 func _text(x: float, y: float, s: String, px: int, color: Color, width := -1.0) -> void:
@@ -144,23 +144,54 @@ func _paint() -> void:
 		_draw_history()
 		_dial()
 		return
-	_text(389, 251, message if message else "每次转动必得一份奖励", 20, MU.GOLD_HI, 360)
+	if message:
+		_text(389, 251, message, 20, MU.GOLD_HI, 360)
+	else:
+		_text(389, 251, "盘面标注下次概率，等大扇区并非等概率", 15, MU.TEXT_SUB, 360)
 	_text(389, 350, "每日首转免费  ·  北京时间零点重置次数，保底保留", 14, MU.TEXT_SUB, 360)
 	if prizes.is_empty(): return
 	var rules: Dictionary = state.rules
 	_text(389, 102, "今日剩余  %d / %d" % [rules.limit - state.used, rules.limit], 18, MU.TEXT_MAIN)
 	_text(570, 102, "金币  %d" % state.gold, 17, MU.GOLD_HI)
-	var box := Rect2(389, 115, 360, 78)
+	var box := Rect2(389, 115, 360, 108)
 	panel.draw_rect(box, Color("302317"))
 	panel.draw_rect(box, MU.GOLD_DIM, false)
-	var left := maxi(1, int(rules.pity - state.misses))
-	_text(401, 141, "未中大奖  %d / %d" % [state.misses, rules.pity - 1], 16, MU.GOLD_HI)
-	_text(568, 141, "下次必中大奖" if left == 1 else "最多再转 %d 次必得" % left, 16, MU.TEXT_MAIN, 177)
-	panel.draw_rect(Rect2(402, 151, 334, 8), Color("110e0a"))
-	panel.draw_rect(Rect2(402, 151, 334 * minf(1, float(state.misses) / (rules.pity - 1)), 8), MU.GOLD)
-	_text(389, 182, "连续 %d 次未中后保底，中大奖后清零" % (rules.pity - 1), 14, MU.TEXT_SUB, 360)
-	_text(389, 217, "盘面为下次概率  ·  扇区大小不代表概率", 15, MU.TEXT_SUB, 360)
+	var left := _until_pity()
+	_text(401, 141, _jackpot_preview(), 17, MU.GOLD_HI)
+	_text(401, 169, "未中大奖  %d / %d" % [state.misses, rules.pity - 1], 16, MU.TEXT_MAIN)
+	_text(568, 169, "下次必中大奖" if left == 1 else "最多再转 %d 次必得" % left, 16, MU.GOLD_HI, 177)
+	panel.draw_rect(Rect2(402, 179, 334, 7), Color("110e0a"))
+	panel.draw_rect(Rect2(402, 179, 334 * minf(1, float(state.misses) / (rules.pity - 1)), 7), MU.GOLD)
+	_text(389, 211, _pity_hint(), 14, MU.TEXT_SUB, 360)
 	_dial()
+
+func _total_weight() -> int:
+	var total := 0
+	for p in prizes: total += int(p.weight)
+	return total
+
+func _jackpot_preview() -> String:
+	for p in prizes:
+		if p.jackpot:
+			return "大奖  %s   ·   下次概率 %s" % [_reward(p), _odds(p, _total_weight())]
+	return ""
+
+func _until_pity() -> int:
+	return maxi(1, int(state.rules.pity - state.misses))
+
+func _pity_hint() -> String:
+	var left := _until_pity()
+	var remaining := int(state.rules.limit - state.used)
+	if remaining == 0:
+		return "明日首转免费，保底进度延续  ·  中大奖清零"
+	if left == 1:
+		return "本次仅出大奖，转后恢复常规概率"
+	if left > remaining:
+		return "若今日用完仍未中，再转 %d 次保底  ·  中大奖清零" % (left - remaining)
+	return "若一直未中，今日第 %d 转保底  ·  中大奖清零" % (state.used + left)
+
+func _reward(p: Dictionary) -> String:
+	return "金币 +%d" % p.gold if p.gold else "经验 +%d" % p.exp
 
 func _draw_history() -> void:
 	var rows: Array = state.get("history", [])
@@ -168,19 +199,31 @@ func _draw_history() -> void:
 	_text(510, 100, "消耗", 15, MU.TEXT_SUB)
 	_text(610, 100, "获得奖励", 15, MU.TEXT_SUB)
 	if rows.is_empty():
-		_text(389, 214, "暂无转盘记录", 18, MU.TEXT_SUB, 360)
+		_text(389, 188, "暂无转盘记录", 18, MU.TEXT_MAIN, 360)
+		_text(389, 221, "仅记录本角色成功转动的最近五次", 15, MU.TEXT_SUB, 360)
 	for i in mini(5, rows.size()):
 		var row: Dictionary = rows[i]
-		var y := 139 + i * 44
-		panel.draw_rect(Rect2(389, y - 27, 360, 39), Color("482819") if row.jackpot else Color("29211b"))
+		var y := 132 + i * 39
+		panel.draw_rect(Rect2(389, y - 24, 360, 35), Color("482819") if row.jackpot else Color("29211b"))
 		_text(401, y, "%s  #%d" % [str(row.day).right(5), row.spin], 15, MU.TEXT_MAIN)
 		_text(500, y, "免费" if not row.fee else "%d 金币" % row.fee, 15, MU.TEXT_SUB)
 		var tag := "保底 " if row.pity else ("大奖 " if row.jackpot else "")
-		_text(598, y, tag + ("金币 +%d" % row.gold if row.gold else "经验 +%d" % row.exp), 15, MU.GOLD_HI if row.gold else Color("9adadc"))
-	_text(389, 350, "最新记录在前  ·  盘面显示下次概率", 15, MU.TEXT_SUB, 360)
+		_text(598, y, tag + _reward(row), 15, MU.GOLD_HI if row.gold else Color("9adadc"))
+	if not rows.is_empty():
+		_text(389, 322, _history_summary(rows), 15, MU.GOLD_HI, 360)
+	_text(389, 349, "最新在前  ·  # 为当日序号  ·  盘面为下次概率", 14, MU.TEXT_SUB, 360)
+
+func _history_summary(rows: Array) -> String:
+	var net := 0
+	var xp := 0
+	var count := mini(5, rows.size())
+	for i in count:
+		net += int(rows[i].gold) - int(rows[i].fee)
+		xp += int(rows[i].exp)
+	return "以上 %d 次  ·  金币净额 %+d  ·  经验 +%d" % [count, net, xp]
 
 func _odds(p: Dictionary, total: int) -> String:
-	if state.misses + 1 >= state.rules.pity:
+	if _until_pity() == 1:
 		return "100%" if p.jackpot else "0%"
 	var percent := 100.0 * float(p.weight) / total
 	if percent < 0.01: return "<0.01%"
@@ -188,8 +231,7 @@ func _odds(p: Dictionary, total: int) -> String:
 	return ("%.2f" % percent).trim_suffix(".00") + "%"
 
 func _dial() -> void:
-	var total := 0
-	for p in prizes: total += int(p.weight)
+	var total := _total_weight()
 	panel.draw_circle(CENTER, 166, Color("100d0a"))
 	for i in 8:
 		var p: Dictionary = prizes[i]

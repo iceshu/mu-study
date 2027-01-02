@@ -37,6 +37,10 @@ func run() -> void:
 	check(ui._beijing(0) == "08:00:00" and first.text.contains("开始 ") and first.text.contains("祝福宝石"), "Beijing time and reward preview")
 	check(not enter.disabled and timer.text.contains("距关门") and second.text.contains("还差 2 级"), "entry readiness and level gap")
 	check(ui.world_heading.text.contains("1 项") and second.get_node("Countdown").text.contains("距开门"), "world summary and closed countdown")
+	check(first.text.contains("关门并开始 ") and first.text.contains("\n额外奖励    破晶") and second.text.contains("额外奖励    前三名"), "entry cutoff and bonus conditions")
+	check(second.text.contains("相距 14 格，靠近至 3 格内"), "distance and level hints coexist")
+	check(ui._window({"opensAt":57600000}, 57599000).contains("明日00:00:00"), "Beijing midnight rollover")
+	check(ui._rewards({"preview":" "}).contains("暂无预览"), "empty preview fallback")
 	var before := timer.text
 	await create_timer(1.2).timeout
 	ui.refresh()
@@ -51,6 +55,13 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			check(image.get_size() == dims and image.save_png(out.path_join("calendar_%dx%d.png" % [dims.x,dims.y])) == OK, "capture")
+	app.map_id = "devias"
+	ui.refresh()
+	check(enter.disabled and first.text.contains("请先前往该地图") and not first.text.contains("相距"), "no distance across maps")
+	app.map_id = "lorencia"
+	app.my_pos = Vector2i(60,57)
+	ui.refresh()
+	check(not enter.disabled and first.text.contains("已到达"), "diagonal range boundary")
 	app.my_pos = Vector2i.ZERO
 	ui.refresh()
 	check(enter.disabled and enter.text == "靠近使者", "distance gate")

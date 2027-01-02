@@ -146,16 +146,31 @@ func _agenda() -> void:
 		clock.text = ("进行中 · 距结束 " if active else "距开启 ") + GameAppScript.format_countdown(left) if left > 0 else "等待更新"
 	world_heading.text = "世界活动   /   %d 项进行中" % live
 
-static func _beijing(ms: int) -> String:
-	return Time.get_time_string_from_unix_time(ms / 1000 + 8 * 3600)
+const BEIJING_OFFSET := 8 * 3600
 
-static func _window(slot: Dictionary) -> String:
+static func _beijing(ms: int) -> String:
+	return Time.get_time_string_from_unix_time(ms / 1000 + BEIJING_OFFSET)
+
+static func _window(slot: Dictionary, now_ms: int) -> String:
 	var parts := PackedStringArray()
-	var phases := {"opensAt":"开门", "startsAt":"开始", "endsAt":"结束"}
+	var today := (now_ms / 1000 + BEIJING_OFFSET) / 86400
+	var phases := {"opensAt":"开门", "startsAt":"关门并开始", "endsAt":"结束"}
 	for key in phases:
-		if int(slot.get(key, 0)) > 0:
-			parts.append(phases[key] + " " + _beijing(int(slot[key])))
+		var stamp := int(slot.get(key, 0))
+		if stamp > 0:
+			var local_seconds := stamp / 1000 + BEIJING_OFFSET
+			var day := local_seconds / 86400 - today
+			var prefix: String = {-1:"昨日", 0:"", 1:"明日"}.get(day, "")
+			if absi(day) > 1:
+				prefix = Time.get_date_string_from_unix_time(local_seconds) + " "
+			parts.append(phases[key] + " " + prefix + _beijing(stamp))
 	return "   ·   ".join(parts)
+
+static func _rewards(slot: Dictionary) -> String:
+	var preview := str(slot.get("preview", "")).strip_edges()
+	if preview.is_empty():
+		return "奖励预览    暂无预览"
+	return "奖励预览    " + preview.replace("｜", "\n额外奖励    ")
 
 ## Rebuilt each second; returns the row texts so tests can read them.
 func refresh() -> PackedStringArray:
@@ -188,6 +203,15 @@ func refresh() -> PackedStringArray:
 		else:
 			label = Label.new()
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var heading := Label.new()
+			heading.name = "Heading"
+			label.add_child(heading)
+			heading.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+			heading.offset_left = 14
+			heading.offset_right = -150
+			heading.offset_top = 6
+			heading.clip_text = true
+			heading.add_theme_color_override("font_color", MuTheme.GOLD_HI)
 			var timer := Label.new()
 			timer.name = "Countdown"
 			label.add_child(timer)
@@ -217,6 +241,8 @@ func refresh() -> PackedStringArray:
 			rows.add_child(label)
 		var button := label.get_node("Enter") as Button
 		var timer := label.get_node("Countdown") as Label
+		var heading := label.get_node("Heading") as Label
+		heading.visible = not slots.is_empty()
 		if slots.is_empty():
 			label.text = texts[i]
 			label.custom_minimum_size.y = 40
@@ -232,30 +258,41 @@ func refresh() -> PackedStringArray:
 		var face := PanelSkin.face(open)
 		face.content_margin_right = 150
 		face.content_margin_left = 14
+		face.content_margin_top = 30
+		face.content_margin_bottom = 7
 		label.add_theme_stylebox_override("normal", face)
-		label.custom_minimum_size.y = 98
+		label.custom_minimum_size.y = 118
 		timer.show()
 		timer.add_theme_color_override("font_color", Color("85e6ad") if open else Color("ffb575"))
 		var action := "距关门" if open else ("距结束" if state == "running" else "距开门")
 		timer.text = action + "  " + GameAppScript.format_countdown(left) if left > 0 else "等待更新"
 		var phase := "入口开放" if open else ("进行中" if state == "running" else "未开放")
-		label.text = "%s   /   Lv%d   ·   %s" % [
+		heading.text = "%s   /   Lv%d   ·   %s" % [
 			slot.get("name", slot.get("id", "")), slot.get("minLevel", 0), phase if left > 0 else "同步中"]
-		label.text += "\n奖励预览    " + str(slot.get("preview", "暂无预览"))
-		label.text += "\n" + _window(slot)
-		button.visible = slot.has("npcId")
-		if button.visible:
+		label.text = _window(slot, now_ms) + "\n" + _rewards(slot)
+		button.visible = int(slot.get("npcId", 0)) > 0
+		if not button.visible:
+			label.text += "\n暂未提供使者位置"
+		else:
 			button.set_meta("slot", slot)
 			var delta_tile := (GameApp.my_pos - Vector2i(slot.x, slot.y)).abs()
-			var near: bool = GameApp.map_id == slot.map and maxi(delta_tile.x, delta_tile.y) <= int(slot.range)
+			var distance := maxi(delta_tile.x, delta_tile.y)
+			var same_map: bool = GameApp.map_id == slot.map
+			var near := same_map and distance <= int(slot.range)
 			var missing := maxi(0, int(slot.minLevel) - GameApp.level)
 			var place := "勇者大陆" if slot.map == "lorencia" else str(slot.map)
-			var hint := "已到达" if near else "请靠近使者"
+			var hint := "已到达" if near else "请先前往该地图"
+			if same_map and not near:
+				hint = "相距 %d 格，靠近至 %d 格内" % [distance, slot.range]
 			if missing > 0:
-				hint = "还差 %d 级" % missing
+				hint += "   ·   还差 %d 级" % missing
+			elif near and not open and left > 0:
+				hint += "   ·   本场已关门" if state == "running" else "   ·   等待开门"
 			label.text += "\n使者    %s (%d, %d)   ·   %s" % [place, slot.x, slot.y, hint]
 			button.disabled = not open or not near or missing > 0
 			button.text = "已关门" if state == "running" else "未开放"
+			if left <= 0:
+				button.text = "同步中"
 			if open:
 				button.text = "等级不足" if missing else ("立即进入" if near else "靠近使者")
 	return texts
