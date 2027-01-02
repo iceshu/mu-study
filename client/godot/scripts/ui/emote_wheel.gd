@@ -20,6 +20,9 @@ var manage := Button.new()
 var center_hint := Label.new()
 var cooldown := Label.new()
 var managing := false
+var heading := Label.new()
+var recharge := ProgressBar.new()
+var cooling := false
 
 func _load_favorites() -> void:
 	var config := ConfigFile.new()
@@ -33,14 +36,32 @@ func _load_favorites() -> void:
 
 func _refresh_favorites() -> void:
 	manage.text = "完成" if managing else "收藏"
-	center_hint.text = "点选收藏\n再点移除" if managing else "点击发送\n附近可见"
+	heading.text = "附近表情   ·   收藏 %d/3" % favorites.size()
+	center_hint.text = "底栏直发\n附近可见" if not favorites.is_empty() else "点按发送\n附近可见"
+	if managing:
+		center_hint.text = "收藏已满\n点底栏移除" if favorites.size() == 3 else "点选收藏\n再点移除"
 	for b in spokes:
-		var pinned := favorites.has(b.text)
+		var slot := favorites.find(b.text)
+		var pinned := slot >= 0
+		b.get_node("Slot").text = str(slot + 1) if pinned else ""
+		b.tooltip_text = ("移出收藏" if pinned else "加入收藏") if managing else "发送附近表情"
 		b.add_theme_stylebox_override("normal", MuTheme._flat_box(Color("52391d") if pinned else Color("222127"), GOLD if pinned else Color("81643e"), 1, 7, 4, 2))
 	for i in shortcuts.size():
 		var filled := i < favorites.size()
-		shortcuts[i].text = favorites[i] if filled else "+"
-		shortcuts[i].disabled = managing and not filled
+		var shortcut := shortcuts[i]
+		shortcut.text = favorites[i] if filled else ("待选" if managing else "+收藏")
+		shortcut.tooltip_text = ("点按移除" if managing else "一键发送到附近") if filled else "从轮盘选择表情"
+		shortcut.get_node("Slot").text = str(i + 1) if filled else ""
+	_update_send_buttons()
+
+func _update_send_buttons() -> void:
+	for line in phrases:
+		line.disabled = cooling
+	for b in spokes:
+		b.disabled = cooling and not managing
+	for i in shortcuts.size():
+		var filled := i < favorites.size()
+		shortcuts[i].disabled = not filled if managing else filled and cooling
 
 func _manage(value: bool) -> void:
 	managing = value
@@ -61,7 +82,7 @@ func _emote(b: Button) -> void:
 	elif favorites.size() < 3:
 		favorites.append(b.text)
 	else:
-		center_hint.text = "收藏已满\n先点移除"
+		center_hint.text = "收藏已满\n先移除一个"
 		return
 	_refresh_favorites()
 	var config := ConfigFile.new()
@@ -77,7 +98,11 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	var left := _remaining_ms()
-	cooldown.text = "发言冷却  ·  %.1f 秒后可用" % (ceilf(left / 100.0) / 10.0) if left else "可发送  ·  表情与喊话共享冷却"
+	if cooling != (left > 0):
+		cooling = left > 0
+		_update_send_buttons()
+	recharge.value = GameApp.CHAT_MIN_INTERVAL_MS - left
+	cooldown.text = "表情与喊话共用  ·  %.1f 秒后可用" % (ceilf(left / 100.0) / 10.0) if left else "可发送  ·  表情与喊话共用 %.1f 秒冷却" % (GameApp.CHAT_MIN_INTERVAL_MS / 1000.0)
 	cooldown.modulate = Color("ffb36e") if left else Color("93dfc0")
 
 func _draw() -> void:
@@ -101,6 +126,7 @@ func _place(c: Control, caption: String, at: Vector2, extent: Vector2, font := 1
 	if c is Button:
 		c.focus_mode = FOCUS_NONE
 		c.clip_text = true
+		c.add_theme_stylebox_override("disabled", MuTheme._flat_box(Color("191920"), Color("514538"), 1, 7, 4, 2))
 		c.add_theme_stylebox_override("normal", MuTheme._flat_box(Color("222127"), Color("81643e"), 1, 7, 4, 2))
 		for state in ["hover", "pressed"]:
 			c.add_theme_stylebox_override(state, MuTheme._flat_box(Color("543819"), GOLD, 1, 7, 4, 2))
@@ -109,10 +135,19 @@ func _place(c: Control, caption: String, at: Vector2, extent: Vector2, font := 1
 		c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(c)
 
+func _add_slot_number(button: Button) -> void:
+	var number := Label.new()
+	number.name = "Slot"
+	number.mouse_filter = MOUSE_FILTER_IGNORE
+	number.position = Vector2(5, 1)
+	number.add_theme_font_size_override("font_size", 12)
+	number.add_theme_color_override("font_color", GOLD)
+	button.add_child(number)
+
 func _ready() -> void:
 	size = Vector2(600, 356)
 	_load_favorites()
-	_place(Label.new(), "附 近 表 情", Vector2(20, 4), Vector2(256, 40), 19)
+	_place(heading, "", Vector2(20, 4), Vector2(256, 40), 19)
 	_place(Label.new(), "快 捷 喊 话", Vector2(316, 4), Vector2(216, 40), 19)
 	var close := Button.new()
 	_place(close, "✕", Vector2(548, 6), Vector2(44, 44))
@@ -123,14 +158,23 @@ func _ready() -> void:
 	for i in 3:
 		var shortcut := Button.new()
 		_place(shortcut, "+", Vector2(78 + i * 72, 302), Vector2(66, 44))
+		_add_slot_number(shortcut)
 		shortcut.pressed.connect(_shortcut.bind(i))
 		shortcuts.append(shortcut)
-	_place(cooldown, "", Vector2(302, 302), Vector2(286, 44), 15)
+	_place(cooldown, "", Vector2(302, 299), Vector2(286, 34), 14)
+	recharge.position = Vector2(316, 337)
+	recharge.size = Vector2(264, 5)
+	recharge.max_value = GameApp.CHAT_MIN_INTERVAL_MS
+	recharge.show_percentage = false
+	recharge.add_theme_stylebox_override("background", MuTheme._flat_box(Color("393238"), Color.TRANSPARENT, 0, 2, 0, 0))
+	recharge.add_theme_stylebox_override("fill", MuTheme._flat_box(Color("93dfc0"), Color.TRANSPARENT, 0, 2, 0, 0))
+	add_child(recharge)
 	cooldown.add_theme_color_override("font_color", Color.WHITE)
 	for i in 8:
 		var b := Button.new()
 		var pos := CENTER + Vector2.UP.rotated(i * TAU / 8) * Vector2(109, 96)
 		_place(b, GameApp.emotes[i], pos - Vector2(36, 22), Vector2(72, 44))
+		_add_slot_number(b)
 		spokes.append(b)
 		b.pressed.connect(_emote.bind(b))
 	for i in 2:

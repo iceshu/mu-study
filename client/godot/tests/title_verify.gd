@@ -37,10 +37,10 @@ func run() -> void:
 	ui.tabs[-1].pressed.emit()
 	await process_frame
 	check(ui.list.get_child_count() == 6, "exclude ordinary achievements")
-	check(ui.list.get_child(0).get_child(0).text == "佩戴" and ui.list.get_child(1).get_child(0).text == "卸下", "wear controls")
+	check(ui.list.get_child(0).get_child(0).text == "替换" and ui.list.get_child(1).get_child(0).text == "卸下", "wear controls")
 	var locked = ui.list.get_child(2)
 	check(locked.get_child_count() == 1 and locked.get_child(0).text == "预览", "locked title can only preview")
-	check(ui._unlock_hint(rows[3]) == "角色等级 200 · 还差 122", "level gap")
+	check(ui._unlock_hint(rows[3]) == "角色等级  78 / 200 · 还差 122", "level gap")
 	check(ui._unlock_hint({"metric":"rank","goal":1,"count":3}).contains("前 1 名"), "rank is lower-is-better")
 	check(ui._title_stats(rows[0]).after == 2 and ui._title_stats(rows[3]).current == 4, "decoration replaces worn bonus only")
 	check(ui._title_stats(rows[3]).after == 7, "non-threshold preview")
@@ -56,7 +56,13 @@ func run() -> void:
 	state.shop.balance = 70
 	check(ui._unlock_hint(offer).contains("可前往"), "shop ready")
 	state.erase("shop")
-	check(ui._title_stats(rows[3]).after == 10 and ui._title_stats(rows[2]).after == 4, "next tier only for new collection")
+	check(ui._title_stats(rows[3]).after == 10 and ui._title_stats(rows[3]).delta == 6, "new collection includes next tier and replaces worn bonus")
+	check(ui._unlock_hint(rows[3], true) == "角色等级  78 / 200", "exact unlock progress")
+	check(ui._title_stats(rows[2]).after == 2 and ui._title_stats(rows[2]).target == 0, "removal keeps collection defense")
+	check(ui._title_stats(rows[0]).delta == -2 and ui._wear_action(rows[0]) == "替换", "cosmetic swap shows loss")
+	# Rebuild the cards after the simulated tier change.
+	ui._select("称号")
+	locked = ui.list.get_child(2)
 	var out := OS.get_environment("TITLE_OUT")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
@@ -73,11 +79,33 @@ func run() -> void:
 			check(root.get_texture().get_image().save_png(out.path_join("preview-%dx%d.png" % [dims.x,dims.y])) == OK, "preview screenshot")
 		ui.preview.get_child(0).get_child(0).pressed.emit()
 		await process_frame
+		ui.list.get_child(1).get_child(1).pressed.emit()
+		await RenderingServer.frame_post_draw
+		var plaque = ui.preview.get_child(0)
+		check(plaque.get_child(1).text == "卸下" and state.equipped == 3, "worn preview offers explicit removal only on click")
+		if out:
+			check(root.get_texture().get_image().save_png(out.path_join("remove-%dx%d.png" % [dims.x,dims.y])) == OK, "removal screenshot")
+		plaque.get_child(0).pressed.emit()
+		await process_frame
+	state.equipped = 0
+	state.title = "周冠军"
+	app._on_frame(1124,0,state)
+	await process_frame
+	check(ui._wear_action(rows[2]) == "佩戴" and ui._title_stats(rows[2]).delta == 2, "temporary nameplate does not count as equipment")
 	state.equipped = 1
 	state.title = "远行者"
 	app._on_frame(1124,0,state)
 	await process_frame
 	check(ui.list.get_child(0).get_child(0).text == "卸下", "server refresh preserves wall and updates worn title")
+	state.shop = {"tier":2,"tiers":[0,100],"balance":70,"lifetime":100,"offers":[{"id":61,"tier":2,"cost":70,"gems":0,"title":"星辉行者","defense":2}]}
+	rows.append({"id":61,"group":"点数商店","name":"70 点","title":"星辉行者","metric":"shop","done":false,"defense":2})
+	app._on_frame(1124,0,state)
+	await process_frame
+	ui.list.get_child(-1).get_child(0).pressed.emit()
+	await process_frame
+	ui.preview.get_child(0).get_child(1).pressed.emit()
+	await process_frame
+	check(ui.selected == "点数商店" and state.shop.balance == 70 and state.equipped == 1, "shop shortcut neither spends nor equips")
 	ui.tabs[0].pressed.emit()
 	check(ui.scroll.position.y == 114 and ui.near_button.visible, "ordinary list restored")
 	print("title_verify: ", "PASS" if failures == 0 else "FAIL")

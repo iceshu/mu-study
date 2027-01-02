@@ -41,6 +41,7 @@ func run() -> void:
 	for i in 4:
 		wheel.spokes[i].pressed.emit()
 	check(wheel.managing and wheel.favorites.size() == 3 and sent.is_empty(), "editing caps at three without sending")
+	check(wheel.heading.text.contains("3/3") and wheel.center_hint.text.contains("已满"), "full favorites explain removal")
 	wheel.shortcuts[0].pressed.emit()
 	wheel.manage.pressed.emit()
 	wheel.favorites.clear()
@@ -57,13 +58,24 @@ func run() -> void:
 			if c is Button and c.visible:
 				check(wheel.get_global_rect().encloses(c.get_global_rect()) and c.size.y >= 44, "touch: " + c.text)
 		check(root.get_texture().get_image().save_png(out.path_join("wheel_%dx%d.png" % [extent.x, extent.y])) == OK, "save wheel")
-		app._chat_last_sent_ms = Time.get_ticks_msec()
+		check(wheel.heading.text.contains("2/3") and wheel.spokes[1].get_node("Slot").text == "1" and wheel.shortcuts[0].get_node("Slot").text == "1", "favorite numbers follow removal")
+		check(wheel.shortcuts[2].text.contains("收藏") and wheel.cooldown.text.contains("%.1f" % (app.CHAT_MIN_INTERVAL_MS / 1000.0)), "empty shortcut and shared interval preview")
+		wheel.set_process(false)
+		app._chat_last_sent_ms = Time.get_ticks_msec() - app.CHAT_MIN_INTERVAL_MS / 2
 		wheel._process(0.0)
+		check(wheel.recharge.ratio > 0 and wheel.recharge.ratio < 1 and wheel.spokes[0].disabled and wheel.phrases[0].disabled and wheel.shortcuts[0].disabled, "cooldown shows progress and locks send targets")
 		var count := sent.size()
 		wheel.shortcuts[0].pressed.emit()
 		check(wheel.cooldown.text.contains("秒") and sent.size() == count, "shared throttle blocks favorite")
+		await frame()
+		check(root.get_texture().get_image().save_png(out.path_join("cooldown_%dx%d.png" % [extent.x, extent.y])) == OK, "save cooldown")
+		wheel.shortcuts[2].pressed.emit()
+		check(wheel.managing and not wheel.spokes[0].disabled and not wheel.shortcuts[0].disabled, "editing stays available during cooldown")
+		wheel.manage.pressed.emit()
 		app._chat_last_sent_ms = 0
 		wheel._process(0.0)
+		wheel.set_process(true)
+		check(not wheel.shortcuts[0].disabled and wheel.recharge.ratio == 1, "ready restores shortcut")
 		wheel.shortcuts[0].pressed.emit()
 		check(wheel.cooldown.text.contains("可发送") and sent.back() == {"channel":"emote", "text":app.emotes[1]}, "favorite sends after cooldown")
 		wheel.hide()

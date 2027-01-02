@@ -326,15 +326,19 @@ func run() -> void:
 	check(party_tab.get_node("Alert").text == "2" and chat.unread_count() == 3, "inactive tabs count unseen rows")
 	chat.set_expanded(false)
 	check(badge.visible and badge.text == "@", "mentions take priority when collapsed")
-	chat.set_expanded(true)
-	chat.set_channel("guild")
-	check(chat.unread_count() == 2, "opening guild preserves party unread")
+	var preview := _find_button(chat, "ChatUnreadPreview")
+	app.apply_chat_msg({"channel":"party", "fromName":"星河", "text":"北门等你"})
+	check(preview.visible and preview.text.contains("战盟") and preview.text.contains("月影：@星夜！"), "preview prioritizes mention over newer chatter")
+	preview.pressed.emit()
+	check(chat.is_expanded() and chat.current_channel() == "guild" and not preview.visible, "preview opens mentioned channel directly")
+	check(chat.unread_count() == 3, "opening guild preserves party unread")
 	chat.set_expanded(false)
-	check(badge.text == "2", "collapsed total survives reopening")
+	check(badge.text == "3" and preview.text.contains("星河：北门等你"), "collapsed total and latest remaining preview survive reopening")
 	chat.set_expanded(true)
 	chat.set_channel("party")
 	chat._quick.pressed.emit()
 	check(chat._phrases.get_child_count() == 6, "six quick choices")
+	check(chat._scope.text.contains("队伍") and chat._scope.text.contains("不会发送"), "quick hint retains destination and explains draft-only behavior")
 	app.apply_chat_msg({"channel":"party", "fromName":"月影", "text":"稍等"})
 	check(chat.unread_count() == 1, "quick menu does not mark hidden chat read")
 	input.text = "字".repeat(139)
@@ -346,7 +350,11 @@ func run() -> void:
 	chat.set_channel("world")
 	chat.set_expanded(false)
 	app.apply_chat_msg({"channel":"party", "fromId":1, "fromName":"星夜", "text":"集合"})
-	check(chat.unread_count() == 0, "own echo not unread")
+	check(chat.unread_count() == 0 and not preview.visible, "own echo not unread")
+	app.apply_sys_notice({"text":"维护通知"})
+	check(preview.visible and preview.text.contains("系统") and preview.text.contains("维护通知"), "system preview identifies source")
+	app._clear_chat_state()
+	check(not preview.visible and preview.text.is_empty(), "reset removes unread preview")
 	app.apply_chat_msg({"channel":"party", "fromName":"月影", "text":"@星夜！"})
 	chat.set_expanded(true)
 	for i in app.CHAT_MAX_MESSAGES:
@@ -366,6 +374,14 @@ func run() -> void:
 	check(last_line.size.y > scroll.size.y, "long message wraps on phone")
 	check(absf(last_line.get_global_rect().end.y - scroll.get_global_rect().end.y) <= 1, "newest line visible after wrap")
 
+	chat.set_expanded(false)
+	app.apply_chat_msg({"channel":"party", "fromName":"月影", "text":"长".repeat(140)})
+	await process_frame
+	var bubble := preview.get_global_rect()
+	check(preview.visible and bubble.size.y == 44 and bubble.end.x < hud._skill_cluster_rect(hud._vp()).position.x, "long compact preview stays one row clear of skills")
+	check(not bubble.has_point(Vector2(root.size) / 2) and not bubble.intersects(opener.get_global_rect()), "compact preview clears player and chat button")
+	chat.set_expanded(true)
+
 	if not OS.get_environment("CHAT_SHOTS").is_empty():
 		input.release_focus()
 		app._clear_chat_state()
@@ -381,11 +397,12 @@ func run() -> void:
 		app.apply_chat_msg({"channel":"world", "fromName":"月影", "text":"@星夜，勇者大陆集合！"})
 		for resolution in [Vector2i(1280,720), Vector2i(844,390)]:
 			root.size = resolution
-			for quick in [false, true]:
-				chat._toggle_phrases(quick)
+			for mode in ["preview", "chat", "quick"]:
+				chat.set_expanded(mode != "preview")
+				chat._toggle_phrases(mode == "quick")
 				for i in 8: await process_frame
 				await RenderingServer.frame_post_draw
-				var path := OS.get_environment("CHAT_SHOTS").path_join("%d-%s.png" % [resolution.x, "quick" if quick else "chat"])
+				var path := OS.get_environment("CHAT_SHOTS").path_join("%d-%s.png" % [resolution.x, mode])
 				check(root.get_texture().get_image().save_png(path) == OK, path)
 	hud.queue_free()
 	await process_frame

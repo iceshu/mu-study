@@ -16,6 +16,9 @@ var _expanded := false
 var _channel := "world"
 var _unread := 0
 var _has_mention := false
+var _preview := Button.new()
+var _preview_channel := ""
+var _tabs := {}
 var _scope := Label.new()
 var _limit := Label.new()
 var _drafts := {}
@@ -30,10 +33,6 @@ var _collapsed_btn: Button
 var _badge: Label
 var wheel := preload("res://scripts/ui/emote_wheel.gd").new()
 var emote_button := Button.new()
-var _tab_world: Button
-var _tab_party: Button
-var _tab_guild: Button
-var _tab_system: Button
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _input: LineEdit
@@ -117,14 +116,10 @@ func _build() -> void:
 	PanelSkin.chip(back, true)
 	back.pressed.connect(func(): _show_history(false))
 	_history.add_child(back)
-	_tab_world = _make_tab("ChatTabWorld", "世界", "world")
-	_tab_party = _make_tab("ChatTabParty", "队伍", "party")
-	_tab_guild = _make_tab("ChatTabGuild", "战盟", "guild")
-	_tab_system = _make_tab("ChatTabSystem", "系统", "system")
-	tabs.add_child(_tab_world)
-	tabs.add_child(_tab_party)
-	tabs.add_child(_tab_guild)
-	tabs.add_child(_tab_system)
+	tabs.add_child(_make_tab("ChatTabWorld", "世界", "world"))
+	tabs.add_child(_make_tab("ChatTabParty", "队伍", "party"))
+	tabs.add_child(_make_tab("ChatTabGuild", "战盟", "guild"))
+	tabs.add_child(_make_tab("ChatTabSystem", "系统", "system"))
 	var whisper := Button.new()
 	whisper.name = "ChatTabPrivate"
 	whisper.text = "私聊"
@@ -262,6 +257,18 @@ func _build() -> void:
 	_badge.add_theme_stylebox_override("normal", badge_bg)
 	_collapsed_btn.add_child(_badge)
 
+	_preview.name = "ChatUnreadPreview"
+	_preview.focus_mode = FOCUS_NONE
+	_preview.clip_text = true
+	_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_preview.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_preview.add_theme_font_size_override("font_size", 14)
+	_preview.pressed.connect(func():
+		if not _preview.visible: return
+		set_channel(_preview_channel)
+		set_expanded(true))
+	add_child(_preview)
+
 func _draw_bubble() -> void:
 	var ink := MuTheme.GOLD_HI
 	_collapsed_btn.draw_polyline(PackedVector2Array([
@@ -285,6 +292,7 @@ func _pill_style(active: bool) -> StyleBoxFlat:
 
 func _make_tab(node_name: String, label: String, channel: String) -> Button:
 	var b := Button.new()
+	_tabs[channel] = b
 	b.name = node_name
 	b.text = label
 	b.toggle_mode = true
@@ -327,8 +335,13 @@ func _update_limit(text: String) -> void:
 
 func _toggle_phrases(on: bool) -> void:
 	_phrases.visible = on
-	var audience := {"world": "世界 · 全服可见，含系统消息", "party": "队伍 · 仅队友可见", "guild": "战盟 · 仅盟友可见", "system": "系统 · 仅接收通知"}
-	_scope.text = "  " + ("快捷语 · 点选填入草稿，可修改" if on else audience[_channel])
+	var audience := {"world": "全服可见，含系统消息", "party": "仅队友可见", "guild": "仅盟友可见" if _input.editable else "加入战盟后可发言", "system": "只读 · 仅接收通知"}
+	var hint: String = audience[_channel]
+	if on:
+		hint = "点选追加到草稿，不会发送"
+	elif _input.editable:
+		hint += "  ·  快捷填词"
+	_scope.text = "  %s  |  %s" % [_tabs[_channel].text, hint]
 	_scope.add_theme_color_override("font_color", ACCENTS[_channel])
 	_limit.visible = _input.editable
 	_update_limit(_input.text)
@@ -420,7 +433,7 @@ func _refresh_send_state() -> void:
 		can_send = GameApp.guild_id > 0
 	if _input:
 		_input.editable = can_send
-		_input.placeholder_text = "输入…" if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
+		_input.placeholder_text = "发到" + _tabs[_channel].text if can_send else ("未加入战盟" if _channel == "guild" else "系统频道只读")
 		_quick.visible = can_send
 		_toggle_phrases(false)
 	if _send:
@@ -447,6 +460,7 @@ func _refresh_tabs() -> void:
 	var reading := _expanded and not _history.visible and not _phrases.visible
 	var counts := {}
 	var mentions := {}
+	var preview := {}
 	_unread = 0
 	for i in _receipts.size():
 		var receipt := _receipts[i]
@@ -458,18 +472,40 @@ func _refresh_tabs() -> void:
 			continue
 		_unread += 1
 		counts[ch] = counts.get(ch, 0) + 1
-		if _mentions_me(msg): mentions[ch] = true
+		# History is oldest first. Prefer the newest mention over ordinary traffic.
+		if _mentions_me(msg):
+			mentions[ch] = true
+			preview = msg
+		elif mentions.is_empty():
+			preview = msg
 	_has_mention = not mentions.is_empty()
-	for pair in [[_tab_world, "world"], [_tab_party, "party"], [_tab_guild, "guild"], [_tab_system, "system"]]:
-		var btn: Button = pair[0]
-		if btn == null:
-			continue
-		var active: bool = (_channel == str(pair[1]))
-		btn.button_pressed = active
+	_update_preview(preview)
+	for channel in _tabs:
+		var btn: Button = _tabs[channel]
+		btn.button_pressed = _channel == channel
 		var alert := btn.get_node("Alert") as Label
-		alert.text = "@" if mentions.has(pair[1]) else str(counts.get(pair[1], ""))
+		alert.text = "@" if mentions.has(channel) else str(counts.get(channel, ""))
 		alert.visible = not alert.text.is_empty()
 	_refresh_badge()
+
+func _update_preview(msg: Dictionary) -> void:
+	var channel: String = msg.get("channel", "")
+	_preview.visible = not _expanded and _tabs.has(channel)
+	if not _preview.visible:
+		_preview.text = ""
+		return
+	var sender := str(msg.get("fromName", ""))
+	if not sender.is_empty(): sender += "："
+	_preview.text = ("%s  ›  %s%s" % [_tabs[channel].text, sender, msg.text]).replace("\n", " ")
+	if channel == _preview_channel: return
+	_preview_channel = channel
+	var accent: Color = ACCENTS[_preview_channel]
+	_preview.add_theme_color_override("font_color", accent)
+	for state in ["normal", "hover", "pressed"]:
+		var face := _pill_style(state != "normal")
+		face.border_color = accent
+		face.border_width_left = 4
+		_preview.add_theme_stylebox_override(state, face)
 
 func _refresh_badge() -> void:
 	if _badge == null:
@@ -508,6 +544,9 @@ func _layout() -> void:
 		if _collapsed_btn:
 			_collapsed_btn.position = Vector2.ZERO
 			_collapsed_btn.size = size
+		# Leave the player at screen centre visible below the compact HUD buttons.
+		_preview.position = Vector2(-128, safe.get_center().y - position.y + 52) if short_screen else Vector2(0, -48)
+		_preview.size = Vector2(264 if short_screen else 316, 44)
 		move_to_front()
 	if not _banner.current.is_empty():
 		_banner.place(safe)
