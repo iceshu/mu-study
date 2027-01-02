@@ -1,10 +1,15 @@
 extends Node3D
 ## One shared pair of meshes per appearance. No per-drop particles, lights or timers.
 const LIGHT := preload("res://scripts/game/loot_light.gdshader")
-enum Style { PLAIN, MAGIC, EXCELLENT, JEWEL, WINGS }
-const HEIGHT := [1.35, 2.15, 2.95, 2.65, 3.15]
-const LIGHT_COLOR := [Color("cbd5df96"), Color("288aff"), Color("20ff72"), Color("ffc329"), Color("ff681b")]
-const INK := [Color("eff3ff"), Color("84caff"), Color("70ff9c"), Color("ffdf72"), Color("ffa558")]
+enum Style { PLAIN, MAGIC, EXCELLENT, JEWEL, WINGS, ENHANCED }
+const HEIGHT := [1.05, 2.05, 3.95, 2.65, 3.15, 2.95]
+# Base radius (including sprite) comes from the server. Mirror World.reachBonus.
+const BONUS := [0, 1, 3, 2, 2, 2]
+var style := Style.PLAIN
+var reach_bonus: int
+var junk: bool
+const LIGHT_COLOR := [Color("cbd5df96"), Color("288aff"), Color("20ff72"), Color("ffc329"), Color("ff681b"), Color("b753ff")]
+const INK := [Color("eff3ff"), Color("84caff"), Color("70ff9c"), Color("ffdf72"), Color("ffa558"), Color("e1aaff")]
 static var shafts: Dictionary = {}
 static var seals: Dictionary = {}
 var label := Label3D.new()
@@ -18,15 +23,18 @@ func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> voi
 	# 1019 has no rarity/legendary field. Special families use catalogue identity,
 	# not inferred price or stats. Unclassified loot (including gold) stays neutral.
 	var item := ServerRules.item_data(tpl)
-	var style := Style.PLAIN
 	if excellent:
 		style = Style.EXCELLENT
 	elif item.get("slot") == "wings":
 		style = Style.WINGS
 	elif item.get("type") == "jewel":
 		style = Style.JEWEL
+	elif level >= 7:
+		style = Style.ENHANCED
 	elif luck or level > 0:
 		style = Style.MAGIC
+	reach_bonus = BONUS[style]
+	junk = tpl != 0 and style == Style.PLAIN
 	plain_gear = style == Style.PLAIN and item.get("type") == "equip"
 	var height: float = HEIGHT[style]
 	if not shafts.has(style):
@@ -45,7 +53,7 @@ func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> voi
 	var plus := "+%d" % level if level > 0 else ""
 	var stack := " ×%d" % count if count > 1 else ""
 	caption = prefix + ServerRules.item_name(tpl) + plus + stack
-	marker = ["[普] ", "[魔] ", "", "[宝石] ", "[翅膀] "][style]
+	marker = ["[普] ", "[魔] ", "", "[宝石] ", "[翅膀] ", "[强化] "][style]
 	label.font_size = 36
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 10

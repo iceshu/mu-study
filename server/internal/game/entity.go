@@ -43,6 +43,9 @@ type Entity struct {
 	guardianUntil  time.Time
 	PetrifiedUntil time.Time
 	NextGaze       time.Time
+	aiFleeUntil    time.Time
+	aiSlamUntil    time.Time
+	aiSlamReady    time.Time
 	ID             int64
 	Name           string
 	X              int

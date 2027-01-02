@@ -50,6 +50,12 @@ func run() -> void:
 		world.hide() # Avoid asynchronous shader compilation in the timing harness.
 	root.add_child(world)
 	await wait_real(1.0)
+	# A fixed one-second warmup can still leave GLB builds in the frame queue.
+	# Drain them before measuring wall time; keep the render probe unmodified.
+	if not render_probe:
+		var deadline := Time.get_ticks_msec() + 30000
+		while not world._visual_queue.is_empty() and Time.get_ticks_msec() < deadline:
+			await process_frame
 	# Drain scene-loading deltas before starting sub-100ms measurements.
 	for _frame in range(10):
 		await process_frame

@@ -132,14 +132,14 @@ func send_attack(target_id: int, skill_id: int) -> bool:
 
 ## 拾取地面掉落（C2S_PickUp 1021）。
 
-func send_pick_up(drop_id: int) -> bool:
+func send_pick_up(drop_id: int, automatic := false) -> bool:
 	if app.offline:
 		return false
 	if not app.client.is_open():
 		return false
 	if drop_id <= 0:
 		return false
-	return app.client.send_cmd(Proto.C2S_PICK_UP, {"dropId": drop_id}) >= 0
+	return app.client.send_cmd(Proto.C2S_PICK_UP, {"dropId": drop_id, "auto": automatic}) >= 0
 
 func skill_level(skill_id: int) -> int:
 	# Innate 普攻/突进 default to 1; learnable skills default to 0 (unlearned).

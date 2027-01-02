@@ -487,7 +487,7 @@ func _send_skill(skill_id: int, aimed_target: EntityView = null) -> bool:
 		return false
 	if kind not in ["buff", "heal"] and target_id != GameApp.my_entity_id:
 		var is_proj := (skill_id in [301, 304]) or (kind == "magic" and not bool(ServerRules.skill(skill_id).get("aoe", false)))
-		_record_impact_window(target_id, skill_id, 0.28 if is_proj else 0.20)
+		_record_impact_window(target_id, skill_id, 0.28 if is_proj else GameFeel.AOE_WINDUP)
 	return true
 
 func play_combat_sfx(sfx_name: String) -> void:
@@ -587,6 +587,37 @@ func _on_damage(p: Dictionary) -> void:
 			return
 	_apply_damage_now(p)
 
+# Local confirmed hits only. Anchor the total in the world so a dying first
+# victim cannot take it away. Reuse the same label as further packets arrive.
+var _area_hits := 0
+var _area_amount := 0
+var _area_center := Vector3.ZERO
+var _total: Label3D
+
+func _area_hit(at: Vector3, amount: int, same_swing: bool) -> void:
+	if not same_swing:
+		_area_hits = 0
+		_area_amount = 0
+	_area_hits += 1
+	_area_amount += amount
+	_area_center = at if _area_hits == 1 else _area_center.lerp(at, 1.0 / _area_hits)
+	if _area_hits == 1: return
+	if _area_hits == 2:
+		var anchor := Node3D.new()
+		world.add_child(anchor)
+		anchor.position = _area_center
+		var pop := DamagePopFx.new().spawn(anchor, _area_amount, DamagePopFx.T_DAMAGE)
+		pop.font_size = 48
+		pop.modulate = Color("ffcb55")
+		# Short landscape screens reserve the upper band for the target frame.
+		pop.lane = -1 if world.get_viewport().get_visible_rect().size.y < 500 else 1
+		pop.place()
+		pop.motion.tween_callback(anchor.queue_free)
+		_total = pop
+	if is_instance_valid(_total):
+		_total.get_parent().position = _area_center
+		_total.text = "合计 %d" % _area_amount
+
 func _apply_damage_now(p: Dictionary) -> void:
 	var attacker_id := int(p.get("attackerId", 0))
 	var target_id := int(p.get("targetId", 0))
@@ -632,7 +663,8 @@ func _apply_damage_now(p: Dictionary) -> void:
 		ev.apply_server_damage(0, false, target_hp, target_max_hp, false, true)
 		return
 	if amount > 0:
-		ev.apply_server_damage(amount, exc, target_hp, target_max_hp, crit, false, skill_id, str(p.get("element", "")))
+		var area := attacker_id == GameApp.my_entity_id and bool(ServerRules.skill(skill_id).get("aoe", false))
+		ev.apply_server_damage(amount, exc, target_hp, target_max_hp, crit, false, skill_id, str(p.get("element", "")), area)
 		if attacker_id == GameApp.my_entity_id:
 			if is_instance_valid(world._me):
 				ev.recoil_from(world._me.position, exc or crit)
@@ -646,16 +678,18 @@ func _apply_damage_now(p: Dictionary) -> void:
 				skill_id == world._feel_land_skill_id
 				and (now_ms - world._feel_land_msec) < world.FEEL_LAND_DEDUP_MS
 			)
+			if area:
+				_area_hit(ev.position, amount, same_swing)
 			if same_swing:
 				# Excellent (or higher tier) upgrades shake without another stop.
 				if world._feel_tier_rank(tier) > world._feel_tier_rank(world._feel_land_tier):
-					world._feel().upgrade_landed(world.camera_rig, world._feel_land_tier, tier)
+					world._feel().upgrade_landed(world.camera_rig, world._feel_land_tier, tier, skill_id)
 					world._feel_land_tier = tier
 				# Own-hit SFX already fired on the local swing contact frame (§7).
 			else:
 				if skill_id > 0:
 					world.play_combat_sfx("spell_hit")
-				world._feel().landed(world.camera_rig, tier)
+				world._feel().landed(world.camera_rig, tier, skill_id)
 				world._feel_land_skill_id = skill_id
 				world._feel_land_msec = now_ms
 				world._feel_land_tier = tier
@@ -712,6 +746,7 @@ func _apply_entity_die_now(entity_id: int, killer_id: int, force_chain: bool = f
 		if ev.kind == 1 and killer_id == GameApp.my_entity_id:
 			if is_instance_valid(world._hud):
 				world._hud.show_kill_feedback()
+			_soul_burst(ev.position)
 			world._feel().vibrate(40)
 		world._despawn_with_death(ev)
 		world.play_combat_sfx("death_sting")
@@ -730,6 +765,43 @@ func _apply_entity_die_now(entity_id: int, killer_id: int, force_chain: bool = f
 			world._chase_cooldown = 0.0
 			world._selected_target = next_target
 			next_target.set_selected(true)
+
+# A shared shard mesh and at most four one-shot emitters even on pack kills.
+var _souls: Array[CPUParticles3D] = []
+var _shard: PrismMesh
+
+func _soul_burst(at: Vector3) -> void:
+	if _souls.size() >= 4: return
+	world.play_combat_sfx("heal_chime")
+	if not _shard:
+		_shard = PrismMesh.new()
+		_shard.size = Vector3(0.10, 0.27, 0.10)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("66ffe8")
+		_shard.material = mat
+	var soul := CPUParticles3D.new()
+	soul.mesh = _shard
+	soul.amount = 12
+	soul.lifetime = 0.65
+	soul.one_shot = true
+	soul.explosiveness = 0.94
+	soul.direction = Vector3.UP
+	soul.spread = 42.0
+	soul.initial_velocity_min = 2.0
+	soul.initial_velocity_max = 4.0
+	soul.gravity = Vector3.UP * 1.4
+	soul.scale_amount_curve = Curve.new()
+	soul.scale_amount_curve.add_point(Vector2(0, 1))
+	soul.scale_amount_curve.add_point(Vector2(1, 0))
+	soul.position = at + Vector3.UP * 0.45
+	world.add_child(soul)
+	_souls.append(soul)
+	soul.finished.connect(func():
+		_souls.erase(soul)
+		soul.queue_free()
+	)
+	soul.restart()
 
 func _handle_self_death(killer_id: int) -> void:
 	world._pickup_dead = true

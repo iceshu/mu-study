@@ -62,7 +62,7 @@ func run() -> void:
 	var origin: Vector2i = world._me.tile
 	spawn_fixture(world, [{"id": 701, "tplId": 101, "count": 1, "x": origin.x + 2, "y": origin.y + 2}, {"id": 702, "tplId": 101, "count": 1, "x": origin.x + 3, "y": origin.y}])
 	world._scan_auto_pickup()
-	check(wire.requests == [{"dropId": 701}], "diagonal Chebyshev boundary sends exactly one real 1021 path")
+	check(wire.requests == [{"dropId": 701, "auto": true}], "diagonal Chebyshev boundary sends exactly one real 1021 path")
 	world._scan_auto_pickup()
 	check(wire.requests.size() == 1, "immediate scan is globally throttled")
 	await create_timer(0.26).timeout
@@ -105,7 +105,7 @@ func run() -> void:
 	wire.open = true
 	app.set_auto_pickup(false)
 	world._handle_world_click(world._drops[703].position)
-	check(wire.requests.back() == {"dropId": 703}, "manual world click uses same send_pick_up / C2S_PICK_UP path while OFF or ON")
+	check(wire.requests.back() == {"dropId": 703, "auto": false}, "manual world click uses same send_pick_up / C2S_PICK_UP path while OFF or ON")
 	await create_timer(0.16).timeout
 	world._scan_auto_pickup()
 	check(wire.requests.size() == 2, "manual attempt also suppresses auto duplicate")
@@ -136,7 +136,7 @@ func run() -> void:
 		await shot("on_before_%dx%d.png" % [vp.x, vp.y])
 		await create_timer(0.16).timeout
 		world._scan_auto_pickup()
-		check(wire.requests.back() == {"dropId": id}, "screenshot drop auto-request captured")
+		check(wire.requests.back() == {"dropId": id, "auto": true}, "screenshot drop auto-request captured")
 		spawn_fixture(world, [{"id": id + 1, "tplId": 101, "count": 1, "x": origin.x, "y": origin.y}])
 		var sent_count := wire.requests.size()
 		# Spawning the fixture costs 60-100ms of wall time under llvmpipe, so the

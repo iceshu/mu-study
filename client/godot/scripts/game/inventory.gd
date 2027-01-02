@@ -14,6 +14,8 @@ var equip: Dictionary = {} # equipment slot -> item
 var gold: int = 0
 var unsocket_gold := 0
 var pity_rules: Dictionary = {}
+var excellent_every := 0
+var excellent_misses := 0
 var last_equip_result: Dictionary = {}
 var gear_score := false
 var bag_token := ""
@@ -65,6 +67,8 @@ func reset() -> void:
 	gold = 0
 	unsocket_gold = 0
 	pity_rules = {}
+	excellent_every = 0
+	excellent_misses = 0
 	capacity = 40
 	maximum = 80
 	expand_step = 8
@@ -92,6 +96,8 @@ func apply_sync(payload: Dictionary) -> void:
 		if int(item.get("tplId", 0)) > 0:
 			equip[str(item.get("slot", ""))] = item.duplicate(true)
 	pity_rules = payload.get("pityRules", {})
+	excellent_every = int(payload.get("excellentEvery", 0))
+	excellent_misses = int(payload.get("excellentMisses", 0))
 	unsocket_gold = int(payload.get("unsocketGold", 0))
 	gold = int(payload.get("gold", 0))
 	changed.emit()

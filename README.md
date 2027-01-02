@@ -270,7 +270,9 @@ WebSocket + 自研二进制帧协议，服务端权威模拟。
 - [x] G93 团队副本：队伍 → 副本 → 团队副本。组队与招募上限增至 8 人，普通副本仍限 2–5 人。队长集结，4–8 名同图玩家免费出发，480 秒内依次击败哥布林王的铁冠、血誓、狂怒三种形态。每阶段独立血条，转阶段复活。团灭、超时或主动退出不扣次数。通关时每位留队角色（含断线席位）获邮件 18000 金币和祝福宝石 ×1，不另计击杀收益；每角色每周一次，北京时间周一 00:00 重置。
 - [x] G92 无尽试炼：万魔塔 → 无尽试炼。免费单人挑战，每波 4 只牛怪，生命和攻击每波增加基础值的 35% 和 18%。清场后休整 3 秒自动迎战下一波，不设终点。每波结算金币 30、基础经验 15 乘以波数（最高 30 倍），不另计普通击杀收益。死亡、退出或断线结束，保留奖励和最高通关波数。
 - [x] G326 群攻手感：`aoeRadius` 独立于施法距离，缺省沿用射程。半月弯刀以自身为中心（2 格），冰咆哮、多重箭以目标为中心（3 格）；范围环和粒子按技能着色。挂机在范围内有至少 3 只活怪时优先可用群攻。验收 `tests/aoe_verify.gd`、`tests/skill_vfx_range_verify.gd`、`go test ./...`（server）。
+- [x] G330 掉落：普通白、幸运或强化蓝、宝石金、+7 起紫、翅膀橙、卓越绿，光柱和名称同色。基础拾取半径（含精灵）外蓝 +1 格、金紫橙 +2 格、绿 +3 格，优先远距高品质；满包不自动拾取普通物品，金币照收。按角色统计击杀掉落中可出卓越的装备，连续 19 件未出则第 20 件必出，出卓越即清零，背包显示进度。验收 `tests/loot_verify.tscn`、`server/internal/game/loot_test.go`。
 - [x] G327 新技能指引：登录同步和升级时按职业技能表提示已达等级但未学的技能，每个技能每次会话仅提醒一次；可关闭或直达技能面板。快捷栏及菜单显示可学数量，面板标出可学习技能和未解锁等级，金币不足仍提示。验收 `tests/learn_guide_verify.gd`、`tests/skills_panel_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
+- [x] G328 战斗反馈：普攻、近战、箭矢、法术及群攻分别调节顿帧、闪白和震屏；群攻施放时范围环预警 0.20 秒，同次命中显示各目标小飘字和一条合计。本人击杀怪物叠加升魂碎片及音效，同时最多四组。验收 `tests/combat_feel_verify.gd`。
 - [x] G324 通缉追猎指引：按本图赏金、PK 顺序突出本页首个有赏的非本人目标；快照不含距离，明确提示未知。显示赏池金额与上限、野外击杀结算步骤及空榜加赏说明。验收 `tests/wanted_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] G252 通缉令体验：面板强化同地图红名、追猎目标与击杀奖励的层级，显示按赏金优先的锁定线索，并在底部给出进入地图、赏金自动到账的追踪提示；赏池进度按服务端 cap 安全绘制。验收 `tests/wanted_verify.gd`、`tests/hud_mobile_verify.gd`、`tests/scene_polish_verify.gd`。
 - [x] G321 寻宝与金库：寻宝榜按开图进度提示挖掘范围、剩余段数与今日可挖段数，结果页预告待挖奖励。金库分列周奖与总金币，末关对照绕行、拆解成功和失败的实际收益，结算后按更新的周奖预览下一局。验收 `tests/treasure_verify.gd`、`tests/treasureseason_verify.gd`、`tests/heist_verify.gd`。
@@ -608,3 +610,6 @@ G57 部署时须同步 `server/configs/invasion.yaml` 并重启；缺失时不�
 - [x] 日常 → 钓鱼：成功收竿预览按当前等级与鱼竿显示鱼种概率、重量范围和宝箱收益。显示每日剩余 / 上限，抛竿扣次，脱钩不退，最后一竿仍可收竿，北京时间零点刷新。大赛入口提示进行中，榜内显示整点赛程、计分、倒计时和邮件奖励。
 
 - [x] G294 设置清晰度：每项说明影响与当前值，支持即时生效和确认后恢复默认。
+
+### G329 — monster AI
+Server monster templates optionally support `packAggroRange`, `ranged`/`kiteDistance`, `fleeHpPercent`/`fleeSeconds`, and elite/Boss `slamRadius`, `slamWindupSec`, `slamCooldownSec`, `slamDamage`. Zero values preserve existing behavior. Slam has a server wind-up and only damages players still inside the radius when it lands.

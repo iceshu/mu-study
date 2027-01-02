@@ -100,6 +100,7 @@ type CampfireProgress struct {
 }
 
 type Achievements struct {
+	ExcellentMisses                                         int `json:"excellentMisses,omitempty"`
 	Campfire                                                CampfireProgress
 	WeeklyAct                                               WeeklyActProgress
 	MonthSignin                                             MonthSigninProgress

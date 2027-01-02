@@ -1683,7 +1683,7 @@ func take_damage_visual(dmg: int, is_excellent: bool = false) -> void:
 
 ## 服务端伤害结算：HP 直接采用服务端下发的 targetHp / targetMaxHp，
 ## 飘字用服务端给的真实伤害值（exc = 卓越一击）。
-func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target_max_hp: int, is_crit: bool = false, is_miss: bool = false, skill_id: int = 0, element: String = "") -> void:
+func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target_max_hp: int, is_crit: bool = false, is_miss: bool = false, skill_id: int = 0, element: String = "", compact := false) -> void:
 	if target_max_hp > 0:
 		max_hp = target_max_hp
 	hp = clampi(target_hp, 0, maxi(max_hp, 1))
@@ -1692,7 +1692,7 @@ func apply_server_damage(amount: int, is_excellent: bool, target_hp: int, target
 		_spawn_damage_pop(0, DamagePopType.MISS)
 		return
 	_play_hit_reaction(skill_id, is_excellent or is_crit)
-	_spawn_damage_pop(amount, _resolve_damage_pop_type(is_excellent, is_crit), element)
+	_spawn_damage_pop(amount, _resolve_damage_pop_type(is_excellent, is_crit), element, compact)
 
 ## 治疗回血飘字（1016 amount=0 的治愈术 / AttrSync HP 上涨）。
 func apply_server_heal(amount: int, target_hp: int, target_max_hp: int) -> void:
@@ -1800,7 +1800,7 @@ func recoil_from(source: Vector3, heavy: bool) -> void:
 static var _flash_white: StandardMaterial3D
 static var _flash_gold: StandardMaterial3D
 
-func flash_hit(heavy := false) -> void:
+func flash_hit(heavy := false, skill_id := 0) -> void:
 	if _petrified:
 		return
 	_flash_id += 1
@@ -1813,7 +1813,7 @@ func flash_hit(heavy := false) -> void:
 		_flash_gold.albedo_color = Color("ffdb85")
 	_flash_recursive(_model if is_instance_valid(_model) else _mesh, _flash_gold if heavy else _flash_white)
 	# Heavy flash stays readable through the large tier's 90 ms stop.
-	var deadline := Time.get_ticks_usec() + (125000 if heavy else 80000)
+	var deadline := Time.get_ticks_usec() + (125000 if heavy else int(GameFeel.impact(skill_id).flash))
 	while token == _flash_id and Time.get_ticks_usec() < deadline:
 		await get_tree().process_frame
 	if token == _flash_id:
@@ -1833,7 +1833,7 @@ func _flash_recursive(node: Node, white: Material) -> void:
 		_flash_recursive(child, white)
 
 func _play_hit_reaction(skill_id: int = 0, heavy := false) -> void:
-	flash_hit(heavy)
+	flash_hit(heavy, skill_id)
 	var burst := CombatEffect.make("hit")
 	if skill_id > 0:
 		PlayerController._tint_fx(burst, PlayerController._skill_fx_color(skill_id))
@@ -1854,10 +1854,10 @@ func _play_hit_reaction(skill_id: int = 0, heavy := false) -> void:
 		_play_idle()
 	)
 
-func _spawn_damage_pop(dmg: int, pop_type: int = DamagePopType.DAMAGE, element: String = "") -> void:
+func _spawn_damage_pop(dmg: int, pop_type: int = DamagePopType.DAMAGE, element: String = "", compact := false) -> void:
 	if not _pops:
 		_pops = DamagePopFx.new()
-	_pops.spawn(self, dmg, pop_type, element)
+	_pops.spawn(self, dmg, pop_type, element, compact)
 
 ## 公开的死亡动作入口（S2C_EntityDie 1017 使用）。
 func play_death_anim() -> bool:

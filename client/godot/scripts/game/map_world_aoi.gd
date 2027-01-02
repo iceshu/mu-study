@@ -8,6 +8,8 @@ func _init(owner_world: MapWorld) -> void:
 
 func _allows_drop(node: Node3D) -> bool:
 	if not is_instance_valid(node): return false
+	if node.junk and GameApp.inventory.bag.size() >= GameApp.inventory.capacity:
+		return false
 	if world._adventure != null and world._adventure.enabled:
 		match GameApp.afk_loot:
 			GameApp.AfkLoot.NONE: return false
@@ -25,6 +27,7 @@ func _scan_auto_pickup() -> void:
 		return
 	var best_id: int = -1
 	var best_dist: int = 999
+	var best_bonus := -1
 	for drop_id in world._drops:
 		if world._pickup_attempted.has(drop_id):
 			continue
@@ -33,12 +36,14 @@ func _scan_auto_pickup() -> void:
 			continue
 		var tile := Vector2i(roundi(node.position.x / GameConfig.TILE), roundi(node.position.z / GameConfig.TILE))
 		var dist := maxi(absi(tile.x - world._me.tile.x), absi(tile.y - world._me.tile.y))
-		if dist > int(GameApp.sprites.get("radius", 2)):
+		var bonus: int = node.reach_bonus
+		if dist > int(GameApp.sprites.get("radius", 2)) + bonus:
 			continue
-		if dist < best_dist:
+		if bonus > best_bonus or (bonus == best_bonus and dist < best_dist):
+			best_bonus = bonus
 			best_dist = dist
 			best_id = int(drop_id)
-	if best_id != -1 and GameApp.send_pick_up(best_id):
+	if best_id != -1 and GameApp.send_pick_up(best_id, true):
 		world._pickup_pending[best_id] = true
 		world._pickup_attempted[best_id] = true
 		world._pickup_last_sent_ms = now
@@ -60,7 +65,7 @@ func nearest_pickup_tile(max_tiles: int = 8) -> Vector2i:
 			continue
 		var tile := Vector2i(roundi(node.position.x / GameConfig.TILE), roundi(node.position.z / GameConfig.TILE))
 		var dist := maxi(absi(tile.x - world._me.tile.x), absi(tile.y - world._me.tile.y))
-		if dist > int(GameApp.sprites.get("radius", 2)) and dist < best_dist:
+		if dist > int(GameApp.sprites.get("radius", 2)) + node.reach_bonus and dist < best_dist:
 			best_dist = dist
 			best_tile = tile
 	return best_tile
@@ -385,7 +390,7 @@ func _on_drop_spawn(drops: Array) -> void:
 		var lvl := int(info.get("lvl", 0))
 		var exc: Array = info.get("exc", []) if info.get("exc") is Array else []
 		var luck := bool(info.get("luck", false))
-		var prefix := "[卓越] " if not exc.is_empty() else ""
+		var prefix := "[卓越] " if MuTheme.item_quality_kind(info) == "excellent" else ""
 		var suffix := "+%d" % lvl if lvl > 0 else ""
 		world.show_tip("掉落：%s%s%s x%d" % [prefix, ServerRules.item_name(tpl_id), suffix, count])
 		world._spawn_drop_marker(drop_id, tpl_id, count, int(info.get("x", 0)), int(info.get("y", 0)), lvl, exc, luck)
@@ -393,7 +398,7 @@ func _on_drop_spawn(drops: Array) -> void:
 func _spawn_drop_marker(drop_id: int, tpl_id: int, count: int, x: int, y: int, lvl: int = 0, exc: Array = [], luck: bool = false) -> void:
 	if world._drops.has(drop_id):
 		return
-	var holder := preload("res://scripts/game/loot_marker.gd").new(tpl_id, count, lvl, not exc.is_empty(), luck)
+	var holder := preload("res://scripts/game/loot_marker.gd").new(tpl_id, count, lvl, MuTheme.item_quality_kind({"exc": exc}) == "excellent", luck)
 	holder.name = "Drop_%d" % drop_id
 	holder.position = Vector3(float(x) * GameConfig.TILE, world.height_at(x, y), float(y) * GameConfig.TILE)
 	world.entities_root.add_child(holder)

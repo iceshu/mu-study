@@ -480,6 +480,35 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 		return
 	}
 	dist := chebyshevXY(e.X, e.Y, target.X, target.Y)
+	if tpl.SlamRadius > 0 && tpl.SlamWindupSec > 0 && (tpl.Boss || tpl.Rank == "elite") {
+		if !e.aiSlamReady.IsZero() && !now.Before(e.aiSlamReady) {
+			e.aiSlamReady = time.Time{}
+			w.monsterSlam(e, target, tpl, now)
+			return
+		}
+		if e.aiSlamReady.IsZero() && dist <= max(2, tpl.SlamRadius+1) {
+			e.aiSlamReady = now.Add(time.Duration(tpl.SlamWindupSec * float64(time.Second)))
+			return
+		}
+	}
+	if tpl.Ranged && tpl.KiteDistance > 0 && dist <= tpl.KiteDistance {
+		w.kiteStep(e, target)
+		return
+	}
+	if tpl.FleeHPPercent > 0 && e.MaxHP > 0 && e.HP*100 <= e.MaxHP*tpl.FleeHPPercent {
+		if e.aiFleeUntil.IsZero() {
+			d := tpl.FleeSeconds
+			if d <= 0 {
+				d = 2
+			}
+			e.aiFleeUntil = now.Add(time.Duration(d * float64(time.Second)))
+		}
+		if now.Before(e.aiFleeUntil) {
+			w.fleeStep(e, target)
+			return
+		}
+		e.aiFleeUntil = time.Time{}
+	}
 	if dist <= 1 {
 		e.AI = aiAttack
 		if len(e.Path) > 0 {
@@ -532,11 +561,87 @@ func (w *World) aggro(m *Entity, attacker *Entity) {
 		return
 	}
 	m.TargetID = attacker.ID
+	if tpl.PackAggroRange > 0 {
+		for _, ally := range w.entities {
+			if ally == nil || ally == m || ally.Kind != "monster" || ally.Dead || ally.TplID != m.TplID || ally.TargetID != 0 {
+				continue
+			}
+			if chebyshevXY(m.X, m.Y, ally.X, ally.Y) <= tpl.PackAggroRange {
+				ally.TargetID = attacker.ID
+				ally.AI = aiAggro
+			}
+		}
+	}
 	if m.AI == aiReturn || m.AI == aiIdle {
 		m.AI = aiAggro
 		m.Path = nil
 		m.PathIdx = 0
 		m.frac = 0
+	}
+}
+
+func (w *World) kiteStep(e, target *Entity) {
+	if e == nil || target == nil || e.PathIdx < len(e.Path) {
+		return
+	}
+	best := Point{X: e.X, Y: e.Y}
+	bestD := chebyshevXY(e.X, e.Y, target.X, target.Y)
+	for _, d := range stepDirs {
+		nx, ny := e.X+d[0], e.Y+d[1]
+		if !w.canStep(e.X, e.Y, nx, ny) {
+			continue
+		}
+		nd := chebyshevXY(nx, ny, target.X, target.Y)
+		if nd > bestD {
+			best = Point{nx, ny}
+			bestD = nd
+		}
+	}
+	if best.X != e.X || best.Y != e.Y {
+		w.setMovePath(e, []Point{{X: e.X, Y: e.Y}, best})
+	}
+}
+
+func (w *World) fleeStep(e, target *Entity) {
+	if e == nil || target == nil || e.PathIdx < len(e.Path) {
+		return
+	}
+	best := Point{X: e.X, Y: e.Y}
+	bestD := chebyshevXY(e.X, e.Y, target.X, target.Y)
+	for _, d := range stepDirs {
+		nx, ny := e.X+d[0], e.Y+d[1]
+		if !w.canStep(e.X, e.Y, nx, ny) {
+			continue
+		}
+		nd := chebyshevXY(nx, ny, target.X, target.Y)
+		if nd > bestD {
+			best = Point{nx, ny}
+			bestD = nd
+		}
+	}
+	if best.X != e.X || best.Y != e.Y {
+		w.setMovePath(e, []Point{{X: e.X, Y: e.Y}, best})
+	}
+}
+
+func (w *World) monsterSlam(e, target *Entity, tpl MonsterTpl, now time.Time) {
+	if e == nil || tpl.SlamRadius <= 0 {
+		return
+	}
+	for _, victim := range w.entities {
+		if victim == nil || victim.Kind != "player" || victim.Dead || victim.HP <= 0 {
+			continue
+		}
+		if chebyshevXY(e.X, e.Y, victim.X, victim.Y) <= tpl.SlamRadius {
+			dmg := tpl.SlamDamage
+			if dmg <= 0 {
+				dmg = max(1, e.Atk)
+			}
+			w.applyDamage(e, victim, 0, dmg, now, false)
+		}
+	}
+	if tpl.SlamCooldownSec > 0 {
+		e.aiSlamReady = now.Add(time.Duration(tpl.SlamCooldownSec * float64(time.Second)))
 	}
 }
 

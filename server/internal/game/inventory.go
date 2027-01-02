@@ -431,6 +431,21 @@ func (w *World) rollGold(tpl MonsterTpl) int {
 	return tpl.GoldMin + rand.Intn(tpl.GoldMax-tpl.GoldMin+1)
 }
 
+// Match LootMarker.reach_bonus; the server always derives quality from the drop.
+func (w *World) reachBonus(d *Drop) int {
+	if isExcellentGear(Item{Exc: d.Exc}) {
+		return 3
+	}
+	tpl, _ := w.itemTpl(d.TplID)
+	if tpl.Type == "jewel" || tpl.Slot == "wings" || d.Level >= 7 {
+		return 2
+	}
+	if d.Level > 0 || d.Luck {
+		return 1
+	}
+	return 0
+}
+
 func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, count, x, y int) {
 	if e == nil {
 		return false, msgNotInGame, 0, 0, 0, 0
@@ -442,7 +457,7 @@ func (w *World) tryPickUp(e *Entity, dropID int64) (ok bool, msg string, tpl, co
 	if d == nil {
 		return false, msgNotFound, 0, 0, 0, 0
 	}
-	if chebyshevXY(e.X, e.Y, d.X, d.Y) > pickupRange+w.spriteBonus(e, 4) {
+	if chebyshevXY(e.X, e.Y, d.X, d.Y) > pickupRange+w.spriteBonus(e, 4)+w.reachBonus(d) {
 		return false, msgTooFar, d.TplID, pickupCount(e, d.TplID), 0, 0
 	}
 	if d.TplID == 0 {
@@ -494,12 +509,26 @@ func pickupCount(e *Entity, tpl int) int {
 	return bagCount(e, tpl)
 }
 
-func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64) {
+func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64, auto bool) {
 	if sess == nil {
 		return
 	}
 	e := w.playerBySession(sess.ID())
 	drop := w.drops[dropID]
+	// Recheck on the world loop: a preceding pickup may have filled the last slot.
+	if auto && e != nil && drop != nil && drop.TplID != 0 && w.reachBonus(drop) == 0 {
+		full := true
+		for _, it := range bagItems(e) {
+			if slotEmpty(it) {
+				full = false
+				break
+			}
+		}
+		if full || !w.canFit(e, drop.TplID, drop.Count) {
+			_ = sess.Send(proto.CmdS2CPickUpResult, seq, proto.PickUpResult{DropID: dropID, TplID: drop.TplID, Msg: msgBagFull})
+			return
+		}
+	}
 	before := 0
 	if e != nil && drop != nil {
 		before = bagCount(e, drop.TplID)
@@ -762,7 +791,7 @@ func (w *World) handleUnequip(sess *net.Session, seq uint32, equipSlot string) {
 
 func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	slots := make([]proto.InvSlot, bagCapacity(e))
-	gold, cost := 0, 0
+	gold, cost, misses := 0, 0, 0
 	var pity *proto.PityRules
 	slotsOf := func(it Item) *int {
 		if tpl, ok := w.itemTpl(it.TplID); ok && tpl.Type == "equip" && len(w.content.Gems.Levels) > 0 {
@@ -778,6 +807,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	var worn []proto.WornSlot
 	if e != nil {
 		gold = e.Gold
+		misses = e.ach.ExcellentMisses
 		for i, s := range bagItems(e) {
 			slots[i] = proto.InvSlot{Pity: s.Pity, Reforge: w.reforgeView(s), GemSlots: slotsOf(s), Slot: i, TplID: s.TplID, Count: s.Count, Lvl: s.Level, Exc: s.Exc, Luck: s.Luck}
 		}
@@ -804,7 +834,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	if worn == nil {
 		worn = []proto.WornSlot{}
 	}
-	return proto.InventorySync{Buybacks: w.receiptViews(e), BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
+	return proto.InventorySync{ExcellentEvery: excellentEvery, ExcellentMisses: misses, Buybacks: w.receiptViews(e), BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
 }
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {

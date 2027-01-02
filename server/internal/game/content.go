@@ -52,6 +52,16 @@ type MonsterTpl struct {
 	Event       bool            `yaml:"event"`
 	Drops       []DropTpl       `yaml:"drops"`
 	PetrifyGaze *PetrifyGazeTpl `yaml:"petrifyGaze,omitempty" json:"petrifyGaze,omitempty"`
+	// Optional monster AI behaviours. Zero values preserve the legacy melee AI.
+	PackAggroRange  int     `yaml:"packAggroRange,omitempty" json:"packAggroRange,omitempty"`
+	Ranged          bool    `yaml:"ranged,omitempty" json:"ranged,omitempty"`
+	KiteDistance    int     `yaml:"kiteDistance,omitempty" json:"kiteDistance,omitempty"`
+	FleeHPPercent   int     `yaml:"fleeHpPercent,omitempty" json:"fleeHpPercent,omitempty"`
+	FleeSeconds     float64 `yaml:"fleeSeconds,omitempty" json:"fleeSeconds,omitempty"`
+	SlamRadius      int     `yaml:"slamRadius,omitempty" json:"slamRadius,omitempty"`
+	SlamWindupSec   float64 `yaml:"slamWindupSec,omitempty" json:"slamWindupSec,omitempty"`
+	SlamCooldownSec float64 `yaml:"slamCooldownSec,omitempty" json:"slamCooldownSec,omitempty"`
+	SlamDamage      int     `yaml:"slamDamage,omitempty" json:"slamDamage,omitempty"`
 }
 
 // DropTpl is one roll on a monster's drop table. Chance is 0..1.

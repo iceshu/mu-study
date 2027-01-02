@@ -146,7 +146,7 @@ func (w *World) onPickUp(sess *net.Session, f proto.Frame) {
 		return
 	}
 	seq, dropID := f.Seq, req.DropID
-	w.post(func(w *World) { w.handlePickUp(sess, seq, dropID) })
+	w.post(func(w *World) { w.handlePickUp(sess, seq, dropID, req.Auto) })
 }
 
 func (w *World) onUseItem(sess *net.Session, f proto.Frame) {
@@ -994,8 +994,15 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 		spawned = append(spawned, w.spawnDrop(e.X, e.Y, it, now))
 	}
 	loot := w.timedMultiplier("loot")
+	before := 0
+	if killer != nil {
+		before = killer.ach.ExcellentMisses
+	}
 	for range loot {
 		w.rollItems(tpl, killer, add)
+	}
+	if killer != nil && killer.ach.ExcellentMisses != before {
+		w.send(killer, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(killer))
 	}
 	if gold := w.rollGold(tpl) * loot; gold > 0 {
 		if killer != nil {
@@ -1022,7 +1029,7 @@ func (w *World) rollItems(tpl MonsterTpl, killer *Entity, add func(Item)) {
 		}
 		it := Item{TplID: d.TplID, Count: d.Count}
 		if itTpl, known := w.itemTpl(d.TplID); known {
-			it.Exc = w.rollExcellent(itTpl, tpl.Boss)
+			it.Exc = w.rollExcellent(itTpl, tpl.Boss, killer)
 			if len(it.Exc) > 0 {
 				w.announceExcellent(killer, tpl, itTpl)
 			}

@@ -489,6 +489,7 @@ type DropDespawn struct {
 
 // PickUpReq is C2S_PickUp (1021).
 type PickUpReq struct {
+	Auto   bool  `json:"auto,omitempty"`
 	DropID int64 `json:"dropId"`
 }
 
@@ -684,18 +685,20 @@ type PityRules struct {
 
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
 type InventorySync struct {
-	Buybacks     []ShopReceipt `json:"buybacks,omitempty"`
-	BagToken     string        `json:"bagToken,omitempty"`
-	GearScore    bool          `json:"gearScore,omitempty"`
-	PityRules    *PityRules    `json:"pityRules,omitempty"`
-	UnsocketGold int           `json:"unsocketGold,omitempty"`
-	Capacity     int           `json:"capacity"`
-	Maximum      int           `json:"maximum"`
-	ExpandStep   int           `json:"expandStep"`
-	ExpandCost   int           `json:"expandCost"`
-	Gold         int           `json:"gold"`
-	Slots        []InvSlot     `json:"slots"`
-	Equip        []WornSlot    `json:"equip"`
+	ExcellentMisses int           `json:"excellentMisses"`
+	ExcellentEvery  int           `json:"excellentEvery"`
+	Buybacks        []ShopReceipt `json:"buybacks,omitempty"`
+	BagToken        string        `json:"bagToken,omitempty"`
+	GearScore       bool          `json:"gearScore,omitempty"`
+	PityRules       *PityRules    `json:"pityRules,omitempty"`
+	UnsocketGold    int           `json:"unsocketGold,omitempty"`
+	Capacity        int           `json:"capacity"`
+	Maximum         int           `json:"maximum"`
+	ExpandStep      int           `json:"expandStep"`
+	ExpandCost      int           `json:"expandCost"`
+	Gold            int           `json:"gold"`
+	Slots           []InvSlot     `json:"slots"`
+	Equip           []WornSlot    `json:"equip"`
 }
 
 // EquipResult is S2C_EquipResult (1027), the ack for 1030 and 1031.

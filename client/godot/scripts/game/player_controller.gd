@@ -283,7 +283,26 @@ func trigger_mu_skill(slot: int, aim: Dictionary = {}) -> void:
 	var target: Vector3 = map_world.get_meta("skill_vfx_target", center + facing * ServerRules.skill_range(server_skill) * GameConfig.TILE)
 	if kind not in ["buff", "heal"] and map_world.has_method("schedule_swing_contact"):
 		map_world.schedule_swing_contact(target, player._attack_duration)
-	play_skill_vfx(server_skill, center, target)
+	if ServerRules.skill(server_skill).get("aoe", false):
+		_telegraph(server_skill, center, target)
+	else:
+		play_skill_vfx(server_skill, center, target)
+
+# The rim stays at the real radius; the thinner wave marks time to contact.
+func _telegraph(id: int, center: Vector3, target: Vector3) -> void:
+	var origin := center if ServerRules.aoe_on_caster(id) else target
+	var radius := ServerRules.aoe_radius(id) * GameConfig.TILE
+	var color := _skill_fx_color(id)
+	var rim := _make_torus_mesh(radius, color, 0.975)
+	map_world.add_child(rim)
+	rim.position = origin + Vector3.UP * 0.12
+	var wave := _make_torus_mesh(radius, color, 0.95)
+	rim.add_child(wave)
+	wave.scale = Vector3.ONE * 0.12
+	var windup := rim.create_tween()
+	windup.tween_property(wave, "scale", Vector3.ONE, GameFeel.AOE_WINDUP)
+	windup.tween_callback(rim.queue_free)
+	windup.tween_callback(play_skill_vfx.bind(id, center, target))
 
 ## Presentation is derived from the resolved skill, never from the hotbar index.
 func skill_vfx_spec(id: int) -> Dictionary:
@@ -357,6 +376,8 @@ func play_skill_vfx(id: int, center: Vector3, target: Vector3) -> void:
 func _make_torus_mesh(radius: float, col: Color, width_ratio: float = 0.93) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	var torus := TorusMesh.new()
+	torus.rings = 48
+	torus.ring_segments = 6
 	torus.outer_radius = maxf(radius, 0.01)
 	torus.inner_radius = maxf(radius * width_ratio, 0.001)
 	mesh.mesh = torus
@@ -387,7 +408,7 @@ func _spawn_sky_strike(pos: Vector3, col: Color, radius: float, height: float, d
 func _aoe_sparks(radius: float, col: Color) -> CPUParticles3D:
 	var sparks := CPUParticles3D.new()
 	sparks.one_shot = true
-	sparks.amount = 48
+	sparks.amount = 24 if OS.has_feature("mobile") else 48
 	sparks.lifetime = 0.46
 	sparks.explosiveness = 0.9
 	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
@@ -418,7 +439,7 @@ func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color, direction:
 	var extras: Array[CombatEffect] = []
 	match id:
 		102: # 半月弯刀：六向旋刃风暴 + 炽金劈天光柱 + 强震屏
-			_spawn_sky_strike(pos, col, 0.56, 10.5, 0.48, true, 0.26)
+			_spawn_sky_strike(pos, col, 0.56, 10.5, 0.48, true)
 			for i in range(6):
 				var ang := float(i) * TAU / 6.0
 				var blade := CombatEffect.make("twisting")
@@ -429,7 +450,7 @@ func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color, direction:
 				root.add_child(blade)
 				extras.append(blade)
 		202: # 冰咆哮：凛冬冰晶爆发 + 寒霜风暴天柱 + 震屏
-			_spawn_sky_strike(pos, col, 0.62, 13.0, 0.52, true, 0.25)
+			_spawn_sky_strike(pos, col, 0.62, 13.0, 0.52, true)
 			for i in range(6):
 				var ang := float(i) * TAU / 6.0 + PI * 0.15
 				var ice := CombatEffect.make("ice")
@@ -441,7 +462,7 @@ func _vfx_aoe_skill(id: int, pos: Vector3, radius: float, col: Color, direction:
 				extras.append(ice)
 		302: # 多重箭：七矢翠金扇形齐射 + 穿风冲击光环
 			root.rotation.y = atan2(direction.x, direction.z)
-			_spawn_sky_strike(pos, col, 0.36, 6.5, 0.38, false, 0.18)
+			_spawn_sky_strike(pos, col, 0.36, 6.5, 0.38, false)
 			for i in range(7):
 				var ang := float(i - 3) * 0.26
 				var arr := CombatEffect.make("arrow")

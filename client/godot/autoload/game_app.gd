@@ -1371,8 +1371,8 @@ func send_move(path: Array) -> void:
 func send_attack(target_id: int, skill_id: int) -> bool:
 	return _combat_handler.send_attack(target_id, skill_id)
 
-func send_pick_up(drop_id: int) -> bool:
-	return _combat_handler.send_pick_up(drop_id)
+func send_pick_up(drop_id: int, automatic := false) -> bool:
+	return _combat_handler.send_pick_up(drop_id, automatic)
 
 func activate_bag_slot(slot: int) -> void:
 	_inventory_handler.activate_bag_slot(slot)

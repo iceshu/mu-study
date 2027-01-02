@@ -274,8 +274,10 @@ func (w *World) announceExcellent(killer *Entity, mob MonsterTpl, item ItemTpl) 
 	w.announce(fmt.Sprintf("%s掉落了卓越的 %s！", mob.Name, item.Name), "drop")
 }
 
+const excellentEvery = 20
+
 // rollExcellent gives a dropped equipment piece 0, 1, or 2 distinct options.
-func (w *World) rollExcellent(tpl ItemTpl, boss bool) []string {
+func (w *World) rollExcellent(tpl ItemTpl, boss bool, killer *Entity) []string {
 	pool := excPool(tpl)
 	if pool == nil {
 		return nil
@@ -284,7 +286,16 @@ func (w *World) rollExcellent(tpl ItemTpl, boss bool) []string {
 	if boss {
 		chance = excChanceBoss
 	}
-	if w.rollFloat() >= chance {
+	hit := w.rollFloat() < chance
+	if killer != nil && killer.Kind == "player" {
+		killer.dirty = true
+		killer.ach.ExcellentMisses++
+		hit = hit || killer.ach.ExcellentMisses >= excellentEvery
+		if hit {
+			killer.ach.ExcellentMisses = 0
+		}
+	}
+	if !hit {
 		return nil
 	}
 	first := w.rollIntn(len(pool))

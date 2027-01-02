@@ -6,6 +6,22 @@ const TIERS := {
 	"medium": {"stop": 0.075, "trauma": 0.38},
 	"large": {"stop": 0.090, "trauma": 0.52},
 }
+const AOE_WINDUP := 0.20
+# Stop in seconds, flash in real microseconds (it must outlast the freeze).
+const IMPACTS := {
+	"basic": {"stop": 0.045, "trauma": 0.19, "flash": 80000},
+	"melee": {"stop": 0.078, "trauma": 0.40, "flash": 112000},
+	"arrow": {"stop": 0.038, "trauma": 0.23, "flash": 68000},
+	"magic": {"stop": 0.055, "trauma": 0.31, "flash": 96000},
+	"area": {"stop": 0.070, "trauma": 0.44, "flash": 118000},
+}
+
+static func impact(id: int) -> Dictionary:
+	if id == 0: return IMPACTS.basic
+	if ServerRules.skill(id).get("aoe", false): return IMPACTS.area
+	if ServerRules.skill_kind(id) == "magic": return IMPACTS.magic
+	return IMPACTS.arrow if ServerRules.skill_range(id) > 2 else IMPACTS.melee
+
 var haptics_enabled := true # Future settings hook; all vibration goes through vibrate().
 var _stop_id := 0
 var _stopping := false
@@ -30,16 +46,16 @@ func hit_stop(duration: float) -> void:
 		Engine.time_scale = _restore_scale
 		_stopping = false
 
-func landed(camera: CameraFollow, tier: String = "small") -> void:
-	var preset: Dictionary = TIERS.get(tier, TIERS.small)
+func landed(camera: CameraFollow, tier: String = "small", skill_id := -1) -> void:
+	var preset: Dictionary = impact(skill_id) if skill_id >= 0 and tier != "large" else TIERS.get(tier, TIERS.small)
 	if is_instance_valid(camera):
 		camera.add_trauma(float(preset.trauma))
 	hit_stop(float(preset.stop))
 	vibrate(15)
 
 ## Raise shake/haptics to a higher tier without starting another hit-stop.
-func upgrade_landed(camera: CameraFollow, from_tier: String, to_tier: String) -> void:
-	var from_trauma := float(TIERS.get(from_tier, TIERS.small).trauma)
+func upgrade_landed(camera: CameraFollow, from_tier: String, to_tier: String, skill_id := -1) -> void:
+	var from_trauma := float(impact(skill_id).trauma if skill_id >= 0 else TIERS.get(from_tier, TIERS.small).trauma)
 	var to_trauma := float(TIERS.get(to_tier, TIERS.small).trauma)
 	var delta := maxf(0.0, to_trauma - from_trauma)
 	if delta > 0.0 and is_instance_valid(camera):

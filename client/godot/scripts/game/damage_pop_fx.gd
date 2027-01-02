@@ -76,7 +76,7 @@ func _finish(pop: Pop) -> void:
 func count() -> int:
 	return _active.size()
 
-func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
+func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "", compact := false) -> Pop:
 	if _active.size() == LIMIT:
 		var oldest := _active[0]
 		oldest.motion.kill()
@@ -107,11 +107,11 @@ func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
 		T_HURT:
 			pop.text = "-%d" % dmg
 			pop.font_size = 30
-			pop.modulate = Color("ff8069")
+			pop.modulate = Color("ff6960")
 		T_HEAL:
 			pop.text = "+%d" % dmg
 			pop.font_size = 34
-			pop.modulate = Color("79f9ac")
+			pop.modulate = Color("59f9ac")
 		T_MISS:
 			pop.text = "Miss"
 			pop.font_size = 28
@@ -120,6 +120,10 @@ func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
 			pop.text = "%d" % dmg
 			pop.font_size = 36
 			pop.modulate = Color("fff19a")
+	if compact:
+		pop.font_size = 26
+		pop.offset.x = 0.0
+		badge.hide()
 	if ItemAttrView.TINT.has(element):
 		pop.modulate = ItemAttrView.TINT[element]
 	var cam := host.get_viewport().get_camera_3d()
@@ -134,3 +138,4 @@ func spawn(host: Node3D, dmg: int, pop_type: int, element: String = "") -> void:
 	pop.motion = pop.create_tween()
 	pop.motion.tween_method(pop.animate, 0.0, 1.0, 0.88)
 	pop.motion.tween_callback(_finish.bind(pop))
+	return pop

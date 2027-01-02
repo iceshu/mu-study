@@ -166,7 +166,7 @@ func TestDirtyPickupAutosaveThrottle(t *testing.T) {
 				ID: dropID, TplID: 0, Count: 1,
 				X: 32, Y: 32, Expire: time.Now().Add(time.Minute),
 			}
-			w.handlePickUp(sess, uint32(i+1), dropID)
+			w.handlePickUp(sess, uint32(i+1), dropID, true)
 		}
 		if !hero.dirty {
 			return fmt.Errorf("expected dirty after pickups")

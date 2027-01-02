@@ -3040,10 +3040,18 @@ func _draw_panel_on(canvas: Control, vp: Vector2) -> void:
 					part = ["武器", "头盔", "铠甲", "护腿", "手套", "靴子", "翅膀", "盾牌", "戒指"][i]
 					break
 			footer_right = "筛选 · %s" % part
+		var inv = GameApp.inventory
+		var footer_color := MuTheme.TEXT_SUB
+		if inv.excellent_every > 0:
+			var counter := "卓越保底 %d/%d" % [inv.excellent_misses, inv.excellent_every]
+			if inv.excellent_misses + 1 >= inv.excellent_every:
+				counter = "下件必卓越 %d/%d" % [inv.excellent_misses, inv.excellent_every]
+			footer_right = counter if bag_slot_filter.is_empty() else "%s · 卓越%d/%d" % [footer_right.trim_prefix("筛选 · "), inv.excellent_misses, inv.excellent_every]
+			footer_color = Color("70ff9c")
 		# Stack balances left of the recycle and expansion actions.
 		var text_width := footer.size.x - 288.0
 		canvas.draw_string(font, Vector2(footer.position.x + 10, footer_y), "金币 %d" % GameApp.inventory.gold, HORIZONTAL_ALIGNMENT_LEFT, text_width, MuTheme.FS_SMALL, MuTheme.TEXT_GOLD)
-		canvas.draw_string(font, Vector2(footer.position.x + 10, footer_y + 17), footer_right, HORIZONTAL_ALIGNMENT_LEFT, text_width, MuTheme.FS_SMALL, MuTheme.TEXT_SUB)
+		canvas.draw_string(font, Vector2(footer.position.x + 10, footer_y + 17), footer_right, HORIZONTAL_ALIGNMENT_LEFT, text_width, 13, footer_color)
 	elif _panel == "equip":
 		var cls := ServerRules.class_name_of(GameApp.my_class)
 		if not cls.is_empty():

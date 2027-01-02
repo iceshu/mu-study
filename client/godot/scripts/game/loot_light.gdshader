@@ -29,7 +29,9 @@ void fragment() {
 		float core = 1.0 - smoothstep(0.015, 0.115, x);
 		float veil = 1.0 - smoothstep(0.0, 0.85 - 0.5 * h, x);
 		float gem = 1.0 - smoothstep(0.82, 1.0, x * 3.0 + abs(h - 0.16) * 10.0);
-		light = (0.65 * core + 0.45 * veil * veil) * (1.0 - smoothstep(0.08, 1.0, h));
+		// Preserve a readable core up to the tier height; let the halo fade sooner.
+		light = 0.72 * core * (1.0 - smoothstep(0.62, 1.0, h));
+		light += 0.52 * veil * veil * (1.0 - smoothstep(0.08, 1.0, h));
 		light += gem * 0.65;
 		white = 0.24 * core + 0.34 * gem;
 	}
