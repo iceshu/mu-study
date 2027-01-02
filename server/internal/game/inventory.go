@@ -547,6 +547,10 @@ func (w *World) handlePickUp(sess *net.Session, seq uint32, dropID int64, auto b
 	}
 	e := w.playerBySession(sess.ID())
 	drop := w.drops[dropID]
+	if auto && e != nil && drop != nil && !w.lootAllowed(e, drop) {
+		_ = sess.Send(proto.CmdS2CPickUpResult, seq, proto.PickUpResult{DropID: dropID, Msg: "已按拾取规则跳过"})
+		return
+	}
 	if w.sharePickup(e, drop, time.Now()) {
 		_ = sess.Send(proto.CmdS2CPickUpResult, seq, map[string]any{"dropId": dropID, "shared": true, "ok": true})
 		return
@@ -861,7 +865,7 @@ func (w *World) inventorySyncOf(e *Entity) proto.InventorySync {
 	if worn == nil {
 		worn = []proto.WornSlot{}
 	}
-	return proto.InventorySync{ExcellentEvery: excellentEvery, ExcellentMisses: misses, Buybacks: w.receiptViews(e), BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
+	return proto.InventorySync{Loot: w.lootState(e), ExcellentEvery: excellentEvery, ExcellentMisses: misses, Buybacks: w.receiptViews(e), BagToken: bagToken(e), GearScore: w.content != nil && w.content.GearScore != nil, PityRules: pity, UnsocketGold: cost, Gold: gold, Slots: slots, Equip: worn, Capacity: bagCapacity(e), Maximum: eBagConfig(e).Maximum, ExpandStep: eBagConfig(e).Step, ExpandCost: eBagConfig(e).Cost}
 }
 
 func (w *World) snapshotPlayer(e *Entity) store.PlayerData {

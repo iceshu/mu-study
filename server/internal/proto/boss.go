@@ -23,7 +23,20 @@ type BossSchedule struct {
 	Spawned  string    `json:"spawned,omitempty"`
 }
 
+type BossDrop struct {
+	Damage int    `json:"damage"`
+	Item   string `json:"item"`
+}
+
+type BossSlot struct {
+	StartMS int64      `json:"startMs"`
+	TplID   int        `json:"tplId"`
+	Name    string     `json:"name"`
+	Loot    []BossDrop `json:"loot"`
+}
+
 type BossCalendar struct {
+	Rotation    []BossSlot  `json:"rotation,omitempty"`
 	Windows     []string    `json:"windows"`
 	EndMS       int64       `json:"endMs"`
 	MinDamage   int         `json:"minDamage"`

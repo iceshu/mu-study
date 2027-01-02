@@ -9,6 +9,7 @@ type BossScore struct {
 }
 
 type BossContest struct {
+	Encounter *BossSlot   `json:"encounter,omitempty"`
 	ID        string      `json:"id"`
 	HP        int         `json:"hp"`
 	MaxHP     int         `json:"maxHp"`

@@ -10,6 +10,8 @@ var panel: PanelContainer
 var status: Label
 var banner: Label
 var personal: Label
+var portrait: TextureRect
+var title: Label
 var columns: HBoxContainer
 var go: Button
 var boss: Dictionary = {}
@@ -76,12 +78,11 @@ func open() -> void:
 	panel.add_child(body)
 	var header := HBoxContainer.new()
 	body.add_child(header)
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(52, 52)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.texture = load("res://assets/ui/portraits/boss_%d.png" % int(boss.tplId))
-	header.add_child(icon)
-	var title := _label("世界首领  ·  " + str(boss.name), MU.GOLD_HI, 22)
+	portrait = TextureRect.new()
+	portrait.custom_minimum_size = Vector2(52, 52)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header.add_child(portrait)
+	title = _label("", MU.GOLD_HI, 22)
 	title.add_theme_font_override("font", MU.title_font())
 	header.add_child(title)
 	status = _label("", MU.TEXT_MAIN, 16)
@@ -158,6 +159,10 @@ func refresh() -> void:
 	hp.value = d.hp
 	text = "%s   %d / %d    ·    战榜  ›" % [boss.name, d.hp, d.maxHp]
 	if not is_instance_valid(panel): return
+	var encounter: Dictionary = d.get("encounter", boss)
+	title.text = ("世界首领  ·  " if d.live else "上轮  ·  ") + str(encounter.name)
+	var path := "res://assets/ui/portraits/boss_%d.png" % int(encounter.tplId)
+	portrait.texture = load(path) if ResourceLoader.exists(path) else null
 	status.text = "生命  %d / %d" % [d.hp, d.maxHp] if d.live else ("最后一击 · " + d.killer if not d.killer.is_empty() else "已撤离")
 	_clock()
 	var warp: bool = boss.has("calendar") and boss.alive and d.live
@@ -167,6 +172,8 @@ func refresh() -> void:
 	var rank: String = "第 %d 名" % d.me.rank if d.me.rank else "未上榜"
 	var progress := Progress.contribution(d, boss.get("calendar", {}).get("rewards", []))
 	personal.text = "我的伤害   %d   ·   %s   /   满 %d 入围，击败后邮寄\n%s" % [d.me.damage, rank, d.minDamage, progress]
+	if d.has("encounter"):
+		personal.text += "\n贡献额外奖励  ·  " + Progress.spoils(d)
 	for child in columns.get_children():
 		columns.remove_child(child)
 		child.queue_free()

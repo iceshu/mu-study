@@ -15,6 +15,7 @@ static var seals: Dictionary = {}
 var label := Label3D.new()
 var text_width: float
 var seal_radius: float
+var tpl_id: int
 var plain_gear := false
 var caption: String
 var marker: String
@@ -22,6 +23,7 @@ var marker: String
 func _init(tpl: int, count: int, level: int, excellent: bool, luck: bool) -> void:
 	# 1019 has no rarity/legendary field. Special families use catalogue identity,
 	# not inferred price or stats. Unclassified loot (including gold) stays neutral.
+	tpl_id = tpl
 	var item := ServerRules.item_data(tpl)
 	if excellent:
 		style = Style.EXCELLENT

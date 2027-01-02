@@ -69,7 +69,7 @@ func (w *World) tickPetLoot(now time.Time) {
 			if best != 0 && (dist > distance || dist == distance && id >= best) {
 				continue
 			}
-			if dist > radius+w.reachBonus(d) || !w.autoPickupFits(e, d) {
+			if dist > radius+w.reachBonus(d) || !w.lootAllowed(e, d) || !w.autoPickupFits(e, d) {
 				continue
 			}
 			best, distance = id, dist

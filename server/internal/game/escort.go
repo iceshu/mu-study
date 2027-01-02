@@ -239,15 +239,20 @@ func (w *World) escortReward(e *Entity, r *escortRun, now time.Time, share bool)
 	next.ach.Earned += gold
 	leveled := w.applyExp(&next, xp)
 	var err error
+	var discovery string
 	if share {
 		err = w.persistBag(&next)
 	} else {
+		discovery = journalEvent(&next.ach.Journal, now, 0, r.tier, r.cart.HP*10 >= r.cart.MaxHP*9)
 		err = w.persistCountSeason(&next, now, store.EscortSeason, w.content.EscortSeason)
 	}
 	if err != nil {
 		return "保存失败，请重试", false
 	}
 	*e = next
+	if !share {
+		w.send(e, proto.CmdS2CJournal, 0, w.journalState(e.ach.Journal, discovery))
+	}
 	w.sendExpGain(e, leveled)
 	w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 	return fmt.Sprintf("金币 +%d  经验 +%d  祝福宝石 ×%d", gold, xp, gems), true

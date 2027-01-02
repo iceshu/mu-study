@@ -105,6 +105,10 @@ func (w *World) tickDaily(now time.Time) {
 	}
 	w.dailyDate = date
 	for _, e := range w.entities {
+		if e.Kind == "player" && e.ach.Journal.Day != "" && e.ach.Journal.Day != date {
+			resetJournal(&e.ach.Journal, now)
+			w.send(e, proto.CmdS2CJournal, 0, w.journalState(e.ach.Journal, "每日委托已更新"))
+		}
 		if e.Kind == "player" && w.content.Bounty.Limit > 0 && e.bounty.Date != "" && e.bounty.Date != date {
 			w.content.Bounty.rotate(&e.bounty, now)
 			w.send(e, proto.CmdS2CBounty, 0, w.content.Bounty.state(e.bounty, "今日悬赏已更新"))

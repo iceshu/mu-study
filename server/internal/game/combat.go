@@ -561,6 +561,12 @@ func (w *World) resolveDamage(attacker, target *Entity, skillID, amount int, now
 	if target == nil || target.Dead || target.HP <= 0 || amount <= 0 || target.Kind == "npc" || target.Kind == "guard" || target.Invulnerable {
 		return
 	}
+	// The one-second contest sweep may not yet have retired this opening.
+	if c := w.contest; c != nil && c.mob == target {
+		if opening, _ := c.cfg.window(now); opening != c.opening {
+			return
+		}
+	}
 	if target.wildSkin != 0 && target.HP <= 1 {
 		return
 	}
@@ -734,6 +740,7 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 		killer.dirty = true
 		w.dailyAction(killer, "kill")
 		w.advanceKillQuests(killer, e.TplID)
+		w.journalKill(killer, e, now)
 		w.storyEvent(killer, "kill", e.TplID)
 		if tpl := w.content.Monsters[e.TplID]; tpl.Boss {
 			w.bountyEvent(killer, "boss", 0, 1, now)
@@ -1022,7 +1029,7 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 	for range loot {
 		w.rollItems(tpl, killer, add)
 	}
-	if killer != nil && killer.ach.ExcellentMisses != before {
+	if w.focusKill(killer, tpl) || (killer != nil && killer.ach.ExcellentMisses != before) {
 		w.send(killer, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(killer))
 	}
 	if gold := w.rollGold(tpl) * loot; gold > 0 {

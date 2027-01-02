@@ -12,6 +12,8 @@ var prizes: Array = []
 var board_id := ""
 var board_live := false
 var preview := false
+var selected_opening := 0
+var spoils: Label
 var rushing := false
 var rush := Button.new()
 var reload_board := Button.new()
@@ -119,6 +121,7 @@ func _clear_rows() -> void:
 	clocks.clear()
 	spawn_notes.clear()
 	projection = null
+	spoils = null
 	tiers.clear()
 	prizes = []
 	for child in list.get_children():
@@ -296,6 +299,34 @@ func _add_row(row: Dictionary) -> void:
 	)
 	line.add_child(go)
 
+func _rotation(stack: VBoxContainer, slots: Array, live: bool) -> void:
+	var chosen: Dictionary = slots[0]
+	for slot in slots:
+		if slot.startMs == selected_opening: chosen = slot
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", 6)
+	stack.add_child(strip)
+	for slot in slots:
+		var tab := Button.new()
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 14)
+		var prefix := ""
+		if slot == slots[0]: prefix = "当前 · " if live else "下场 · "
+		tab.text = Progress.beijing(slot.startMs) + "\n" + prefix + str(slot.name)
+		PanelSkin.chip(tab, slot == chosen)
+		tab.pressed.connect(func():
+			selected_opening = int(slot.startMs)
+			_refresh()
+		)
+		strip.add_child(tab)
+	var drops := PackedStringArray()
+	for tier in chosen.loot:
+		drops.append("%d  %s" % [tier.damage, tier.item])
+	var detail := _label("%s  ·  伤害取最高档      %s" % [chosen.name, "     /     ".join(drops)], Color("85e6ad"), 16)
+	detail.name = "RotationLoot"
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(detail)
+
 func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
 	var times := HBoxContainer.new()
 	stack.add_child(times)
@@ -311,11 +342,14 @@ func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
 	note.set_meta("boss", row)
 	spawn_notes.append(note)
 	stack.add_child(note)
+	if not cal.get("rotation", []).is_empty(): _rotation(stack, cal.rotation, row.alive)
 	if not preview: return
 	stack.add_child(_label("击败后邮寄，撤离无奖   ·   伤害满 %d 入围   ·   最后一击另奖 %d 金币（不限伤害）" % [cal.minDamage, cal.lastHitGold], MU.TEXT_SUB, 15))
 	if row.id == board_id:
 		projection = _label("", MU.GOLD_HI, 16)
 		stack.add_child(projection)
+		spoils = _label("", Color("85e6ad"), 15)
+		stack.add_child(spoils)
 	var low := 1
 	for reward in cal.rewards:
 		var high := int(reward.rank)
@@ -345,6 +379,9 @@ func _mark_tier() -> void:
 	if tiers.is_empty(): return
 	var data := GameApp.boss_contest
 	var index := Progress.tier(data, prizes)
+	spoils.visible = data.has("encounter")
+	if spoils.visible:
+		spoils.text = "%s %s  ·  贡献额外奖励：%s" % ["本场预计" if data.live else "上轮", data.encounter.name, Progress.spoils(data)]
 	projection.text = "我的伤害  %d    /    %s" % [data.me.damage, Progress.contribution(data, prizes)]
 	for i in tiers.size():
 		tiers[i].text = ("◆ 当前档" if data.live else "◆ 上轮档") if i == index else ""

@@ -239,6 +239,8 @@ const (
 	CmdS2CSecret             uint16 = 1189 // {keys,best,tiers,tier,left,seconds,msg} or {season}
 	CmdS2CMapEvent           uint16 = 1308 // mapId,active,kind,x,y,left,seconds,mine,goal,reward
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
+	CmdC2SJournal            uint16 = 1359 // action, day, slot, target, rolls
+	CmdS2CJournal            uint16 = 1360 // daily jobs, escort chain and discoveries
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
 	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg,season?} (progress pushes omit season)
 	CmdC2SGearCodex          uint16 = 1184 // {id,target} -> S2CCodex with gear and msg
@@ -695,7 +697,21 @@ type PityRules struct {
 }
 
 // InventorySync is S2C_InventorySync (1026), the whole bag, worn gear, and gold.
+type LootRules struct {
+	Target      int  `json:"target"`
+	Filter      int  `json:"filter"`
+	SkipPotions bool `json:"skipPotions"`
+}
+
+type LootState struct {
+	LootRules
+	Misses map[int]int `json:"misses"`
+	Every  int         `json:"every"`
+	Chance int         `json:"chance"`
+}
+
 type InventorySync struct {
+	Loot            *LootState    `json:"loot,omitempty"`
 	ExcellentMisses int           `json:"excellentMisses"`
 	ExcellentEvery  int           `json:"excellentEvery"`
 	Buybacks        []ShopReceipt `json:"buybacks,omitempty"`
@@ -734,7 +750,8 @@ type DiscardResult struct {
 }
 
 type GearScoreReq struct {
-	Action string `json:"action"`
+	Loot   *LootRules `json:"loot,omitempty"`
+	Action string     `json:"action"`
 }
 
 type GearScoreResult struct {

@@ -8,6 +8,7 @@ func _init(owner_world: MapWorld) -> void:
 
 func _allows_drop(node: Node3D) -> bool:
 	if not is_instance_valid(node): return false
+	if not GameApp.inventory.auto_allows(node.tpl_id, node.reach_bonus): return false
 	if node.junk and GameApp.inventory.bag.size() >= GameApp.inventory.capacity:
 		return false
 	if world._adventure != null and world._adventure.enabled:

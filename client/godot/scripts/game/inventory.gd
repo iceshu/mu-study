@@ -14,6 +14,7 @@ var equip: Dictionary = {} # equipment slot -> item
 var gold: int = 0
 var unsocket_gold := 0
 var pity_rules: Dictionary = {}
+var loot: Dictionary = {}
 var excellent_every := 0
 var excellent_misses := 0
 var last_equip_result: Dictionary = {}
@@ -67,6 +68,7 @@ func reset() -> void:
 	gold = 0
 	unsocket_gold = 0
 	pity_rules = {}
+	loot = {}
 	excellent_every = 0
 	excellent_misses = 0
 	capacity = 40
@@ -96,11 +98,25 @@ func apply_sync(payload: Dictionary) -> void:
 		if int(item.get("tplId", 0)) > 0:
 			equip[str(item.get("slot", ""))] = item.duplicate(true)
 	pity_rules = payload.get("pityRules", {})
+	loot = payload.get("loot", {})
 	excellent_every = int(payload.get("excellentEvery", 0))
 	excellent_misses = int(payload.get("excellentMisses", 0))
 	unsocket_gold = int(payload.get("unsocketGold", 0))
 	gold = int(payload.get("gold", 0))
 	changed.emit()
+
+func auto_allows(tpl: int, bonus: int) -> bool:
+	if loot.is_empty() or tpl == 0 or bonus >= 2:
+		return true
+	var item := ServerRules.item_data(tpl)
+	if item.get("type") in ["hp", "mp"]:
+		return not loot.get("skipPotions", false)
+	if item.get("type") != "equip":
+		return true
+	var target := ServerRules.item_data(int(loot.get("target", 0)))
+	if int(target.get("setId", 0)) > 0 and target.get("setId") == item.get("setId"):
+		return true
+	return bonus >= int(loot.get("filter", 0))
 
 func apply_equip_result(payload: Dictionary) -> void:
 	# 1027 contains only ok/msg/slot/equipSlot, not items or operation kind.

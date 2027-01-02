@@ -104,6 +104,10 @@ func TestContestCombatAndMail(t *testing.T) {
 		if _, msg := w.contestDestination(proto.TeleportReq{MapID: "other", BossID: req.BossID}); msg == "" {
 			return fmt.Errorf("accepted spoofed destination")
 		}
+		rotation := row.Calendar.Rotation
+		if len(rotation) != 6 || rotation[0].StartMS != now.UnixMilli() || rotation[1].StartMS != row.NextMS || rotation[2].StartMS != now.Add(24*time.Hour).UnixMilli() || rotation[3].TplID != rotation[0].TplID || rotation[1].Loot[2].Item != "攻防种子宝石" {
+			return fmt.Errorf("bad calendar: %+v", rotation)
+		}
 		a, b, k := players[0], players[1], players[2]
 		w.killPlayer(b, a, now)
 		if a.PKCount != 0 || b.ReviveAt != now.Add(5*time.Second) {
@@ -168,7 +172,15 @@ func TestContestCombatAndMail(t *testing.T) {
 			return fmt.Errorf("missing second opening")
 		}
 		id := c.mob.ID
-		c.tick(w, now.Add(8*time.Hour+30*time.Minute))
+		if c.mob.TplID != 38 || r.contestBoard.Load().board.Encounter.Name != "冰霜巨蛛" {
+			return fmt.Errorf("wrong second boss: %d", c.mob.TplID)
+		}
+		end := now.Add(8*time.Hour + 30*time.Minute)
+		w.applyDamage(players[0], c.mob, 0, 999999, end, false)
+		if c.mob == nil || len(c.scores) != 0 {
+			return fmt.Errorf("credited damage at withdrawal boundary")
+		}
+		c.tick(w, end)
 		if c.mob != nil || w.entities[id] != nil || c.pending != nil || r.contestBoard.Load().board.Live || r.schedule.snapshot("").Bosses[0].NextMS != now.Add(24*time.Hour).UnixMilli() {
 			return fmt.Errorf("timeout did not retire boss or update countdown")
 		}
@@ -180,6 +192,9 @@ func TestContestCombatAndMail(t *testing.T) {
 			t.Fatal(i, m, err)
 		}
 		a := m[0].Attachments
+		if a[len(a)-2].TplID != []int{203, 202, 202}[i] {
+			t.Fatal("wrong contribution tier", i, a)
+		}
 		if a[len(a)-1].Gold != []int{50000, 30000, 40000}[i] {
 			t.Fatal(i, a)
 		}

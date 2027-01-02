@@ -172,6 +172,14 @@ func (w *World) onGearScore(sess *net.Session, f proto.Frame) {
 	seq := f.Seq
 	w.post(func(w *World) {
 		e := w.playerBySession(sess.ID())
+		if req.Action == "loot" {
+			result := w.setLoot(e, req.Loot)
+			_ = sess.Send(proto.CmdS2CGearScore, seq, result)
+			if result.OK {
+				w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
+			}
+			return
+		}
 		result, wings := w.gearAction(e, req.Action)
 		_ = sess.Send(proto.CmdS2CGearScore, seq, result)
 		if !result.OK {

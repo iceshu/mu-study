@@ -39,6 +39,12 @@ func run() -> void:
 		{"rank":1,"gold":50000,"items":["祝福宝石","灵魂宝石","玛雅之石"]},
 		{"rank":3,"gold":30000,"items":["祝福宝石","灵魂宝石"]},
 		{"rank":10,"gold":15000,"items":["祝福宝石"]}, {"rank":0,"gold":5000}]}
+	boss.calendar.rotation = []
+	for i in 6:
+		var items: Array = [["祝福宝石","灵魂宝石","玛雅之石"],["灵魂宝石","生命宝石","攻防种子宝石"],["玛雅之石","攻防种子宝石","天空之羽"]][i%3]
+		var slot := {"name":["暗黑魔王","冰霜巨蛛","巴卡斯司令官"][i%3], "tplId":[60,38,78][i%3], "startMs":epoch-900000+(i/2)*86400000+(i%2)*28800000, "loot":[]}
+		for j in 3: slot.loot.append({"damage":[500,5000,20000][j],"item":items[j]})
+		boss.calendar.rotation.append(slot)
 	boss.nextMs = epoch+27900000
 	app.boss_warning_sec = 300
 	app._on_frame(1113, 0, {"serverMs":epoch,"bosses":[boss]})
@@ -52,6 +58,7 @@ func run() -> void:
 	for i in 5:
 		data.players.append({"rank":i+1,"name":names[i],"damage": [20100,16200,11400,8100,5600][i]})
 		data.guilds.append({"rank":i+1,"name":guilds[i],"damage": data.players[i].damage})
+	data.encounter = boss.calendar.rotation[0]
 	data.me = data.players[2]
 	app._on_frame(1154, 0, data)
 	var progress = load("res://scripts/ui/boss_progress.gd")
@@ -78,6 +85,7 @@ func run() -> void:
 		check(rect.encloses(bar.panel.get_global_rect()) and bar.panel.get_global_rect().encloses(bar.go.get_global_rect()), "panel and travel fit")
 		check(bar.columns.get_child_count() == 2 and bar.personal.text.contains("11400") and bar.banner.text.contains(data.champion), "personal and guild scores, title")
 		check(bar.personal.text.contains("30000") and bar.personal.text.contains("8701") and bar.banner.text.contains("距撤离"), "live tier, damage to overtake, withdrawal")
+		check(bar.personal.text.contains("8600") and bar.personal.text.contains("灵魂宝石"), "damage loot and next threshold")
 		data.me.damage += 1
 		app._on_frame(1154, 0, data)
 		check(bar.personal.text.contains("11401") and bar.go.text.contains("传送"), "live contribution refresh and warp")
@@ -87,7 +95,11 @@ func run() -> void:
 		var ui = hud.open_bosses()
 		ui.find_child("Loot", true, false).pressed.emit()
 		app._on_frame(1213, 0, {"warningSec":300,"ids":[boss.id]})
+		var detail = ui.find_child("RotationLoot", true, false)
+		check(detail.text.contains("玛雅之石"), "live loot")
+		detail.get_parent().get_child(detail.get_index()-1).get_child(1).pressed.emit()
 		await shot("calendar")
+		check(ui.find_child("RotationLoot", true, false).text.contains("攻防种子宝石") and ui.spoils.text.contains("灵魂宝石"), "preview another opening without changing live rewards")
 		check(ui.find_child("Subscribe", true, false).text.contains("取消") and ui.hint.text.contains("已订阅 1"), "confirmed subscription and cancel action")
 		check(ui.tiers[1].text.contains("当前档") and ui.projection.text.contains("8701"), "preview marks live tier and next target")
 		check(ui.spawn_notes[0].text.contains("20:30") and ui.spawn_notes[0].text.contains("20:25"), "next spawn and warning times")
@@ -111,6 +123,9 @@ func run() -> void:
 	data.killer = "星落"
 	app._on_frame(1154, 0, data)
 	boss.alive = false
+	boss.calendar.rotation.pop_front()
+	boss.name = "冰霜巨蛛"
+	boss.tplId = 38
 	boss.calendar.endMs = 0
 	app._on_frame(1113, 0, {"serverMs":epoch+100000,"bosses":[boss]})
 	check(not bar.visible, "end hides HP")
@@ -125,6 +140,7 @@ func run() -> void:
 		check(schedule.clocks[0].text.contains("距刷新  07:") and schedule.find_child("Travel", true, false).text == "前往", "server respawn countdown and navigation only")
 		schedule.find_child("Contribution", true, false).pressed.emit()
 		await shot("settlement")
+		check(bar.title.text.contains("暗黑魔王") and bar.personal.text.contains("灵魂宝石"), "last result retains boss and loot")
 		check(bar.banner.text.contains("距刷新") and bar.personal.text.contains("上轮"), "previous tier and respawn on board")
 		if dims.x == 1280:
 			bar.overlay.queue_free()

@@ -64,6 +64,7 @@ func routes() -> Dictionary:
 		Proto.S2C_MINING: handle_mining,
 		Proto.S2C_CRAFT: handle_craft,
 		Proto.S2C_COMMISSION: handle_commission,
+		Proto.S2C_JOURNAL: handle_journal,
 		Proto.S2C_ESCORT: handle_escort,
 		Proto.S2C_TREASURE: handle_treasure,
 		Proto.S2C_HOUSING: handle_housing,
@@ -280,6 +281,11 @@ func handle_mining(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_fishing(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.fishing_changed.emit(payload)
+
+func handle_journal(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary and payload.get("rows") is Array:
+		app.journal_changed.emit(payload)
+		if payload.get("msg", ""): app.toast.emit(payload.msg)
 
 func handle_escort(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

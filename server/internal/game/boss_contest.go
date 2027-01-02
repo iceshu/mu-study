@@ -13,14 +13,15 @@ import (
 
 type ContestConfig struct {
 	WorldBossDef     `yaml:",inline"`
-	Windows          []string `yaml:"windows"`
-	Radius           int      `yaml:"radius"`
-	RespawnSec       int      `yaml:"respawnSec"`
-	PKPenalty        bool     `yaml:"pkPenalty"`
-	HPPerPlayerPct   int      `yaml:"hpPerPlayerPct"`
-	MaxPlayersScaled int      `yaml:"maxPlayersScaled"`
-	MinDamage        int      `yaml:"minDamage"`
-	LastHitGold      int      `yaml:"lastHitGold"`
+	Windows          []string      `yaml:"windows"`
+	Radius           int           `yaml:"radius"`
+	RespawnSec       int           `yaml:"respawnSec"`
+	PKPenalty        bool          `yaml:"pkPenalty"`
+	HPPerPlayerPct   int           `yaml:"hpPerPlayerPct"`
+	MaxPlayersScaled int           `yaml:"maxPlayersScaled"`
+	MinDamage        int           `yaml:"minDamage"`
+	LastHitGold      int           `yaml:"lastHitGold"`
+	Rotation         []bossVariant `yaml:"rotation"`
 	clock            TimedDef
 }
 
@@ -43,6 +44,9 @@ func LoadBossContest(path string) (*ContestConfig, error) {
 			return nil, fmt.Errorf("invalid boss reward tier %d", i)
 		}
 		last = r.Rank
+	}
+	if err := d.validateRotation(); err != nil {
+		return nil, err
 	}
 	return &d, nil
 }
@@ -71,27 +75,29 @@ type contender struct {
 }
 
 type contestResult struct {
-	Players  []contender
-	Guilds   []contender
-	Killer   int64
-	Champion string
-	MaxHP    int
-	HP       int
+	Encounter *proto.BossSlot `json:",omitempty"`
+	Players   []contender
+	Guilds    []contender
+	Killer    int64
+	Champion  string
+	MaxHP     int
+	HP        int
 }
 
 // Only the spawn map mutates a run. Other maps see immutable bounded rows
 // and a private lookup for their own sessions, never a mutable mob pointer.
 type bossContest struct {
-	cfg      *ContestConfig
-	db       *store.SQLiteStore
-	mob      *Entity
-	base     int
-	opening  int64
-	nextTick time.Time
-	scores   map[int64]*contender
-	champion string
-	pending  *contestResult
-	dirty    bool
+	cfg       *ContestConfig
+	db        *store.SQLiteStore
+	mob       *Entity
+	encounter *proto.BossSlot
+	base      int
+	opening   int64
+	nextTick  time.Time
+	scores    map[int64]*contender
+	champion  string
+	pending   *contestResult
+	dirty     bool
 }
 type contestSnapshot struct {
 	board    proto.BossContest
@@ -113,6 +119,17 @@ func (d *ContestConfig) calendarRow(r *Realm, now time.Time, live bool) proto.Bo
 		}
 		cal.Rewards = append(cal.Rewards, prize)
 	}
+	if len(d.Rotation) > 0 {
+		start := clock.NextMS
+		if live {
+			start, _ = d.window(now)
+		}
+		for range 6 {
+			cal.Rotation = append(cal.Rotation, d.slot(r, start))
+			_, start = d.window(time.UnixMilli(start))
+		}
+		row.TplID, row.Name = cal.Rotation[0].TplID, cal.Rotation[0].Name
+	}
 	row.Calendar = cal
 	return row
 }
@@ -123,6 +140,16 @@ func (r *Realm) installContest(d *ContestConfig) error {
 	if !ok || db == nil || w == nil || w.instance || w.terrain == nil ||
 		!w.terrain.IsWalkable(d.X, d.Y) || w.inSafeZone(d.X, d.Y) || r.content == nil || !r.content.Monsters[d.MonsterTpl].Boss {
 		return fmt.Errorf("invalid contest storage, boss or spawn: %s", d.ID)
+	}
+	for _, v := range d.Rotation {
+		if !r.content.Monsters[v.MonsterTpl].Boss {
+			return fmt.Errorf("invalid rotation boss %d", v.MonsterTpl)
+		}
+		for _, tier := range v.Loot {
+			if _, ok := r.content.Items[tier.Item]; !ok {
+				return fmt.Errorf("unknown rotation item %d", tier.Item)
+			}
+		}
 	}
 	for _, rw := range d.Rewards {
 		for _, tpl := range rw.Items {
@@ -178,16 +205,18 @@ func (c *bossContest) tick(w *World, now time.Time) {
 		return
 	}
 	d := c.cfg
-	c.mob = w.spawnMonster(d.MonsterTpl, d.X, d.Y, -1, 3)
+	slot := d.slot(w.realm, opening)
+	c.mob = w.spawnMonster(slot.TplID, d.X, d.Y, -1, 3)
 	if c.mob == nil {
 		return
 	}
+	c.encounter = &slot
 	c.base = c.mob.MaxHP
 	c.opening = opening
 	c.scores = make(map[int64]*contender)
 	w.realm.recordBoss(d.calendarRow(w.realm, now, true), false)
 	c.publish(w, c.result(nil))
-	w.announce(fmt.Sprintf("世界首领「%s」降临！坐标 (%d, %d)，争夺最强战盟！", d.Name, d.X, d.Y), "event")
+	w.announce(fmt.Sprintf("世界首领「%s」降临！坐标 (%d, %d)，争夺最强战盟！", slot.Name, d.X, d.Y), "event")
 }
 
 func (c *bossContest) inside(e *Entity) bool {
@@ -240,7 +269,7 @@ func sortedScores(scores map[int64]*contender) []contender {
 }
 
 func (c *bossContest) result(killer *Entity) contestResult {
-	res := contestResult{Players: sortedScores(c.scores), Champion: c.champion, MaxHP: c.mob.MaxHP, HP: c.mob.HP}
+	res := contestResult{Encounter: c.encounter, Players: sortedScores(c.scores), Champion: c.champion, MaxHP: c.mob.MaxHP, HP: c.mob.HP}
 	guilds := map[int64]*contender{}
 	for _, s := range res.Players {
 		if s.GuildID != 0 {
@@ -266,7 +295,7 @@ func (c *bossContest) publish(w *World, res contestResult) {
 	snap := &contestSnapshot{personal: map[int64]proto.BossScore{}}
 	b := &snap.board
 	*b = proto.BossContest{
-		ID: "world:" + c.cfg.ID, Live: c.mob != nil, HP: res.HP, MaxHP: res.MaxHP,
+		Encounter: res.Encounter, ID: "world:" + c.cfg.ID, Live: c.mob != nil, HP: res.HP, MaxHP: res.MaxHP,
 		MinDamage: c.cfg.MinDamage, Champion: res.Champion,
 		Players: []proto.BossScore{}, Guilds: []proto.BossScore{},
 	}
@@ -326,9 +355,9 @@ func (c *bossContest) commit(w *World) {
 	}
 	c.pending = nil
 	c.champion = res.Champion
-	text := "「" + c.cfg.Name + "」已撤离，本轮未击败。"
+	text := "「" + res.Encounter.Name + "」已撤离，本轮未击败。"
 	if res.Killer != 0 {
-		text = fmt.Sprintf("「%s」已被击败，奖励已邮寄！", c.cfg.Name)
+		text = fmt.Sprintf("「%s」已被击败，奖励已邮寄！", res.Encounter.Name)
 		for _, p := range res.Players {
 			if p.ID == res.Killer {
 				text += " 最后一击：" + p.Name
@@ -346,6 +375,12 @@ func (d *ContestConfig) mails(res contestResult) []store.MailDraft {
 	if res.Killer == 0 {
 		return nil
 	}
+	name := d.Name
+	var variant bossVariant
+	if res.Encounter != nil {
+		name = res.Encounter.Name
+		variant = d.variant(res.Encounter.StartMS)
+	}
 	for i, s := range res.Players {
 		gold := 0
 		var atts []store.MailAttachment
@@ -361,13 +396,17 @@ func (d *ContestConfig) mails(res contestResult) []store.MailDraft {
 			}
 		}
 		body := fmt.Sprintf("伤害 %d · 第 %d 名", s.Damage, i+1)
+		if item := variant.drop(s.Damage); item != 0 {
+			atts = append(atts, store.MailAttachment{TplID: item, Count: 1})
+			body += " · 贡献档额外掉落"
+		}
 		if s.ID == res.Killer {
 			gold += d.LastHitGold
 			body += fmt.Sprintf(" · 最后一击 +%d 金币", d.LastHitGold)
 		}
 		if gold > 0 {
 			atts = append(atts, store.MailAttachment{Gold: gold})
-			out = append(out, store.MailDraft{AccountID: s.ID, Sender: "世界首领", Title: d.Name + " · 争夺奖励", Body: body, Attachments: atts})
+			out = append(out, store.MailDraft{AccountID: s.ID, Sender: "世界首领", Title: name + " · 争夺奖励", Body: body, Attachments: atts})
 		}
 	}
 	return out

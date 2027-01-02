@@ -24,6 +24,18 @@ static func spawn_hint(next_ms: int, now_ms: int, lead_sec: int, subscribed: boo
 	var target := "下场" if alive else "本场"
 	return result + "    ·    %s，%s预计 %s 提醒" % [action, target, beijing(warning)]
 
+static func spoils(data: Dictionary) -> String:
+	var slot: Dictionary = data.get("encounter", {})
+	if not slot.get("loot") is Array: return ""
+	if not data.live and data.killer.is_empty(): return "撤离无掉落"
+	var earned := "未入档"
+	var damage := int(data.me.damage)
+	for tier in slot.get("loot", []):
+		if damage < tier.damage:
+			return "%s  ·  再打 %d 得 %s" % [earned, tier.damage - damage, tier.item] if data.live else earned
+		earned = str(tier.item)
+	return earned + "  ·  最高档"
+
 static func band(low: int, high: int) -> String:
 	if high == 0: return "参与奖"
 	return "第 %d 名" % high if low == high else "第 %d–%d 名" % [low, high]

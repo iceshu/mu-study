@@ -104,8 +104,27 @@ type CraftSpecialization struct {
 	Rank int    `json:"rank,omitempty"`
 }
 
+type JournalSlot struct {
+	Target, Count  int
+	Accepted, Paid bool
+}
+
+type Journal struct {
+	Day           string
+	Rolls         int
+	Jobs          [3]JournalSlot
+	Leg, Progress int
+	Secrets       [2]JournalSlot
+}
+
 type Achievements struct {
-	ExcellentMisses                                         int `json:"excellentMisses,omitempty"`
+	Journal                                                 Journal
+	ExcellentMisses                                         int        `json:"excellentMisses,omitempty"`
+	LootTarget                                              int        `json:"lootTarget,omitempty"`
+	LootFilter                                              int        `json:"lootFilter,omitempty"`
+	SkipPotions                                             bool       `json:"skipPotions,omitempty"`
+	BossMisses                                              [128]uint8 `json:"bossMisses"` // indexed by monster template, value-copied with player snapshots
+	int                                                     `json:"excellentMisses,omitempty"`
 	Campfire                                                CampfireProgress
 	WeeklyAct                                               WeeklyActProgress
 	MonthSignin                                             MonthSigninProgress

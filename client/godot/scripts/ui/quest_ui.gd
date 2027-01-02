@@ -12,6 +12,7 @@ var _reward_title: Label
 var _chain: Label
 var _balance: Label
 var _detail_scroll: ScrollContainer
+var journal := preload("res://scripts/ui/journal_board.gd").new()
 var panel: Control
 var rows: VBoxContainer
 var detail: Label
@@ -63,12 +64,21 @@ func _ready() -> void:
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
 	MuTheme.style_title(title)
+	var switch := _button(header, "委托与秘闻", _toggle_board)
+	PanelSkin.chip(switch, true)
 	var close_btn := _button(header, "✕", queue_free)
 	PanelSkin.chip(close_btn, false, true)
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	content.size_flags_vertical = SIZE_EXPAND_FILL
 	layout.add_child(content)
+	layout.add_child(journal)
+	journal.hide()
+	journal.depart.connect(queue_free)
+	journal.visibility_changed.connect(func():
+		content.visible = not journal.visible
+		switch.text = "返回日志" if journal.visible else "委托与秘闻"
+	)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -140,6 +150,11 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_refresh()
+
+func _toggle_board() -> void:
+	journal.visible = not journal.visible
+	if journal.visible:
+		GameApp.journal_action("info")
 
 func _label(text: String) -> Label:
 	var label := Label.new()

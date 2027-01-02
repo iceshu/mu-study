@@ -330,6 +330,7 @@ signal mining_changed(state: Dictionary)
 signal craft_changed(state: Dictionary)
 signal commission_changed(state: Dictionary)
 signal fishing_changed(state: Dictionary)
+signal journal_changed(state: Dictionary)
 signal escort_changed(state: Dictionary)
 signal treasure_changed(state: Dictionary)
 var treasure: Dictionary = {}
@@ -1133,6 +1134,10 @@ func fishing_action(action: String, species := 0) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_FISHING, {"action": action, "species": species})
 
+func journal_action(action: String, state: Dictionary = {}, slot := 0, target := 0) -> void:
+	if not offline:
+		client.send_cmd(Proto.C2S_JOURNAL, {"action": action, "day": state.get("day", ""), "rolls": state.get("rolls", 0), "slot": slot, "target": target})
+
 func escort_action(action: String) -> void:
 	if not offline:
 		client.send_cmd(Proto.C2S_ESCORT, {"action": action})
@@ -1457,6 +1462,10 @@ signal salvage_result(payload: Dictionary)
 
 func send_salvage(payload: Dictionary) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_SALVAGE, payload)
+
+func save_loot_rules(target: int, filter: int, skip_potions: bool) -> void:
+	_inventory_handler.send_inventory_cmd(Proto.C2S_GEAR_SCORE, {"action": "loot", "loot": {
+		"target": target, "filter": filter, "skipPotions": skip_potions}})
 
 func send_gear_score(action: String) -> void:
 	_inventory_handler.send_inventory_cmd(Proto.C2S_GEAR_SCORE, {"action": action})

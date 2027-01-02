@@ -300,7 +300,7 @@ func _sync_loot() -> void:
 	if not GameApp.auto_pickup_enabled:
 		loot_note.text = "总开关已关，挂机与手动战斗均不自动拾取。"
 	else:
-		loot_note.text = ["挂机时自动拾取所有掉落。", "只跳过普通白装，仍拾取药水、宝石和翅膀。", "仅挂机时停止自动拾取，手动战斗仍自动拾取。"][GameApp.afk_loot]
+		loot_note.text = ["按定向页的角色规则自动拾取。", "只跳过普通白装，仍拾取药水、宝石和翅膀。", "仅挂机时停止自动拾取，手动战斗仍自动拾取。"][GameApp.afk_loot]
 
 func _show_auto_group(index: int) -> void:
 	for i in auto_groups.size():
@@ -308,13 +308,14 @@ func _show_auto_group(index: int) -> void:
 	scroll.scroll_vertical = 0
 
 func _build_auto_page(page: VBoxContainer) -> void:
-	_choice(page, "auto_group", "挂机规则", ["战斗", "用药", "拾取"], 0, _show_auto_group)
-	for i in 3:
+	_choice(page, "auto_group", "挂机规则", ["战斗", "用药", "拾取", "定向"], 0, _show_auto_group)
+	for i in 4:
 		var group := VBoxContainer.new()
 		group.add_theme_constant_override("separation", 2)
 		page.add_child(group)
 		auto_groups.append(group)
 	_show_auto_group(0)
+	auto_groups[3].add_child(preload("res://scripts/ui/loot_focus.gd").new())
 	var battle := auto_groups[0]
 	var potions := auto_groups[1]
 	var loot := auto_groups[2]

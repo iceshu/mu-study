@@ -439,6 +439,7 @@ func (r *Realm) Register(srv *net.Server) {
 		proto.CmdC2SPriceWatch:    (*World).onPriceWatch,
 		proto.CmdC2SBlackMarket:   (*World).onBlackMarket,
 		proto.CmdC2SHunter:        (*World).onHunter,
+		proto.CmdC2SJournal:       (*World).onJournal,
 		proto.CmdC2SBounty:        (*World).onBounty,
 		proto.CmdC2SStory:         (*World).onStory,
 		proto.CmdC2SCodex:         (*World).onCodex,
