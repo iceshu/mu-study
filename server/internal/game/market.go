@@ -18,6 +18,8 @@ import (
 )
 
 type MarketConfig struct {
+	Burned           int64 `json:"burned" yaml:"-"`
+	Goal             int64 `json:"goal" yaml:"-"`
 	AuctionHours     []int `json:"auctionHours" yaml:"auctionHours"`
 	Increment        int   `json:"increment"`
 	ExtensionMinutes int   `json:"extensionMinutes" yaml:"extensionMinutes"`
@@ -58,6 +60,7 @@ func (s StallConfig) valid() bool {
 }
 
 type marketRequest struct {
+	FreeOnly bool                 `json:"freeOnly"`
 	Batches  int                  `json:"batches"`
 	Rate     int                  `json:"rate"`
 	StallID  int64                `json:"stallId"`
@@ -146,11 +149,21 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		venue = "玩家摆摊"
 		c = MarketConfig{Limit: s.Limit, Hours: s.Hours, Tax: s.Tax, MaxPrice: c.MaxPrice}
 	}
+	ctx := context.Background()
+	if !stall && (q.Action == "browse" || q.Action == "list" || q.Action == "relist") {
+		burned, err := db.TaxToday(ctx, now)
+		if err != nil {
+			return out
+		}
+		c.Burned, c.Goal = burned, store.FestivalGoal
+		if burned >= c.Goal {
+			c.Fee = 0
+		}
+	}
 	out.Config = c
 	if q.Action == "season" && !stall {
 		return w.marketSeasonReply(out, e.AccountID)
 	}
-	ctx := context.Background()
 	if stall && q.Action == "stallSales" {
 		sales, err := db.StallSales(ctx, e.AccountID)
 		if err != nil {
@@ -223,8 +236,8 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		}
 		next.Gold -= q.Price
 		l := store.Listing{Order: true, Origin: w.mapID, Name: t.Name, Category: marketCategory(t), Price: q.Price, Expires: now + int64(q.Hours)*3600, Item: store.MailAttachment{TplID: q.Item.TplID, Count: q.Item.Count}}
-		sent, err = db.ListWithAlerts(ctx, l, c.Limit, w.snapshotPlayer(&next), 0)
 		out.Msg = "求购已发布，金币已托管"
+		sent, err = db.PostMarket(ctx, 0, l, c.Limit, w.snapshotPlayer(&next), 0, w.matchOrder(c.Tax, &out))
 	case "watch":
 		err = db.Watch(ctx, q.ID, e.AccountID, q.Watching)
 		out.Msg = "已取消关注"
@@ -235,7 +248,11 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		sent, err = w.bid(ctx, &next, q, c)
 		out.Msg = "出价成功"
 	case "list", "relist":
-		if q.Action == "relist" && q.Auction {
+		if q.FreeOnly && c.Fee > 0 {
+			out.Msg = "免上架费活动已结束，请刷新"
+			return out
+		}
+		if q.Action == "relist" && (q.Auction || q.ID <= 0) {
 			out.Msg = msgBadPayload
 			return out
 		}
@@ -259,8 +276,8 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 		next.Gold -= fee
 		l := store.Listing{Origin: w.mapID, Stall: stall, Price: q.Price, Expires: now + int64(q.Hours)*3600}
 		if q.Action == "relist" {
-			sent, err = db.Relist(ctx, q.ID, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60)
 			out.Msg = "重新上架成功"
+			sent, err = db.PostMarket(ctx, q.ID, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60, w.matchOrder(c.Tax, &out))
 			break
 		}
 		it := e.Inv[q.Slot]
@@ -285,8 +302,8 @@ func (w *World) market(e *Entity, q marketRequest) marketReply {
 			l.Increment = c.Increment
 			l.Buyout = q.Buyout
 		}
-		sent, err = db.ListWithAlerts(ctx, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60)
 		out.Msg = "上架成功"
+		sent, err = db.PostMarket(ctx, 0, l, c.Limit, w.snapshotPlayer(&next), w.content.PriceWatch.CooldownMinutes*60, w.matchOrder(c.Tax, &out))
 	case "buy", "cancel", "fill":
 		sent, err = db.Settle(ctx, q.ID, false, func(l store.Listing) (store.Settlement, error) {
 			var st store.Settlement
@@ -390,7 +407,7 @@ func (w *World) expireMarket() {
 	for _, id := range ids {
 		sent, err := db.Settle(ctx, id, true, func(l store.Listing) (store.Settlement, error) {
 			if l.Bidder != 0 {
-				return store.Settlement{Sold: true, SaleMonth: w.marketSaleMonth(), Mail: auctionSale(l, w.realm.market.Tax)}, nil
+				return store.Settlement{Sold: true, SaleTax: auctionTax(l, w.realm.market.Tax), SaleMonth: w.marketSaleMonth(), Mail: auctionSale(l, w.realm.market.Tax)}, nil
 			}
 			return store.Settlement{Mail: []store.MailDraft{marketReturn(l, l.Owner, "到期退回")}}, nil
 		})

@@ -13,6 +13,8 @@ var status: Label
 var state := {}
 var selected := 0
 var daily := false
+var hourly := false
+var hours: Button
 var interval: Button
 
 static func trend(history: Array) -> String:
@@ -33,6 +35,7 @@ func _ready() -> void:
 	_fit()
 	_label("价格监控 · 行情历史", 22, 10, 240, 24, GOLD)
 	_label("监控清单", 22, 42, 180, 15, SOFT)
+	hours = _button("24 小时",430,10,90,_toggle_hours)
 	interval = _button("30 日日线",526,10,104,_toggle_daily)
 	_button("刷新",640,10,80,func(): GameApp.request_pricewatch("info",selected))
 	_button("×",732,10,46,queue_free).name = "close"
@@ -105,9 +108,20 @@ func _list(query: String) -> void:
 		if item.price: caption += "   ≤ %d" % item.price
 		_button(caption,0,0,188,GameApp.request_pricewatch.bind("info",item.id),item.id == selected,items)
 
+func _toggle_hours() -> void:
+	if state.is_empty(): return
+	hourly = not hourly
+	daily = false
+	_interval_changed()
+
 func _toggle_daily() -> void:
 	if state.is_empty(): return
 	daily = not daily
+	hourly = false
+	_interval_changed()
+
+func _interval_changed() -> void:
+	hours.text = "逐笔走势" if hourly else "24 小时"
 	interval.text = "逐笔走势" if daily else "30 日日线"
 	var draft := price.text
 	_reply(state)
@@ -129,7 +143,17 @@ func _reply(data: Dictionary) -> void:
 			_label(item.name,268,74,218,20,GOLD).set_meta("dynamic",true)
 	_label("监控 %d / %d" % [data.count,data.limit],150,20,115,15,SOFT).set_meta("dynamic",true)
 	var h: Array = data.history
-	if daily:
+	if hourly:
+		var bars: Array = data.get("hourly",[])
+		if bars.is_empty():
+			_label("近 24 小时暂无成交",420,145,280,18,SOFT).set_meta("dynamic",true)
+		else:
+			var latest: Dictionary = bars.back()
+			var stamp := Time.get_datetime_string_from_unix_time(int(latest.day),true).substr(5,11)
+			_label("小时线   ·   %s UTC" % stamp,505,78,264,16,GOLD).set_meta("dynamic",true)
+			_label("最新时段   %d 笔   /   %s 件     成交额  %s 金" % [latest.trades,_amount(int(latest.volume)),_amount(int(latest.turnover))],268,213,500,14,SOFT).set_meta("dynamic",true)
+			_label("开 %d     高 %d     低 %d     收 %d" % [latest.open,latest.high,latest.low,latest.close],268,234,500,14,JADE).set_meta("dynamic",true)
+	elif daily:
 		var days: Array = data.get("daily",[])
 		if days.is_empty():
 			_label("近 30 日暂无日线数据",440,145,280,18,SOFT).set_meta("dynamic",true)
@@ -155,7 +179,7 @@ func _reply(data: Dictionary) -> void:
 	if floor_price > 0:
 		var hit := not price.text.is_empty() and floor_price <= int(price.text)
 		var caption := ("已达提醒价" if hit else "在售最低") + "  %d 金 / 件" % floor_price
-		_label(caption,270,20,360,15,JADE if hit else GOLD).set_meta("dynamic",true)
+		_label(caption,262,20,166,14,JADE if hit else GOLD).set_meta("dynamic",true)
 	status.text = (str(data.msg)+"   " if data.msg else "") + "新一口价单价（进位）≤ 上限时寄信，间隔 %d 分钟" % data.cooldown
 	panel.queue_redraw()
 
@@ -170,8 +194,8 @@ func _amount(value: int) -> String:
 func _board() -> void:
 	panel.draw_style_box(MuTheme._flat_box(Color("101013"),GOLD,2,8),Rect2(Vector2.ZERO,DESIGN))
 	panel.draw_style_box(MuTheme._flat_box(Color("201d1b"),EDGE,1,6),Rect2(252,64,524,192))
-	if daily:
-		_candles(state.get("daily",[]))
+	if daily or hourly:
+		_candles(state.get("hourly" if hourly else "daily",[]))
 		return
 	var h: Array = state.get("history",[])
 	if h.is_empty(): return
@@ -200,10 +224,11 @@ func _candles(days: Array) -> void:
 		var height := 118 + 44*i
 		panel.draw_line(Vector2(365,height),Vector2(755,height),EDGE)
 		panel.draw_string(MuTheme.body_font(),Vector2(268,height+5),str(roundi(lerpf(high,low,i*0.5))),HORIZONTAL_ALIGNMENT_LEFT,-1,13,SOFT)
-	var spacing := 390.0 / days.size()
+	var spacing := 390.0 / (24 if hourly else days.size())
 	for i in days.size():
 		var d: Dictionary = days[i]
-		var x := 365.0 + spacing * (i+0.5)
+		var slot := 23 - (int(days.back().day)-int(d.day))/3600 if hourly else i
+		var x := 365.0 + spacing * (slot+0.5)
 		var tint := JADE if d.close >= d.open else Color("ff9871")
 		panel.draw_line(Vector2(x,y.call(d.low)),Vector2(x,y.call(d.high)),tint,1.5)
 		var a: float = y.call(d.open)

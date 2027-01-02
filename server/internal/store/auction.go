@@ -33,7 +33,7 @@ func (s *SQLiteStore) Bid(ctx context.Context, id int64, prepare func(*Listing, 
 		return nil, err
 	}
 	if l.Price == l.Buyout {
-		if err = recordSale(ctx, tx, l, st.SaleMonth); err != nil {
+		if err = recordSale(ctx, tx, l, st.SaleMonth, st.SaleTax); err != nil {
 			return nil, err
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM market WHERE id=?`, id)

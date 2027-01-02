@@ -90,7 +90,11 @@ func (w *World) priceWatch(e *Entity, q priceRequest) map[string]any {
 	if err != nil {
 		return fail("日行情暂不可用")
 	}
-	return map[string]any{"daily": daily, "floor": floor, "items": items, "id": q.ID, "history": history, "limit": c.Limit, "cooldown": c.CooldownMinutes, "msg": msg, "count": len(watches)}
+	hours, err := w.realm.marketDB.Hourly(context.Background(), q.ID)
+	if err != nil {
+		return fail("小时行情暂不可用")
+	}
+	return map[string]any{"hourly": hours, "daily": daily, "floor": floor, "items": items, "id": q.ID, "history": history, "limit": c.Limit, "cooldown": c.CooldownMinutes, "msg": msg, "count": len(watches)}
 }
 
 func (w *World) onPriceWatch(s *net.Session, f proto.Frame) {

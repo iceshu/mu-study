@@ -120,7 +120,7 @@ func (s *SQLiteStore) ListMarket(ctx context.Context, l Listing, limit int, p Pl
 }
 
 func (s *SQLiteStore) ListWithAlerts(ctx context.Context, l Listing, limit int, p PlayerData, cooldown int) ([]Mail, error) {
-	return s.replaceListing(ctx, 0, l, limit, p, cooldown)
+	return s.replaceListing(ctx, 0, l, limit, p, cooldown, nil)
 }
 
 // Relist replaces the ID so a pending purchase can never pay a revised price.
@@ -128,10 +128,10 @@ func (s *SQLiteStore) Relist(ctx context.Context, id int64, l Listing, limit int
 	if id <= 0 {
 		return nil, ErrGone
 	}
-	return s.replaceListing(ctx, id, l, limit, p, cooldown)
+	return s.replaceListing(ctx, id, l, limit, p, cooldown, nil)
 }
 
-func (s *SQLiteStore) replaceListing(ctx context.Context, id int64, l Listing, limit int, p PlayerData, cooldown int) ([]Mail, error) {
+func (s *SQLiteStore) replaceListing(ctx context.Context, id int64, l Listing, limit int, p PlayerData, cooldown int, match Match) ([]Mail, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -162,6 +162,15 @@ func (s *SQLiteStore) replaceListing(ctx context.Context, id int64, l Listing, l
 	}
 	if n == 0 {
 		return nil, ErrLimit
+	}
+	if match != nil && !l.Stall && l.Increment == 0 {
+		newID, err := res.LastInsertId()
+		if err != nil {
+			return nil, err
+		}
+		if sent, matched, err := cross(ctx, tx, newID, l, p, match); err != nil || matched {
+			return sent, err
+		}
 	}
 	drafts, err := priceAlerts(ctx, tx, l, p.AccountID, cooldown)
 	if err != nil {
@@ -218,7 +227,7 @@ func (s *SQLiteStore) Settle(ctx context.Context, id int64, expired bool, prepar
 				return nil, err
 			}
 		}
-		if err = recordSale(ctx, tx, l, st.SaleMonth); err != nil {
+		if err = recordSale(ctx, tx, l, st.SaleMonth, st.SaleTax); err != nil {
 			return nil, err
 		}
 	}

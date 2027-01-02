@@ -102,6 +102,10 @@ func (w *World) petDefense(e *Entity) int {
 			total += c.Defense + (min(lv, c.Cap)-1)/c.Step
 		}
 	}
+	p := e.sprites.Pets
+	if id := p.Active; id > 0 && id <= len(p.Levels) && p.Levels[id-1] > 0 && !e.away(id) && p.Skills[id-1] == petShell {
+		total += 6
+	}
 	return total
 }
 
@@ -120,13 +124,20 @@ func (w *World) petPower(e *Entity) (stage, attack, heal int) {
 			stage++
 		}
 	}
-	return stage, c.Attack[stage], c.Heal[stage]
+	attack, heal = c.Attack[stage]+2*p.Lineage[p.Active-1], c.Heal[stage]
+	switch p.Skills[p.Active-1] {
+	case petFang:
+		attack += 6
+	case petSpring:
+		heal = min(100, heal+8)
+	}
+	return stage, attack, heal
 }
 
 func (w *World) petState(e *Entity, now time.Time) map[string]any {
 	stage, attack, heal := w.petPower(e)
 	return map[string]any{"growth": e.petGrowth(), "gold": e.Gold, "rules": w.content.Pets, "collection": e.sprites.Pets, "bonus": w.petDefense(e),
-		"stage": stage, "attack": attack, "heal": heal, "serverNowMs": now.UnixMilli()}
+		"training": w.petTrainingState(e, now), "stage": stage, "attack": attack, "heal": heal, "serverNowMs": now.UnixMilli()}
 }
 
 // Mutate only the sprite transaction's copy; level binds paid requests to the displayed price.

@@ -4,6 +4,8 @@ import "time"
 
 // Private to Loren; never attach mutable engine or merit maps to a published view.
 type siegeBattle struct {
+	spent   map[int64]int
+	workers [3]int64
 	engines map[int64]*siegeEngine
 	merit   map[int64]int
 	hero    map[int64]string
@@ -17,6 +19,8 @@ type siegeEngine struct {
 	Builder int64  `json:"-"`
 }
 type siegeReport struct {
+	Credit int          `json:"credit"`
+	Hired  bool         `json:"hired"`
 	Engine *siegeEngine `json:"engine,omitempty"`
 	Target int          `json:"target"`
 	Wave   int64        `json:"wave"`
@@ -32,6 +36,7 @@ func (a *guildWar) resetSiege() {
 	if a.cfg.Slots == 0 {
 		return
 	}
+	a.spent = make(map[int64]int)
 	a.engines = make(map[int64]*siegeEngine)
 	a.merit = make(map[int64]int)
 	a.hero = make(map[int64]string)
@@ -77,6 +82,9 @@ func (a *guildWar) target(e *Entity) int {
 func (a *guildWar) build(e *Entity, kind string, now time.Time) string {
 	if a.cfg.Slots == 0 || !a.running || !a.active(now) || e.Dead || e.warGuild == 0 || !a.view.Load().qualified(e.warGuild) {
 		return "仅限存活的参战成员"
+	}
+	if kind == "merc" || kind == "repair" {
+		return a.wallOrder(e, kind)
 	}
 	if kind != "ballista" && kind != "catapult" {
 		return "未知器械"
@@ -132,6 +140,9 @@ func (a *guildWar) fireEngines() {
 	}
 	for _, i := range []int{0, 2} {
 		f := &a.flags[i]
+		if f.MercTime > 0 && f.HP > 0 && f.MercGuild != f.Owner {
+			delta[i] -= 8
+		}
 		f.HP = max(0, min(f.MaxHP, f.HP+delta[i]))
 	}
 }
@@ -156,6 +167,8 @@ func (a *guildWar) respawn(id int64) (int, int) {
 }
 func (a *guildWar) report(e *Entity, now time.Time) *siegeReport {
 	r := &siegeReport{Target: a.target(e), Rally: a.rally(e.warGuild), Wave: a.nextWave(now).Unix() - now.Unix(), Merit: a.merit[e.AccountID], Leader: a.hero[a.mvp], Best: a.merit[a.mvp], Gold: a.mvpGold()}
+	r.Credit = r.Merit - a.spent[e.AccountID]
+	r.Hired = a.hired(e.warGuild)
 	if m := a.engines[e.warGuild]; m != nil {
 		copy := *m
 		r.Engine = &copy

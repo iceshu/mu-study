@@ -224,7 +224,7 @@ func _change_tab(index: int) -> void:
 	stall_id = 0
 	stall_name = ""
 	sorting = 0
-	auction_sale = not stall and index == 2 and tab >= 3
+	auction_sale = not stall and index == 2 and tab in [3,4,5]
 	tab = index
 	page = 0
 	category = 0
@@ -316,6 +316,8 @@ func _render() -> void:
 		sort.select(sorting)
 		sort.item_selected.connect(func(i): sorting = i; _filter(category))
 		filters.add_child(sort)
+	if not stall and int(rules.get("goal",0)) > 0:
+		_festival()
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -346,7 +348,7 @@ func _render() -> void:
 		status.text = "加价 ≥ %d%%   ·   最后 %d 分钟出价延时 %d 分钟（限 %d 次）" % [rules.increment, rules.extensionMinutes, rules.extensionMinutes, rules.extensionCap]
 	if not stall:
 		if tab == 6 and message.is_empty():
-			status.text = "整单托管  ·  供货扣税  ·  到货或退款查邮件"
+			status.text = "同款同量自动撮合  ·  最优价优先，同价按时间"
 		_button(foot, "求购", _change_tab.bind(6), tab == 6).name = "Orders"
 		_button(foot, "赛季榜", _toggle_season, true, 86).name = "Season"
 	if ledger:
@@ -359,6 +361,26 @@ func _render() -> void:
 		_text(foot, " 第 %d 页 " % (page + 1), GOLD)
 		_button(foot, "下一页", _go.bind(1)).disabled = not more
 	_fit.call_deferred()
+
+func _festival() -> void:
+	var track := _line(layout, 12)
+	track.name = "Festival"
+	var goal := int(rules.goal)
+	var burned := int(rules.burned)
+	var live := burned >= goal
+	_text(track, "商会庆典", GOLD, 16)
+	_text(track, "全服今日销毁  %s / %s 金" % [_amount(burned),_amount(goal)], IVORY, 14)
+	var progress := ProgressBar.new()
+	progress.max_value = goal
+	progress.value = burned
+	progress.show_percentage = false
+	progress.size_flags_horizontal = SIZE_EXPAND_FILL
+	progress.size_flags_vertical = SIZE_SHRINK_CENTER
+	progress.custom_minimum_size.y = 10
+	progress.add_theme_stylebox_override("background", _box(Color("110f0e"), Color("68512e"), 0, 0))
+	progress.add_theme_stylebox_override("fill", _box(Color("69c8ae") if live else GOLD, Color("815529"), 0, 0))
+	track.add_child(progress)
+	_text(track, ("已开启 · 免上架费" if live else "成交税达标免上架费") + "  |  北京时间 08:00 重置", Color("89e4cb") if live else MUTED, 14)
 
 func _toggle_season() -> void:
 	if committing:
@@ -680,7 +702,7 @@ func _order_form() -> void:
 			status.text = "请核对数量、总价与金币余额"
 			return
 		var item := {"tplId":pick.get_selected_id(),"count":n}
-		_confirm("发布求购", "%s · 托管 %s 金 · %d 小时\n成交物品、撤单或到期退款请查邮件。" % [_item_name(item),_amount(cost),duration.get_selected_id()], {"action":"order","price":cost,"item":item,"hours":duration.get_selected_id()})
+		_confirm("发布求购", "%s · 托管 %s 金 · %d 小时\n同量一口价按最低卖价自动成交，差价与物品寄至邮箱。\n未成交可撤单，到期自动退款。" % [_item_name(item),_amount(cost),duration.get_selected_id()], {"action":"order","price":cost,"item":item,"hours":duration.get_selected_id()})
 	, true, 104)
 	_text(rows, "跨图成交加税  ·  不足 1 万 +1%   /   1 万起 +2%   /   10 万起 +3%", MUTED, 14)
 
@@ -723,6 +745,10 @@ func _confirm_sale() -> void:
 			request.buyout = cap
 			note = "起拍 · 加价 %d%% · 一口价 %s 金" % [rules.increment, _amount(cap)]
 		note += "\n" + preview.text
+	if not stall:
+		request.freeOnly = int(rules.fee) == 0
+		if not auction_sale:
+			note += "\n同款同量按最高求购价自动成交，跨图加税 1–3%，货款寄至邮箱。"
 	if not warning.text.is_empty():
 		note += "\n" + warning.text
 	var title := "确认上架" if relist.is_empty() else "确认重挂"

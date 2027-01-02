@@ -97,6 +97,10 @@ func (w *World) spriteActionAt(e *Entity, q spriteRequest, now time.Time) string
 		if msg := w.expeditionAction(&next, q, now); msg != "" {
 			return msg
 		}
+	case "pet_breed", "pet_buy", "pet_learn", "pet_duel":
+		if msg := w.petTraining(&next, q, now); msg != "" {
+			return msg
+		}
 	case "pet_heal", "pet_loot_on", "pet_loot_off", "pet_hatch", "pet_feed", "pet_feed_gate", "pet_follow", "pet_rest":
 		if msg := w.petAction(&next, q, now); msg != "" {
 			return msg

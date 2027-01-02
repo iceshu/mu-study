@@ -184,7 +184,10 @@ var migrations = []string{
 	 day TEXT NOT NULL, used INTEGER NOT NULL, points INTEGER NOT NULL, peak INTEGER NOT NULL,
 	 draft TEXT NOT NULL, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(month,id));
 	 CREATE INDEX IF NOT EXISTS trio_pending ON arena_trio(paid,month);`,
+	`CREATE TABLE IF NOT EXISTS castle_tax(day TEXT PRIMARY KEY, rate INTEGER NOT NULL CHECK(rate IN (0,5,10)));`,
 	guildPactMigration,
+	exchangeMigration,
+	`CREATE TABLE IF NOT EXISTS castle_tax(day TEXT PRIMARY KEY, rate INTEGER NOT NULL CHECK(rate IN (0,5,10)));`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

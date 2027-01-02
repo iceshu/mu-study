@@ -54,6 +54,9 @@ func (c GuildWarConfig) window(now, boot time.Time) (time.Time, time.Time) {
 }
 
 type warFlag struct {
+	Repair     int   `json:"repair,omitempty"`
+	MercGuild  int64 `json:"mercGuild,omitempty"`
+	MercTime   int   `json:"mercTime,omitempty"`
 	HP         int   `json:"hp,omitempty"`
 	MaxHP      int   `json:"maxHp,omitempty"`
 	X          int   `json:"x"`
@@ -166,7 +169,11 @@ func (a *guildWar) publish() {
 		}
 		return rows[i].Score > rows[j].Score
 	})
-	a.view.Store(&warState{Outpost: a.outpostSnapshot(), kills: maps.Clone(a.kills), SiegeRules: a.cfg.SiegeRules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
+	rules := a.cfg.SiegeRules
+	if rules.Slots > 0 {
+		rules.Gold = max(0, rules.Gold-a.lord.Rate/2)
+	}
+	a.view.Store(&warState{Outpost: a.outpostSnapshot(), kills: maps.Clone(a.kills), SiegeRules: rules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
 }
 func (w *World) refreshWarGuild(e *Entity) {
 	if w.realm == nil || w.realm.war == nil {
@@ -271,7 +278,11 @@ func (w *World) onGuildWar(sess *net.Session, f proto.Frame) {
 			a.bid(w, e, f.Seq)
 			return
 		}
-		if q.Action == "catapult" || q.Action == "ballista" {
+		if rate, ok := castleRates[q.Action]; ok && a.cfg.Slots > 0 {
+			a.taxOrder(w, e, f.Seq, rate)
+			return
+		}
+		if q.Action == "catapult" || q.Action == "ballista" || q.Action == "merc" || q.Action == "repair" {
 			msg = "请先进入攻城战场"
 			if w.war == a {
 				msg = a.build(e, q.Action, time.Now())
@@ -329,14 +340,19 @@ func (a *guildWar) step(players []*Entity) {
 			}
 			id = e.warGuild
 		}
+		pressure := 10
+		if f.MaxHP > 0 {
+			pressure = a.wallTick(i, players, id)
+		}
 		if id == f.Owner {
 			id = 0
 		}
 		if id != 0 && f.HP > 0 {
-			f.HP = max(0, f.HP-10)
+			f.HP = max(0, f.HP-pressure)
 			id = 0
 		}
 		if f.MaxHP > 0 && f.HP == 0 {
+			f.MercGuild, f.MercTime = 0, 0
 			f.Owner = 0
 		}
 		if id != f.Challenger {
@@ -427,7 +443,11 @@ func (a *guildWar) finish(w *World) bool {
 			continue
 		}
 		lord := store.CastleLord{Day: a.start.Format("2006-01-02"), ID: row.ID, Name: row.Name}
-		if err := a.db.CrownWithMVP(lord, a.cfg.Tax, a.mvp, a.mvpGold()); err != nil {
+		crown := a.db.CrownWithMVP
+		if a.cfg.Slots > 0 {
+			crown = a.db.CrownSiege
+		}
+		if err := crown(lord, a.cfg.Tax, a.mvp, a.mvpGold()); err != nil {
 			w.log.Error("guild war settlement", "err", err)
 			return false
 		}

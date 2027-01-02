@@ -15,7 +15,7 @@ func shot(ui, label: String) -> void:
 		root.size = size
 		for i in 5: await process_frame
 		check(Rect2(Vector2.ZERO,Vector2(size)).encloses(ui.panel.get_global_rect()),label + " fits " + str(size.x))
-		if label != "daily":
+		if label not in ["daily", "hourly"]:
 			for row in ui.rows.get_children():
 				check(row.get_global_rect().end.x <= ui.panel.get_global_rect().end.x, "row fits")
 		var dir := OS.get_environment("G347_OUT")
@@ -31,23 +31,29 @@ func run() -> void:
 	var ui = load("res://scripts/ui/market_ui.gd").new()
 	root.add_child(ui)
 	ui.find_child("Orders",true,false).pressed.emit()
-	var rules := {"fee":1,"tax":5,"limit":10,"maxPrice":1000000000,"hours":[24,48],"auctionHours":[12,24,48],"increment":5,"extensionMinutes":5,"extensionCap":3}
+	var rules := {"goal":50000,"burned":38125,"fee":1,"tax":5,"limit":10,"maxPrice":1000000000,"hours":[24,48],"auctionHours":[12,24,48],"increment":5,"extensionMinutes":5,"extensionCap":3}
 	var offers := []
 	for i in 5:
 		offers.append({"id":i+1,"seller":["晨星","霜月","夜航","银翼","流火"][i],"mine":i==1,"expires":15800+3400*i,"item":{"tplId":[201,202,101,201,202][i],"count":[6,3,20,1,1][i]},"price":[128000,86000,26000,9500,8700][i],"rate":[8,5,7,6,5][i],"order":true})
 	ui.request_seq = 31
 	app._on_frame(1117,31,JSON.parse_string(JSON.stringify({"ok":true,"action":"browse","config":rules,"now":100,"catalog":[201,202,101],"rows":offers})))
+	check(ui.layout.get_node("Festival").get_child(2).value == 38125,"tax sink progress")
 	check(ui.tab == 6 and ui.listings.size()==5,"orders book")
 	var bar = ui.rows.get_child(0)
 	bar.get_child(2).text = "5"
 	bar.get_child(3).text = "108000"
 	await shot(ui,"orders")
 	bar.get_child(5).pressed.emit()
-	check("108,000" in ui.confirmation.dialog_text,"funded order confirmation")
+	check("自动成交" in ui.confirmation.dialog_text and "108,000" in ui.confirmation.dialog_text,"funded order confirmation")
 	ui.confirmation.hide()
 	ui.rows.get_child(2).get_child(0).get_child(-1).pressed.emit()
 	check("117,760" in ui.confirmation.dialog_text,"server tax quote")
 	ui.confirmation.hide()
+	ui.rules.burned = 51400
+	ui.rules.fee = 0
+	ui._render()
+	check("免上架费" in ui.layout.get_node("Festival").get_child(3).text,"festival active")
+	await shot(ui,"festival")
 	ui._toggle_stall()
 	ui.rules = rules.duplicate()
 	ui.rules.fee = 0
@@ -65,10 +71,18 @@ func run() -> void:
 	for i in 20:
 		var base := 6300+int(450*sin(i*0.8))+i*55
 		days.append({"day":1767225600+i*86400,"open":base,"high":base+400,"low":base-400,"close":base+int(340*cos(i*0.8)),"volume":100+i})
-	app.pricewatch_reply.emit({"id":201,"msg":"","items":[{"id":201,"price":7050,"name":"祝福宝石"},{"id":202,"price":0,"name":"灵魂宝石"}],"daily":days,"history":[{"unit":7400}],"floor":7200,"limit":10,"count":1,"cooldown":10})
+	var hours := days.duplicate(true)
+	for i in hours.size():
+		hours[i].day = 1767225600 + i*3600
+		hours[i].turnover = hours[i].volume * hours[i].open
+		hours[i].trades = i+2
+	app.pricewatch_reply.emit({"hourly":hours,"id":201,"msg":"","items":[{"id":201,"price":7050,"name":"祝福宝石"},{"id":202,"price":0,"name":"灵魂宝石"}],"daily":days,"history":[{"unit":7400}],"floor":7200,"limit":10,"count":1,"cooldown":10})
 	watch.interval.pressed.emit()
 	check(watch.daily and watch.price.text=="7050","daily candles preserve watch")
 	await shot(watch,"daily")
+	watch.hours.pressed.emit()
+	check(watch.hourly and not watch.daily and watch.price.text=="7050","hourly switch")
+	await shot(watch,"hourly")
 	ui.queue_free()
 	await process_frame
 	print("trade_depth_verify ","PASS" if failures==0 else "FAIL")

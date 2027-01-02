@@ -25,6 +25,10 @@ var reward_preview: Label
 var siege_entry: Label
 var catapult: Button
 var ballista: Button
+var orders: Label
+var tax_buttons: Array[Button] = []
+var merc: Button
+var repair: Button
 var personal: Label
 var roster_id := 0
 var member_count := 0
@@ -133,6 +137,11 @@ func _ready() -> void:
 	siege_entry.hide()
 	catapult = _button(panel, "造投石车", Rect2(365,320,152,44), GameApp.send_war.bind("catapult"))
 	ballista = _button(panel, "造弩炮", Rect2(528,320,152,44), GameApp.send_war.bind("ballista"))
+	orders = _label(panel, "", Rect2(24,371,337,48), 15, JADE)
+	for rate in [0,5,10]:
+		tax_buttons.append(_button(panel, "%d%%" % rate, Rect2(365+108*tax_buttons.size(),373,99,44), GameApp.send_war.bind("tax%d" % rate)))
+	merc = _button(panel, "雇佣兵 · 10", Rect2(365,373,152,44), GameApp.send_war.bind("merc"))
+	repair = _button(panel, "抢修城墙", Rect2(528,373,152,44), GameApp.send_war.bind("repair"))
 	personal = _label(panel, "", Rect2(24,340,318,48), 15, JADE)
 	flag_preview = _label(panel, "", Rect2(24,310,318,26), 15, GOLD)
 	flag_preview.hide()
@@ -371,7 +380,17 @@ func _siege_preview(s: Dictionary, bidding: bool, qualified: bool) -> void:
 				enter.text = "请先复活"
 				hint = "已入围 · 复活后从普通地图入场"
 	siege_entry.text = "入场时段   " + window + "\n" + hint
-	reward_preview.text = "胜盟全员平分 %s 金币 · 邮件发放\n正分最高夺城 · 获城主称号\n在任盟员打怪：金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp]
+	var rate := int(s.lord.get("rate",0))
+	var levy := int(s.tax)*rate/100
+	if s.lord.has("rate") and not strip.visible:
+		panel.size.y = 429
+		orders.show()
+		orders.text = "城税 %d%% · 在任盟分得 %s 金币\n封榜锁税 · 税率每 5%% 少 2–3%% 打怪金币" % [rate,_gold(levy)]
+		for i in tax_buttons.size():
+			var btn := tax_buttons[i]
+			btn.show()
+			btn.disabled = not bidding or GameApp.guild_id <= 0 or GameApp.guild_id != int(s.lord.id) or GameApp.guild_leader_id != GameApp.my_account_id or rate == i*5
+	reward_preview.text = "胜盟全员平分 %s 金币 · 邮件发放\n正分最高夺城 · 获城主称号\n在任盟员打怪：金币 +%d%% · 经验 +%d%%" % [_gold(int(s.tax)-levy), s.gold, s.exp]
 
 func _workshop(s: Dictionary) -> void:
 	var r: Dictionary = s.siege
@@ -386,6 +405,16 @@ func _workshop(s: Dictionary) -> void:
 	ballista.show()
 	var own := target >= 0 and int(s.flags[target].owner) == GameApp.guild_id
 	var blocked: bool = target < 0 or r.has("engine") or s.revive > 0 or int(s.flags[target].get("hp",0)) == 0
+	if r.has("credit"):
+		panel.size.y = 429
+		orders.show()
+		merc.show()
+		repair.show()
+		var gate: Dictionary = s.flags[target] if target >= 0 else {}
+		var unavailable := target < 0 or int(s.revive) > 0 or int(gate.get("hp",0)) <= 0
+		merc.disabled = unavailable or r.hired or r.credit < 10 or gate.has("mercTime")
+		repair.disabled = unavailable or not own or gate.has("repair") or gate.get("contested",false) or int(gate.get("hp",0)) >= int(gate.get("maxHp",100))
+		orders.text = "可用战功 %d · 佣兵 10 秒攻门或减伤 8/秒\n留守 8 格内 · 每 3 秒修 15 / 35，敌入圈中断" % r.credit
 	catapult.disabled = blocked or own
 	ballista.disabled = blocked
 	lord.text = "攻城工坊   ·   " + (FLAGS[target] if target >= 0 else "靠近城门 8 格内")
@@ -396,6 +425,10 @@ func _workshop(s: Dictionary) -> void:
 	reward_preview.text = "城门过半且无争夺，可在门前复活\n战功   夺点 +20   击杀 +%d   炮击 +2\n最高战功获 MVP，同分账号编号小者优先" % s.kill
 
 func _refresh() -> void:
+	orders.hide()
+	merc.hide()
+	repair.hide()
+	for btn in tax_buttons: btn.hide()
 	catapult.hide()
 	ballista.hide()
 	enter.show()
@@ -513,7 +546,12 @@ func _refresh() -> void:
 			if f.get("contested",false): phase = "争夺"
 			var tint := JADE if hp > 50 else CORAL
 			state = "%s  %s %d/%d" % [_short(owner),phase,hp,f.maxHp]
-			cards[i].text = "%s   %d,%d\n%s" % [FLAGS[i],f.x,f.y,state]
+			var detail := "%d,%d" % [f.x,f.y]
+			if f.has("mercTime"):
+				detail = ("我佣" if int(f.mercGuild)==GameApp.guild_id else "敌佣") + "%ds" % f.mercTime
+			if f.has("repair"):
+				detail += (" 支撑" if f.repair > 3 else " 加固") + "%ds" % f.repair
+			cards[i].text = "%s  %s\n%s" % [FLAGS[i],detail,state]
 			cards[i].add_theme_color_override("font_color",tint)
 			meters[i].max_value = f.maxHp
 			meters[i].value = hp

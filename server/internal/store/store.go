@@ -64,11 +64,16 @@ type SpriteArena struct {
 }
 
 type Pets struct {
-	AutoLoot    bool   `json:"autoLoot"`
-	HealReadyAt int64  `json:"healReadyAt"` // Unix milliseconds, shared across followers
-	Eggs        int    `json:"eggs"`
-	Active      int    `json:"active"`
-	Levels      [4]int `json:"levels"`
+	Lineage     [4]int      `json:"lineage"`
+	Skills      [4]int      `json:"skills"`
+	Books       [3]int      `json:"books"`
+	Serial      int         `json:"serial"`
+	Ladder      SpriteArena `json:"ladder"`
+	AutoLoot    bool        `json:"autoLoot"`
+	HealReadyAt int64       `json:"healReadyAt"` // Unix milliseconds, shared across followers
+	Eggs        int         `json:"eggs"`
+	Active      int         `json:"active"`
+	Levels      [4]int      `json:"levels"`
 }
 
 type Expedition struct {

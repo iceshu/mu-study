@@ -71,7 +71,12 @@ func _action(x:int,y:int,width:int,label:String,action:String,id:int,fee:int,lv:
 	b.add_theme_font_size_override("font_size", 16)
 	b.text = label
 	b.disabled = disabled
-	if action == "pet_mode":
+	if action == "pet_page":
+		PanelSkin.chip(b,pet_page == id)
+		b.pressed.connect(func() -> void:
+			pet_page = id
+			_refresh())
+	elif action == "pet_mode":
 		PanelSkin.chip(b,pet_batch == (id == 1))
 		b.pressed.connect(func() -> void:
 			pet_batch = id == 1
@@ -344,6 +349,7 @@ const Growth = preload("res://scripts/ui/companion_growth.gd")
 
 const PetGrowth = preload("res://scripts/ui/pet_growth.gd")
 var pet_batch := false
+var pet_page := 0
 
 func _pet_away(id: int) -> bool:
 	for trip in state.get("expedition", {}).get("trips", []):
@@ -351,6 +357,11 @@ func _pet_away(id: int) -> bool:
 	return false
 
 func _pet_actions(data: Dictionary) -> void:
+	if data.has("training"):
+		if pet_page:
+			_training_actions(data)
+			return
+		_action(590,308,135,"繁育 · 书 · 榜","pet_page",1,0,0)
 	var p: Dictionary = data.collection
 	for i in 4:
 		var x := 28 + i*179
@@ -375,6 +386,9 @@ func _pet_line(x: int, y: int, label: String, ink: Color) -> void:
 	panel.draw_string(MuTheme.body_font(),Vector2(x-84,y),label,HORIZONTAL_ALIGNMENT_CENTER,168,15,ink)
 
 func _paint_pets(data: Dictionary) -> void:
+	if pet_page and data.has("training"):
+		_paint_training(data)
+		return
 	var p: Dictionary = data.collection
 	var rules: Dictionary = data.rules
 	var owned := 0
@@ -419,12 +433,91 @@ func _paint_pets(data: Dictionary) -> void:
 	_text(24,78,"蛋 ×%d   金币 %d   防御 +%d" % [p.eggs,data.get("gold",0),data.bonus],GOLD,16)
 	_text(332,78,Growth.summary(track,owned),Growth.MINT if owned == 4 else DIM,16)
 	if int(data.get("heal",0)) > 0:
-		_text(281,326,"跟随 %d 阶 · 攻击 +%d · 宠疗 %d%%（%d秒）· 自动拾取%s" % [data.stage,data.attack,data.heal,rules.cooldown,"开" if p.get("autoLoot",false) else "关"],Growth.MINT,15)
+		_text(274,326,"%d阶 攻+%d 宠疗%d%%/%d秒 拾取%s" % [data.stage,data.attack,data.heal,rules.cooldown,"开" if p.get("autoLoot",false) else "关"],Growth.MINT,15)
 	else:
-		_text(281,326,"收藏加成永久叠加，不必跟随。批量按逐级总价一次扣款。",DIM,15)
+		_text(274,326,"收藏加成永久叠加，不必跟随。",DIM,15)
 	var msg := str(state.get("msg",""))
-	_text(281,347,Growth.roadmap(track,"级") if msg.is_empty() else msg,GOLD,15)
-	_text(281,365,"来源 · 塔外首领掉落宠物蛋（%d%%）  ·  孵化后喂养金币成长" % rules.get("chance",25),DIM,14)
+	_text(274,347,"塔外首领掉蛋 %d%% · 喂养金币成长" % rules.get("chance",25) if msg.is_empty() else msg.left(20),GOLD,14)
+
+func _training_actions(data: Dictionary) -> void:
+	var p: Dictionary = data.collection
+	var a: Dictionary = data.training
+	var id := int(p.active)
+	for i in 4:
+		_action(20+i*123,62,116,["返回收藏","血脉繁育","技能书","宠物天梯"][i],"pet_page",i,0,0)
+	_action(620,62,104,"刷新","info",0,0,0)
+	if not id: return
+	var serial := int(p.serial)
+	if pet_page == 1:
+		var column := 0
+		for i in 4:
+			if i+1 == id: continue
+			var blocked := int(p.eggs)<1 or int(p.lineage[id-1])>=3 or mini(int(p.levels[id-1]),int(p.levels[i]))<4 or _pet_away(i+1)
+			_action(36+column*237,235,198,"远征中" if _pet_away(i+1) else "配对 · 1 枚蛋","pet_breed",id,i+1,serial,blocked)
+			column += 1
+	elif pet_page == 2:
+		for i in 3:
+			var x := 36+i*237
+			var known := int(p.skills[id-1]) == i+1
+			_action(x,234,112,"购入 %d" % a.price,"pet_buy",id,i+1,serial,int(data.gold)<int(a.price) or int(p.books[i])>=int(a.limit))
+			_action(x+118,234,80,"已学" if known else ("替换" if int(p.skills[id-1]) else "学习"),"pet_learn",id,i+1,serial,known or not int(p.books[i]))
+	else:
+		var blocked := not int(a.left) or not int(a.rival.id)
+		_action(39,232,280,"挑战镜像 · 剩余 %d 次" % a.left,"pet_duel",id,int(a.ticket),serial,blocked)
+		PanelSkin.chip(buttons.back(),not blocked)
+
+func _skill_name(data: Dictionary, skill: int) -> String:
+	return str(data.training.names[skill-1]) if skill else "无技能"
+
+func _paint_training(data: Dictionary) -> void:
+	var p: Dictionary = data.collection
+	var a: Dictionary = data.training
+	var k := int(p.active)-1
+	var names: Array = data.rules.names
+	if k < 0:
+		_text(215,221,"请先在收藏页选择一只宠物跟随",GOLD,20)
+		return
+	_text(26,137,"%s   Lv.%d   ·   血脉 %d/3   ·   %s" % [names[k],p.levels[k],p.lineage[k],_skill_name(data,int(p.skills[k]))],Growth.MINT,18)
+	_text(486,137,"宠物蛋 ×%d     金币 %d" % [p.eggs,data.gold],GOLD)
+	var note := ""
+	if pet_page < 3:
+		for col in 3:
+			var x := 20+237*col
+			var i := col+1 if pet_page == 1 and col >= k else col
+			var ink: Color = COLORS[i]
+			var box := Rect2(x,152,230,139)
+			panel.draw_rect(box,Color(ink,0.08))
+			panel.draw_rect(box,Color(ink,0.55),false,1)
+			var title: String
+			var detail: String
+			if pet_page == 1:
+				title = "%s   Lv.%d" % [names[i],p.levels[i]] if int(p.levels[i]) else "%s · 未收藏" % names[i]
+				detail = "子代 · " + _skill_name(data,int(p.skills[k]) if int(p.skills[k]) else int(p.skills[i]))
+				note = "双亲需 4 级 · 子代接替跟随宠，保留等级与技能，空槽继承副亲技能。每代双攻 +2。"
+			else:
+				title = "%s之书   ×%d" % [a.names[i],p.books[i]]
+				detail = ["双攻 +6  /  对战伤害 +4","防御 +6  /  对战减伤 4","宠疗 +8%  /  次轮回复 18"][i]
+				note = "每宠一个技能槽 · 学习消耗一本，替换会覆盖旧技能。跟随时生效。天梯获胜也可得书。"
+			_text(x+20,186,title,ink,20)
+			_text(x+20,218,detail,DIM,15)
+	else:
+		var r: Dictionary = a.rival
+		_text(30,175,"积分 %d    ·    排名 %s" % [p.ladder.points,str(int(a.rank)) if int(a.rank) else "待刷新"],GOLD,19)
+		var foe := "暂无对手 · 每 5 分钟更新"
+		if int(r.id): foe = "对手 %s · %s Lv.%d · %s" % [str(r.name).left(7),names[int(r.id)-1],r.level,_skill_name(data,int(r.skill))]
+		_text(30,209,foe,DIM,15)
+		_text(396,174,"天梯前三                          积分",GOLD,17)
+		var n := 0
+		for row in (a.top if a.get("top") else []):
+			_text(396,206+n*32,"%d    %s · %s" % [n+1,str(row.name).left(8),names[int(row.id)-1]],COLORS[int(row.id)-1])
+			_text(638,206+n*32,str(int(row.points)),GOLD)
+			n += 1
+		note = "每日 5 次 · 五轮比余血，平局守方胜。胜 +24 分及随机技能书，败 −8 分。"
+		_text(28,343,str(p.ladder.replay),Growth.MINT,15)
+	_text(28,318,note,DIM,15)
+	if state.get("msg",""):
+		panel.draw_rect(Rect2(20,324,705,28),Color("211916"))
+		_text(28,345,str(state.msg),GOLD)
 
 func _agent_name(id: int) -> String:
 	return "佣兵" if id == 5 else str(state.pets.rules.names[id-1])
