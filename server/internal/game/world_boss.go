@@ -309,6 +309,7 @@ func (w *World) despawnMonsterQuiet(e *Entity) {
 	if e == nil || e.Kind != "monster" {
 		return
 	}
+	w.endBossCast(e)
 	e.Dead = true
 	neighbors := w.grid.Neighbors9(e.X, e.Y)
 	w.grid.Remove(e.ID)

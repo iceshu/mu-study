@@ -249,7 +249,10 @@ func _paint() -> void:
 	if not shade.visible:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		if state.get("phase") == "result":
-			if state.get("regroup", false):
+			if state.has("grade"):
+				_text(18, 26, "%s 级   ·   %d 秒通关   ·   含评级金币 +%d" % [state.grade, state.elapsed, state.bonus], 17, MU.GOLD_HI, 410, true)
+				_text(18, 48, str(state.msg), 15, MU.TEXT_MAIN, 410)
+			elif state.get("regroup", false):
 				_text(20, 27, str(state.msg) + "   ·   回城重整", 18, MU.GOLD_HI, 264, true)
 				_text(20, 48, "重新集结，确认出发前不扣费", 15, MU.TEXT_SUB)
 			else:
@@ -262,6 +265,23 @@ func _paint() -> void:
 			_text(15, 25, "团队副本   ·   阶段 %d / %d   %s" % [state.wave, state.waves, state.form], 16, MU.GOLD_HI, 236)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
 			_text(80, 47, "观战 · 转阶段复活" if state.dead else "击败首领的所有形态", 14, MU.TEXT_SUB)
+		elif state.has("stage"):
+			var waiting := int(state.get("spawnIn", 0)) > 0
+			var wave := int(state.wave) + int(waiting)
+			var count: String = "" if waiting else "   余%d" % state.remaining
+			_text(15, 24, "%d/%d   %s%s" % [wave, state.waves, state.stage, count], 16, MU.GOLD_HI, 238)
+			_text(15, 46, clock, 15, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
+			var hint := "%s 级  ·  金币 +%d" % [state.get("grade", ""), state.get("bonus", 0)]
+			var color := MU.TEXT_SUB
+			if waiting:
+				hint = "%d 秒后出现" % state.spawnIn
+				color = MU.GOLD_HI
+			elif state.dead:
+				hint = "观战 · 清波后复活"
+			elif state.has("strikeIn"):
+				hint = "撤离红格！  %d 秒" % state.strikeIn
+				color = Color("ff9768")
+			_text(82, 46, hint, 15, color, 168)
 		else:
 			_text(15, 25, "第 %d / %d 波    ·    剩余 %d" % [state.wave, state.waves, state.remaining], 17, MU.GOLD_HI)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)

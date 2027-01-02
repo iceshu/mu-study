@@ -49,8 +49,21 @@ func (w *World) onTravel(sess *net.Session, f proto.Frame) {
 	})
 }
 
-// The world loop serializes validation, payment and handoff. Visit history
-// belongs to the codex; no second unlock list to migrate or reconcile.
+// Derive passes from persisted turn-ins, including those before the update.
+// A pass is not a visit and must not grant exploration credit.
+func (w *World) travelUnlocked(e *Entity, id string) bool {
+	if e.codex.Maps[id] {
+		return true
+	}
+	for qid, st := range e.Quests {
+		if st != nil && st.Done && w.content.Quests[qid].TravelUnlock == id {
+			return true
+		}
+	}
+	return false
+}
+
+// The world loop serializes validation, payment and handoff.
 func (w *World) travel(e *Entity, id string, now int64) (proto.Travel, *World) {
 	out := proto.Travel{Gold: e.Gold, Points: []proto.TravelPoint{}}
 	if w.content == nil || w.content.Travel.CooldownSec == 0 || w.realm == nil {
@@ -69,7 +82,7 @@ func (w *World) travel(e *Entity, id string, now int64) (proto.Travel, *World) {
 		switch {
 		case msg != "":
 			out.Msg = msg
-		case !e.codex.Maps[id]:
+		case !w.travelUnlocked(e, id):
 			out.Msg = "请先到访该地图"
 		case now < e.travelReadyMS:
 			out.Msg = "快速旅行冷却中"
@@ -87,7 +100,7 @@ func (w *World) travel(e *Entity, id string, now int64) (proto.Travel, *World) {
 	}
 	for _, p := range w.realm.teleportTargets("") {
 		p.Fee = rules.Gold
-		point := proto.TravelPoint{Teleport: p, Unlocked: e.codex.Maps[p.MapID], Current: p.MapID == w.mapID}
+		point := proto.TravelPoint{Teleport: p, Unlocked: w.travelUnlocked(e, p.MapID), Current: p.MapID == w.mapID}
 		if dest := w.realm.World(p.MapID); dest != nil {
 			point.SpawnSafe = dest.inSafeZone(dest.terrain.Spawn())
 		}

@@ -123,6 +123,10 @@ func _ready() -> void:
 	_entry_step("audio")
 	_load_map_data()
 	_entry_step("map_data")
+	if GameApp.map_id == "devilsquare":
+		var traps := preload("res://scripts/game/dungeon_traps.gd").new()
+		traps.name = "DungeonTraps"
+		add_child(traps)
 	_props_root = Node3D.new()
 	_props_root.name = "Props"
 	add_child(_props_root)
@@ -171,6 +175,7 @@ func _ready() -> void:
 	GameApp.entity_move.connect(_on_entity_move)
 	GameApp.follow_move.connect(_on_follow_move)
 	GameApp.dash_move.connect(func(id: int, path: Array, speed: float) -> void: _on_entity_move(id, path, speed, true))
+	add_child(preload("res://scripts/game/boss_warnings.gd").new())
 	GameApp.damage_event.connect(_on_damage)
 	GameApp.entity_die.connect(_on_entity_die)
 	GameApp.exp_gain.connect(_on_exp_gain)

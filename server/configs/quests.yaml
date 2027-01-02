@@ -212,6 +212,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 203
+    travelUnlock: noria
     name: 勇者大陆的暗黑魔王
     npcId: 3
     minLevel: 83
@@ -261,6 +262,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 207
+    travelUnlock: devias
     name: 仙踪林的哥布林王
     npcId: 8
     minLevel: 25
@@ -310,6 +312,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 211
+    travelUnlock: atlans
     name: 冰风谷的冰后
     npcId: 9
     minLevel: 35
@@ -408,6 +411,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 219
+    travelUnlock: elbeland
     name: 冰霜之城的冰霜巨蛛
     npcId: 3
     minLevel: 145
@@ -494,6 +498,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 226
+    travelUnlock: darkforest
     name: 幻术园的灰熊队长
     npcId: 3
     minLevel: 145
@@ -543,6 +548,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 230
+    travelUnlock: kanturu
     name: 幽暗森林的丛林召唤者
     npcId: 3
     minLevel: 145
@@ -641,6 +647,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 238
+    travelUnlock: karutan
     name: 坎特鲁的咒怨魔王
     npcId: 3
     minLevel: 170
@@ -727,6 +734,7 @@ quests:
       items:
         - {tplId: 101, count: 5}
   - id: 245
+    travelUnlock: kalima
     name: 卡伦特的邪灵石巨人
     npcId: 3
     minLevel: 210
@@ -892,6 +900,7 @@ quests:
     objectives: [{type: kill, tplId: 45, count: 18}]
     rewards: {exp: 5400, gold: 1800, items: [{tplId: 101, count: 5}]}
   - id: 258
+    travelUnlock: tarkan
     name: 海沟的幽灵巨人
     npcId: 9301
     minLevel: 101
@@ -905,6 +914,7 @@ quests:
     objectives: [{type: kill, tplId: 53, count: 18}]
     rewards: {exp: 6480, gold: 2160, items: [{tplId: 101, count: 5}]}
   - id: 260
+    travelUnlock: icarus
     name: 断柱后的狼群
     npcId: 9401
     minLevel: 124
@@ -918,6 +928,7 @@ quests:
     objectives: [{type: kill, tplId: 57, count: 18}]
     rewards: {exp: 7560, gold: 2520, items: [{tplId: 101, count: 5}]}
   - id: 262
+    travelUnlock: calmness
     name: 飞龙圣殿
     npcId: 9501
     minLevel: 141

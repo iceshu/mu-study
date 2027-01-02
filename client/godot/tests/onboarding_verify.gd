@@ -80,7 +80,7 @@ func run() -> void:
 	world._adventure.set_enabled(false)
 	quest.kills[0].count = 10
 	state.apply_sync({"quests":[quest]})
-	check(guide.step == 4 and world._adventure.quest_destination().get("npc") == 3, "return on kill target")
+	check(guide.step == 4 and world._adventure.quest_destination().is_empty() and guide.action.text.contains("原地"), "turn in without returning")
 	quest.done = true
 	state.apply_sync({"quests":[quest]})
 	check(guide.step == 5, "turn-in waits for equip")

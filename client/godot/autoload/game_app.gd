@@ -11,6 +11,7 @@ signal status(msg: String)
 signal ping_updated(rtt_ms: int)  ## -1 means unavailable (`PING: --`)
 
 ## —— 战斗/背包推送（G-02）——
+signal boss_cast(payload: Dictionary)
 signal damage_event(payload: Dictionary)      ## S2C_Damage 1016
 signal entity_die(entity_id: int, killer_id: int)  ## S2C_EntityDie 1017
 signal exp_gain(payload: Dictionary)         ## S2C_ExpGain 1018

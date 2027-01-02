@@ -96,7 +96,7 @@ func refresh() -> void:
 	else:
 		step = ACCEPT if state.npc_quest_ids.has(OFFER) else TALK
 	state.guide_offer = OFFER if step <= RETURN else 0
-	var hints := ["", "找酒吧老板对话", "接南门蜘蛛任务", "点蜘蛛攻击", "回酒吧交任务", "查看穿戴指引", "开启自动挂机"]
+	var hints := ["", "找酒吧老板对话", "接南门蜘蛛任务", "点蜘蛛攻击", "原地交任务", "查看穿戴指引", "开启自动挂机"]
 	action.text = "%d/6  ›  %s" % [step, hints[step]]
 	reset_size()
 
@@ -123,6 +123,7 @@ func sync() -> void:
 func _act() -> void:
 	match step:
 		ACCEPT: hud._open_quest_panel(OFFER)
+		RETURN: GameApp.send_quest_complete(OFFER)
 		EQUIP: hud.open_journey(true)
 		AUTO:
 			hud._auto_battle_button.pressed.emit()

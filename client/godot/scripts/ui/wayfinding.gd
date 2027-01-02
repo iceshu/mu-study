@@ -12,6 +12,8 @@ var goal := NONE
 var path: Array = []
 var next_step := 0
 var bearing := Vector2.ZERO
+var arrow_origin := Vector2.ZERO
+var arrow_dir := Vector2.ZERO
 var _portal_map := ""
 var _portal := NONE
 var _map := ""
@@ -30,6 +32,7 @@ func _quest_pins() -> void:
 		var npc: Dictionary = ServerRules.NPC_LOCATIONS.get(int(state.definition(id).get("npcId", 0)), {})
 		if npc.get("map") != _map: continue
 		var tile := Vector2i(npc.x, npc.y)
+		if state.remote_ready(id): continue
 		if state.complete_reason(id).is_empty(): pins[tile] = "?"
 		elif not pins.has(tile) and state.available(id, GameApp.level): pins[tile] = "!"
 
@@ -67,6 +70,7 @@ func sample(world, safe: Array) -> void:
 	path = []
 	next_step = 0
 	bearing = Vector2.ZERO
+	arrow_dir = Vector2.ZERO
 	if not is_instance_valid(world) or not is_instance_valid(world._me):
 		return
 	if _map != GameApp.map_id:
@@ -124,6 +128,8 @@ func sample(world, safe: Array) -> void:
 			route_text += "  " + direction(delta).replace(" · ", "")
 	elif not dest.is_empty():
 		route_text = "无直达路线 · 请先换图"
+	elif GameApp.quest_state.remote_ready(GameApp.quest_state.tracked_id()):
+		route_text = "点击原地交付 · 领取奖励"
 	elif GameApp.quest_state.tracked_id():
 		route_text = "暂无坐标 · 点击查看日志"
 	var target := quest if quest != NONE else goal
@@ -135,6 +141,12 @@ func sample(world, safe: Array) -> void:
 	if target == NONE or target == world._me.tile:
 		return
 	var point := Vector3(target.x * GameConfig.TILE, world.height_at(target.x, target.y), target.y * GameConfig.TILE)
+	# Project a short ground-plane step, not the remote point behind the camera.
+	if quest != NONE and not route_text.begins_with("已到达"):
+		var origin: Vector3 = world._me.global_position
+		var step := Vector3(point.x - origin.x, 0, point.z - origin.z).normalized()
+		arrow_origin = cam.unproject_position(origin)
+		arrow_dir = arrow_origin.direction_to(cam.unproject_position(origin + step))
 	if not cam.is_position_behind(point) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(point)):
 		return
 	# Camera-space XY stays oriented even for targets behind the eye.
@@ -153,7 +165,7 @@ func draw_edge(canvas: Control, safe: Rect2) -> void:
 	for tile in projected:
 		var pos: Vector2 = projected[tile]
 		if safe.grow(-18).has_point(pos): _pin(canvas, pos, pins[tile], 13, tile == quest)
-	if bearing == Vector2.ZERO:
+	if arrow_dir != Vector2.ZERO or bearing == Vector2.ZERO:
 		return
 	var half := safe.size * 0.5 - Vector2(30, 78)
 	if half.y <= 0: return
@@ -166,6 +178,22 @@ func draw_edge(canvas: Control, safe: Rect2) -> void:
 	canvas.draw_polyline(pts, INK, 4.0, true)
 	canvas.draw_colored_polygon(pts.slice(0,4), col)
 	canvas.draw_line(tail+bearing*5, tip-bearing*3, Color.WHITE, 1.5, true)
+
+# Draw with the world feedback layer, above compact HUD strips.
+func draw_pointer(canvas: Control) -> void:
+	if arrow_dir == Vector2.ZERO: return
+	var height := canvas.get_viewport_rect().size.y
+	var radius := minf(94, height * 0.19) + 3*sin(Time.get_ticks_msec()*0.006)
+	# Keep the tip above the compact chat preview at center + 52px.
+	if height < 520 and arrow_dir.y > 0:
+		radius = minf(radius, maxf(32, (height * 0.5 + 40 - arrow_origin.y) / arrow_dir.y))
+	var wing := arrow_dir.orthogonal() * 12
+	for i in 2:
+		var head := arrow_origin + arrow_dir * (radius - i*12)
+		var base := head - arrow_dir * 9
+		var chevron := PackedVector2Array([base+wing, head, base-wing])
+		canvas.draw_polyline(chevron, INK, 8, true)
+		canvas.draw_polyline(chevron, GOLD if i == 0 else Color("ff962d"), 4, true)
 
 func draw_route(canvas: Control, center: Vector2, radius: float, focus: Vector2, scale: Vector2) -> void:
 	if goal == NONE: return

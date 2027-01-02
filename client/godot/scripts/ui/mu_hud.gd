@@ -28,6 +28,7 @@ var _npc_text_label: Label
 var _dialog_payload: Dictionary = {}
 var _dialog_npc_id: int = 0
 var quest_tracker: Button
+var quest_feedback := preload("res://scripts/ui/quest_float.gd").new()
 var onboarding := preload("res://scripts/ui/onboarding.gd").new()
 var errands := preload("res://scripts/ui/tracker_errands.gd").new()
 var quest_log_button: Button
@@ -614,7 +615,11 @@ func _build_hud_phase2() -> void:
 			_open_quest_panel(0)
 			return
 		var world := get_tree().get_first_node_in_group("movement_authority")
-		if world and world._adventure.navigate_quest(): return
+		var id := GameApp.quest_state.tracked_id()
+		if GameApp.quest_state.remote_ready(id):
+			GameApp.send_quest_complete(id)
+			return
+		if world and world._adventure.navigate_quest(id): return
 		_open_quest_panel(0)
 	)
 	add_child(quest_tracker)
@@ -678,6 +683,8 @@ func _build_hud_phase2() -> void:
 	if not GameApp.story.is_empty(): _tracker_tab = "story"
 	add_child(onboarding)
 	add_child(errands)
+	add_child(quest_feedback)
+	GameApp.quest_state.auto_tracked.connect(_track_new_quest)
 	GameApp.quest_state.changed.connect(_quest_changed)
 	GameApp.quest_state.turned_in.connect(func(id: int):
 		var old := get_node_or_null("QuestFanfare")
@@ -2595,6 +2602,11 @@ func _menu_button_rect() -> Rect2:
 	if _menu_button == null:
 		return Rect2()
 	return Rect2(_menu_button.position, _menu_button.size)
+
+func _track_new_quest(id: int) -> void:
+	if GameApp.quest_state.definition(id).get("autoComplete", false): return
+	_tracker_tab = "quest"
+	_tracker_collapsed = false
 
 func _quest_changed() -> void:
 	_npc_dialog._quest_changed()

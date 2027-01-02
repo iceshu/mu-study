@@ -59,11 +59,11 @@ func run() -> void:
 	check(goal.get('map') == 'lorencia' and goal.get('tile') == Vector2i(50,68), 'unfinished quest resolves monster area')
 	app.quest_state.apply_sync({'quests':[{'id':1,'kills':[{'tplId':1,'count':10}]}]})
 	goal = auto.quest_destination()
-	check(goal.get('tile') == Vector2i(50,53), 'complete quest resolves NPC')
+	check(goal.is_empty() and not auto.navigate_quest(), 'remote claim never routes back to giver')
 	check(auto.first_portal('raklion').get('target') == 'devias', 'cross map chooses first portal hop, not teleport bypass')
 	world._me._attack_remaining = 0
 	world._me.set_tile_instant(50,60)
-	check(auto.navigate_quest(), 'tracker starts GridPathfinder NPC route')
+	check(auto.navigate_quest(2), 'unaccepted offer starts GridPathfinder NPC route')
 	for i in range(100): auto._advance_navigation()
 	check(world._me._moving, 'navigation supplies movement path')
 	world.queue_free(); await process_frame

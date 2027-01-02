@@ -12,6 +12,7 @@ import (
 )
 
 type DungeonConfig struct {
+	Mechanics                           *dungeonMechanics
 	Free, Fee, Seconds, Gold, Exp, Item int
 	HPMember                            int `yaml:"hpMember"`
 	HPLevel                             int `yaml:"hpLevel"`
@@ -40,7 +41,7 @@ func (c *Content) loadDungeon(path string) error {
 			return fmt.Errorf("party_dungeon.yaml: invalid wave %d", i+1)
 		}
 	}
-	return nil
+	return d.Mechanics.validate(*d)
 }
 
 func (c DungeonConfig) price(day string, used int, now time.Time) (int, int) {
@@ -286,6 +287,7 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 }
 
 type dungeonRun struct {
+	dungeonEvents
 	couple                         [2]int64
 	raid                           *TeamRaidConfig
 	affix                          proto.Affix
@@ -301,6 +303,9 @@ func (d *dungeonRun) scale(m MonsterTpl) MonsterTpl {
 	hp := 100 + (d.size-1)*d.cfg.HPMember + (d.average-1)*d.cfg.HPLevel
 	atk := 100 + (d.size-1)*d.cfg.AttackMember + (d.average-1)*d.cfg.AttackLevel
 	m.HP = m.HP * hp / 100
+	if g := d.cfg.Mechanics; g != nil && d.wave == len(d.cfg.Waves)-1 {
+		m.HP = m.HP * g.GuardHP / 100
+	}
 	m.Atk = m.Atk * atk / 100
 	m.DamageMin = m.DamageMin * atk / 100
 	m.DamageMax = m.DamageMax * atk / 100
@@ -449,6 +454,9 @@ func (w *World) nextWave() {
 			x, y, _ = w.openTileIn(dsArena)
 		}
 		name := ""
+		if d.cfg.Mechanics != nil && d.wave == len(d.cfg.Waves)-1 {
+			name = d.stage(w, d.wave)
+		}
 		if d.raid != nil {
 			name = w.content.Monsters[v.Mob].Name + " · " + d.raid.Forms[d.wave-1].Name
 		}
@@ -471,6 +479,7 @@ func dungeonKill(w *World, mob, _ *Entity) {
 func (w *World) pushDungeon(e *Entity, now time.Time) {
 	d := w.dungeon
 	s := proto.DungeonState{Phase: "run", Couple: d.isCouple(), Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
+	d.describe(w, &s, now)
 	if d.raid != nil && d.wave > 0 {
 		s.Raid = true
 		s.Form = d.raid.Forms[d.wave-1].Name
@@ -487,6 +496,7 @@ func tickDungeon(w *World, now time.Time) {
 		return
 	}
 	players := w.playerEntities()
+	w.tickTraps(now, players)
 	alive := false
 	for _, e := range players {
 		alive = alive || !e.Dead
@@ -502,7 +512,14 @@ func tickDungeon(w *World, now time.Time) {
 		w.endDungeon("队伍覆灭")
 		return
 	}
-	if d.remaining == 0 {
+	if !d.spawnAt.IsZero() {
+		if !now.Before(d.spawnAt) {
+			d.spawnAt = time.Time{}
+			w.nextWave()
+		}
+	} else if d.remaining == 0 {
+		d.traps = nil
+		d.strikeAt = time.Time{}
 		for _, e := range players {
 			if e.Dead {
 				w.revivePlayer(e)
@@ -517,11 +534,17 @@ func tickDungeon(w *World, now time.Time) {
 			}
 		}
 		if d.wave == len(d.cfg.Waves) {
+			d.elapsed, d.rating = d.rate(now)
 			w.recordDungeonSpeed(now)
 			w.endDungeon("")
 			return
 		}
-		w.nextWave()
+		if m := d.cfg.Mechanics; m != nil {
+			d.spawnAt = now.Add(time.Duration(m.WaveWarning) * time.Second)
+			d.nextPush = time.Time{}
+		} else {
+			w.nextWave()
+		}
 	}
 	if !d.done && !now.Before(d.nextPush) {
 		for _, e := range players {
@@ -540,6 +563,7 @@ func (w *World) endDungeon(reason string) {
 	c.Gold, c.Exp = affixRewards(c.Gold, c.Exp, d.affix)
 	msg := reason
 	if reason == "" && d.raid == nil && !d.isCouple() {
+		c.Gold += d.rating.Gold
 		msg = fmt.Sprintf("通关 · 经验 +%d · 金币 +%d · %s ×1", c.Exp, c.Gold, w.content.Items[c.Item].Name)
 	}
 	now := time.Now()
@@ -573,7 +597,7 @@ func (w *World) endDungeon(reason string) {
 		if reason == "" || e.dirty {
 			w.savePlayer(e)
 		}
-		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Affix: d.affix, Msg: msg})
+		w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Affix: d.affix, Msg: msg, Grade: d.rating.Grade, Bonus: d.rating.Gold, Elapsed: d.elapsed})
 	}
 	for _, e := range w.playerEntities() {
 		settle(e)

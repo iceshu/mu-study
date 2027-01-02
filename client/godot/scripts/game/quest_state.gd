@@ -3,7 +3,10 @@ class_name QuestState
 
 signal changed
 signal turned_in(id: int)
+signal advanced(id: int, text: String)
+signal auto_tracked(id: int)
 var focused_id := 0
+var _synced := false
 ## Quest definitions come from the runtime catalog (ServerRules.QUESTS).
 var quests: Dictionary = {}
 var npc_quest_ids: Array = []
@@ -17,6 +20,7 @@ func destination(id: int) -> Dictionary:
 
 # Local straight-line distance, then other maps, then unknown destinations.
 func distance_rank(id: int) -> float:
+	if remote_ready(id): return -1.0
 	var dest := destination(id)
 	if dest.is_empty(): return INF
 	if dest.map != GameApp.map_id: return 1e12
@@ -49,6 +53,7 @@ const GUIDE_VERBS := {
 }
 
 func reset() -> void:
+	_synced = false
 	guide_offer = 0
 	focused_id = 0
 	quests.clear()
@@ -57,12 +62,38 @@ func reset() -> void:
 
 func apply_sync(payload: Dictionary) -> void:
 	var previous := quests
+	var tracked := tracked_id()
 	quests = {}
 	for entry in payload.get("quests", []):
 		var id := int(entry.get("id", 0))
 		quests[id] = entry.duplicate(true)
 	if not quests.has(focused_id) or is_finished(focused_id): focused_id = 0
+	# A new acceptance extends the snapshot; a login/replacement does not.
+	var extended := _synced and quests.has_all(previous.keys())
+	_synced = true
+	var next := 0
+	for id in quests:
+		if previous.has(id) or is_finished(id): continue
+		var req := int(definition(id).get("requires", 0))
+		if req and req == tracked and is_finished(req):
+			next = id
+			break
+		if extended and _has_kill_objective(id): next = id
+	if next:
+		focused_id = next
+		auto_tracked.emit(next)
 	changed.emit()
+	for id in previous:
+		if previous[id].get("done", false) or not quests.has(id): continue
+		for obj in definition(id).get("objectives", []):
+			var kind := str(obj.get("type", "kill"))
+			if kind not in ["kill", "pickup", "collect"]: continue
+			var tpl := int(obj.get("tplId", 0))
+			var old := progress(id, tpl, previous) if kind == "kill" else guide_progress(id, kind, previous)
+			var count := progress(id, tpl) if kind == "kill" else guide_progress(id, kind)
+			if count > old:
+				var label := "击杀 · " + str(obj.get("name", "目标")) if kind == "kill" else "收集 · 战利品"
+				advanced.emit(id, "%s   %d/%d" % [label, count, int(obj.count)])
 	# No celebration for login history, failed requests or replayed snapshots.
 	for id in previous:
 		if not previous[id].get("done", false) and is_finished(id): turned_in.emit(id)
@@ -86,14 +117,14 @@ func set_npc_quests(ids: Array) -> void:
 func definition(id: int) -> Dictionary:
 	return ServerRules.QUESTS.get(str(id), {})
 
-func progress(id: int, tpl_id: int) -> int:
-	for kill in quests.get(id, {}).get("kills", []):
+func progress(id: int, tpl_id: int, snapshot := quests) -> int:
+	for kill in snapshot.get(id, {}).get("kills", []):
 		if int(kill.get("tplId", 0)) == tpl_id:
 			return int(kill.get("count", 0))
 	return 0
 
-func guide_progress(id: int, type: String) -> int:
-	for entry in quests.get(id, {}).get("prog", []):
+func guide_progress(id: int, type: String, snapshot := quests) -> int:
+	for entry in snapshot.get(id, {}).get("prog", []):
 		if str(entry.get("type", "")) == type:
 			return int(entry.get("count", 0))
 	return 0
@@ -118,6 +149,25 @@ func _has_kill_objective(id: int) -> bool:
 		if str(objective.get("type", "kill")) == "kill":
 			return true
 	return false
+
+func remote_ready(id: int) -> bool:
+	return complete_reason(id).is_empty() and _has_kill_objective(id)
+
+func travel_reward(id: int) -> String:
+	var mid := str(definition(id).get("travelUnlock", ""))
+	if mid.is_empty(): return ""
+	return "快速旅行 · " + map_label(mid)
+
+static func map_label(mid: String) -> String:
+	const NAMES := {
+		"lorencia": "勇者大陆", "devias": "冰风谷", "noria": "仙踪林",
+		"dungeon": "地下城", "bloodcastle": "血色城堡", "devilsquare": "恶魔广场",
+		"icarus": "天空之城", "tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯",
+		"raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "卡伦特",
+		"elbeland": "幻术园", "darkforest": "幽暗森林", "kanturu": "坎特鲁",
+		"calmness": "安宁池", "kalima": "卡利马", "crywolf": "狼魂要塞",
+	}
+	return str(NAMES.get(mid, mid))
 
 func complete_reason(id: int) -> String:
 	if not quests.has(id): return "尚未接受任务"

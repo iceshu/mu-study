@@ -334,6 +334,7 @@ static func resolve_quest(state: QuestState, id: int) -> Dictionary:
 		var definition: Dictionary = state.definition(id)
 		if not state.quests.has(id):
 			return _npc_destination(int(definition.get('npcId', 0)))
+		if state.remote_ready(id): return {}
 		# Unfinished kill → first spawn of that monster tpl.
 		for objective in definition.get('objectives', []):
 			if str(objective.get('type', 'kill')) != 'kill': continue

@@ -202,6 +202,10 @@ func (w *World) spawnMonster(tplID, x, y, spawnIdx, roam int) *Entity {
 }
 
 func (w *World) spawnNamedMonster(tplID, x, y, spawnIdx, roam int, name string) *Entity {
+	return w.spawnWithOwner(tplID, x, y, spawnIdx, roam, name, nil)
+}
+
+func (w *World) spawnWithOwner(tplID, x, y, spawnIdx, roam int, name string, owner *Entity) *Entity {
 	tpl, ok := w.content.Monsters[tplID]
 	if !ok || tpl.HP <= 0 {
 		return nil
@@ -227,6 +231,13 @@ func (w *World) spawnNamedMonster(tplID, x, y, spawnIdx, roam int, name string) 
 		SpawnIdx: spawnIdx,
 		Roam:     roam,
 		AI:       aiIdle,
+	}
+	if owner != nil {
+		e.bossOwner = owner.ID
+		e.MaxHP = max(1, owner.MaxHP/30)
+		e.HP = e.MaxHP
+		e.Atk = max(1, owner.Atk/2)
+		e.TargetID = owner.TargetID
 	}
 	if roam > 0 {
 		// Stagger first roam so co-spawned packs do not step in lockstep.
@@ -479,6 +490,9 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 		w.startReturn(e)
 		return
 	}
+	if tpl.Boss && w.tickBossCast(e, target, now) {
+		return
+	}
 	dist := chebyshevXY(e.X, e.Y, target.X, target.Y)
 	if tpl.SlamRadius > 0 && tpl.SlamWindupSec > 0 && (tpl.Boss || tpl.Rank == "elite") {
 		if !e.aiSlamReady.IsZero() && !now.Before(e.aiSlamReady) {
@@ -517,7 +531,7 @@ func (w *World) tickMonster(e *Entity, now time.Time) {
 			e.frac = 0
 		}
 		interval := monsterAttackEvery
-		if e.frenzied {
+		if e.frenzied || (e.bossCast != nil && e.bossCast.phase == 3) {
 			interval = interval * 3 / 4
 		}
 		if e.LastAttack.IsZero() || now.Sub(e.LastAttack) >= interval {
@@ -716,6 +730,7 @@ func (w *World) startReturn(e *Entity) {
 	if e == nil {
 		return
 	}
+	w.endBossCast(e)
 	e.AI = aiReturn
 	e.TargetID = 0
 	// Resetting contest HP would allow farming damage by leashing.
@@ -907,6 +922,10 @@ func (w *World) monsterSwing(e, target *Entity, now time.Time) {
 		}
 	} else {
 		amount = monsterStrikeDamage(w, e, target)
+	}
+	if e.bossOwner != 0 {
+		amount = max(1, e.Atk-target.Def)
+		crit = false
 	}
 	w.applyDamage(e, target, 0, amount, now, false, crit)
 }

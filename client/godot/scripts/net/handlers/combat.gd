@@ -8,6 +8,7 @@ func _init(owner: Node) -> void:
 
 func routes() -> Dictionary:
 	return {
+		Proto.S2C_BOSS_CAST: handle_boss_cast,
 		Proto.S2C_MONSTER_GAZE: handle_monster_gaze,
 		Proto.S2C_DAMAGE: handle_damage,
 		Proto.S2C_ENTITY_DIE: handle_entity_die,
@@ -23,6 +24,10 @@ func routes() -> Dictionary:
 		Proto.S2C_ATTACK_RESULT: handle_attack_result,
 		Proto.S2C_PICK_UP_RESULT: handle_pick_up_result,
 	}
+
+func handle_boss_cast(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.boss_cast.emit(payload)
 
 func handle_monster_gaze(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

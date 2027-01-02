@@ -297,6 +297,7 @@ type QuestTpl struct {
 	Requires     int              `yaml:"requires,omitempty" json:"requires,omitempty"`
 	AutoStart    bool             `yaml:"autoStart,omitempty" json:"autoStart,omitempty"`
 	AutoComplete bool             `yaml:"autoComplete,omitempty" json:"autoComplete,omitempty"`
+	TravelUnlock string           `yaml:"travelUnlock,omitempty" json:"travelUnlock,omitempty"`
 	Target       *QuestTarget     `yaml:"target,omitempty" json:"target,omitempty"`
 	Objectives   []QuestObjective `yaml:"objectives" json:"objectives"`
 	Rewards      QuestReward      `yaml:"rewards" json:"rewards"`

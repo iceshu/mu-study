@@ -118,7 +118,7 @@ func _toggle() -> void:
 		pending = false
 		snapshot = {}
 		_clear()
-		hint.text = "首次到访解锁快速旅行   ·   找勇者大陆传送使者 (53,63) 普通传送，另计路费"
+		hint.text = "首次到访或完成区域任务链解锁   ·   普通传送找勇者大陆使者 (53,63)"
 		scroll.scroll_vertical = 0
 		status.text = "正在查询…" if GameApp.request_travel() else "请连接服务器查看旅行点"
 

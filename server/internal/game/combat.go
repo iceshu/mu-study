@@ -685,6 +685,11 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	e.Path = nil
 	e.PathIdx = 0
 	w.broadcastDie(e, killer)
+	w.endBossCast(e)
+	if e.bossOwner != 0 {
+		w.despawnMonsterQuiet(e)
+		return
+	}
 	// Trials and raids pay at settlement, never for farming partial runs.
 	ordinary := w.trial == nil && (w.dungeon == nil || w.dungeon.raid == nil && !w.dungeon.isCouple())
 	if ordinary && killer != nil && killer.Kind == "player" && w.content != nil {

@@ -111,7 +111,18 @@ func verify_x7_quest_navigation() -> void:
 	check(goal.get("map") == "lorencia" and goal.get("tile") == Vector2i(50, 68), "kill quest uses monsterSpawns")
 	app.quest_state.apply_sync({"quests": [{"id": 1, "kills": [{"tplId": 1, "count": 10}], "done": false}]})
 	goal = adventure.quest_destination()
-	check(goal.get("tile") == Vector2i(50, 53) and int(goal.get("npc", 0)) == 3, "complete kill quest uses npcLocations")
+	check(goal.is_empty() and app.quest_state.remote_ready(1), "complete kill quest can turn in here")
+	var progress := []
+	app.quest_state.advanced.connect(func(id, text): progress.append([id, text]))
+	app.quest_state.apply_sync({"quests":[{"id":103}]})
+	app.quest_state.apply_sync({"quests":[{"id":103},{"id":200}]})
+	check(app.quest_state.tracked_id() == 200, "new hunt automatically tracked")
+	for i in 2:
+		app.quest_state.apply_sync({"quests":[{"id":103,"prog":[{"type":"pickup","count":1}],"done":true},{"id":200,"kills":[{"tplId":2,"count":1}]}]})
+	check(progress.size() == 2 and progress[0][1].contains("1/1") and progress[1][1].contains("1/14"), "pickup and kill advance once including auto-completion")
+	app.quest_state.apply_sync({"quests":[{"id":200,"done":true},{"id":201},{"id":1}]})
+	check(app.quest_state.tracked_id() == 201, "follow chain over incidental task")
+	check(app.quest_state.travel_reward(203).contains("仙踪林"), "route reward comes from catalog")
 	var expected := {
 		100: Vector2i(50, 60),
 		101: Vector2i(50, 68),
@@ -221,6 +232,22 @@ func capture_x7_nav_screenshots() -> void:
 			hud.queue_redraw()
 			await capture(out.path_join("guide_%d.png" % dims.x))
 		app.my_pos = Vector2i(50, 55)
+		auto.set_enabled(false)
+		for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+			root.size = dims
+			root.content_scale_size = dims
+			hud._test_vp = Vector2(dims)
+			hud._tracker_tab = "quest"
+			hud._layout_touch_ui()
+			app.quest_state.apply_sync({"quests":[{"id":1}]})
+			await process_frame
+			for count in [4,10]:
+				app.quest_state.apply_sync({"quests":[{"id":1,"kills":[{"tplId":1,"count":count}]}]})
+				hud._top_bar.set_minimap_entities([])
+				var guide = hud._top_bar.guide
+				check(guide.arrow_dir.is_normalized() if count == 4 else guide.arrow_dir == Vector2.ZERO and guide.route_text.contains("原地"), "bearing switches to remote claim")
+				hud.queue_redraw()
+				await capture(out.path_join("hunt_%d_%d.png" % [dims.x,count]))
 		app.quest_state.apply_sync({"quests":[{"id":1,"kills":[{"tplId":1,"count":3}]}, {"id":100}]})
 		var journal = load("res://scripts/ui/quest_ui.gd").new()
 		hud.add_child(journal)

@@ -88,6 +88,27 @@ func TestPartyDungeonWaves(t *testing.T) {
 					}
 					return nil
 				}
+				if outcome == "clear" {
+					lead.HP, lead.MaxHP = 100, 100
+					tickDungeon(w, now)
+					if len(d.traps) != 5 || lead.HP != 100 {
+						return fmt.Errorf("expected cross warning: %+v", d.traps)
+					}
+					now = d.strikeAt
+					tickDungeon(w, now)
+					if lead.HP != 78 || len(d.traps) != 0 {
+						return fmt.Errorf("trap damage: %d", lead.HP)
+					}
+					now = d.warnAt
+					tickDungeon(w, now)
+					lead.X += 2
+					now = d.strikeAt
+					tickDungeon(w, now)
+					lead.X -= 2
+					if lead.HP != 78 {
+						return fmt.Errorf("dodge failed")
+					}
+				}
 				if outcome == "offline" {
 					delete(w.entities, mate.ID)
 					w.disconnectDungeon(mate)
@@ -95,6 +116,9 @@ func TestPartyDungeonWaves(t *testing.T) {
 				for i, v := range c.Waves {
 					if d.wave != i+1 || d.remaining != v.Count {
 						return fmt.Errorf("wrong wave %d", d.wave)
+					}
+					if i == len(c.Waves)-2 && (firstMonster(w, 13) != nil || firstMonster(w, 11) == nil || firstMonster(w, 11).Name != "守门将 · 黑熊") {
+						return fmt.Errorf("gate bypassed")
 					}
 					for j := 0; j < v.Count; j++ {
 						m := firstMonster(w, v.Mob)
@@ -104,16 +128,27 @@ func TestPartyDungeonWaves(t *testing.T) {
 						w.killMonster(m, lead, now)
 					}
 					tickDungeon(w, now)
+					if i < len(c.Waves)-1 {
+						if d.spawnAt.Sub(now) != 3*time.Second {
+							return fmt.Errorf("missing warning")
+						}
+						now = d.spawnAt
+						tickDungeon(w, now.Add(-time.Millisecond))
+						if d.wave != i+1 || d.remaining != 0 {
+							return fmt.Errorf("early spawn")
+						}
+						tickDungeon(w, now)
+					}
 					if mate.Dead || mate.HP <= 0 {
 						return fmt.Errorf("wave did not revive")
 					}
 				}
 				w.endDungeon("") // settlement must be idempotent
 				rows, err := db.RushBoard(store.DungeonSpeed, dailyDate(hallMonday(now)), b.ID)
-				if err != nil || len(rows) != 2 || rows[0].MS != int64(c.Seconds-60)*1000 || rows[1].MS != rows[0].MS {
+				if err != nil || len(rows) != 2 || rows[0].MS != now.Sub(d.ends.Add(-time.Duration(c.Seconds)*time.Second)).Milliseconds() || rows[1].MS != rows[0].MS {
 					return fmt.Errorf("bad clear times: %v %v", rows, err)
 				}
-				if !d.done || mate.streak.Current != 2 || mate.Gold != initial+w.content.Streak.First+c.Gold*(100+d.affix.Reward)/100 || mate.Exp != c.Exp*(100+d.affix.Reward)/100 || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
+				if !d.done || mate.streak.Current != 2 || d.rating.Grade != "B" || mate.Gold != initial+250+w.content.Streak.First+c.Gold*(100+d.affix.Reward)/100 || mate.Exp != c.Exp*(100+d.affix.Reward)/100 || bagCount(lead, c.Item) != 1 || lead.daily.Counts[1] != 1 || mate.daily.Counts[1] != 1 {
 					return fmt.Errorf("bad settlement done=%t gold=%d exp=%d bag=%d daily=%v %v", d.done, mate.Gold, mate.Exp, bagCount(lead, c.Item), lead.daily, mate.daily)
 				}
 				mails, err := db.ListMails(ctx, b.ID, 10)

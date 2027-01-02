@@ -44,6 +44,8 @@ type Entity struct {
 	PetrifiedUntil time.Time
 	NextGaze       time.Time
 	aiFleeUntil    time.Time
+	bossCast       *bossCast
+	bossOwner      int64 // temporary, rewardless summon
 	aiSlamUntil    time.Time
 	aiSlamReady    time.Time
 	ID             int64

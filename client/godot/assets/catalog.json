@@ -480,7 +480,7 @@
       "failConsumeGold": true
     }
   ],
-  "version": "5783f1496ef02a3c",
+  "version": "6a0bf5aac92978a1",
   "classes": [
     {
       "advanceFrom": 0,
@@ -2538,6 +2538,7 @@
       "npcId": 3,
       "minLevel": 83,
       "requires": 202,
+      "travelUnlock": "noria",
       "objectives": [
         {
           "type": "kill",
@@ -2633,6 +2634,7 @@
       "npcId": 8,
       "minLevel": 25,
       "requires": 206,
+      "travelUnlock": "devias",
       "objectives": [
         {
           "type": "kill",
@@ -2728,6 +2730,7 @@
       "npcId": 9,
       "minLevel": 35,
       "requires": 210,
+      "travelUnlock": "atlans",
       "objectives": [
         {
           "type": "kill",
@@ -2918,6 +2921,7 @@
       "npcId": 3,
       "minLevel": 145,
       "requires": 218,
+      "travelUnlock": "elbeland",
       "objectives": [
         {
           "type": "kill",
@@ -3084,6 +3088,7 @@
       "npcId": 3,
       "minLevel": 145,
       "requires": 225,
+      "travelUnlock": "darkforest",
       "objectives": [
         {
           "type": "kill",
@@ -3179,6 +3184,7 @@
       "npcId": 3,
       "minLevel": 145,
       "requires": 229,
+      "travelUnlock": "kanturu",
       "objectives": [
         {
           "type": "kill",
@@ -3369,6 +3375,7 @@
       "npcId": 3,
       "minLevel": 170,
       "requires": 237,
+      "travelUnlock": "karutan",
       "objectives": [
         {
           "type": "kill",
@@ -3535,6 +3542,7 @@
       "npcId": 3,
       "minLevel": 210,
       "requires": 244,
+      "travelUnlock": "kalima",
       "objectives": [
         {
           "type": "kill",
@@ -3843,6 +3851,7 @@
       "npcId": 9301,
       "minLevel": 101,
       "requires": 257,
+      "travelUnlock": "tarkan",
       "objectives": [
         {
           "type": "kill",
@@ -3890,6 +3899,7 @@
       "npcId": 9401,
       "minLevel": 124,
       "requires": 259,
+      "travelUnlock": "icarus",
       "objectives": [
         {
           "type": "kill",
@@ -3937,6 +3947,7 @@
       "npcId": 9501,
       "minLevel": 141,
       "requires": 261,
+      "travelUnlock": "calmness",
       "objectives": [
         {
           "type": "kill",

@@ -21,7 +21,19 @@ type DungeonMember struct {
 	Ready  bool   `json:"ready"`
 }
 
+type TrapTile struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
 type DungeonState struct {
+	Stage     string          `json:"stage,omitempty"`
+	SpawnIn   int             `json:"spawnIn,omitempty"`
+	Traps     []TrapTile      `json:"traps,omitempty"`
+	StrikeIn  int             `json:"strikeIn,omitempty"`
+	Grade     string          `json:"grade,omitempty"`
+	Bonus     int             `json:"bonus,omitempty"`
+	Elapsed   int             `json:"elapsed,omitempty"`
 	CheckLeft int             `json:"checkLeft,omitempty"`
 	Regroup   bool            `json:"regroup,omitempty"`
 	Couple    bool            `json:"couple,omitempty"`

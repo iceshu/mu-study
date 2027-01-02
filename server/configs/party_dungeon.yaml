@@ -11,7 +11,18 @@ waves:
   - {mob: 1, count: 4}
   - {mob: 3, count: 5}
   - {mob: 9, count: 6}
+  - {mob: 11, count: 1} # penultimate wave: gatekeeper
   - {mob: 13, count: 1}
+mechanics:
+  wavewarning: 3
+  guardhp: 350 # percent of normal HP
+  trapinterval: 9
+  trapwarning: 3
+  trapdamage: 22 # percent of max HP before mitigation
+  ratings:
+    - {grade: S, seconds: 90, gold: 1500}
+    - {grade: A, seconds: 180, gold: 750}
+    - {grade: B, seconds: 300, gold: 250}
 # Guaranteed per participant, not a shared loot roll.
 gold: 3500
 exp: 1200

@@ -231,12 +231,7 @@ func _npc_loc(npc_id: int) -> Dictionary:
 	return ServerRules.NPC_LOCATIONS.get(npc_id, {})
 
 func _map_cn_name(mid: String) -> String:
-	const NAMES := {
-		"lorencia": "勇者大陆", "devias": "冰风谷", "noria": "仙踪林",
-		"dungeon": "地下城", "bloodcastle": "血色城堡", "devilsquare": "恶魔广场",
-		"icarus": "天空之城", "tarkan": "死亡沙漠", "atlans": "亚特兰蒂斯", "raklion": "冰霜之城", "loren": "罗兰峡谷", "karutan": "坎特鲁",
-	}
-	return str(NAMES.get(mid, mid))
+	return QuestState.map_label(mid)
 
 func _update_balance() -> void:
 	var rewards: Dictionary = state.definition(selected).get("rewards", {})
@@ -256,6 +251,9 @@ func _update_balance() -> void:
 
 func _chain_hint(id: int) -> String:
 	var links := PackedStringArray()
+	var pass_name := state.travel_reward(id)
+	if not pass_name.is_empty():
+		links.append(("已解锁：" if state.is_finished(id) else "交付解锁：") + pass_name)
 	for next in ServerRules.QUESTS.values():
 		if int(next.get("requires", 0)) != id: continue
 		var next_id := int(next.id)
@@ -303,7 +301,7 @@ func _update_detail() -> void:
 	var npc_loc := _npc_loc(npc_id)
 	var loc_line := ""
 	if not npc_loc.is_empty():
-		loc_line = "    接取 / 交付：%s (%d, %d)" % [_map_cn_name(str(npc_loc.get("map", "lorencia"))), int(npc_loc.get("x", 0)), int(npc_loc.get("y", 0))]
+		loc_line = "    接取：%s (%d, %d)" % [_map_cn_name(str(npc_loc.get("map", "lorencia"))), int(npc_loc.get("x", 0)), int(npc_loc.get("y", 0))]
 	_name_label.text = "%s · %s" % [data.name, state.status_text(selected)]
 	detail.text = state.objectives_text(selected)
 	_location.text = "等级要求：%d%s" % [int(data.minLevel), loc_line]
@@ -324,6 +322,10 @@ func _update_detail() -> void:
 		var reason := state.complete_reason(selected)
 		action.disabled = not reason.is_empty()
 		message.text = reason
+		if state.remote_ready(selected):
+			action.text = "原地交付"
+			nav_btn.hide()
+			return
 		if nav_btn:
 			var dest := state.destination(selected)
 			nav_btn.disabled = dest.is_empty()
