@@ -1264,37 +1264,41 @@ type ArenaReward struct {
 }
 
 type ArenaState struct {
-	Band    int            `json:"band,omitempty"`
-	Seconds int            `json:"seconds,omitempty"`
-	Power   int            `json:"power,omitempty"`
-	Season  map[string]any `json:"season,omitempty"`
-	Ladder  *LadderState   `json:"ladder,omitempty"`
-	Rank    int            `json:"rank"`
-	Points  int            `json:"points"`
-	Free    int            `json:"free"`
-	Daily   int            `json:"daily,omitempty"`
-	Fee     int            `json:"fee"`
-	Rewards []ArenaReward  `json:"rewards,omitempty"`
-	Choices []RankEntry    `json:"choices"`
-	Active  bool           `json:"active"`
-	Result  string         `json:"result"`
-	Delta   int            `json:"delta"`
-	Msg     string         `json:"msg"`
+	Band     int            `json:"band,omitempty"`
+	Seconds  int            `json:"seconds,omitempty"`
+	Power    int            `json:"power,omitempty"`
+	Season   map[string]any `json:"season,omitempty"`
+	Ladder   *LadderState   `json:"ladder,omitempty"`
+	Rank     int            `json:"rank"`
+	Points   int            `json:"points"`
+	Free     int            `json:"free"`
+	Daily    int            `json:"daily,omitempty"`
+	PaidFee  int            `json:"paidFee,omitempty"`
+	PaidUsed int            `json:"paidUsed,omitempty"`
+	Fee      int            `json:"fee"`
+	Rewards  []ArenaReward  `json:"rewards,omitempty"`
+	Choices  []RankEntry    `json:"choices"`
+	Active   bool           `json:"active"`
+	Result   string         `json:"result"`
+	Delta    int            `json:"delta"`
+	Msg      string         `json:"msg"`
 }
 
 // RankEntry is one row of S2C_RankResult (1081). Equal rebirth+level+exp share a
 // competition rank; arena ties are broken by character ID.
 type RankEntry struct {
-	Rebirth int    `json:"rebirth"`
-	ID      int64  `json:"id,omitempty"`
-	Points  int    `json:"points,omitempty"`
-	Best    int    `json:"best,omitempty"`
-	Power   int    `json:"power,omitempty"` // absent on legacy offline snapshots
-	Rank    int    `json:"rank"`
-	Name    string `json:"name"`
-	Level   int    `json:"level"`
-	Exp     int    `json:"exp"`
-	Class   int    `json:"class"`
+	WinDelta  int    `json:"winDelta,omitempty"` // arena challenge estimates at offer time
+	LossDelta int    `json:"lossDelta,omitempty"`
+	Rebirth   int    `json:"rebirth"`
+	ID        int64  `json:"id,omitempty"`
+	Points    int    `json:"points,omitempty"`
+	Best      int    `json:"best,omitempty"`
+	Power     int    `json:"power,omitempty"` // absent on legacy offline snapshots
+	Rank      int    `json:"rank"`
+	Name      string `json:"name"`
+	Level     int    `json:"level"`
+	Exp       int    `json:"exp"`
+	Class     int    `json:"class"`
 }
 
 type HallChampion struct {

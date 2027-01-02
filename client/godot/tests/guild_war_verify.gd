@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/war-g228/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/gwar2-g285/after/"
 var failures := 0
 
 func check(ok: bool, msg: String) -> void:
@@ -46,10 +46,17 @@ func run() -> void:
 	check(ui.meters[1].value==3 and ui.cards[1].text.contains("60%"),"capture progress")
 	check(ui.cards[1].text.contains("中旗") and ui.cards[1].text.contains("坚守") and ui.cards[2].text.contains("夺取"), "independent flag objectives")
 	check(ui.lord.text.contains("1/3") and ui.lord.text.contains("+1 分/秒") and ui.rules.text.contains("+60 分"), "only owned flags contribute")
+	check(ui.reward_preview.text.contains("全员平分") and not ui.personal.text.contains("荣誉 +"), "legacy payload does not invent credit")
+	app._dispatch_frame(1095,0,{"guildId":7,"leaderId":2,"members":[{"accountId":3},{"accountId":1},{"accountId":2}]})
+	data.merge({"honorPerKill":15,"myKills":4})
+	app._dispatch_frame(1135,0,data)
+	check(ui.personal.text.contains("贡献 40 盟分") and ui.personal.text.contains("荣誉 +60") and ui.reward_preview.text.contains("333334"), "individual credit and roster split with remainder")
+	check(ui.strip.text.contains("+1 分/秒") and ui.strip.text.contains("坚守60%"), "live rate and capture hint")
 	var prep := data.duplicate(true)
+	prep.myKills = 0
 	prep.merge({"open":false,"now":42900,"inside":false,"scores":[],"hold":3,"kill":14},true)
 	for flag in prep.flags: flag.merge({"owner":0,"challenger":0,"progress":0},true)
-	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+	for dims in [Vector2i(1280,844),Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		await frame()
 		await capture("hud")
@@ -75,6 +82,14 @@ func run() -> void:
 	data.flags[1].merge({"owner":7,"challenger":0,"progress":0},true)
 	app._dispatch_frame(1135,0,data)
 	check(ui.cards[0].text.contains("回防") and ui.lord.text.contains("+2 分/秒"), "contested owner still scores")
+	check(ui.compact_score.contains("西回防40%") and ui.compact_score.contains("+2 分/秒"), "narrow target mode prioritizes defense")
+	data.flags[2].contested = true
+	root.size = Vector2i(1280,844)
+	app._dispatch_frame(1135,0,data)
+	check(ui.strip.text.contains("西我·回防40%") and ui.strip.text.contains("东敌·混战") and ui.meters[2].value == 0, "mixed circle clears progress, not ownership")
+	await capture("defend")
+	app.open_war.emit()
+	await capture("contested")
 	data.inside = false
 	app.guild_id = 0
 	app._dispatch_frame(1135,0,data)

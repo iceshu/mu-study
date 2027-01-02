@@ -124,6 +124,10 @@ func arenaSample(rows []store.ArenaRow, me, band int, roll func(int) int) []prot
 		j := i + roll(len(pool)-i)
 		pool[i], pool[j] = pool[j], pool[i]
 	}
+	for i := range pool[:n] {
+		pool[i].WinDelta = arenaDelta(rows[me].Points, pool[i].Points, true)
+		pool[i].LossDelta = arenaDelta(rows[me].Points, pool[i].Points, false)
+	}
 	return pool[:n]
 }
 func (w *World) onArena(sess *net.Session, f proto.Frame) {
@@ -162,6 +166,8 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 	s.Band, s.Seconds, s.Power = c.Band, c.Seconds, w.combatPower(e)
 	s.Free, s.Fee = e.arenaPrice(c, time.Now())
 	s.Daily = c.Free
+	s.PaidFee = c.Fee
+	s.PaidUsed = max(0, e.arenaUsage.Used-c.Free)
 	s.Rewards = make([]proto.ArenaReward, 0, len(c.Tiers))
 	for _, tier := range c.Tiers {
 		s.Rewards = append(s.Rewards, proto.ArenaReward{Rank: tier.End, Gold: tier.Gold})

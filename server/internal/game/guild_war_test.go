@@ -65,14 +65,14 @@ func TestGuildWarCaptureAndPK(t *testing.T) {
 	p.Dead = false
 	a.step([]*Entity{p})
 	a.step([]*Entity{p, q})
-	if a.flags[0].Progress != 0 {
+	if a.flags[0].Progress != 0 || !a.flags[0].Contested {
 		t.Fatal("contested")
 	}
 	for range a.cfg.Capture {
 		a.step([]*Entity{p})
 	}
 	a.step(nil)
-	if a.flags[0].Owner != 3 || a.score[3] != a.cfg.Kill+2*a.cfg.Hold {
+	if a.flags[0].Contested || a.flags[0].Owner != 3 || a.score[3] != a.cfg.Kill+2*a.cfg.Hold {
 		t.Fatal(a.flags, a.score)
 	}
 	for range a.cfg.Capture {
@@ -82,6 +82,27 @@ func TestGuildWarCaptureAndPK(t *testing.T) {
 		t.Fatal("recapture")
 	}
 }
+func TestGuildWarPersonalCredit(t *testing.T) {
+	now := time.Now()
+	a := &guildWar{cfg: warConfig(t), boot: now}
+	a.cfg.Manual = true
+	a.reset(now)
+	w := &World{war: a, content: &Content{}}
+	p := &Entity{AccountID: 7, warGuild: 3}
+	q := &Entity{AccountID: 9, warGuild: 4}
+	w.notePlayerKill(p, q, now)
+	a.publish()
+	view := a.view.Load()
+	w.notePlayerKill(p, q, now)
+	if view.kills[7] != 1 || a.kills[7] != 2 || a.kills[9] != 0 {
+		t.Fatal("personal credit must be per account and snapshot")
+	}
+	a.reset(now)
+	if len(a.kills) != 0 {
+		t.Fatal("credit carried across matches")
+	}
+}
+
 func TestGuildWarCrownAndPersistence(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "war.db")

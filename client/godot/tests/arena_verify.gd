@@ -32,7 +32,19 @@ func run() -> void:
 	for i in 3:
 		data.choices.append({"id": 90+i, "name": ["暮光之刃", "霜月", "林间回响"][i], "class": i+1, "level": 68-i*3, "rank": 12+i*4, "points": 1320-i*34, "power": 15340-i*721})
 	app._on_frame(1119, 0, data)
-	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+	check(ui.buttons[0].visible and ui._usage().contains("剩 3"), "legacy offer without fee schedule or previews")
+	data.merge({"daily":5, "paidFee":5000, "power":14000, "band":10, "seconds":120, "ladder":{},
+		"rewards":[{"rank":1,"gold":50000},{"rank":10,"gold":20000},{"rank":50,"gold":10000},{"rank":100,"gold":5000}]})
+	for i in 3:
+		data.choices[i].merge({"rebirth":2-i, "winDelta":[17,16,15][i], "lossDelta":-8})
+	data.choices[0].power = 17000
+	data.choices[2].power = 11500
+	data.choices[2].points = 1200
+	app._on_frame(1119, 0, data)
+	app._on_frame(1207, 0, {"current":2,"first":3000,"claimed":false,"best":7,"milestones":[{"wins":3,"gold":2000}]})
+	check(ui._daily_reward().contains("10000") and ui._daily_reward().contains("再升 8"), "rank reward and next tier")
+	check(ui._usage().contains("3/5") and ui._usage().contains("5000"), "remaining and future price")
+	for dims in [Vector2i(1280,720), Vector2i(1280,844), Vector2i(844,390)]:
 		root.size = dims
 		for i in 5:
 			await process_frame
@@ -42,12 +54,19 @@ func run() -> void:
 			check(ui.buttons[i].visible and ui.buttons[i].size.y >= 44 and ui.portraits[i] != null and ui.targets[i] == 90+i, "opponent %d" % i)
 		var dir := OS.get_environment("ARENA_OUT")
 		if dir:
-			check(root.get_texture().get_image().save_png(dir.path_join("arena-%dx%d.png" % [dims.x,dims.y])) == OK, "capture")
+			check(root.get_texture().get_image().get_size() == dims and root.get_texture().get_image().save_png(dir.path_join("arena-%dx%d.png" % [dims.x,dims.y])) == OK, "capture")
 	data.free = 0
 	data.fee = 5000
+	data.paidUsed = 2
+	data.rank = 101
 	app._on_frame(1119, 0, data)
 	check(ui.buttons[0].text.contains("5000"), "paid challenge")
-	ui.queue_free()
+	check(ui._usage().contains("付费已用 2") and ui._daily_reward().contains("暂无奖励"), "paid usage and out of rewards")
+	ui.mail.pressed.emit()
+	await process_frame
+	check(hud.has_node("MailUI") and not hud.has_node("ArenaUI"), "open reward mail")
+	if hud.has_node("MailUI"):
+		hud.get_node("MailUI").queue_free()
 	await process_frame
 	hud.open_rank()
 	var board = hud.get_node("RankUI")

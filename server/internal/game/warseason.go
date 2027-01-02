@@ -44,6 +44,11 @@ func (r *Realm) settleWarSeason(now time.Time) {
 }
 
 func (w *World) recordWarKill(id int64, now time.Time) {
+	// Match credit is independent of whether the monthly board is enabled.
+	if w.war.kills == nil {
+		w.war.kills = make(map[int64]int)
+	}
+	w.war.kills[id]++
 	db, ok := w.players.(*store.SQLiteStore)
 	if !ok || id <= 0 || len(w.content.WarSeason) == 0 {
 		return

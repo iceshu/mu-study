@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"sync/atomic"
 	"time"
@@ -58,6 +59,7 @@ type warFlag struct {
 	Owner      int64 `json:"owner"`
 	Challenger int64 `json:"challenger"`
 	Progress   int   `json:"progress"`
+	Contested  bool  `json:"contested,omitempty"`
 }
 type warRank struct {
 	ID    int64  `json:"id"`
@@ -85,6 +87,11 @@ type warState struct {
 	Kill    int              `json:"kill"`
 	Hold    int              `json:"hold"`
 	Tax     int              `json:"tax"`
+
+	// Optional daily-war detail. Only sendWar fills in per-player values.
+	HonorPerKill int           `json:"honorPerKill,omitempty"`
+	MyKills      *int          `json:"myKills,omitempty"`
+	kills        map[int64]int // immutable ordinary-war snapshot, never sent as a leaderboard
 }
 
 // Only the private Loren world's goroutine mutates a match. Other maps read
@@ -98,6 +105,7 @@ type guildWar struct {
 	bids                   []store.SiegeBid
 	flags                  [3]warFlag
 	score                  map[int64]int
+	kills                  map[int64]int
 	names                  map[int64]string
 	lord                   store.CastleLord
 	view                   atomic.Pointer[warState]
@@ -132,6 +140,7 @@ func (a *guildWar) reset(now time.Time) {
 	a.bids = []store.SiegeBid{}
 	a.flags = [3]warFlag{{X: 24, Y: 40}, {X: 40, Y: 40}, {X: 56, Y: 40}}
 	a.score = map[int64]int{}
+	a.kills = nil
 	a.names = map[int64]string{}
 }
 func (a *guildWar) active(now time.Time) bool { return !now.Before(a.start) && now.Before(a.end) }
@@ -147,7 +156,7 @@ func (a *guildWar) publish() {
 		}
 		return rows[i].Score > rows[j].Score
 	})
-	a.view.Store(&warState{SiegeRules: a.cfg.SiegeRules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
+	a.view.Store(&warState{kills: maps.Clone(a.kills), SiegeRules: a.cfg.SiegeRules, Bids: a.bids, Ready: a.running || a.cfg.Slots == 0, Start: a.start.Unix(), End: a.end.Unix(), Lord: a.lord, Flags: a.flags, Scores: rows, Capture: a.cfg.Capture, Radius: a.cfg.Radius, Kill: a.cfg.Kill, Hold: a.cfg.Hold, Tax: a.cfg.Tax})
 }
 func (w *World) refreshWarGuild(e *Entity) {
 	if w.realm == nil || w.realm.war == nil {
@@ -197,6 +206,11 @@ func (w *World) sendWar(e *Entity, seq uint32, msg string) {
 	s.Open = s.Ready && s.Start <= s.Now && s.Now < s.End
 	s.Msg = msg
 	s.Inside = w.war != nil
+	if s.Slots == 0 && w.content != nil {
+		s.HonorPerKill = w.content.Honor.War
+		kills := s.kills[e.AccountID]
+		s.MyKills = &kills
+	}
 	if s.Inside {
 		for _, other := range w.entities {
 			if other.warGuild == e.warGuild {
@@ -274,6 +288,7 @@ func (a *guildWar) step(players []*Entity) {
 		if crystal && !a.hasGate(f.Owner) {
 			f.Owner = 0
 		}
+		f.Contested = false
 		var id int64
 		for _, e := range players {
 			dx, dy := e.X-f.X, e.Y-f.Y
@@ -284,6 +299,7 @@ func (a *guildWar) step(players []*Entity) {
 				continue
 			}
 			if id != 0 && id != e.warGuild {
+				f.Contested = a.cfg.Slots == 0
 				id = 0
 				break
 			}

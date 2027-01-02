@@ -16,6 +16,7 @@ func TestArenaBand(t *testing.T) {
 	rows := make([]store.ArenaRow, 50)
 	for i := range rows {
 		rows[i].ID = int64(i + 1)
+		rows[i].Points = 5000 - i*100
 	}
 	for _, me := range []int{0, 21, 49} {
 		got := arenaSample(rows, me, 5, func(n int) int { return n - 1 })
@@ -26,6 +27,9 @@ func TestArenaBand(t *testing.T) {
 		for _, a := range got {
 			if a.ID == rows[me].ID || seen[a.ID] || abs(a.Rank-1-me) > 5 {
 				t.Fatal(got)
+			}
+			if a.WinDelta != arenaDelta(rows[me].Points, a.Points, true) || a.LossDelta != arenaDelta(rows[me].Points, a.Points, false) {
+				t.Fatalf("incorrect preview for rank %d: %+v", me+1, a)
 			}
 			seen[a.ID] = true
 		}
