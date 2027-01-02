@@ -9,6 +9,11 @@ const JADE := Color("88dfb3")
 var panel := Control.new()
 var state := {}
 var showing_season := false
+var reset_hint: Label
+var last_second := -1
+
+func _row_y(i: int) -> int:
+	return 90 + i * 70
 
 func _ready() -> void:
 	name = "CaravanUI"
@@ -35,18 +40,18 @@ func _draw_market() -> void:
 			panel.draw_style_box(MU._flat_box(fill, Color("79572d"), 1, 4), Rect2(22, 99 + i * 53, 756, 47))
 		return
 	for i in range(state.get("rows", []).size()):
-		var y := 68 + i * 78
+		var y := _row_y(i)
 		var ink: Color = [Color("ee996d"), Color("afa1ed"), Color("80d8ed")][i]
-		panel.draw_style_box(MU._flat_box(Color("272019"), Color("634729"), 1, 4), Rect2(18, y, 764, 70))
-		var center := Vector2(58, y + 35)
+		panel.draw_style_box(MU._flat_box(Color("272019"), Color("634729"), 1, 4), Rect2(18, y, 764, 65))
+		var center := Vector2(58, y + 32)
 		for radius in [24, 20]:
 			panel.draw_arc(center, radius, 0, TAU, 48, Color(ink, 0.65), 1, true)
 		for x in [177, 378, 556]:
 			panel.draw_line(Vector2(x, y + 13), Vector2(x, y + 57), Color("665032"))
 		panel.draw_rect(Rect2(95, y + 54, 66, 3), Color("59462d"))
-		panel.draw_rect(Rect2(95, y + 54, 66 * minf(1, float(state.rows[i].held) / state.capacity), 3), ink)
+		panel.draw_rect(Rect2(95, y + 54, 66 * minf(1, float(state.rows[i].held) / maxi(1, state.get("capacity", 0))), 3), ink)
 
-func _label(value: String, x: int, y: int, px: int, ink: Color, width: int) -> void:
+func _label(value: String, x: int, y: int, px: int, ink: Color, width: int) -> Label:
 	var l := Label.new()
 	l.text = value
 	l.position = Vector2(x, y)
@@ -55,6 +60,7 @@ func _label(value: String, x: int, y: int, px: int, ink: Color, width: int) -> v
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.size.x = width
 	panel.add_child(l)
+	return l
 
 func _button(key: String, title: String, x: int, y: int, width: int, action: Callable, enabled := true) -> void:
 	var b := Button.new()
@@ -99,8 +105,42 @@ func _margin(prefix: String, delta: int, x: int, y: int, width: int) -> void:
 	var amount := "%+d" % delta if delta != 0 else "持平"
 	_label(prefix + amount, x, y, 16, ink, width)
 
+# The snapshot has a Beijing quote date but no server clock.
+func _reset_text(day: String, beijing: int) -> String:
+	if day.is_empty():
+		return "北京 0 点换价 · 到站刷新"
+	if day != Time.get_date_string_from_unix_time(beijing):
+		return "报价日期不符 · 请刷新"
+	var left := 86400 - beijing % 86400
+	return "北京 0 点换价 · 约 %02d:%02d:%02d" % [floori(left / 3600.0), floori(left / 60.0) % 60, left % 60]
+
+func _process(_delta: float) -> void:
+	if reset_hint == null:
+		return
+	var now := int(Time.get_unix_time_from_system())
+	if now != last_second:
+		last_second = now
+		reset_hint.text = _reset_text(state.get("day", ""), now + 8 * 3600)
+
+func _summary(s: Dictionary) -> void:
+	var value := 0
+	var profit := 0
+	var route := "今日新购暂无盈利路线"
+	for row in s.rows:
+		# nextCost covers only the next unit, not the entire cargo.
+		value += int(row.held) * int(row.sell)
+		if not row.has("best") or not row.get("dest", ""):
+			continue
+		var margin := int(row.best) - int(row.buy)
+		if margin > profit:
+			profit = margin
+			route = "最优  %s买%s %d → %s卖 %d  ·  每件 +%d" % [s.get("market", "本地"), row.name, row.buy, row.dest, row.best, profit]
+	_label(route, 26, 58, 17, JADE if profit else SOFT, 525)
+	_label("本地货值  %d 金币" % value, 558, 59, 16, GOLD, 222)
+
 func refresh(s: Dictionary) -> void:
 	state = s
+	reset_hint = null
 	for child in panel.get_children():
 		panel.remove_child(child)
 		child.queue_free()
@@ -116,11 +156,12 @@ func refresh(s: Dictionary) -> void:
 	_label("货舱   %d / %d" % [s.get("used", 0), s.get("capacity", 0)], 236, 18, 16, SOFT, 110)
 	_label("金币   %d" % s.get("gold", 0), 350, 18, 16, GOLD, 180)
 	if s.get("rows", []).is_empty():
-		_label(s.msg, 280, 160, 20, SOFT, 450)
+		_label(s.get("msg", "暂无行情"), 280, 160, 20, SOFT, 450)
 		return
+	_summary(s)
 	for i in range(s.rows.size()):
 		var r: Dictionary = s.rows[i]
-		var y := 68 + i * 78
+		var y := _row_y(i)
 		_label(str(r.name).right(1), 47, y + 19, 22, GOLD, 27)
 		_label(r.name, 94, y + 5, 19, MU.TEXT_MAIN, 80)
 		_label("在舱  %d" % r.held, 95, y + 31, 14, SOFT, 80)
@@ -132,11 +173,17 @@ func refresh(s: Dictionary) -> void:
 			_margin("下件本地卖  ", r.sell - r.nextCost, 190, y + 36, 182)
 		else:
 			_label("下件成本未知", 190, y + 36, 16, SOFT, 182)
-		_label("%s 卖 %d" % [r.dest, r.best], 391, y + 7, 16, MU.TEXT_MAIN, 164)
-		_margin("新购转卖  ", r.best - r.buy, 391, y + 36, 164)
-		var blocked := "满舱" if s.used >= s.capacity else ("金币不足" if s.gold < r.buy else "")
+		if r.has("best") and r.get("dest", ""):
+			_label("%s 卖 %d" % [r.dest, r.best], 391, y + 7, 16, MU.TEXT_MAIN, 164)
+			_margin("新购转卖  ", r.best - r.buy, 391, y + 36, 164)
+		else:
+			_label("暂无异地报价", 391, y + 20, 16, SOFT, 164)
+		var gap := int(r.buy) - int(s.get("gold", 0))
+		var blocked := "满舱" if s.get("used", 0) >= s.get("capacity", 0) else ("差%d金" % gap if gap > 0 else "")
 		_button("Buy%d" % i, blocked if blocked else "买入", 573, y + 13, 93, GameApp.caravan_action.bind("buy", s, r), not blocked)
 		_button("Sell%d" % i, "卖出", 676, y + 13, 89, GameApp.caravan_action.bind("sell", s, r), r.held > 0)
-	_label(s.msg if s.msg else "每次交易 1 件  ·  右栏按今日异地最高卖价估算", 26, 300, 15, GOLD, 510)
-	_label("%s  ·  北京 0 点换价" % s.day, 544, 300, 14, SOFT, 236)
-	_label("盈亏未扣传送费，请预留路费  ·  跨日可能亏损，到站先刷新  ·  同种货物先买先卖", 26, 325, 15, SOFT, 750)
+	_label(s.msg if s.get("msg", "") else "每次交易 1 件  ·  右栏按今日异地最高卖价估算", 26, 300, 15, GOLD, 500)
+	reset_hint = _label("", 537, 300, 15, SOFT, 245)
+	last_second = -1
+	_process(0.0)
+	_label("盈亏未扣传送费，请预留路费  ·  跨日货值可能下跌，到站先刷新  ·  同种货物先买先卖", 26, 325, 15, SOFT, 750)

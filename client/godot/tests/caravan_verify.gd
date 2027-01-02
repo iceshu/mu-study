@@ -38,7 +38,7 @@ func run() -> void:
 	entry.pressed.emit()
 	var ui = daily.get_node("CaravanUI")
 	check(not daily.panel.visible and not ui.panel.has_node("Buy0"), "offline market")
-	var s := {"market":"勇者大陆","map":"lorencia","day":"2026-12-30","used":3,"capacity":6,"gold":23600,"msg":"","rows":[
+	var s := {"market":"勇者大陆","map":"lorencia","day":Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) + 28800),"used":3,"capacity":6,"gold":500,"msg":"","rows":[
 		{"id":"wine","name":"橡木酒","buy":300,"sell":270,"held":2,"nextCost":300,"dest":"冰风谷","best":729},
 		{"id":"silk","name":"月光绸","buy":760,"sell":684,"held":1,"nextCost":450,"dest":"冰风谷","best":495},
 		{"id":"crystal","name":"霜水晶","buy":630,"sell":567,"held":0,"dest":"仙踪林","best":810}]}
@@ -47,6 +47,9 @@ func run() -> void:
 	check(has_label(ui.panel, "新购转卖  +429") and has_label(ui.panel, "新购转卖  -265"), "route margins use today's buy, not held cost")
 	check(has_label(ui.panel, "下件本地卖  +234") and has_label(ui.panel, "下件本地卖  -30"), "next FIFO local sale")
 	check(has_label(ui.panel, "本地转卖  -63"), "immediate resale spread")
+	check(has_label(ui.panel, "最优  勇者大陆买橡木酒 300 → 冰风谷卖 729  ·  每件 +429"), "best new purchase by margin, not sell price")
+	check(has_label(ui.panel, "本地货值  1224 金币"), "all cargo at current local bids")
+	check(ui._reset_text("1970-01-01", 86399).ends_with("00:00:01") and ui._reset_text("1970-01-01", 86400).contains("请刷新"), "Beijing rollover")
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		for frame in 4: await process_frame
@@ -67,7 +70,11 @@ func run() -> void:
 	s.used = 3
 	s.gold = 299
 	app._dispatch_frame(1248,3,s)
-	check(ui.panel.get_node("Buy0").disabled, "insufficient gold")
+	check(ui.panel.get_node("Buy0").disabled and ui.panel.get_node("Buy0").text == "差1金", "insufficient gold gap")
+	s.erase("day")
+	s.rows[0].erase("best")
+	app._dispatch_frame(1248,4,s)
+	check(has_label(ui.panel, "暂无异地报价") and has_label(ui.panel, "今日新购暂无盈利路线") and has_label(ui.panel, "北京 0 点换价 · 到站刷新"), "no profitable route and missing date")
 	ui.panel.get_node("Refresh").pressed.emit()
 	check(not ui.panel.has_node("Buy0"), "offline refresh clears quotes")
 	ui.panel.get_node("Close").pressed.emit()
