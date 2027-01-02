@@ -593,6 +593,9 @@ func apply_sys_notice(payload: Dictionary) -> void:
 	if notice.is_empty():
 		return
 	var kind := str(payload.get("kind", "system"))
+	# Card drops arrive without a fresh album snapshot. Don't infer ownership or stars.
+	if kind == "event" and notice.begins_with("获得怪物卡 · ") and notice.ends_with(" ×1"):
+		notice = "【稀有掉落】%s  ·  已存入卡牌图鉴，不占背包" % notice.trim_prefix("获得")
 	var row := {
 		"channel": "system",
 		"fromName": "",

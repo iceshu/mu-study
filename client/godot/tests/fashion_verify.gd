@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/fashion-g241/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/fashion3-g313/after/"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -41,6 +41,10 @@ func run() -> void:
 	check(ui.owned == 2 and ui.honors.size() == 2 and ui.showcase.text.contains("远行者"), "collection and earned titles only")
 	ui.rows.get_child(1).pressed.emit()
 	check(ui.unlockable == 0 and ui.action.disabled and ui.action.text.contains("33000"), "unaffordable set shows shortfall")
+	check(ui._collection_hint().contains("+2 → +3/3"), "preview permanent defense gain before collecting")
+	app.wardrobe.defense = 3
+	check(ui._collection_hint().contains("已满"), "no extra defense promised at cap")
+	app.wardrobe.defense = 2
 	rows[1].gold = 25000
 	rows[1].source = "25000 金币"
 	rows[1].ready = true
@@ -51,6 +55,8 @@ func run() -> void:
 	ui.rows.get_child(2).pressed.emit()
 	ui.palette.get_child(1).pressed.emit()
 	var hero = ui.preview._preview_entity
+	app.wardrobe_changed.emit()
+	check(ui.dye == 1 and hero.appearance.tint == "42ffbb" and ui.compare.visible, "wardrobe sync preserves the trial on the same set")
 	ui.compare.pressed.emit()
 	check(ui.compare.visible and hero.appearance == rows[2] and ui.action.disabled, "compare original tint and aura without unlocking")
 	ui.compare.pressed.emit()
@@ -68,6 +74,12 @@ func run() -> void:
 		check(Rect2(Vector2.ZERO,Vector2(screen)).encloses(ui.panel.get_global_rect()), "fitting room fits %s" % screen)
 		var image := root.get_texture().get_image()
 		check(image.get_size()==screen and image.save_png(OUT+"try-on-%dx%d.png" % [screen.x,screen.y])==OK, "try-on capture %s" % screen)
+	ui.rows.get_child(3).pressed.emit()
+	check(ui.action.text == "穿戴时装", "owned original can be equipped")
+	ui.palette.get_child(1).pressed.emit()
+	check(ui.action.text == "穿戴原色" and app.wardrobe.appearance.id == 1, "equip explicitly applies original colors")
+	ui.rows.get_child(0).pressed.emit()
+	ui.palette.get_child(3).pressed.emit()
 	ui.palette.get_child(0).pressed.emit()
 	check(hero.appearance == rows[0], "original dye restored")
 	var board := {"week":"2026-12-28","entered":0,"voted":0,"page":0,"more":false,"gold":[30000,18000,10000],"rows":[

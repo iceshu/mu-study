@@ -128,6 +128,39 @@ func _submit() -> void:
 func _text(x: int,y: int,s: String,ink: Color,px: int,width: int) -> void:
 	draw_string(MuTheme.body_font(),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER,width,px,ink)
 
+func _set_hint(group: Dictionary) -> String:
+	var missing := PackedStringArray()
+	var ready := PackedStringArray()
+	for id in group.ids:
+		var key := str(int(id))
+		var card: Dictionary = data.cards[key]
+		if card.stars > 0: continue
+		var need := int(data.rules.costs[0] - card.copies)
+		if need > 0: missing.append("%s ×%d" % [data.names[key],need])
+		else: ready.append(data.names[key])
+	if not ready.is_empty():
+		var hint := "可收录：" + "、".join(ready)
+		if not missing.is_empty(): hint += "  ·  缺 " + "、".join(missing)
+		return hint
+	if not missing.is_empty(): return "还缺：" + "、".join(missing)
+	return "已集齐 · 重复卡可融合升星"
+
+func _preview(c: Dictionary) -> Array[String]:
+	var stars := int(c.stars)
+	var hp := int(data.rules.hpPerStar)
+	var name_text: String = data.names[str(chosen)]
+	if stars == data.rules.costs.size():
+		return [name_text + "  ·  满星", "永久生命 +%d" % (stars*hp), "无需同名卡", "已停止掉落"]
+	var cost := int(data.rules.costs[stars])
+	var remaining := 0
+	for level in range(stars,data.rules.costs.size()):
+		remaining += int(data.rules.costs[level])
+	var source := "塔外猎杀同名怪 · 掉率 %d%%" % int(data.rules.chance)
+	if c.copies >= remaining: source = "满星材料已齐 · 停止掉落"
+	return ["%s   %d 星 → %d 星" % [name_text,stars,stars+1],
+		"永久生命  +%d → +%d" % [stars*hp,(stars+1)*hp],
+		"同名卡 %d 张  ·  消耗 %d 张" % [c.copies,cost], source]
+
 func _draw() -> void:
 	if data.is_empty(): return
 	var group: Dictionary = data.rules.sets[page]
@@ -137,7 +170,8 @@ func _draw() -> void:
 		var card: Dictionary = data.cards[str(id)]
 		if card.stars > 0: n += 1
 		_card(i*174,id,card)
-	_text(95,223,"第 %d / %d 套    ·    首张收录，重复卡升星" % [page+1,data.rules.sets.size()],PALE,16,322)
+	_text(95,207,"第 %d / %d 套" % [page+1,data.rules.sets.size()],DIM,14,322)
+	_text(95,231,_set_hint(group),GREEN if n == group.ids.size() else GOLD,15,322)
 	draw_style_box(PanelSkin.face(false),Rect2(528,0,240,184))
 	var complete: bool = n == group.ids.size()
 	_text(528,26,"%s   收录 %d / %d" % [group.name,n,group.ids.size()],GOLD,17,240)
@@ -148,21 +182,11 @@ func _draw() -> void:
 	_text(528,62,"套装防御 +%d   %s" % [group.defense,status],GREEN if complete else DIM,16,240)
 	draw_line(Vector2(544,73),Vector2(752,73),EDGE)
 	var c: Dictionary = data.cards[str(chosen)]
-	_text(528,97,"已选  ·  %s" % data.names[str(chosen)],GOLD,17,240)
-	var remaining := 0
-	for level in range(int(c.stars),data.rules.costs.size()):
-		remaining += int(data.rules.costs[level])
-	var source := "塔外击杀%s  %d%%" % [str(data.names[str(chosen)]),int(data.rules.chance)]
-	source += "（已备齐）" if c.copies >= remaining else " 掉落"
-	_text(528,121,source,DIM,15,240)
-	var hp := int(data.rules.hpPerStar)
-	var stat: String = "永久生命 +%d" % (hp*c.stars)
-	var stock := "已满星，无需同名卡"
-	if c.stars < data.rules.costs.size():
-		stat += "   →   +%d" % (hp*(c.stars+1))
-		stock = "同名卡  %d 张   /   需 %d 张" % [c.copies,data.rules.costs[int(c.stars)]]
-	_text(528,144,stat,PALE,16,240)
-	_text(528,168,stock,DIM if action.disabled else GREEN,16,240)
+	var preview := _preview(c)
+	_text(528,98,preview[0],GOLD,17,240)
+	_text(528,123,preview[1],GREEN,16,240)
+	_text(528,147,preview[2],PALE,16,240)
+	_text(528,170,preview[3],DIM,14,240)
 
 func _card(x: int,id: int,c: Dictionary) -> void:
 	var owned: bool = c.stars > 0
@@ -189,9 +213,14 @@ func _card(x: int,id: int,c: Dictionary) -> void:
 	if owned:
 		_text(x+20,133,"已收录",PALE,15,54)
 		for k in 3: _text(x+78+k*21,133,"★",GOLD if k < c.stars else Color("776754"),18,21)
-		var note: String = "已满星" if c.stars == data.rules.costs.size() else "同名卡 × %d" % c.copies
-		_text(x,160,note,DIM,15,164)
+		var note := "已满星"
+		var can_fuse := false
+		if c.stars < data.rules.costs.size():
+			var need := int(data.rules.costs[int(c.stars)] - c.copies)
+			can_fuse = need <= 0
+			note = "可融合  ·  持有 %d 张" % c.copies if can_fuse else "融合还差 %d 张" % need
+		_text(x,160,note,GREEN if can_fuse else DIM,15,164)
 	else:
 		var ready: bool = c.copies >= data.rules.costs[0]
-		_text(x,133,"可收录  × %d" % c.copies if ready else "未发现",GREEN if ready else DIM,16,164)
-		_text(x,160,"塔外猎杀同名怪 %d%%" % data.rules.chance,DIM,14,164)
+		_text(x,133,"可收录  × %d" % c.copies if ready else "收录还差 %d 张" % (data.rules.costs[0]-c.copies),GREEN if ready else GOLD,16,164)
+		_text(x,160,"选择后收录首张" if ready else "塔外猎杀同名怪 %d%%" % data.rules.chance,DIM,14,164)

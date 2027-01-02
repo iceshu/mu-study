@@ -156,25 +156,37 @@ func _refresh() -> void:
 		b.custom_minimum_size = Vector2(192, 62)
 		b.pressed.connect(_select.bind(row))
 		b.draw.connect(_paint_row.bind(b, row))
-	_select(selected)
+	_select(selected, palette.visible and wanted == int(selected.get("id", -1)))
 
-func _select(row: Dictionary) -> void:
+func _select(row: Dictionary, keep_trial := false) -> void:
 	selected = row
 	panel.queue_redraw()
 	for b in rows.get_children(): PanelSkin.chip(b, b.get_index() == GameApp.wardrobe.rows.find(row))
 	palette.visible = not row.is_empty()
 	showcase.visible = not row.is_empty()
-	last_dye = 0
-	_try_dye(0)
+	if not keep_trial: last_dye = 0
+	_try_dye(dye if keep_trial else 0)
 	showcase.add_theme_color_override("font_color", Color(row.get("frame", "f4ce85")))
 	action.visible = not row.is_empty()
 	if row.is_empty(): return
 	action.disabled = not row.owned and not row.ready
-	if row.owned: action.text = "卸下时装" if equipped == int(row.id) else "穿戴时装"
-	elif not row.ready:
-		var missing := int(row.gold) - int(GameApp.wardrobe.get("gold", 0))
-		action.text = "还差 %d 金币" % missing if missing > 0 else "未达成条件"
-	else: action.text = "支付 %d 金币" % int(row.gold) if row.gold else "领取时装"
+	if row.owned: return # _try_dye updates the equip label when comparing colors.
+	if not row.ready:
+		action.text = _unlock_hint(row)
+	else: action.text = "%d 金币解锁" % int(row.gold) if row.gold else "领取时装"
+
+func _unlock_hint(row: Dictionary) -> String:
+	var missing := int(row.gold) - int(GameApp.wardrobe.get("gold", 0))
+	if missing > 0: return "还差 %d 金币" % missing
+	return "未达成条件"
+
+func _collection_hint() -> String:
+	var state := GameApp.wardrobe
+	var defense := int(state.defense)
+	var cap := int(state.cap)
+	if defense >= cap: return "收藏防御 +%d · 已满" % defense
+	if selected.owned: return "常驻防御 +%d/%d · 差%d套" % [defense, cap, cap - defense]
+	return "收藏后防御 +%d → +%d/%d" % [defense, defense + 1, cap]
 
 func _load_honors(state: Dictionary) -> void:
 	honors.clear()
@@ -201,6 +213,9 @@ func _try_dye(index: int) -> void:
 		last_dye = dye
 		look.tint = DYES[dye]
 		look.aura = DYES[dye]
+	if selected.get("owned", false):
+		action.text = "穿戴原色" if dye else "穿戴时装"
+		if equipped == int(selected.id): action.text = "卸下时装"
 	compare.visible = last_dye != 0
 	compare.text = "对比原色" if dye else "恢复%s" % DYE_NAMES[last_dye]
 	preview._preview_entity.set_appearance(look)
@@ -237,7 +252,10 @@ func _paint_row(b: Button, row: Dictionary) -> void:
 	b.draw_colored_polygon(PackedVector2Array([gem[0],gem[1],gem[3]]),color)
 	b.draw_line(gem[0], gem[2], color.lightened(0.45), 1.5, true)
 	_text(b, 52, 27, row.name, Color(row.frame), 18)
-	var tag := "已收藏" if row.owned else ("可解锁" if row.ready else "未解锁")
+	var tag := "已收藏"
+	if not row.owned:
+		tag = _unlock_hint(row) if row.gold else row.source
+		if row.ready: tag = "解锁 · %d 金币" % int(row.gold) if row.gold else "可免费领取"
 	if int(row.id) == equipped: tag = "穿戴中"
 	var available: bool = not row.owned and row.ready
 	_text(b, 52, 49, tag, Color("80dec1") if available else DIM, 14)
@@ -262,7 +280,7 @@ func _paint() -> void:
 		_text(panel, 523, 202, "等待服务器同步", DIM)
 		return
 	_paint_halo(preview._preview_entity.appearance)
-	_paint_details(state)
+	_paint_details()
 
 func _paint_halo(row: Dictionary) -> void:
 	var aura := Color(row.aura)
@@ -382,19 +400,26 @@ func _paint_show() -> void:
 	if hint.is_empty(): hint = "暂无作品，抢先报名" if board.rows.is_empty() else "第 %d 页 · 选作品看效果" % (int(board.page)+1)
 	_text(panel,506,272,hint,Color("a3decf"),15)
 
-func _paint_details(state: Dictionary) -> void:
+func _paint_details() -> void:
+	var worn := str(_costume(equipped).get("name", "未穿戴时装"))
+	panel.draw_string(MuTheme.body_font(), Vector2(233, 71), "当前穿戴 · " + worn, HORIZONTAL_ALIGNMENT_CENTER, 251, 15, DIM)
 	_text(panel, 512, 84, selected.name, Color(selected.frame), 22)
 	var status := "穿戴中" if int(selected.id) == equipped and dye == 0 else "试穿中"
-	_text(panel, 662, 83, status, GOLD, 15)
+	if not selected.owned: status = "未收藏试穿"
+	panel.draw_string(MuTheme.body_font(), Vector2(632, 83), status, HORIZONTAL_ALIGNMENT_RIGHT, 90, 15, GOLD)
 	_text(panel, 512, 111, selected.source, DIM)
 	var color := Color(preview._preview_entity.appearance.tint)
-	_text(panel, 512, 140, "试染 · %s" % DYE_NAMES[dye], color)
-	_text(panel, 616, 140, "仅预览不保存", DIM, 14)
+	if dye:
+		_text(panel, 512, 140, "原色", Color(selected.tint))
+		_text(panel, 550, 140, "→", DIM)
+		_text(panel, 573, 140, DYE_NAMES[dye], color)
+		_text(panel, 621, 140, "试染不保存", DIM, 14)
+	else:
+		_text(panel, 512, 140, "原色", color)
+		_text(panel, 570, 140, "点色盘试染服装与光环", DIM, 14)
 	var source := "完成成就解锁称号"
 	if not honors.is_empty():
 		var row := honors[honor]
 		source = "%d/%d  %s · %s" % [honor + 1, honors.size(), row.group, row.name]
 	panel.draw_string(MuTheme.body_font(), Vector2(512, 279), source, HORIZONTAL_ALIGNMENT_LEFT, 212, 14, DIM)
-	var remaining := maxi(0, int(state.cap) - int(state.defense))
-	var goal := "已满" if remaining == 0 else "差%d套" % remaining
-	_text(panel, 23, 350, "收藏防御 +%d/%d · %s" % [int(state.defense), int(state.cap), goal], GOLD, 15)
+	_text(panel, 23, 350, _collection_hint(), GOLD, 15)

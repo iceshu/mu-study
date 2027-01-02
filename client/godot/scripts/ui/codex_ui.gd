@@ -20,6 +20,7 @@ var tabs: Array[Button] = []
 var filter: Button
 var mode := 0
 var selected := 0
+var selected_row_index := -1
 var page := 0
 var state := {}
 var matches: Array[int] = []
@@ -108,6 +109,7 @@ func _sync(data: Dictionary) -> void:
 
 func _select(i: int) -> void:
 	selected = i
+	selected_row_index = -1
 	search.clear()
 	mode = 0
 	_update(true)
@@ -118,11 +120,14 @@ func _cycle() -> void:
 
 func _turn(step: int) -> void:
 	chosen = 0
+	selected_row_index = -1
 	page += step
 	_update(false)
 
 func _update(reset: bool) -> void:
-	if reset: chosen = 0
+	if reset:
+		chosen = 0
+		selected_row_index = -1
 	for i in tabs.size(): PanelSkin.chip(tabs[i], i == selected)
 	tabs[GEAR].disabled = not state.get("gear") is Dictionary
 	tabs[ALBUM].disabled = not state.get("album") is Dictionary
@@ -150,9 +155,10 @@ func _update(reset: bool) -> void:
 	feed.disabled = true
 	feed.text = "请选择装备"
 	for j in 8:
-		picks[j].visible = selected == GEAR and page*8+j < matches.size()
+		picks[j].visible = page*8+j < matches.size()
 		if picks[j].visible:
 			var r: Dictionary = _rows()[matches[page*8+j]]
+			picks[j].tooltip_text = str(r.get("source", ""))
 			if r.id == chosen and r.count+1 == target:
 				feed.text = "已满星"
 				if r.count < state.gear.tiers.size():
@@ -166,7 +172,10 @@ func _rows() -> Array:
 	return state.gear.rows if selected == GEAR else state.tabs[selected]
 
 func _choose(j: int) -> void:
-	var r: Dictionary = _rows()[matches[page*8+j]]
+	var row_index := page*8+j
+	if row_index < 0 or row_index >= matches.size(): return
+	selected_row_index = matches[row_index]
+	var r: Dictionary = _rows()[selected_row_index]
 	chosen = int(r.id)
 	target = int(r.count)+1
 	_update(false)
@@ -210,7 +219,7 @@ func _paint() -> void:
 func _card(x: int,y: int,index: int,r: Dictionary) -> void:
 	var done: bool = r.count > 0
 	var box := Rect2(x,y,260,45)
-	var edge := Color("976d35") if done else Color("493e31")
+	var edge := GOLD if index == selected_row_index else (Color("976d35") if done else Color("493e31"))
 	panel.draw_rect(box,Color("352919") if done else Color("201d1a"))
 	panel.draw_rect(box,edge,false,1)
 	var path := "res://assets/ui/icons/item_%d.png" % int(r.get("id",0))
@@ -271,19 +280,34 @@ func _stars() -> void:
 func _rewards() -> void:
 	panel.draw_rect(Rect2(553,117,231,239),Color("292117"))
 	panel.draw_rect(Rect2(553,117,231,239),Color("765631"),false,1)
-	_text(568,141,"里程碑",GOLD,17)
-	_text(706,140,"自动发放",DIM,14)
-	var y := 149
+	_text(568,141,"收录提示",GOLD,17)
+	_text(706,140,"里程碑",DIM,14)
+	var rows: Array = _rows()
+	var completed := 0
+	for r in rows:
+		if r.count > 0: completed += 1
+	_text(566,164,"当前进度  %d / %d" % [completed, rows.size()],IVORY,14)
+	var preview: Dictionary = {}
+	if selected_row_index >= 0 and selected_row_index < rows.size():
+		preview = rows[selected_row_index]
+	if not preview.is_empty():
+		_text(566,190,"选中：" + str(preview.name),GOLD,14,196)
+		_text(566,211,"来源预览",DIM,12)
+		_text(566,231,str(preview.get("source", "探索世界")),IVORY,13,204)
+		_text(566,251,"已收录" if preview.count > 0 else "下一项收录目标",GOLD if preview.count > 0 else DIM,13)
+	else:
+		_text(566,190,"点击条目查看来源与提示",IVORY,13,204)
+		_text(566,211,"优先完成未收录项",DIM,13)
+	var y := 264
+	_text(566,y,"里程碑",GOLD,14)
+	y += 7
 	for r in state.rewards:
 		panel.draw_line(Vector2(565,y), Vector2(771,y), Color("53412c"))
 		var ink := GOLD if r.done else DIM
-		_text(565,y+22,"%d" % r.goal,ink,15)
+		_text(565,y+15,"%d" % r.goal,ink,13)
 		var prize: String = "%d 金币" % r.gold
 		if r.gems: prize += "  宝石 ×%d" % r.gems
-		_text(605,y+22,prize,IVORY,14)
-		if r.done: _text(755,y+22,"◆",GOLD,14)
-		if r.title:
-			y += 17
-			_text(605,y+22,"称号 · " + r.title,GOLD,14)
-		y += 31
+		_text(605,y+15,prize,IVORY,12)
+		if r.done: _text(755,y+15,"◆",GOLD,12)
+		y += 20
 	_text(566,345,"待发祝福宝石 ×%d" % state.pending if state.pending else "宝石奖励为祝福宝石",DIM,13)
