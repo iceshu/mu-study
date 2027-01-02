@@ -46,18 +46,18 @@ func (l LadderConfig) reward(peak int) (string, int) {
 	return d.Name, d.Gold
 }
 
-// Derive inactivity from the last duel, never the last panel open. Only a
-// match writes back the projection and restarts the grace period.
+// DecayedThrough is a debit cursor, not activity. Legacy rows start at zero.
 func (l LadderConfig) project(p store.LadderProgress, day int) store.LadderProgress {
-	if idle := day - p.LastDay - l.Grace; p.LastDay > 0 && idle > 0 {
+	if idle := day - max(p.LastDay+l.Grace, p.DecayedThrough); p.LastDay > 0 && idle > 0 {
 		p.Score = max(0, p.Score-idle*l.Decay)
+		p.DecayedThrough = day
 		p.Promoting, p.Wins, p.Losses = false, 0, 0
 	}
 	return p
 }
 func (l LadderConfig) play(p *store.LadderProgress, day int, win bool) {
 	*p = l.project(*p, day)
-	p.LastDay = day
+	p.LastDay, p.DecayedThrough = day, 0
 	next := l.division(p.Score) + 1
 	if p.Promoting && next < len(l.Divisions) {
 		if win {
@@ -89,5 +89,20 @@ func (l LadderConfig) play(p *store.LadderProgress, day int, win bool) {
 func (l LadderConfig) state(p store.LadderProgress, now time.Time) *proto.LadderState {
 	t := now.In(shanghai)
 	p = l.project(p, t.Day())
-	return &proto.LadderState{Season: ladderSeason(t), Days: time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, shanghai).Day() - t.Day() + 1, Score: p.Score, Division: l.division(p.Score), Peak: l.division(p.Peak), Promoting: p.Promoting, Wins: p.Wins, Losses: p.Losses, Series: l.Series, Grace: l.Grace, Decay: l.Decay, Win: l.Win, Loss: l.Loss, Divisions: l.Divisions}
+	var next, loss int
+	last := time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, shanghai).Day()
+	if p.LastDay > 0 && p.Score > 0 {
+		next = max(p.LastDay+l.Grace, p.DecayedThrough) + 1
+		if next > last {
+			next = 0
+		} else {
+			loss = min(p.Score, l.Decay)
+		}
+	}
+	return &proto.LadderState{
+		LastDay: p.LastDay, NextDecay: next, NextLoss: loss, Season: ladderSeason(t), Days: last - t.Day() + 1,
+		Score: p.Score, Division: l.division(p.Score), Peak: l.division(p.Peak),
+		Promoting: p.Promoting, Wins: p.Wins, Losses: p.Losses, Series: l.Series,
+		Grace: l.Grace, Decay: l.Decay, Win: l.Win, Loss: l.Loss, Divisions: l.Divisions,
+	}
 }

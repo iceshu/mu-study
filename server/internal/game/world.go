@@ -32,6 +32,7 @@ type World struct {
 	recruits   map[int64]guildRecruit
 	oreReady   map[int]time.Time // world-loop owned, keyed by configured node ID
 	wild       *Entity
+	nextPvP    time.Time
 	nextWild   time.Time
 	clock      *timedManager // only installed on default world after shared maps start
 	timedMobs  map[string][]int64
@@ -311,6 +312,12 @@ func (w *World) tick(dt float64) {
 		}
 	}
 	w.tickDuels(now)
+	if r := w.realm; r != nil && !w.instance && w.mapID == r.defaultMap && !now.Before(w.nextPvP) {
+		w.nextPvP = now.Add(5 * time.Second)
+		if err := w.tickPvP(now); err != nil {
+			w.log.Error("pvp settlement", "err", err)
+		}
+	}
 	w.tickInvasion(now)
 	w.tickMapEvent(now)
 	if r := w.realm; r != nil && r.marketDB != nil && w.mapID == r.defaultMap && !w.instance && now.After(r.nextExpiry) {

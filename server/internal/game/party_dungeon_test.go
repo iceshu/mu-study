@@ -91,8 +91,12 @@ func TestPartyDungeonWaves(t *testing.T) {
 				if outcome == "clear" {
 					lead.HP, lead.MaxHP = 100, 100
 					tickDungeon(w, now)
-					if len(d.traps) != 5 || lead.HP != 100 {
-						return fmt.Errorf("expected cross warning: %+v", d.traps)
+					wantTiles := 5
+					if d.affix.Name == "铁壁" || d.affix.Name == "狂怒" {
+						wantTiles = 9
+					}
+					if len(d.traps) != wantTiles || lead.HP != 100 {
+						return fmt.Errorf("expected weekly warning: %+v", d.traps)
 					}
 					now = d.strikeAt
 					tickDungeon(w, now)
@@ -101,10 +105,10 @@ func TestPartyDungeonWaves(t *testing.T) {
 					}
 					now = d.warnAt
 					tickDungeon(w, now)
-					lead.X += 2
+					lead.X += 3
 					now = d.strikeAt
 					tickDungeon(w, now)
-					lead.X -= 2
+					lead.X -= 3
 					if lead.HP != 78 {
 						return fmt.Errorf("dodge failed")
 					}

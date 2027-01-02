@@ -186,6 +186,8 @@ const (
 	CmdC2SDice               uint16 = 1241 // info | roll(day,round,wager) | season
 	CmdS2CDice               uint16 = 1242 // daily rules, progress, balance and optional roll, or {season}
 	CmdC2SGuildOp            uint16 = 1273 // GuildOp -> GuildResult + GuildSync
+	CmdC2SGuildHall          uint16 = 1274 // {action:info|upgrade|quests|accept|claim,id?}
+	CmdS2CGuildHall          uint16 = 1275
 	CmdC2SGuildBid           uint16 = 1240
 	CmdC2SPass               uint16 = 1150 // {action:info|unlock|claim|all, season, tier?, track?:free|elite}
 	CmdS2CPass               uint16 = 1151 // {season,end,xp,step,tier,cost,elite,rows,claimable,msg}
@@ -241,6 +243,8 @@ const (
 	CmdS2CInvasion           uint16 = 1187 // {active,wave,waves,x,y,left,total,points,mine,seconds}
 	CmdC2SJournal            uint16 = 1359 // action, day, slot, target, rolls
 	CmdS2CJournal            uint16 = 1360 // daily jobs, escort chain and discoveries
+	CmdC2SPvP                uint16 = 1900 // contracts: info|post|accept|claim; cup: info|join|leave
+	CmdS2CPvP                uint16 = 1901
 	CmdC2SBounty             uint16 = 1185 // {action:info|accept|refresh|claim,date,refresh,id}
 	CmdS2CBounty             uint16 = 1186 // {date,refresh,remaining,limit,accepted,rank,points,rows,msg,season?} (progress pushes omit season)
 	CmdC2SGearCodex          uint16 = 1184 // {id,target} -> S2CCodex with gear and msg
@@ -1373,6 +1377,9 @@ type LadderDivision struct {
 	Gold int    `json:"gold"`
 }
 type LadderState struct {
+	LastDay   int              `json:"lastDay"`
+	NextDecay int              `json:"nextDecay"`
+	NextLoss  int              `json:"nextLoss"`
 	Season    string           `json:"season"`
 	Days      int              `json:"days"`
 	Score     int              `json:"score"`
@@ -1655,6 +1662,19 @@ type GuildSync struct {
 
 // GuildResult is S2C_GuildResult (1096): outcome of create/invite/reply/leave/
 // transfer/disband/query for the sender, and "declined" for an inviter.
+type GuildHallResult struct {
+	OK     bool         `json:"ok"`
+	Msg    string       `json:"msg"`
+	Hall   GuildHall    `json:"hall"`
+	Quests []GuildQuest `json:"quests,omitempty"`
+}
+
+type GuildHallReq struct {
+	GuildID int64  `json:"guildId"`
+	Action  string `json:"action"`
+	ID      int    `json:"id"`
+}
+
 type GuildResult struct {
 	OK   bool   `json:"ok"`
 	Msg  string `json:"msg"`

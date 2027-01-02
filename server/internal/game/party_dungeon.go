@@ -181,7 +181,7 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 		team, msg := w.dungeonLobby(e, req, now)
 		if len(team) > 0 {
 			// The ready check only returns a team for an exact depth match.
-			msg = w.launchDungeonDepth(team, req.Raid, req.Couple, now, req.Depth)
+			msg = w.launchChallenge(team, req.Raid, req.Couple, now, req.Depth, req.Action == "solo")
 			if msg == "" {
 				return
 			}
@@ -226,6 +226,16 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		p.cancelCheck()
 	}
 	me := memberOf(e, w.mapID)
+	if q.Action == "solo" {
+		_, fee := c.price(me.entryDay, me.entries, now)
+		if p != nil || q.Raid || q.Couple || q.Depth != 0 || q.Check != 0 {
+			return nil, "请离队后单人挑战，不支持钥石"
+		}
+		if q.Fee != fee || e.Gold < fee || e.Dead || w.trades[e.ID] != nil {
+			return nil, "请确认费用、金币及角色状态"
+		}
+		return []*Entity{e}, ""
+	}
 	if p != nil && p.check != nil && (p.check.raid != q.Raid || p.check.couple != q.Couple) {
 		// The roster's reopen button always requests ordinary info. Show an
 		// outstanding raid invitation, but never reinterpret a mutating action.
@@ -245,6 +255,11 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 	state := func(m partyMember) proto.DungeonState {
 		s := p.lobby(c, m, now, w.content.weeklyAffix(now))
 		if !q.Raid && !q.Couple {
+			s.Hazard, _ = dungeonHazard(s.Affix.Name)
+			if p == nil {
+				s.SoloSeconds = soloSeconds(c)
+				s.Msg = "集结需要两人，也可独自发起单人挑战"
+			}
 			s.MaxDepth = c.MaxDepth
 			s.Keystone = c.charges(m.entryDay, m.keystone, now)
 			if p != nil && p.check != nil {
@@ -379,7 +394,10 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 	return nil, ""
 }
 
+func soloSeconds(c DungeonConfig) int { return max(1, c.Seconds*3/5) }
+
 type dungeonRun struct {
+	solo bool
 	dungeonEvents
 	depth                          int
 	pulses                         int
@@ -418,14 +436,25 @@ func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Ti
 	return w.launchDungeonDepth(team, raid, couple, now, 0)
 }
 func (w *World) launchDungeonDepth(team []*Entity, raid, couple bool, now time.Time, depth int) string {
+	return w.launchChallenge(team, raid, couple, now, depth, false)
+}
+func (w *World) launchChallenge(team []*Entity, raid, couple bool, now time.Time, depth int, solo bool) string {
 	r, c := w.realm, w.content.Dungeon
+	if solo {
+		if raid || couple || depth != 0 || len(team) != 1 || team[0] == nil || len(r.parties.members(team[0].AccountID)) != 0 {
+			return "单人挑战条件不符"
+		}
+		c.Seconds = soloSeconds(c)
+		c.Gold /= 2
+		c.Exp /= 2
+	}
 	if depth < 0 || depth > c.MaxDepth {
 		return "钥石层级无效"
 	}
 	if (raid || couple) && depth != 0 {
 		return "该副本不支持钥石"
 	}
-	d := &dungeonRun{cfg: c, depth: depth, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
+	d := &dungeonRun{solo: solo, cfg: c, depth: depth, affix: w.content.weeklyAffix(now), size: len(team), seats: map[int64]*Entity{}}
 	if couple {
 		if raid || len(team) != 2 {
 			return "夫妻副本仅限两人"
@@ -455,7 +484,7 @@ func (w *World) launchDungeonDepth(team []*Entity, raid, couple bool, now time.T
 		d.cfg = c
 		d.affix = proto.Affix{}
 	}
-	if !raid && !couple && (len(team) < 2 || len(team) > 5) {
+	if !solo && !raid && !couple && (len(team) < 2 || len(team) > 5) {
 		return "普通副本需要 2–5 人"
 	}
 	for _, e := range team {
@@ -586,6 +615,10 @@ func (w *World) leaveDungeon(e *Entity) {
 		w.endDungeon("一方退出，同心试炼结束")
 		return
 	}
+	if !w.dungeon.done && w.dungeon.solo {
+		w.endDungeon("已退出单人挑战")
+		return
+	}
 	if !w.dungeon.done && w.dungeon.raid == nil {
 		w.settleStreak(e, false, time.Now())
 	}
@@ -631,6 +664,8 @@ func dungeonKill(w *World, mob, _ *Entity) {
 func (w *World) pushDungeon(e *Entity, now time.Time) {
 	d := w.dungeon
 	s := proto.DungeonState{Phase: "run", Couple: d.isCouple(), Depth: d.depth, Affix: d.affix, Wave: d.wave, Waves: len(d.cfg.Waves), Remaining: d.remaining, Seconds: max(0, int(d.ends.Sub(now).Seconds()+0.999)), Dead: e.Dead}
+	s.Solo = d.solo
+	s.Hazard, _ = dungeonHazard(d.affix.Name)
 	d.describe(w, &s, now)
 	if d.depth > 0 {
 		s.Seconds = max(0, int(d.ends.Sub(now)/time.Second))
@@ -715,7 +750,9 @@ func tickDungeon(w *World, now time.Time) {
 				return
 			}
 			d.elapsed, d.rating = d.rate(now)
-			w.recordDungeonSpeed(now)
+			if !d.solo {
+				w.recordDungeonSpeed(now)
+			}
 			w.endDungeon("")
 			return
 		}
@@ -746,7 +783,7 @@ func (w *World) endDungeon(reason string) {
 	c := d.cfg
 	c.Gold, c.Exp = affixRewards(c.Gold, c.Exp, d.affix)
 	msg := reason
-	result := proto.DungeonState{Phase: "result", Depth: d.depth, Affix: d.affix, Grade: d.rating.Grade, Bonus: d.rating.Gold, Elapsed: d.elapsed}
+	result := proto.DungeonState{Solo: d.solo, Phase: "result", Depth: d.depth, Affix: d.affix, Grade: d.rating.Grade, Bonus: d.rating.Gold, Elapsed: d.elapsed}
 	if reason == "" && d.raid == nil && !d.isCouple() {
 		result.Seconds = max(0, c.Seconds-d.elapsed)
 		c.chest(&result, result.Seconds)
@@ -785,19 +822,23 @@ func (w *World) endDungeon(reason string) {
 			w.send(e, proto.CmdS2CPartyDungeon, 0, s)
 			return
 		}
-		if reason == "" || reason == "挑战超时" || reason == "队伍覆灭" {
+		if !d.solo && (reason == "" || reason == "挑战超时" || reason == "队伍覆灭") {
 			w.settleStreak(e, reason == "", now)
 		}
 		if reason == "" {
-			e.ach.Clears++
-			w.circuitClear(e, "party", now)
-			w.dailyAction(e, "event")
-			w.rewardNamed(e, c.Exp, c.Gold, w.rollGem([]int{c.Item}, w.content.Gems.Dungeon), "组队副本")
+			if d.solo {
+				w.rewardNamed(e, c.Exp, c.Gold, []int{c.Item}, "单人挑战")
+			} else {
+				e.ach.Clears++
+				w.circuitClear(e, "party", now)
+				w.dailyAction(e, "event")
+				w.rewardNamed(e, c.Exp, c.Gold, w.rollGem([]int{c.Item}, w.content.Gems.Dungeon), "组队副本")
+			}
 		}
 		if reason == "" || e.dirty {
 			w.savePlayer(e)
 		}
-		result.Regroup, result.Msg, result.Keystone = regroup, msg, e.dungeonUsage.Keystone
+		result.Regroup, result.Msg, result.Keystone = regroup && !d.solo, msg, e.dungeonUsage.Keystone
 		w.send(e, proto.CmdS2CPartyDungeon, 0, result)
 	}
 	for _, e := range w.playerEntities() {

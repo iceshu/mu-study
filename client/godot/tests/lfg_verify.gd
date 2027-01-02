@@ -40,9 +40,15 @@ func run() -> void:
 	var sample := {"ok":true, "activities":["野外练级", "组队副本", "世界首领", "材料收集", "团队副本"], "capacity":8, "rows":[]}
 	for i in range(4):
 		sample.rows.append({"id":101+i, "class":[1,2,3,7][i], "activity":"组队副本", "capacity":5, "level":[55,72,61,34][i], "minLevel":[35,60,40,20][i], "name":["星河剑士", "霜月", "黎明守望者", "孤城"][i], "count":[3,2,4,1][i], "seconds":268-i*41, "mine":false})
+	sample.role = "tank"
+	sample.rows[0].need = "tank"
+	sample.rows[2].need = "healer"
 	app._frame_handlers[1203].call(1203, 0, sample)
 	ui.tabs.get_child(1).pressed.emit()
 	ui.level.value = 30
+	ui.role_button.pressed.emit()
+	ui.role_button.pressed.emit()
+	check(ui.rows.get_child(2).get_child(0).get_child(-1).disabled, "role mismatch blocked")
 	await create_timer(2.5).timeout
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
@@ -50,6 +56,7 @@ func run() -> void:
 		await frame()
 		var rect: Rect2 = ui.panel.get_global_rect()
 		check(Rect2(Vector2.ZERO, Vector2(dims)).encloses(rect) and rect.encloses(ui.cancel.get_global_rect()), "board and footer fit %s" % dims)
+		check(rect.encloses(ui.role_button.get_global_rect()) and ui.role_button.size.y >= 44 and ui.role_button.text.contains("治疗"), "role selector fits")
 		check(ui.rows.get_child_count() == 4 and ui.rows.get_child(1).get_child(0).get_child(-1).disabled, "filter and minimum level")
 		var image := root.get_texture().get_image()
 		check(image.get_size() == dims and image.save_png(out + "/lfg_%dx%d.png" % [dims.x,dims.y]) == OK, "saved %s" % dims)
@@ -59,9 +66,9 @@ func run() -> void:
 	check(ui.rows.get_child_count() == 1, "eligible and similar level")
 	ui.filter.pressed.emit()
 	ui.post.pressed.emit()
-	check(sent.back().action == "post" and sent.back().minLevel == 30 and sent.back().activity == "组队副本", "post payload")
+	check(sent.back().action == "post" and sent.back().need == "healer" and sent.back().minLevel == 30 and sent.back().activity == "组队副本", "post payload")
 	ui.queue.pressed.emit()
-	check(sent.back().action == "queue" and sent.back().direct, "opt-in auto-match payload")
+	check(sent.back().action == "queue" and sent.back().need == "" and sent.back().direct, "opt-in auto-match payload")
 	sample.queue = "组队副本"
 	sample.seconds = 120
 	ui.apply_state(sample)

@@ -3,6 +3,9 @@ extends Control
 const PanelSkin = preload("res://scripts/ui/hud_panel_style.gd")
 const MU = preload("res://scripts/ui/mu_theme.gd")
 const Badge = preload("res://scripts/ui/party_badge.gd")
+const ROLES := {"":"不限", "tank":"坦克", "healer":"治疗", "dps":"输出"}
+var need := ""
+var role_button: Button
 var filter: Button
 var filter_mode := 0
 var dungeon: Button
@@ -86,6 +89,8 @@ func _ready() -> void:
 	level.min_value = 1
 	level.custom_minimum_size = Vector2(108, 44)
 	foot.add_child(level)
+	role_button = _button(foot, "招募：不限", _cycle_need)
+	role_button.custom_minimum_size.x = 124
 	post = _button(foot, "发布招募", _request.bind("post"), true)
 	queue = _button(foot, "自动匹配", _request.bind("queue"))
 	cancel = _button(foot, "撤销", _request.bind("cancel"))
@@ -109,10 +114,16 @@ func reopen() -> void:
 	apply_state({"msg":"正在获取招募信息…"})
 	_request("view")
 
+func _cycle_need() -> void:
+	var keys := ROLES.keys()
+	need = keys[(keys.find(need) + 1) % keys.size()]
+	role_button.text = "招募：" + ROLES[need]
+	PanelSkin.chip(role_button, need != "")
+
 func _request(action: String, id := 0) -> void:
 	refresh_in = 10
 	level.apply()
-	if not GameApp.request_lfg({"action":action, "direct":action in ["join", "queue"], "activity":activity, "minLevel":int(level.value), "id":id}):
+	if not GameApp.request_lfg({"action":action, "need":need if action == "post" and dungeon.visible else "", "direct":action in ["join", "queue"], "activity":activity, "minLevel":int(level.value), "id":id}):
 		status.text = "未连接服务器"
 
 func _process(delta: float) -> void:
@@ -143,6 +154,9 @@ func apply_state(data: Dictionary) -> void:
 	var options: Array = data.activities if data.get("activities") is Array else []
 	if not options.is_empty() and not options.has(activity): activity = options[0]
 	dungeon.visible = activity in ["组队副本", "团队副本"]
+	role_button.visible = dungeon.visible
+	var role := str(data.get("role", ""))
+	_subtitle.text = ("我的职责 · %s    /    " % ROLES[role] if dungeon.visible and role in ROLES and role != "" else "") + "自动匹配同图同活动，队长等级差 ≤ 10 级，符合招募条件直接入队"
 	for a in options:
 		var tab := _button(tabs, a, _select.bind(a), a == activity)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -173,6 +187,10 @@ func apply_state(data: Dictionary) -> void:
 		_label(line, "要求 Lv.%d" % r.minLevel, 128, MU.TEXT_MUTED if allowed else MU.TEXT_WARN)
 		_label(line, "%d / %d 人" % [r.count, capacity], 104, MU.TEXT_SUB)
 		var state_text := "空位可加入" if allowed else ("等级不足" if GameApp.level < r.minLevel else "已满或已过期")
+		var wanted := str(r.get("need", ""))
+		if wanted != "" and wanted in ROLES:
+			allowed = allowed and role == wanted
+			state_text = "招 " + ROLES[wanted]
 		_label(line, state_text, 94, MU.TEXT_OK if allowed else MU.TEXT_WARN)
 		_label(line, "%d 秒" % r.seconds, 90, MU.TEXT_MUTED)
 		var join := _button(line, "我的招募" if r.mine else "一键入队", _request.bind("join", int(r.id)), allowed and not r.mine)

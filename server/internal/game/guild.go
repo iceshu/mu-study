@@ -106,6 +106,8 @@ type guildDB interface {
 	TransferLeader(ctx context.Context, guildID, fromAccount, toAccount int64) error
 	DisbandGuild(ctx context.Context, guildID, leaderAccount int64) error
 	TouchMember(ctx context.Context, accountID int64, name string, class, level int) error
+	GuildHall(context.Context, int64) (proto.GuildHall, []proto.GuildQuest, error)
+	GuildHallAction(context.Context, int64, int64, string, int) error
 }
 
 type guildInvite struct {

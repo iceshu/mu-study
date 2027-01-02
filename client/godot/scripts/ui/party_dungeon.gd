@@ -201,7 +201,7 @@ func _update(data: Dictionary) -> void:
 		primary.text = "已表决" if primary.disabled else "参与掷点"
 		action = "roll"
 	elif phase == "run":
-		panel.size = Vector2(482, 108) if depth > 0 else Vector2(336, 58)
+		panel.size = Vector2(482, 108) if depth > 0 else Vector2(336, 82 if data.has("hazard") or data.get("solo", false) else 58)
 		primary.position = Vector2(258, 7)
 		primary.size = Vector2(68, 44)
 		primary.text = "退出"
@@ -260,6 +260,10 @@ func _update(data: Dictionary) -> void:
 					primary.text = "撤回报名" if ready else "确认报名 · " + cost
 		if ordinary and phase == "lobby" and members.size() < 2:
 			primary.text = "请先找队伍"
+			if data.has("soloSeconds"):
+				action = "solo"
+				primary.disabled = false
+				primary.text = "单人挑战 · " + cost
 		if ordinary and phase == "check" and check_left <= 0:
 			primary.disabled = true
 			primary.text = "集结已过期"
@@ -302,8 +306,13 @@ func _paint() -> void:
 			var label := "已含" if result and state.has("chestTier") else ("" if result else "当前")
 			_text(16, 70, "深度 +%d   ·   %s%s" % [level, label, reward], 16, MU.GOLD_HI)
 			_text(16, 94, Affix.caption(state), 14, MU.TEXT_SUB, 452)
+		if state.get("phase") == "run" and level == 0 and panel.size.y > 58:
+			_text(15, 69, ("独行" if state.get("solo", false) else "组队") + "  /  " + str(state.get("affix", {}).get("name", "")) + "  ·  " + str(state.get("hazard", "限时挑战")), 15, MU.TEXT_WARN, 310)
 		if state.get("phase") == "result":
-			if state.has("rolls"):
+			if state.get("solo", false):
+				_text(18, 32, "单人挑战   /   " + ("%s 级 · %d 秒 · 评级 +%d 金" % [state.grade, state.get("elapsed", 0), state.get("bonus", 0)] if state.has("grade") else "挑战结束"), 18, MU.GOLD_HI, 455, true)
+				_text(18, 63, str(state.msg), 16, MU.TEXT_MAIN, 505)
+			elif state.has("rolls"):
 				_text(20, 26, "议会胜者 · " + str(state.get("winner", "全员放弃")), 17, MU.GOLD_HI, 410)
 				_text(20, 48, str(state.msg), 15, MU.TEXT_MAIN, 410)
 			elif state.has("grade"):
@@ -380,6 +389,9 @@ func _paint() -> void:
 		_text(25, 77, "清波后复活   ·   通关后每人获得金币、经验和物品", 16, MU.TEXT_MAIN)
 	else:
 		_draw_affix_preview(state.affix)
+	if action == "solo":
+		_draw_solo()
+		return
 	var compact := members.size() > 5
 	for i in (8 if compact else 5):
 		var y := 91 + (i % 4) * 39 if compact else 91 + 32*i
@@ -407,7 +419,7 @@ func _paint() -> void:
 	_text(25, 270, "同图 2–5 人出发", 16, MU.GOLD_HI)
 	_text(174, 270, cost, 16, MU.TEXT_OK if fee == 0 else MU.GOLD_HI)
 	if not _score_hint(319, 270, 224):
-		_text(357, 270, "清波复活 · 奖励独享", 15, MU.TEXT_SUB)
+		_text(357, 270, str(state.get("hazard", "清波复活 · 奖励独享")), 15, MU.TEXT_SUB)
 	var hint := str(state.get("msg", ""))
 	var guide := "队长发起集结，队员确认后由队长出发。通关一次解锁日常扫荡。"
 	if checking:
@@ -423,6 +435,26 @@ func _paint() -> void:
 	elif lower.visible:
 		guide = "普通 · 用 − / + 选择深度 · 今日可用钥石 %d" % int(state.get("keystone", 0))
 	_text(25, 296, hint if hint else guide, 15, MU.TEXT_WARN if hint else MU.TEXT_MAIN, 510)
+
+func _draw_solo() -> void:
+	var secs := int(state.soloSeconds)
+	panel.draw_rect(Rect2(23, 97, 514, 148), Color("211b17"))
+	_text(39, 131, "独行试炼   /   %02d:%02d" % [secs / 60, secs % 60], 22, MU.GOLD_HI, -1, true)
+	_text(39, 164, "一命清完 %d 波，倒下或超时即失败。" % state.waves, 16, MU.TEXT_MAIN)
+	_text(39, 193, "基础金币、经验减半，保留评级奖与物品。", 15, MU.TEXT_MAIN)
+	_text(39, 222, "不计组队竞速、连胜或扫荡解锁。", 15, MU.TEXT_SUB)
+	var affix := str(state.get("affix", {}).get("name", ""))
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			var hit := absi(x) + absi(y) <= 1
+			match affix:
+				"铁壁": hit = maxi(absi(x), absi(y)) <= 1
+				"血月": hit = absi(x) == absi(y) and absi(x) <= 1
+				"狂怒": hit = x * y == 0
+			panel.draw_rect(Rect2(454 + 19*x, 146 + 19*y, 16, 16), Color("ffcd80") if x == 0 and y == 0 else (Color("c85536") if hit else Color("46392b")))
+	_text(397, 226, str(state.get("hazard", "避开红格")), 15, MU.TEXT_WARN, 135)
+	_text(25, 270, "与组队共享次数及费用   ·   今日免费剩 %d 次" % int(state.get("free", 0)), 16, MU.TEXT_OK)
+	_text(25, 295, "想和同伴出发？点击「找队伍」招募或匹配 2–5 人队。", 15, MU.TEXT_SUB)
 
 func score_hint() -> String:
 	var target := int(state.get("scoreTarget", 0))

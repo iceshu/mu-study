@@ -116,7 +116,7 @@ func (b *partyBook) acceptLocked(to, from *Entity, mapID string, now time.Time) 
 		return msgInParty
 	}
 	p := b.byAccount[from.AccountID]
-	if l := inv.listing; l != nil && (!now.Before(l.until) || l.owner != from.ID || to.Level < l.minLevel || (p != nil && p.leader != from.AccountID)) {
+	if l := inv.listing; l != nil && (!now.Before(l.until) || l.owner != from.ID || to.Level < l.minLevel || (l.need != "" && raidRole(to.Class) != l.need) || (p != nil && p.leader != from.AccountID)) {
 		return msgNoInvite
 	}
 	if p == nil {

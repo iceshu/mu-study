@@ -71,7 +71,8 @@ var war_received := 0
 var war_result := ""
 var war_result_until := 0
 signal guild_sync(payload: Dictionary)        ## S2C_GuildSync 1095
-signal guild_result(payload: Dictionary)      ## S2C_GuildResult 1096
+signal guild_result
+signal guild_hall(payload: Dictionary)      ## S2C_GuildResult 1096
 signal guild_invite(payload: Dictionary)      ## S2C_GuildInvite 1089
 signal packet_result(payload: Dictionary)
 signal packet_season_changed(state: Dictionary)
@@ -253,6 +254,7 @@ signal blackmarket_changed
 var blackmarket := {}
 signal hunter_changed
 var hunter := {}
+signal pvp_changed(state: Dictionary)
 signal bounty_changed
 var bounty := {}
 signal story_changed
@@ -1052,6 +1054,10 @@ func request_blackmarket(action := "info", day := 0, id := 0, price := 0, bought
 func request_hunter(action := "info", id := 0, week := 0, bought := 0) -> void:
 	if not offline and client.is_open():
 		client.send_cmd(Proto.C2S_HUNTER, {"action":action, "id":id, "week":week, "bought":bought})
+
+func request_pvp(board: String, action := "info", id := 0, target := "", gold := 0) -> void:
+	if not offline and client.is_open():
+		client.send_cmd(Proto.C2S_PVP, {"board":board, "action":action, "id":id, "target":target, "gold":gold})
 
 func request_bounty(action := "info", id := 0) -> void:
 	if not offline and client.is_open():

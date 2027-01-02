@@ -89,7 +89,22 @@ func (d *dungeonRun) describe(w *World, s *proto.DungeonState, now time.Time) {
 	s.Grade, s.Bonus = r.Grade, r.Gold
 }
 
-// Snapshot a cross at each living player's tile. Overlap is one hit, and
+// Use the entry snapshot, never the current wall clock, for both preview and damage.
+func dungeonHazard(name string) (string, [][2]int) {
+	cross := [][2]int{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	diagonals := [][2]int{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}
+	switch name {
+	case "铁壁":
+		return "方阵 · 退两格", append(cross, diagonals...)
+	case "狂怒":
+		return "长十字 · 斜走", append(cross, [2]int{2, 0}, [2]int{-2, 0}, [2]int{0, 2}, [2]int{0, -2})
+	case "血月":
+		return "斜阵 · 直走", append(cross[:1], diagonals...)
+	}
+	return "", cross
+}
+
+// Snapshot a pattern at each living player's tile. Overlap is one hit, and
 // moving after the warning never moves the target. Clear cancels a pending hit.
 func (w *World) tickTraps(now time.Time, players []*Entity) {
 	d := w.dungeon
@@ -119,12 +134,13 @@ func (w *World) tickTraps(now time.Time, players []*Entity) {
 	if now.Before(d.warnAt) {
 		return
 	}
+	_, offsets := dungeonHazard(d.affix.Name)
 	seen := map[proto.TrapTile]bool{}
 	for _, e := range players {
 		if e.Dead {
 			continue
 		}
-		for _, p := range [][2]int{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		for _, p := range offsets {
 			t := proto.TrapTile{X: e.X + p[0], Y: e.Y + p[1]}
 			if !seen[t] && w.IsWalkable(t.X, t.Y) {
 				d.traps = append(d.traps, t)

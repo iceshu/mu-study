@@ -259,7 +259,11 @@ func _paint_peak(d: Dictionary) -> void:
 	_text(20, 223, status, 16, MU.TEXT_MAIN, 277)
 	panel.draw_rect(Rect2(42,236,233,6), Color("473929"))
 	panel.draw_rect(Rect2(42,236,233*progress,6), tint)
-	_text(20, 281, "赛季最高   /   " + str(tiers[best].name), 17, MU.GOLD_HI, 277)
+	if d.has("lastDay"):
+		var active: String = "上次 %d 日" % d.lastDay if d.lastDay else "本季未战"
+		var debit: String = "%d 日扣 %d 分" % [d.nextDecay, d.nextLoss] if d.nextDecay else "本季暂无扣分"
+		_text(20, 263, active + "   ·   " + debit, 15, MU.TEXT_SUB, 277)
+	_text(20, 291, "赛季最高   /   " + str(tiers[best].name), 17, MU.GOLD_HI, 277)
 	_text(324, 82, "段位", 16, MU.TEXT_SUB)
 	_text(424, 82, "晋级门槛", 16, MU.TEXT_SUB)
 	_text(560, 82, "赛季奖励 · 金币", 16, MU.TEXT_SUB)

@@ -147,6 +147,21 @@ func _ready() -> void:
 		_update({})
 		GameApp.heist_action("season")
 	elif kind == Kind.DUEL:
+		back.position.x = 20
+		reload_board.position.x = 358
+		var cup := Button.new()
+		cup.name = "Cup"
+		cup.text = "切磋锦标赛"
+		cup.position = Vector2(189, 282)
+		cup.size = back.size
+		PanelSkin.chip(cup, true)
+		add_child(cup)
+		cup.pressed.connect(func():
+			var ui := preload("res://scripts/ui/pvp_board.gd").new()
+			ui.board = "cup"
+			hide()
+			ui.tree_exiting.connect(show)
+			add_sibling(ui))
 		reload_board.pressed.connect(GameApp.duel_action.bind("season", 0))
 		GameApp.duel_season_changed.connect(_update)
 		_update({})

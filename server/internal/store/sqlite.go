@@ -193,6 +193,8 @@ var migrations = []string{
 	 CREATE INDEX IF NOT EXISTS five_rank ON arena_five(month,captain,id);
 	 CREATE TABLE IF NOT EXISTS five_ticket(match INTEGER NOT NULL, spectator INTEGER NOT NULL, side INTEGER NOT NULL, stake INTEGER NOT NULL, PRIMARY KEY(match,spectator));`,
 	`CREATE TABLE IF NOT EXISTS raid_boss_lockouts(character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE, raid TEXT NOT NULL, boss TEXT NOT NULL, week TEXT NOT NULL, cleared_at INTEGER NOT NULL, PRIMARY KEY(character_id,raid,boss));`,
+	guildHallMigration,
+	pvpMigration,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

@@ -73,6 +73,12 @@ func _button(title: String, x: int, y: int, width: int, action: String, id: int,
 		b.pressed.connect(_open_season)
 	elif action == "hunter":
 		b.pressed.connect(_open_hunter)
+	elif action == "contracts":
+		b.pressed.connect(func():
+			var ui := preload("res://scripts/ui/pvp_board.gd").new()
+			panel.hide()
+			ui.tree_exiting.connect(panel.show)
+			add_child(ui))
 	elif action == "wanted":
 		b.pressed.connect(_open_wanted)
 	else:
@@ -196,4 +202,5 @@ func _render() -> void:
 	elif not can_refresh:
 		hint = "今日刷新已用完 · 接取后开始计数"
 	_label(s.msg if s.msg != "" else hint, 145, 303, 15, MU.TEXT_GOLD)
-	_button("赛季榜", 660, 305, 110, "season", 0, true)
+	_button("野外悬赏", 552, 305, 112, "contracts", 0, true)
+	_button("赛季榜", 672, 305, 104, "season", 0, true)

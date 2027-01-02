@@ -27,14 +27,14 @@ func run() -> void:
 	var data := {"rank":18,"points":1268,"free":2,"choices":[{"id":9,"name":"星辰","rank":12,"class":1,"level":50}]}
 	app._on_frame(1119,0,data)
 	check(not ui.ladder_tab.visible,"optional on legacy server")
-	var d := {"season":"2026-12","days":12,"division":2,"peak":2,"score":299,"promoting":true,"wins":1,"losses":0,"series":2,"grace":3,"decay":8,"win":25,"loss":10,"divisions":[]}
+	var d := {"season":"2026-12","days":12,"lastDay":18,"nextDecay":22,"nextLoss":8,"division":2,"peak":2,"score":299,"promoting":true,"wins":1,"losses":0,"series":2,"grace":3,"decay":8,"win":25,"loss":10,"divisions":[]}
 	for i in 6:
 		d.divisions.append({"name":["青铜","白银","黄金","铂金","钻石","王者"][i],"min":100*i,"gold":[10000,25000,50000,80000,120000,200000][i]})
 	data.ladder = d
 	app._on_frame(1119,0,data)
 	ui.ladder_tab.pressed.emit()
 	check(ui.peak and not ui.buttons[0].visible and not ui.refresh.visible,"promotion series replaces targets")
-	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+	for dims in [Vector2i(1280,844),Vector2i(844,390)]:
 		root.size = dims
 		for i in 6:
 			await process_frame

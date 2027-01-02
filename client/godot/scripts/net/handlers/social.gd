@@ -35,7 +35,8 @@ func routes() -> Dictionary:
 		Proto.S2C_MARRIAGE: handle_marriage,
 		Proto.S2C_FRIEND: handle_friend,
 		Proto.S2C_MENTOR: handle_mentor,
-		Proto.S2C_GUILD_RESULT: handle_guild_result,
+			Proto.S2C_GUILD_RESULT: handle_guild_result,
+		Proto.S2C_GUILD_HALL: handle_guild_hall,
 		Proto.S2C_GUILD_INVITE: handle_guild_invite,
 		Proto.S2C_CHAT: handle_chat,
 		Proto.S2C_RED_PACKET: handle_packet,
@@ -388,6 +389,14 @@ func send_guild_pin(gid: int, action: String, id: int, text: String, target: int
 	if app.offline or not app.client.is_open():
 		return false
 	return app.client.send_cmd(Proto.C2S_GUILD_PIN, {"guildId":gid, "action":action, "id":id, "text":text, "target":target}) >= 0
+
+func handle_guild_hall(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.guild_hall.emit(payload)
+
+func send_guild_hall(gid: int, action: String, id := 0) -> bool:
+	if app.offline or not app.client.is_open(): return false
+	return app.client.send_cmd(Proto.C2S_GUILD_HALL, {"guildId": gid, "action": action, "id": id}) >= 0
 
 func send_guild_op(payload: Dictionary) -> bool:
 	if app.offline or not app.client.is_open():

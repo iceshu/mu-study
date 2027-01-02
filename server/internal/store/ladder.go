@@ -9,7 +9,7 @@ import (
 
 type LadderProgress struct {
 	Score, Wins, Losses, Peak int
-	LastDay                   int
+	LastDay, DecayedThrough   int
 	Promoting                 bool
 }
 
@@ -28,6 +28,30 @@ func readLadder(q interface{ QueryRow(string, ...any) *sql.Row }, season string,
 }
 func (s *SQLiteStore) Ladder(season string, id int64) (LadderProgress, error) {
 	return readLadder(s.db, season, id)
+}
+
+// ProjectLadder serializes info reads with match settlement. Never enroll a viewer.
+func (s *SQLiteStore) ProjectLadder(season string, id int64, project func(LadderProgress) LadderProgress) (LadderProgress, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return LadderProgress{}, err
+	}
+	defer tx.Rollback()
+	p, err := readLadder(tx, season, id)
+	if err != nil {
+		return p, err
+	}
+	if next := project(p); next != p {
+		data, err := json.Marshal(next)
+		if err != nil {
+			return p, err
+		}
+		if _, err = tx.Exec(`UPDATE ladder SET data=? WHERE season=? AND id=?`, string(data), season, id); err != nil {
+			return p, err
+		}
+		p = next
+	}
+	return p, tx.Commit()
 }
 
 // Only completed challenges create rows. Removing the old season and mailing

@@ -39,11 +39,11 @@ func (c *Content) loadLFG(path string) error {
 // The world loop owns the board. Invites can survive map changes, so
 // invalidate their shared deadline under the realm party lock.
 type lfgEntry struct {
-	id, owner    int64
-	activity     string
-	minLevel     int
-	queued, auto bool
-	until        time.Time
+	id, owner      int64
+	activity, need string
+	minLevel       int
+	queued, auto   bool
+	until          time.Time
 }
 
 func (w *World) removeLFG(id int64) {
@@ -97,6 +97,9 @@ func (w *World) lfgInvite(l *lfgEntry, to *Entity, now time.Time, direct bool) s
 	from := w.entities[l.owner]
 	if from == nil || from == to || !now.Before(l.until) || w.blocked(from.AccountID, to.AccountID) {
 		return "无法加入该队伍"
+	}
+	if l.need != "" && raidRole(to.Class) != l.need {
+		return "职业不符合招募职责"
 	}
 	if to.Level < l.minLevel {
 		return "未达到招募等级"
@@ -153,6 +156,9 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 	if !slices.Contains(cfg.Activities, r.Activity) {
 		return "请选择活动"
 	}
+	if r.Need != "" && (queued || (r.Activity != "组队副本" && r.Activity != "团队副本") || (r.Need != "tank" && r.Need != "healer" && r.Need != "dps")) {
+		return "无效招募职责"
+	}
 	if queued {
 		r.MinLevel = 1
 	}
@@ -164,7 +170,7 @@ func (w *World) lfgAction(e *Entity, r proto.LFGReq, now time.Time) string {
 		return "仅单人可匹配，队长可招募未满队伍"
 	}
 	w.removeLFG(e.ID)
-	entry := &lfgEntry{auto: queued && r.Direct, id: w.realm.lfgSerial.Add(1), owner: e.ID, activity: r.Activity, minLevel: r.MinLevel, queued: queued, until: now.Add(time.Duration(cfg.TTL) * time.Second)}
+	entry := &lfgEntry{need: r.Need, auto: queued && r.Direct, id: w.realm.lfgSerial.Add(1), owner: e.ID, activity: r.Activity, minLevel: r.MinLevel, queued: queued, until: now.Add(time.Duration(cfg.TTL) * time.Second)}
 	// FIFO. Two solo seekers form a public listing with the first as leader.
 	if queued {
 		for _, l := range w.lfg {
@@ -202,7 +208,7 @@ func (w *World) pushLFG(e *Entity, now time.Time) {
 }
 
 func (w *World) lfgState(e *Entity, now time.Time, msg string) proto.LFGState {
-	s := proto.LFGState{OK: msg == "", Msg: msg, Activities: w.content.lfg.Activities, Capacity: partyMax, Rows: []proto.LFGRow{}}
+	s := proto.LFGState{Role: raidRole(e.Class), OK: msg == "", Msg: msg, Activities: w.content.lfg.Activities, Capacity: partyMax, Rows: []proto.LFGRow{}}
 	for _, l := range w.lfg {
 		seconds := int((l.until.Sub(now) + time.Second - 1) / time.Second)
 		mine := l.owner == e.ID
@@ -214,7 +220,7 @@ func (w *World) lfgState(e *Entity, now time.Time, msg string) proto.LFGState {
 			continue
 		}
 		p := w.entities[l.owner]
-		s.Rows = append(s.Rows, proto.LFGRow{Capacity: l.capacity(), Class: p.Class, ID: l.id, Name: p.Name, Level: p.Level, Activity: l.activity, MinLevel: l.minLevel, Count: max(1, len(w.realm.parties.members(p.AccountID))), Seconds: seconds, Mine: mine})
+		s.Rows = append(s.Rows, proto.LFGRow{Need: l.need, Capacity: l.capacity(), Class: p.Class, ID: l.id, Name: p.Name, Level: p.Level, Activity: l.activity, MinLevel: l.minLevel, Count: max(1, len(w.realm.parties.members(p.AccountID))), Seconds: seconds, Mine: mine})
 	}
 	return s
 }

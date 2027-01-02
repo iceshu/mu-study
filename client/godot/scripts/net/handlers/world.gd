@@ -29,6 +29,7 @@ func routes() -> Dictionary:
 		Proto.S2C_STORY: handle_story,
 		Proto.S2C_MAP_EVENT: handle_map_event,
 		Proto.S2C_INVASION: handle_invasion,
+		Proto.S2C_PVP: handle_pvp,
 		Proto.S2C_BOUNTY: handle_bounty,
 		Proto.S2C_HUNTER: handle_hunter,
 		Proto.S2C_BLACKMARKET: handle_blackmarket,
@@ -228,6 +229,10 @@ func handle_hunter(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.hunter = payload
 		app.hunter_changed.emit()
+
+func handle_pvp(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.pvp_changed.emit(payload)
 
 func handle_bounty(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

@@ -54,6 +54,16 @@ func run() -> void:
 	lobby.members = []
 	app._on_frame(1122, 0, lobby)
 	check(ui.primary.disabled and ui.finder.visible and ui.primary.text.contains("找队伍"), "solo matchmaking hint")
+	lobby.merge({"soloSeconds":180, "hazard":"斜阵 · 直走", "waves":5, "leader":false, "fee":5000, "free":0}, true)
+	app._on_frame(1122, 0, lobby)
+	check(ui.action == "solo" and not ui.primary.disabled and "5000" in ui.primary.text, "solo consent at quoted fee")
+	await capture(ui, "solo")
+	app._on_frame(1122, 0, {"phase":"run", "solo":true, "wave":1, "waves":5, "seconds":166, "remaining":3, "dead":false, "stage":"幼龙", "strikeIn":2, "hazard":lobby.hazard, "affix":lobby.affix})
+	check(ui.action == "leave" and ui.panel.size.y >= 80, "weekly dodge HUD")
+	await capture(ui, "hazard")
+	app._on_frame(1122, 0, {"phase":"result", "solo":true, "msg":"挑战超时"})
+	check(not ui.primary.visible and ui.close.visible, "solo result without regroup")
+	ui.close.pressed.emit()
 	app._on_frame(1122, 0, data)
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims

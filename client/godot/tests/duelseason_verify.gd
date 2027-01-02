@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/duel2-g137/after/"
+var OUT := OS.get_environment("DUEL_SEASON_OUT") + "/" if OS.has_environment("DUEL_SEASON_OUT") else "/home/hatch/workspace/mu-game-work/duel2-g137/after/"
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -26,9 +26,10 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var daily = world._hud.open_daily()
+	daily.panel.get_node("Activities").pressed.emit()
 	var state := {"phase":"season"}
 	var top := [{"rank":1,"name":"霜月","count":51},{"rank":2,"name":"星河","count":45},{"rank":3,"name":"风之旅人","count":42}]
-	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+	for dims in [Vector2i(1280,844), Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
 		var entry: Button = daily.panel.get_node("DuelSeason")

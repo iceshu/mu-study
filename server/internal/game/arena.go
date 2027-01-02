@@ -205,7 +205,7 @@ func (w *World) arenaAction(e *Entity, q proto.ArenaRequest, seq uint32) {
 	}
 	if l := w.content.Ladder; len(l.Divisions) > 0 {
 		now := time.Now()
-		p, err := db.Ladder(ladderSeason(now), e.AccountID)
+		p, err := db.ProjectLadder(ladderSeason(now), e.AccountID, func(p store.LadderProgress) store.LadderProgress { return l.project(p, now.In(shanghai).Day()) })
 		if err != nil {
 			reply("天梯暂不可用")
 			return

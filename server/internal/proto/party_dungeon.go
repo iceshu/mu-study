@@ -10,7 +10,7 @@ type DungeonRequest struct {
 	Depth  int  `json:"depth,omitempty"` // validated mythic keystone level
 
 	Raid   bool   `json:"raid,omitempty"`
-	Action string `json:"action"` // info, open, confirm, decline, start, leave, roll, pass, season (read-only raid board)
+	Action string `json:"action"` // info, solo, open, confirm, decline, start, leave, roll, pass, season (read-only raid board)
 	Check  int64  `json:"check"`
 	Fee    int    `json:"fee"`
 }
@@ -41,6 +41,9 @@ type RaidLockout struct {
 }
 
 type DungeonState struct {
+	Solo          bool            `json:"solo,omitempty"`
+	SoloSeconds   int             `json:"soloSeconds,omitempty"`
+	Hazard        string          `json:"hazard,omitempty"`
 	MaxDepth      int             `json:"maxDepth,omitempty"`
 	Keystone      int             `json:"keystone"`
 	ChestGold     int             `json:"chestGold,omitempty"`
