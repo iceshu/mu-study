@@ -99,6 +99,11 @@ type CampfireProgress struct {
 	Exp int
 }
 
+type CraftSpecialization struct {
+	Path string `json:"path,omitempty"` // artisan, alchemist, or quartermaster
+	Rank int    `json:"rank,omitempty"`
+}
+
 type Achievements struct {
 	ExcellentMisses                                         int `json:"excellentMisses,omitempty"`
 	Campfire                                                CampfireProgress
@@ -117,6 +122,7 @@ type Achievements struct {
 	Costumes                                                uint64
 	Costume                                                 int
 	CraftXP                                                 int
+	CraftSpec                                               CraftSpecialization `json:"craftSpec,omitempty"`
 	Mining                                                  Mining
 	Fishing                                                 Fishing
 	ComebackStart                                           int64

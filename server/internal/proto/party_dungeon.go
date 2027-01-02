@@ -8,12 +8,13 @@ const (
 type DungeonRequest struct {
 	Couple bool   `json:"couple,omitempty"`
 	Raid   bool   `json:"raid,omitempty"`
-	Action string `json:"action"` // info, open, confirm, decline, start, leave, season (read-only raid board)
+	Action string `json:"action"` // info, open, confirm, decline, start, leave, roll, pass, season (read-only raid board)
 	Check  int64  `json:"check"`
 	Fee    int    `json:"fee"`
 }
 
 type DungeonMember struct {
+	Role   string `json:"role,omitempty"`
 	Class  int    `json:"class"`
 	Name   string `json:"name"`
 	Level  int    `json:"level"`
@@ -26,7 +27,17 @@ type TrapTile struct {
 	Y int `json:"y"`
 }
 
+type CouncilRoll struct {
+	Name   string `json:"name"`
+	Choice string `json:"choice,omitempty"`
+	Roll   int    `json:"roll,omitempty"`
+}
+
 type DungeonState struct {
+	EnrageIn    int             `json:"enrageIn,omitempty"`
+	Enrage      int             `json:"enrage,omitempty"`
+	Rolls       []CouncilRoll   `json:"rolls,omitempty"`
+	Winner      string          `json:"winner,omitempty"`
 	WornScore   int             `json:"wornScore,omitempty"`
 	ScoreTarget int             `json:"scoreTarget,omitempty"`
 	Stage       string          `json:"stage,omitempty"`
@@ -45,7 +56,7 @@ type DungeonState struct {
 	Loot        string          `json:"loot,omitempty"`
 	Form        string          `json:"form,omitempty"`
 	Affix       Affix           `json:"affix"`
-	Phase       string          `json:"phase"` // lobby, check, run, result, closed
+	Phase       string          `json:"phase"` // lobby, check, run, council, result, closed
 	Check       int64           `json:"check"`
 	Leader      bool            `json:"leader"`
 	Ready       bool            `json:"ready"`

@@ -39,11 +39,15 @@ func run() -> void:
 	data.locked = false
 	data.phase = "check"
 	app._on_frame(1122, 0, data)
-	check(ui._raid_needs(data.members, true) == "建议补充：治疗", "pending healers do not cover signed roster")
-	check(ui.primary.text.begins_with("5 人出发"), "actual departure count; missing role advisory only")
+	check(ui._raid_needs(data.members, true) == "缺少：治疗", "pending healers do not cover signed roster")
+	check(ui.primary.disabled, "missing healer blocks launch")
 	check(ui._raid_tip(data.members, true).contains("治疗「星夜」"), "suggest pending healer by name")
+	data.members[2].ready = true
+	data.members.append({"role":"dps", "class":7, "name":"晨曦", "level":88, "ready":true})
+	data.members.append({"role":"dps", "class":8, "name":"夜雨", "level":88, "ready":true})
+	app._on_frame(1122, 0, data)
 	var out := OS.get_environment("RAID_OUT")
-	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
+	for dims in [Vector2i(1280,844), Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
 		await process_frame
@@ -60,6 +64,8 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			check(root.get_texture().get_image().save_png(out.path_join("signup-%dx%d.png" % [dims.x,dims.y])) == OK, "lobby screenshot")
 			app._on_frame(1122, 0, data)
+	data.members.resize(8)
+	data.members[2].ready = false
 	data.members[0].ready = true
 	data.members[4].ready = false
 	data.members[6].ready = false
@@ -75,7 +81,23 @@ func run() -> void:
 	app._on_frame(1122, 0, {"phase":"run", "raid":true, "form":"狂怒", "wave":3, "waves":3, "seconds":108, "dead":true})
 	await process_frame
 	check(ui.visible and ui.action == "leave" and not ui.shade.visible, "spectate HUD")
-	app._on_frame(1122, 0, {"phase":"result", "raid":true, "msg":"团队通关 · 本周战利品已寄至邮箱"})
+	root.size = Vector2i(1280,844)
+	app._on_frame(1122, 0, {"phase":"run", "raid":true, "form":"狂怒", "wave":3, "waves":3, "seconds":108, "enrage":2, "dead":false})
+	await RenderingServer.frame_post_draw
+	if out: check(root.get_texture().get_image().save_png(out.path_join("enrage.png")) == OK, "enrage screenshot")
+	var vote := {"phase":"council", "raid":true, "check":42, "loot":"祝福宝石 ×1", "seconds":24, "rolls":[]}
+	for m in data.members:
+		vote.rolls.append({"name":m.name})
+	vote.rolls[1].merge({"choice":"roll", "roll":86})
+	vote.rolls[3].choice = "pass"
+	app._on_frame(1122, 0, vote)
+	check(ui.visible and ui.action == "roll" and ui.skip_roll.visible, "council vote")
+	await RenderingServer.frame_post_draw
+	if out: check(root.get_texture().get_image().save_png(out.path_join("council.png")) == OK, "council screenshot")
+	vote.ready = true
+	app._on_frame(1122, 0, vote)
+	check(ui.primary.disabled and not ui.skip_roll.visible, "vote locked")
+	app._on_frame(1122, 0, {"phase":"result", "raid":true, "rolls":vote.rolls, "winner":"寒霜之刃", "msg":"团队通关 · 本周战利品已寄至邮箱"})
 	check(ui.visible and not ui.primary.visible and ui.close.visible, "result")
 	world.queue_free()
 	await process_frame

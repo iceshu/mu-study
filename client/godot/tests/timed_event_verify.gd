@@ -37,7 +37,7 @@ func run() -> void:
 	var now := 1700000000000
 	var rows := [
 		{"name":"双倍经验", "schedule":"每日  12:00-13:00  19:00-21:00", "endMs":now+5100000, "nextMs":now+59100000},
-		{"name":"双倍掉落与金币", "schedule":"每周六、日  全天", "endMs":0, "nextMs":now+15900000},
+		{"name":"双倍掉落与金币", "schedule":"北京时间  周六 00:00 — 周一 00:00", "endMs":0, "nextMs":now+15900000},
 		{"name":"首领突袭", "schedule":"每日  12:30-12:50  20:00-20:20", "endMs":0, "nextMs":now+1500000},
 		{"name":"黄金哥布林追猎", "schedule":"每日  12:10-12:25  19:30-19:45  20:30-20:45", "endMs":now+600000, "nextMs":now+3300000, "location":"勇者大陆 (50,68)"},
 	]

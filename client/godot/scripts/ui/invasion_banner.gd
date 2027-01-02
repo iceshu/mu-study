@@ -36,11 +36,26 @@ func _draw() -> void:
 	var frame := PackedVector2Array([Vector2(10,0),Vector2(w-10,0),Vector2(w,10),Vector2(w,46),Vector2(w-10,56),Vector2(10,56),Vector2(0,46),Vector2(0,10),Vector2(10,0)])
 	draw_colored_polygon(frame, Color("100e0af5"))
 	draw_polyline(frame, EDGE, 2, true)
+	draw_string(font, Vector2(w-61,21), "%02d:%02d" % [seconds/60,seconds%60], HORIZONTAL_ALIGNMENT_RIGHT, 48, 16, GOLD)
+	if s.has("goal"):
+		var chain := int(s.stage) > 0
+		var accent := Color("ff9467") if chain else GOLD
+		var title := str(s.boss) if chain else "南门入侵"
+		var phase := "连战 %d/%d" % [s.stage,s.stages] if chain else "第 %d 波" % wave
+		draw_string(font, Vector2(13,21), title, HORIZONTAL_ALIGNMENT_LEFT, 76, 17, accent)
+		draw_string(font, Vector2(88,20), "%s   勇者大陆 %d,%d" % [phase,s.x,s.y], HORIZONTAL_ALIGNMENT_CENTER, w-150, 14, Color("fff2d3"))
+		draw_rect(Rect2(14,26,w-28,4),Color("503520"))
+		draw_rect(Rect2(14,26,(w-28)*clampf(float(cleared)/int(s.goal),0,1),4),accent)
+		var prize := ("双倍 " if int(s.bonus) == 2 else "") + "%s×%d" % [s.reward,s.count]
+		var mine: String = "贡献 %d" % int(s.mine) if int(s.mine) >= int(s.minimum) else "差 %d 达标" % (int(s.minimum)-int(s.mine))
+		draw_string(font, Vector2(13,48), "全服 %d/%d" % [cleared,s.goal], HORIZONTAL_ALIGNMENT_LEFT, 78, 14, Color.WHITE)
+		draw_string(font, Vector2(89,48), prize, HORIZONTAL_ALIGNMENT_CENTER,w-182,14, GOLD)
+		draw_string(font, Vector2(w-99,48), mine, HORIZONTAL_ALIGNMENT_RIGHT,86,14,Color("84edc1") if int(s.mine) >= int(s.minimum) else accent)
+		return
 	var heading := "首领降临" if boss else "怪物入侵"
 	draw_string(font, Vector2(13,21), heading, HORIZONTAL_ALIGNMENT_LEFT, 78, 17, Color("ff9356") if boss else GOLD)
 	var place := "勇者大陆 (%d,%d) · %d/%d波" % [s.x,s.y,wave,s.waves]
 	draw_string(font, Vector2(90,20), place, HORIZONTAL_ALIGNMENT_CENTER, w-155, 14, Color("fff2d3"))
-	draw_string(font, Vector2(w-61,21), "%02d:%02d" % [seconds/60,seconds%60], HORIZONTAL_ALIGNMENT_RIGHT, 48, 16, GOLD)
 	draw_rect(Rect2(14,26,w-28,5),Color("503520"))
 	draw_rect(Rect2(14,26,(w-28)*clampf(float(cleared)/total,0,1),5),GOLD)
 	var stats := "击退 %d/%d     全服 %d     我的贡献 %d" % [cleared,total,s.points,s.mine]

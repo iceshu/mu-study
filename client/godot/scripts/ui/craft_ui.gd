@@ -270,11 +270,11 @@ func _make() -> void:
 			return
 		var result := pending
 		pending = {}
-		var consumed: bool = result.quality in ["fail","normal","critical"]
+		var consumed: bool = result.quality in ["fail","normal","critical","masterwork"]
 		if consumed:
 			completed += 1
 			if result.quality!="fail": successes += 1
-			if result.quality=="critical": critical += 1
+			if result.quality in ["critical","masterwork"]: critical += 1
 		batch = maxi(1,target-completed)
 		_reply(result)
 		bar.value = 100.0*completed/target

@@ -5,6 +5,40 @@ import (
 	"testing"
 )
 
+func TestRaidCouncilConcurrentMail(t *testing.T) {
+	ctx := context.Background()
+	db, err := OpenSQLite(ctx, t.TempDir()+"/council.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a, err := db.Create(ctx, "winner", "hash", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := MailDraft{AccountID: a.ID, Title: "raid", Sender: "test", Attachments: []MailAttachment{{Gold: 1}, {TplID: 201, Count: 2}}}
+	results := make(chan int64, 16)
+	for range cap(results) {
+		go func() {
+			id, err := db.RaidLoot("2026-12-28", "2026-12", m)
+			if err != nil {
+				t.Error(err)
+			}
+			results <- id
+		}()
+	}
+	sent := 0
+	for range cap(results) {
+		if <-results > 0 {
+			sent++
+		}
+	}
+	rows, err := db.ListMails(ctx, a.ID, 10)
+	if err != nil || sent != 1 || len(rows) != 1 || rows[0].Attachments[1].Count != 2 {
+		t.Fatal(sent, rows, err)
+	}
+}
+
 func TestRaidMailRollbackAndReset(t *testing.T) {
 	ctx := context.Background()
 	s, err := OpenSQLite(ctx, t.TempDir()+"/raid.db")

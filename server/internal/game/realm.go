@@ -375,6 +375,7 @@ func (r *Realm) Register(srv *net.Server) {
 	srv.Handle(proto.CmdC2SCharacters, r.onCharacters)
 	handlers := map[uint16]func(*World, *net.Session, proto.Frame){
 		proto.CmdC2SConvertMaterial: (*World).onConvertMaterial,
+		proto.CmdC2SCommission:      (*World).onCommission,
 
 		proto.CmdC2SGuildWar:      (*World).onGuildWar,
 		proto.CmdC2SMove:          (*World).onMove,

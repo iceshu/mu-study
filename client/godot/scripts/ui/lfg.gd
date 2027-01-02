@@ -186,7 +186,7 @@ func apply_state(data: Dictionary) -> void:
 	cancel.disabled = mine.is_empty() and waiting.is_empty()
 	status.text = "一键入队可直接加入符合等级要求的队伍"
 	if dungeon.visible:
-		status.text = ("普通出发 2–5 人" if activity == "组队副本" else "团队出发 4–8 人") + "  ·  入队后在副本集结确认出发"
+		status.text = ("普通出发 2–5 人" if activity == "组队副本" else "团队出发 4–10 人") + "  ·  入队后在副本集结确认出发"
 	if not mine.is_empty(): status.text = "正在招募  ·  " + mine
 	if not waiting.is_empty(): status.text = "匹配中  ·  %s   剩余 %d 秒" % [waiting, data.seconds]
 	if not str(data.get("msg", "")).is_empty(): status.text = data.msg

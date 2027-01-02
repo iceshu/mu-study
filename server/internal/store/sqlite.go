@@ -177,12 +177,13 @@ var migrations = []string{
 	 DROP TABLE bossrush;
 	 DROP TABLE bossrush_clock;`,
 	stallSalesMigration,
+	`CREATE TABLE IF NOT EXISTS commissions(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES accounts(id), owner_name TEXT NOT NULL, recipe INTEGER NOT NULL, count INTEGER NOT NULL, reward INTEGER NOT NULL, expires INTEGER NOT NULL, crafter INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL); CREATE INDEX IF NOT EXISTS commissions_status ON commissions(status,expires);`,
 	guildOpsMigration,
 	tradeDepthMigration,
-	`CREATE TABLE arena_trio(month TEXT NOT NULL, id INTEGER NOT NULL, revision INTEGER NOT NULL,
+	`CREATE TABLE IF NOT EXISTS arena_trio(month TEXT NOT NULL, id INTEGER NOT NULL, revision INTEGER NOT NULL,
 	 day TEXT NOT NULL, used INTEGER NOT NULL, points INTEGER NOT NULL, peak INTEGER NOT NULL,
 	 draft TEXT NOT NULL, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(month,id));
-	 CREATE INDEX trio_pending ON arena_trio(paid,month);`,
+	 CREATE INDEX IF NOT EXISTS trio_pending ON arena_trio(paid,month);`,
 }
 
 // SQLiteStore keeps accounts and characters in one SQLite file. A character

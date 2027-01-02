@@ -689,8 +689,10 @@ func (w *World) killMonster(e *Entity, killer *Entity, now time.Time) {
 	if e == nil || e.Dead {
 		return
 	}
-	if w.invasion != nil {
-		delete(w.invasion.alive, e.ID)
+	if r := w.invasion; r != nil && r.alive[e.ID] && now.Sub(r.start) < secs(r.def.Duration) {
+		delete(r.alive, e.ID)
+		r.kills++
+		r.nextPush = now
 	}
 	e.Dead = true
 	e.HP = 0
@@ -1012,7 +1014,7 @@ func (w *World) rollDrops(e, killer *Entity, now time.Time) {
 	add := func(it Item) {
 		spawned = append(spawned, w.spawnDrop(e.X, e.Y, it, now))
 	}
-	loot := w.timedMultiplier("loot")
+	loot := w.lootAt(now)
 	before := 0
 	if killer != nil {
 		before = killer.ach.ExcellentMisses

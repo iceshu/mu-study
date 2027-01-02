@@ -118,7 +118,14 @@ func (w *World) onDungeon(sess *net.Session, f proto.Frame) {
 			if w.dungeon.done {
 				return
 			}
-			if req.Action == "leave" {
+			if c := w.dungeon.council; c != nil {
+				now := time.Now()
+				if c.vote(e.AccountID, req, now) {
+					w.dungeon.nextPush = time.Time{}
+				} else {
+					w.pushDungeon(e, now)
+				}
+			} else if req.Action == "leave" {
 				w.leaveDungeon(e)
 			} else {
 				w.pushDungeon(e, time.Now())
@@ -199,6 +206,9 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 		}
 		if q.Raid {
 			s.Raid = true
+			for i := range s.Members {
+				s.Members[i].Role = raidRole(s.Members[i].Class)
+			}
 			s.Boss = w.content.Monsters[r.Mob].Name
 			s.Loot = fmt.Sprintf("%s ×1  ·  %d 金币", w.content.Items[r.Item].Name, r.Gold)
 			s.Affix = proto.Affix{}
@@ -277,6 +287,11 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 			if len(team) < minimum {
 				return reply(fmt.Sprintf("至少需要 %d 人出发", minimum))
 			}
+			if q.Raid {
+				if msg := validateRaid(team); msg != "" {
+					return reply(msg)
+				}
+			}
 			if !q.Raid && len(team) > 5 {
 				return reply("普通副本最多 5 人")
 			}
@@ -294,6 +309,8 @@ func (w *World) dungeonLobby(e *Entity, q proto.DungeonRequest, now time.Time) (
 
 type dungeonRun struct {
 	dungeonEvents
+	pulses                         int
+	council                        *raidCouncil
 	couple                         [2]int64
 	raid                           *TeamRaidConfig
 	affix                          proto.Affix
@@ -343,8 +360,8 @@ func (w *World) launchDungeonMode(team []*Entity, raid, couple bool, now time.Ti
 		d.cfg, d.affix = c, proto.Affix{}
 	}
 	if raid {
-		if len(team) < 4 || len(team) > 8 {
-			return "团队副本需要 4 至 8 人"
+		if msg := validateRaid(team); msg != "" {
+			return msg
 		}
 		for _, e := range team {
 			if msg := w.raidGate(e.AccountID, now); msg != "" {
@@ -489,6 +506,13 @@ func (w *World) pushDungeon(e *Entity, now time.Time) {
 	if d.raid != nil && d.wave > 0 {
 		s.Raid = true
 		s.Form = d.raid.Forms[d.wave-1].Name
+		if d.council != nil {
+			s.Phase = "council"
+			s.Loot = w.content.Items[d.raid.Item].Name + " ×1"
+			d.council.describe(&s, e.AccountID, now)
+		} else {
+			s.EnrageIn, s.Enrage = d.rage(now)
+		}
 	}
 	w.send(e, proto.CmdS2CPartyDungeon, 0, s)
 }
@@ -497,12 +521,23 @@ func tickDungeon(w *World, now time.Time) {
 	if d.done {
 		return
 	}
+	if d.council != nil {
+		if d.council.resolve(now) {
+			w.endDungeon("")
+		} else {
+			w.broadcastDungeon(now, w.playerEntities())
+		}
+		return
+	}
 	if !now.Before(d.ends) {
 		w.endDungeon("挑战超时")
 		return
 	}
 	players := w.playerEntities()
 	w.tickTraps(now, players)
+	if d.raid != nil && d.remaining > 0 {
+		w.pulseRaid(players, now)
+	}
 	alive := false
 	for _, e := range players {
 		alive = alive || !e.Dead
@@ -540,6 +575,11 @@ func tickDungeon(w *World, now time.Time) {
 			}
 		}
 		if d.wave == len(d.cfg.Waves) {
+			if d.raid != nil {
+				w.openCouncil(players, now)
+				w.broadcastDungeon(now, players)
+				return
+			}
 			d.elapsed, d.rating = d.rate(now)
 			w.recordDungeonSpeed(now)
 			w.endDungeon("")
@@ -552,6 +592,10 @@ func tickDungeon(w *World, now time.Time) {
 			w.nextWave()
 		}
 	}
+	w.broadcastDungeon(now, players)
+}
+func (w *World) broadcastDungeon(now time.Time, players []*Entity) {
+	d := w.dungeon
 	if !d.done && !now.Before(d.nextPush) {
 		for _, e := range players {
 			w.pushDungeon(e, now)
@@ -586,10 +630,18 @@ func (w *World) endDungeon(reason string) {
 		if d.raid != nil {
 			text := reason
 			if reason == "" {
-				text = w.raidReward(e, now)
+				clear := now
+				if d.council != nil {
+					clear = d.council.clear
+				}
+				text = w.raidReward(e, clear)
 			}
 			w.savePlayer(e)
-			w.send(e, proto.CmdS2CPartyDungeon, 0, proto.DungeonState{Phase: "result", Regroup: regroup, Raid: true, Msg: text})
+			s := proto.DungeonState{Phase: "result", Regroup: regroup, Raid: true, Msg: text}
+			if d.council != nil {
+				d.council.describe(&s, e.AccountID, now)
+			}
+			w.send(e, proto.CmdS2CPartyDungeon, 0, s)
 			return
 		}
 		if reason == "" || reason == "挑战超时" || reason == "队伍覆灭" {

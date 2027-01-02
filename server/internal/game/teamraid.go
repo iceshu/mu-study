@@ -69,6 +69,11 @@ func (w *World) raidReward(e *Entity, now time.Time) string {
 		return "邮件服务不可用"
 	}
 	m := store.MailDraft{AccountID: e.AccountID, Sender: "团队副本", Title: "王冠战利品", Body: "三阶段挑战成功，请领取本周奖励。", Attachments: []store.MailAttachment{{Gold: r.Gold}, {TplID: r.Item, Count: 1}}}
+	// Bundle the bonus into the same atomic weekly mail and season write.
+	if c := w.dungeon.council; c != nil && c.winner == e.AccountID {
+		m.Attachments[1].Count++
+		m.Body += " 含议会掷点胜出的额外一件。"
+	}
 	month := ""
 	if len(w.content.RaidSeason) > 0 {
 		month = raceMonth(now)

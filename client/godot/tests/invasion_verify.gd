@@ -25,7 +25,9 @@ func run() -> void:
 	var banner = hud._invasion
 	check(not banner.visible, "idle hidden")
 	var out := OS.get_environment("INVASION_OUT")
-	var state := {"active":true,"wave":3,"waves":4,"seconds":210,"x":50,"y":74,"left":9,"total":24,"points":2720,"mine":685}
+	var state := {"active":true,"x":50,"y":74,"points":8920,"mine":685,
+		"waves":6,"wave":5,"stage":1,"stages":2,"boss":"冰后","total":26,"left":1,
+		"goal":26,"minimum":50,"reward":"灵魂宝石","count":4,"bonus":2,"seconds":141}
 	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = dims
 		app._on_frame(1187,0,state)
@@ -38,7 +40,7 @@ func run() -> void:
 			var filename := "invasion-%dx%d.png" % [dims.x,dims.y]
 			check(root.get_texture().get_image().save_png(out.path_join(filename)) == OK, filename)
 		state = state.duplicate()
-		state.merge({"wave":4,"total":25,"left":4,"seconds":98,"points":5660},true)
+		state.merge({"wave":6,"stage":2,"boss":"暗黑魔王","total":27,"goal":27,"reward":"玛雅之石","seconds":98,"points":20920},true)
 	hud.open_bag()
 	check(not banner.visible, "bag hides banner")
 	app._on_frame(1187,0,{"active":false})

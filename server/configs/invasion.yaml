@@ -10,6 +10,13 @@ waves:
   - {tpl: 5, count: 8}
   - {tpl: 7, count: 10}
   - {tpl: 13, count: 1}
+# After a full clear, one at a time, within the same deadline.
+chain: [18, 60]
+# Cumulative realm kills. Paid to contributors meeting the first personal tier.
+milestones:
+  - {kills: 12, item: 202, count: 1}
+  - {kills: 26, item: 202, count: 2}
+  - {kills: 27, item: 203, count: 2}
 # Effective damage, highest qualifying tier only.
 tiers:
   - {points: 50, item: 201, count: 1}

@@ -116,9 +116,26 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 		}
 		pool := excPool(c.Items[v.Item])
 		success, crit := v.odds(level)
+		masterwork := 0
+		switch next.ach.CraftSpec.Path {
+		case "artisan":
+			success = min(100, success+5)
+		case "alchemist":
+			crit = min(100, crit+8)
+			if pool != nil {
+				masterwork = min(25, 6+next.ach.CraftSpec.Rank*2)
+			}
+		case "quartermaster":
+			if pool != nil {
+				masterwork = min(15, 3+next.ach.CraftSpec.Rank)
+			}
+		}
 		capacity := v.Count
 		if crit > 0 {
 			capacity *= 2
+		}
+		if masterwork > 0 {
+			capacity *= 3
 		}
 		if v.Item == 0 {
 			if next.ach.Garden.FoodUntil > now.Unix() {
@@ -135,6 +152,10 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 				factor = 2
 				quality, msg = "critical", "暴击打造"
 			}
+			if masterwork > 0 && w.rollIntn(100) < masterwork {
+				factor = 3
+				quality, msg = "masterwork", "大师级打造"
+			}
 			name, _ := c.product(v)
 			msg += " · " + name
 			count := factor * v.Count
@@ -144,6 +165,9 @@ func (w *World) craft(e *Entity, id int, now time.Time) (string, string) {
 				msg += fmt.Sprintf(" %d 秒", seconds)
 			} else {
 				it := Item{TplID: v.Item, Count: count}
+				if quality == "masterwork" && pool != nil {
+					it.Level = min(maxEnhance, 3)
+				}
 				if pool != nil {
 					first := w.rollIntn(len(pool))
 					it.Exc = []string{pool[first]}
@@ -172,6 +196,7 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 	var q struct {
 		Action string
 		ID     int
+		Path   string
 	}
 	if json.Unmarshal(f.Payload, &q) != nil {
 		return
@@ -186,9 +211,24 @@ func (w *World) onCraft(s *net.Session, f proto.Frame) {
 		quality, msg := "", ""
 		switch q.Action {
 		case "info":
+		case "specialize":
+			if q.Path != "artisan" && q.Path != "alchemist" && q.Path != "quartermaster" {
+				msg = "无效的专精"
+			} else if e.ach.CraftSpec.Path != "" {
+				msg = "专精已选择，无法重复更改"
+			} else if e.ach.CraftXP < c.Craft.Levelup*2 {
+				msg = "锻造等级不足（需要 Lv.3）"
+			} else {
+				e.ach.CraftSpec = store.CraftSpecialization{Path: q.Path, Rank: 1}
+				if err := w.persistCraft(e, now); err != nil {
+					msg = "保存失败，请重试"
+				} else {
+					msg = "专精已生效"
+				}
+			}
 		case "make":
 			quality, msg = w.craft(e, q.ID, now)
-			if quality == "normal" || quality == "critical" {
+			if quality == "normal" || quality == "critical" || quality == "masterwork" {
 				w.send(e, proto.CmdS2CInventorySync, 0, w.inventorySyncOf(e))
 			}
 		default:

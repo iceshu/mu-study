@@ -11,6 +11,7 @@ var roster_ids: Array = []
 var check_left := 0
 var deadline := 0
 var primary := Button.new()
+var skip_roll := Button.new()
 var mode := Button.new()
 const SeasonBoard = preload("res://scripts/ui/countseason_ui.gd")
 var season := Button.new()
@@ -32,7 +33,7 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.draw.connect(_paint)
-	for b in [primary, mode, speed, season, finder, close]:
+	for b in [primary, mode, speed, season, finder, close, skip_roll]:
 		panel.add_child(b)
 		PanelSkin.chip(b, b == primary)
 		b.add_theme_font_override("font", MU.body_font())
@@ -50,6 +51,10 @@ func _ready() -> void:
 	finder.size = Vector2(82, 44)
 	finder.pressed.connect(_find_party)
 	primary.pressed.connect(_act)
+	skip_roll.text = "放弃"
+	skip_roll.position = Vector2(96, 260)
+	skip_roll.size = Vector2(156, 44)
+	skip_roll.pressed.connect(func() -> void: GameApp.dungeon_action("pass"))
 	close.text = "✕"
 	MU.apply_close_button(close)
 	close.pressed.connect(_dismiss)
@@ -154,10 +159,11 @@ func _update(data: Dictionary) -> void:
 	result_timer.stop()
 	check_left = int(data.get("checkLeft", 60)) if phase == "check" else 0
 	deadline = Time.get_ticks_msec() + check_left * 1000
-	visible = phase in ["lobby", "check", "run", "result"] and not (phase == "check" and int(data.check) == dismissed)
+	visible = phase in ["lobby", "check", "run", "council", "result"] and not (phase == "check" and int(data.check) == dismissed)
 	if not visible: return
-	shade.visible = phase in ["lobby", "check"]
-	close.visible = phase != "run"
+	shade.visible = phase in ["lobby", "check", "council"]
+	close.visible = phase not in ["run", "council"]
+	skip_roll.visible = phase == "council" and not data.get("ready", false)
 	primary.visible = phase != "result"
 	primary.disabled = false
 	var raid := bool(data.get("raid", false))
@@ -167,10 +173,17 @@ func _update(data: Dictionary) -> void:
 	season.visible = mode.visible and raid
 	speed.visible = mode.visible and not raid
 	speed.text = "副本竞速"
-	mode.text = "普通副本" if raid else "团队副本 · 4–8 人"
+	mode.text = "普通副本" if raid else "团队副本 · 4–10 人"
 	mode.position = Vector2(24, 288)
 	mode.size = Vector2(182, 44)
-	if phase == "run":
+	if phase == "council":
+		panel.size = Vector2(568, 324)
+		primary.position = Vector2(316, 260)
+		primary.size = Vector2(156, 44)
+		primary.disabled = data.get("ready", false)
+		primary.text = "已表决" if primary.disabled else "参与掷点"
+		action = "roll"
+	elif phase == "run":
 		panel.size = Vector2(336, 58)
 		primary.position = Vector2(258, 7)
 		primary.size = Vector2(68, 44)
@@ -224,6 +237,7 @@ func _update(data: Dictionary) -> void:
 			elif phase == "check":
 				if leader:
 					var signed := _signed_up(members)
+					primary.disabled = primary.disabled or not _missing_roles(members, true).is_empty() or _over_cap(members, true)
 					primary.text = "%d 人出发 · %s" % [signed, cost] if signed >= 4 else "还差 %d 人确认" % (4 - signed)
 				else:
 					primary.text = "撤回报名" if ready else "确认报名 · " + cost
@@ -246,10 +260,26 @@ func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
 	var secs := int(state.get("seconds", 0))
 	var clock := "%02d:%02d" % [secs / 60, secs % 60]
+	if state.get("phase") == "council":
+		panel.draw_style_box(PanelSkin.frame(), rect)
+		_text(24, 38, "战利品议会  ·  " + str(state.loot), 22, MU.GOLD_HI, 430, true)
+		_text(480, 38, clock, 18, MU.TEXT_WARN)
+		_text(24, 68, "额外掉落 · 最高点获奖，同点按账号顺序，超时放弃。", 16, MU.TEXT_SUB)
+		for i: int in state.rolls.size():
+			var v: Dictionary = state.rolls[i]
+			var x := 24 + (i / 5) * 266
+			var y := 98 + (i % 5) * 33
+			var choice := str(v.get("choice", ""))
+			_text(x, y, str(v.name), 17, MU.TEXT_MAIN, 162)
+			_text(x+166, y, "%d 点" % v.roll if choice == "roll" else ("放弃" if choice == "pass" else "待定"), 17, MU.GOLD_HI if choice == "roll" else MU.TEXT_SUB)
+		return
 	if not shade.visible:
 		panel.draw_style_box(PanelSkin.frame(), rect)
 		if state.get("phase") == "result":
-			if state.has("grade"):
+			if state.has("rolls"):
+				_text(20, 26, "议会胜者 · " + str(state.get("winner", "全员放弃")), 17, MU.GOLD_HI, 410)
+				_text(20, 48, str(state.msg), 15, MU.TEXT_MAIN, 410)
+			elif state.has("grade"):
 				_text(18, 26, "%s 级   ·   %d 秒通关   ·   含评级金币 +%d" % [state.grade, state.elapsed, state.bonus], 17, MU.GOLD_HI, 410, true)
 				_text(18, 48, str(state.msg), 15, MU.TEXT_MAIN, 410)
 			elif state.get("regroup", false):
@@ -264,7 +294,9 @@ func _paint() -> void:
 		elif state.get("raid", false):
 			_text(15, 25, "团队副本   ·   阶段 %d / %d   %s" % [state.wave, state.waves, state.form], 16, MU.GOLD_HI, 236)
 			_text(15, 47, clock, 16, MU.TEXT_WARN if secs <= 30 else MU.TEXT_MAIN)
-			_text(80, 47, "观战 · 转阶段复活" if state.dead else "击败首领的所有形态", 14, MU.TEXT_SUB)
+			var rage := int(state.get("enrage", 0))
+			var warning := "狂暴 ×%d · 每10秒冲击" % rage if rage else "%d 秒后狂暴" % int(state.get("enrageIn", 0))
+			_text(80, 47, "观战 · 转阶段复活" if state.dead else warning, 14, MU.TEXT_WARN if rage else MU.TEXT_SUB)
 		elif state.has("stage"):
 			var waiting := int(state.get("spawnIn", 0)) > 0
 			var wave := int(state.wave) + int(waiting)
@@ -418,7 +450,7 @@ func _slot(members: Array, i: int, x: int, y: int, w: int) -> void:
 	var lead := bool(m.get("leader", false))
 	var ready := bool(m.get("ready", false))
 	var ink := MU.GOLD_HI if lead else (Color("96deba") if ready else MU.TEXT_SUB)
-	var row := Rect2(x, y, w, 35)
+	var row := Rect2(x, y, w, 28 if state.get("raid", false) else 35)
 	panel.draw_rect(row, Color("392a16") if lead else Color("211f1b"))
 	panel.draw_rect(Rect2(x, y+6, 2, 23), ink if not m.is_empty() else Color("4a4033"))
 	if m.is_empty():
@@ -451,24 +483,34 @@ func _couple_lobby(clock: String) -> void:
 	if state.phase == "lobby":
 		_text(25, 316, "仅限伴侣  ·  双人同图组队", 16, MU.TEXT_SUB)
 
-# Suggested coverage only: the server checks headcount, not professions.
+# Live server roles take precedence over the class fallback for old packets.
 func _raid_role(member: Dictionary) -> String:
+	if member.has("role"):
+		return {"tank":"坦克", "healer":"治疗", "dps":"输出"}.get(member.role, "未知")
 	match int(member.get("class", 0)):
-		1, 4, 7, 8: return "前排"
-		2, 5: return "法攻"
+		1, 4: return "坦克"
+		2, 5, 7, 8: return "输出"
 		3, 6: return "治疗"
 	return "未知"
 
 func _missing_roles(members: Array, checking: bool) -> Array:
-	var needs := ["前排", "治疗", "法攻"]
+	var needs := ["坦克", "治疗", "输出"]
 	for m in members:
 		if not checking or m.get("leader", false) or m.get("ready", false):
 			needs.erase(_raid_role(m))
 	return needs
 
+func _over_cap(members: Array, checking: bool) -> bool:
+	var roles := []
+	for m in members:
+		if not checking or m.get("leader", false) or m.get("ready", false):
+			roles.append(_raid_role(m))
+	return roles.count("坦克") > 2 or roles.count("治疗") > 2 or "未知" in roles
+
 func _raid_needs(members: Array, checking: bool) -> String:
+	if _over_cap(members, checking): return "职责异常 · 坦克、治疗各限 1–2 人"
 	var needs := _missing_roles(members, checking)
-	return "前排、治疗、法攻齐备" if needs.is_empty() else "建议补充：" + "、".join(needs)
+	return "坦克、治疗、输出齐备" if needs.is_empty() else "缺少：" + "、".join(needs)
 
 func _raid_tip(members: Array, checking: bool) -> String:
 	var hint := str(state.get("msg", ""))
@@ -485,9 +527,9 @@ func _raid_tip(members: Array, checking: bool) -> String:
 			return "已报名，等待队长出发。关闭窗口将撤回报名。"
 		return "请到队长所在地图确认报名，未确认将不会随队出发。"
 	if members.size() < 4:
-		return "点「找队伍」招募或加入团队，凑齐 4–8 人后到队长所在地图。"
+		return "点「找队伍」招募或加入团队，凑齐 4–10 人后到队长所在地图。"
 	if state.get("leader", false):
-		return "召集队员到同一地图，发起集结后 60 秒内确认出发。职业不限。"
+		return "召集队员到同一地图，发起集结后 60 秒内确认出发。坦克、治疗各 1–2 人。"
 	return "前往队长所在地图，等队长集结后在 60 秒内确认报名。"
 
 func _raid_lobby(clock: String) -> void:
@@ -502,18 +544,18 @@ func _raid_lobby(clock: String) -> void:
 	panel.draw_rect(Rect2(24, 55, 596, 1), Color("806336"))
 	panel.draw_rect(Rect2(24, 59, 294, 49), Color("332716"))
 	panel.draw_rect(Rect2(326, 59, 294, 49), Color("1b2627"))
-	_text(36, 78, "通关奖励   /   每人一封邮件", 15, MU.TEXT_SUB)
+	_text(36, 78, "个人邮件   /   另掷点分配一件", 15, MU.TEXT_SUB)
 	_text(36, 100, str(state.get("loot", "以通关邮件为准")), 17, MU.GOLD_HI, 270)
 	_text(338, 78, "每周通关一次   ·   失败不扣次数", 15, MU.TEXT_SUB)
 	if not _score_hint(338, 100, 274):
 		_text(338, 100, "北京时间   周一 00:00 重置", 17, MU.TEXT_MAIN)
-	for i in 8:
-		_slot(members, i, 24 + (i / 4) * 302, 113 + (i % 4) * 36, 294)
+	for i in 10:
+		_slot(members, i, 24 + (i / 5) * 302, 110 + (i % 5) * 29, 294)
 	var ink := MU.TEXT_WARN if count < 4 else MU.TEXT_OK
-	for i in 8:
-		panel.draw_rect(Rect2(25 + i*14, 265, 11, 9), ink if i < count else Color("514432"))
+	for i in 10:
+		panel.draw_rect(Rect2(25 + i*12, 265, 9, 9), ink if i < count else Color("514432"))
 	var gap := "还差 %d 人" % (4 - count) if count < 4 else "人数达标"
-	_text(150, 276, "%s %d/8 · %s" % ["已报名" if checking else "在队", count, gap], 16, ink)
+	_text(150, 276, "%s %d/10 · %s" % ["已报名" if checking else "在队", count, gap], 16, ink)
 	_text(338, 276, _raid_needs(members, checking), 16, MU.TEXT_MAIN)
 	if checking:
 		var tint := MU.TEXT_WARN if check_left <= 10 else MU.GOLD_HI

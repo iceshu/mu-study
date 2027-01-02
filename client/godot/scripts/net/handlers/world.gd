@@ -63,6 +63,7 @@ func routes() -> Dictionary:
 		Proto.S2C_WEEKLY: handle_weekly,
 		Proto.S2C_MINING: handle_mining,
 		Proto.S2C_CRAFT: handle_craft,
+		Proto.S2C_COMMISSION: handle_commission,
 		Proto.S2C_ESCORT: handle_escort,
 		Proto.S2C_TREASURE: handle_treasure,
 		Proto.S2C_HOUSING: handle_housing,
@@ -116,7 +117,7 @@ func handle_dungeon(_cmd: int, _seq: int, payload: Variant) -> void:
 		if payload.has("season"):
 			app.raid_season_changed.emit(payload)
 			return
-		if app.dungeon_state.get("phase") == "run" and payload.get("phase") not in ["run", "result"]:
+		if app.dungeon_state.get("phase") in ["run", "council"] and payload.get("phase") not in ["run", "council", "result"]:
 			return
 		if payload.get("phase") == "error":
 			app.toast.emit(str(payload.get("msg", "")))
@@ -263,6 +264,10 @@ func handle_farm(_cmd: int, _seq: int, payload: Variant) -> void:
 func handle_craft(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:
 		app.craft_changed.emit(payload)
+
+func handle_commission(_cmd: int, _seq: int, payload: Variant) -> void:
+	if payload is Dictionary:
+		app.commission_changed.emit(payload)
 
 func handle_weekly(_cmd: int, _seq: int, payload: Variant) -> void:
 	if payload is Dictionary:

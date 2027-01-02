@@ -15,6 +15,8 @@ type invasionTier struct{ Points, Item, Count int }
 type invasionConfig struct {
 	Offset, Every, Interval, Duration, X, Y int
 	Waves                                   []struct{ Tpl, Count int }
+	Chain                                   []int
+	Milestones                              []struct{ Kills, Item, Count int }
 	Tiers                                   []invasionTier
 }
 
@@ -30,12 +32,26 @@ func (c *Content) loadInvasion(dir string) error {
 	if d.Offset < 0 || d.Interval < 1 || d.Duration >= d.Every || d.Every > 86400 || d.Interval > d.Duration || len(d.Waves) < 2 || len(d.Waves) > 10 || (len(d.Waves)-1)*d.Interval >= d.Duration || len(d.Tiers) == 0 {
 		return fmt.Errorf("invasion.yaml: invalid schedule or empty tiers")
 	}
+	total := len(d.Chain)
+	for _, id := range d.Chain {
+		if m := c.Monsters[id]; !m.Boss || m.Static || m.HP <= 0 {
+			return fmt.Errorf("invasion.yaml: invalid chain boss %d", id)
+		}
+	}
 	for i, v := range d.Waves {
+		total += v.Count
 		m := c.Monsters[v.Tpl]
 		last := i == len(d.Waves)-1
 		if m.HP <= 0 || m.Static || v.Count < 1 || v.Count > 50 || m.Boss != last || (last && v.Count != 1) {
 			return fmt.Errorf("invasion.yaml: invalid wave %d", i+1)
 		}
+	}
+	lastKill := 0
+	for _, t := range d.Milestones {
+		if t.Kills <= lastKill || t.Kills > total || t.Count < 1 || t.Count > c.Items[t.Item].Stack/2 {
+			return fmt.Errorf("invasion.yaml: invalid milestone %d", t.Kills)
+		}
+		lastKill = t.Kills
 	}
 	prev := 0
 	for _, t := range d.Tiers {
@@ -53,6 +69,7 @@ type invasionRun struct {
 	def                 invasionConfig
 	start, nextPush     time.Time
 	wave, total, points int
+	stage, kills, bonus int
 	alive               map[int64]bool
 	scores              map[int64]int
 }
@@ -90,6 +107,7 @@ func (w *World) tickInvasion(now time.Time) {
 		}
 	}
 	if r.wave == 0 {
+		r.bonus = w.lootAt(r.start)
 		r.alive = map[int64]bool{}
 		r.scores = map[int64]int{}
 	}
@@ -111,12 +129,43 @@ func (w *World) tickInvasion(now time.Time) {
 		r.nextPush = now
 	}
 	if r.wave == len(d.Waves) && len(r.alive) == 0 {
-		w.finishInvasion()
-		return
+		if r.stage == len(d.Chain) {
+			w.finishInvasion()
+			return
+		}
+		id := d.Chain[r.stage]
+		name := "入侵·" + w.content.Monsters[id].Name
+		x, y, ok := w.randomWalkable(d.X, d.Y, 3)
+		if !ok {
+			return
+		}
+		boss := w.spawnNamedMonster(id, x, y, -1, 3, name)
+		if boss == nil {
+			return
+		}
+		r.stage++
+		r.alive[boss.ID] = true
+		r.total++
+		r.nextPush = now
+		w.announce(fmt.Sprintf("世界首领连战 %d/%d · %s 现身勇者大陆南门 (%d,%d)！", r.stage, len(d.Chain), name, x, y), "event")
 	}
 	if !now.Before(r.nextPush) {
 		r.nextPush = now.Add(time.Second)
-		w.pushInvasion(map[string]any{"active": true, "wave": r.wave, "waves": len(d.Waves), "x": d.X, "y": d.Y, "left": len(r.alive), "total": r.total, "points": r.points, "seconds": int((secs(d.Duration) - now.Sub(r.start) + time.Second - 1) / time.Second)}, maps.Clone(r.scores))
+		state := map[string]any{"active": true, "wave": r.wave + r.stage, "waves": len(d.Waves) + len(d.Chain),
+			"x": d.X, "y": d.Y, "left": len(r.alive), "total": r.total, "points": r.points,
+			"seconds": int((secs(d.Duration) - now.Sub(r.start) + time.Second - 1) / time.Second),
+			"stage":   r.stage, "stages": len(d.Chain), "minimum": d.Tiers[0].Points, "bonus": r.bonus}
+		if r.stage > 0 {
+			state["boss"] = w.content.Monsters[d.Chain[r.stage-1]].Name
+		}
+		for i, t := range d.Milestones {
+			if r.kills < t.Kills {
+				state["goal"], state["tier"] = t.Kills, i+1
+				state["reward"], state["count"] = w.content.Items[t.Item].Name, t.Count*r.bonus
+				break
+			}
+		}
+		w.pushInvasion(state, maps.Clone(r.scores))
 	}
 }
 
@@ -175,7 +224,14 @@ func (w *World) finishInvasion() {
 			if hero == nil {
 				hero = &Entity{AccountID: account}
 			}
-			w.sendSystemMail(hero, fmt.Sprintf("怪物入侵 · %d档奖励", i+1), fmt.Sprintf("勇者大陆守卫战贡献 %d 点。", score), []store.MailAttachment{{TplID: t.Item, Count: t.Count}})
+			atts := []store.MailAttachment{{TplID: t.Item, Count: t.Count}}
+			for _, milestone := range run.def.Milestones {
+				if run.kills < milestone.Kills {
+					break
+				}
+				atts = append(atts, store.MailAttachment{TplID: milestone.Item, Count: milestone.Count * run.bonus})
+			}
+			w.sendSystemMail(hero, fmt.Sprintf("怪物入侵 · %d档奖励", i+1), fmt.Sprintf("个人贡献 %d 点，全服击退 %d 只，解锁 %d 档里程碑（×%d）。", score, run.kills, len(atts)-1, run.bonus), atts)
 			break
 		}
 	}

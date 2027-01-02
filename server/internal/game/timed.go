@@ -66,7 +66,7 @@ func (d TimedDef) row(now time.Time) proto.TimedRow {
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	row := proto.TimedRow{Kind: d.Kind, Name: d.Name, Schedule: "每日  " + strings.Join(d.Windows, "  ")}
 	if d.Weekend {
-		row.Schedule = "每周六、日  全天"
+		row.Schedule = "北京时间  周六 00:00 — 周一 00:00"
 		sat := day.AddDate(0, 0, -(int(now.Weekday())+1)%7)
 		if now.Before(sat.AddDate(0, 0, 2)) {
 			row.EndMS = sat.AddDate(0, 0, 2).UnixMilli()
@@ -91,6 +91,7 @@ type timedManager struct {
 	realm   *Realm
 	zone    *time.Location
 	defs    []TimedDef
+	loot    *TimedDef
 	minute  int64
 	current atomic.Pointer[[]proto.TimedRow] // immutable after publication; accessed from all maps
 }
@@ -108,7 +109,13 @@ func newTimedManager(r *Realm, defs []TimedDef) (*timedManager, error) {
 			}
 		}
 	}
-	return &timedManager{realm: r, zone: z, defs: defs, minute: -1}, nil
+	m := &timedManager{realm: r, zone: z, defs: defs, minute: -1}
+	for i := range defs {
+		if defs[i].Kind == "loot" {
+			m.loot = &defs[i]
+		}
+	}
+	return m, nil
 }
 func (w *World) validTimedSite(s timedSite, c *Content, kind string) bool {
 	t := c.Monsters[s.Tpl]
@@ -121,6 +128,18 @@ func (m *timedManager) snapshot(now time.Time) proto.TimedSchedule {
 	}
 	return out
 }
+
+// A kill can precede the default world's minute tick on either boundary.
+// Use the same immutable calendar, not the last broadcast, for settlement.
+func (w *World) lootAt(now time.Time) int {
+	if w.realm != nil {
+		if m := w.realm.timed; m != nil && m.loot != nil && m.loot.row(now.In(m.zone)).EndMS != 0 {
+			return 2
+		}
+	}
+	return 1
+}
+
 func (w *World) timedMultiplier(kind string) int {
 	if w.realm != nil && w.realm.timed != nil {
 		if rows := w.realm.timed.current.Load(); rows != nil {
