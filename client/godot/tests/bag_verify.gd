@@ -41,6 +41,7 @@ func run() -> void:
 	for vp in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = vp
 		await process_frame
+		requests.clear()
 		var items := []
 		for tpl in [1, 2, 3, 4, 14, 19, 101, 102, 201, 202, 203, 204, 205, 5, 6, 7]:
 			items.append({"slot":items.size(), "tplId":tpl, "count":1 if tpl < 100 else 8})
@@ -64,6 +65,17 @@ func run() -> void:
 		panel.search.text_changed.emit("8")
 		check(panel.page == 1 and panel.match_count == 1, "search jumps to second page")
 		check(panel.recycle_button.text.ends_with(" 1"), "filtered preview count")
+		await capture("filtered")
+		panel.page_button.pressed.emit()
+		check(panel.matches.text.contains("翻页"), "off-page match hint")
+		panel.category.select(2)
+		panel.category.item_selected.emit(2)
+		check(panel.matches.text.contains("无匹配") and panel.space_warning.text.contains("31 / 48"), "empty result keeps global space")
+		await capture("no_match")
+		panel.clear_filters.pressed.emit()
+		check(panel.clear_filters.disabled and panel.search.text.is_empty() and panel.category.selected == 0 and panel.page == 0 and requests.size() == 0, "local reset without sorting")
+		panel.search.text = "8"
+		panel.search.text_changed.emit("8")
 		panel.sort_button.pressed.emit()
 		check(panel.page == 0 and panel.search.text.is_empty() and panel.total_match_count == items.size(), "sort shows entire bag")
 		check(requests.back() == [Proto.C2S_GEAR_SCORE, {"action":"sort"}] and app.inventory.bag.has(47), "sort waits for sync")
@@ -90,6 +102,8 @@ func run() -> void:
 		check(panel.recycle_button.text.ends_with(" 6"), "all-page white preview count")
 		panel.request_recycle()
 		await capture("recycle")
+		var heading: Label = panel.confirm.get_child(0).get_child(0)
+		check(heading.text.contains("装备") and heading.text.contains("本页 5 件 + 其他页 1 件"), "preview explains cross-page selection")
 		check(Rect2i(Vector2i.ZERO, vp).encloses(Rect2i(panel.confirm.position, panel.confirm.size)), "recycle fits")
 		var n := requests.size()
 		app.inventory.bag[0].lvl = 3
@@ -116,6 +130,19 @@ func run() -> void:
 		check(requests.back()[1].quality == "sell" and requests.back()[1].slots == payload.slots, "safe sale selection")
 		shop.queue_free()
 		app.toggle_favorite(1)
+		while items.size() < 48:
+			items.append({"slot":items.size()-1, "tplId":101, "count":9})
+		app.inventory.apply_sync({"capacity":48,"slots":items,"gearScore":true})
+		hud.open_bag()
+		await process_frame
+		check(panel.space_warning.text.contains("已满") and panel.space_warning.text.contains("回收可腾 7 格"), "full bag shows recoverable space")
+		await capture("full")
+		app.inventory.bag.erase(46)
+		panel.category.select(2)
+		panel.category.item_selected.emit(2)
+		check(panel.space_warning.text.contains("余 1 格") and not panel.space_warning.text.contains("回收"), "low space respects filter")
+		hud.close_panel()
+		await create_timer(0.25).timeout
 		await process_frame
 	hud.queue_free()
 	await process_frame

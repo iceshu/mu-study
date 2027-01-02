@@ -27,7 +27,11 @@ func run() -> void:
 	check(ui.pity_label.text.contains("2 / 4") and not ui.charm_btn.visible, "progress without a jewel")
 	ui.select_jewel(1)
 	check(ui.pity_row.visible and ui.pity_label.text.contains("2 / 4") and ui.pity_label.text.contains("70%"), "server item progress and bonus")
+	check(ui.pity_meter.value == 2 and ui.pity_meter.max_value == 4, "meter reflects server cap")
+	check(ui.batch_btn.text.contains("17.5%"), "three successes use pity once: 70% × 50% × 50%")
+	check(ui.charm_btn.text.contains("70% → 85%"), "compare before spending charm")
 	ui.charm_btn.pressed.emit()
+	check(ui.confirm.text.contains("幸运符 ×1") and ui.confirm.text.contains("免金币") and not ui.batch_btn.visible, "single attempt price with charm")
 	check(ui.use_charm and ui.pity_label.text.contains("85%") and app.enhance_payload(0,1,true).useCharm, "charm opt-in and preview")
 	var retry: String = ui.failure_preview(app.inventory.bag[0], ui.enhance_rule(6))
 	check(retry.contains("3/4") and retry.contains("无符 80%"), "retry increments pity without reusing charm")
@@ -62,6 +66,17 @@ func run() -> void:
 	for entry in ui.growth.get_children(): preview += entry.text
 	check(ui.confirm.disabled and preview.contains("补充 1 颗灵魂宝石") and preview.contains("还差 9500 金币"), "both material gaps before selection")
 	check(preview.contains("失败回 +0") and preview.contains("祝福宝石冲 +1（无符 100%）"), "downgrade changes jewel and base odds")
+	sync.slots[1].count = 2
+	sync.slots[2].count = 1
+	sync.gold = 15000
+	app._on_frame(1026, 0, sync)
+	check(ui.confirm.text.contains("10000 金币") and not ui.confirm.disabled, "paid attempt price")
+	preview = ""
+	for entry in ui.growth.get_children(): preview += entry.text
+	check(preview.contains("15000 → 5000") and preview.contains("灵魂宝石 2 → 1"), "balances after paid attempt")
+	sync.pityRules.boost = 60
+	app._on_frame(1026, 0, sync)
+	check(ui.charm_btn.text.contains("45% → 100%"), "charm comparison capped at 100%")
 	sync.erase("pityRules")
 	app._on_frame(1026, 0, sync)
 	check(not ui.pity_row.visible, "old server fallback")

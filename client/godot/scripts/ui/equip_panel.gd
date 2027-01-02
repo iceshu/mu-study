@@ -210,7 +210,8 @@ func _on_auto_stat_pressed() -> void:
 
 func _open_compare() -> void:
 	var ui := preload("res://scripts/ui/equip_compare.gd").new()
-	ui.z_index = 22
+	# Cover the equipment close button (relative z 20 under PanelHost).
+	ui.z_index = hud.get_node("PanelHost").z_index + 21
 	ui.inspect.connect(hud._on_item_pressed)
 	hud.add_child(ui)
 
@@ -239,6 +240,15 @@ func _stat_value(key: String) -> int:
 			return GameApp.stat_ene
 	return 0
 
+func _score_total() -> String:
+	if not GameApp.inventory.gear_score:
+		return "—"
+	var total := 0
+	for item in GameApp.inventory.equip.values():
+		if not item.has("score"): return "—"
+		total += int(item.score)
+	return str(total)
+
 func _layout_stats() -> void:
 	if not _built or hud == null:
 		return
@@ -253,14 +263,14 @@ func _layout_stats() -> void:
 	var show_plus: bool = open and GameApp.free_points > 0
 	if _free_label:
 		_free_label.visible = open
-		_free_label.text = "剩余点数 %d" % GameApp.free_points
+		_free_label.text = "剩余点数 %d     穿戴总评分 %s" % [GameApp.free_points, _score_total()]
 		_free_label.position = rect.position + Vector2(20.0, STAT_BLOCK_TOP)
 		_free_label.size = Vector2(maxf(80.0, rect.size.x - 144.0), 22.0)
 		if open:
 			_free_label.move_to_front()
 	if _auto_stat_btn:
 		_auto_stat_btn.visible = show_plus
-		_auto_stat_btn.position = Vector2(rect.end.x - 112.0, STAT_BLOCK_TOP - 3.0)
+		_auto_stat_btn.position = Vector2(rect.end.x - 112.0, rect.position.y + STAT_BLOCK_TOP - 3.0)
 		_auto_stat_btn.size = Vector2(92.0, 26.0)
 		if show_plus:
 			_auto_stat_btn.move_to_front()
@@ -292,6 +302,7 @@ func _layout_stats() -> void:
 
 
 func _on_inventory_changed(_payload: Variant = null) -> void:
+	_layout_stats()
 	_layout_preview()
 
 func _ensure_preview(host: Control) -> void:

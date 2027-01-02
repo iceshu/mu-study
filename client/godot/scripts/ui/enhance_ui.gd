@@ -7,6 +7,7 @@ var batch_rule_version := ""
 var expected_stack := 0
 var pity_row: HBoxContainer
 var pity_label: Label
+var pity_meter: ProgressBar
 var charm_btn: Button
 var use_charm := false
 var summary_scroll: ScrollContainer
@@ -72,10 +73,21 @@ func _ready() -> void:
 	pity_row = HBoxContainer.new()
 	box.add_child(pity_row)
 	box.move_child(pity_row, 2)
+	var progress := VBoxContainer.new()
+	progress.size_flags_horizontal = SIZE_EXPAND_FILL
+	progress.size_flags_vertical = SIZE_SHRINK_CENTER
+	pity_row.add_child(progress)
 	pity_label = label("")
-	pity_label.size_flags_horizontal = SIZE_EXPAND_FILL
 	pity_label.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
-	pity_row.add_child(pity_label)
+	progress.add_child(pity_label)
+	pity_meter = ProgressBar.new()
+	pity_meter.show_percentage = false
+	pity_meter.custom_minimum_size.y = 6
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = MuTheme.TEXT_GOLD
+	fill.set_corner_radius_all(3)
+	pity_meter.add_theme_stylebox_override("fill", fill)
+	progress.add_child(pity_meter)
 	charm_btn = button(pity_row, "", toggle_charm)
 	summary.size_flags_horizontal = SIZE_EXPAND_FILL
 	forge_tab = button(header, "  卓越洗练  ", switch_tab)
@@ -393,6 +405,8 @@ func show_pity(it: Dictionary, rule: Dictionary) -> int:
 	pity_row.show()
 	var cap := int(p.cap)
 	var n := mini(cap, int(it.get("pity", 0)))
+	pity_meter.max_value = cap
+	pity_meter.value = n
 	charm_btn.visible = not rule.is_empty()
 	if rule.is_empty():
 		use_charm = false
@@ -405,10 +419,13 @@ func show_pity(it: Dictionary, rule: Dictionary) -> int:
 	rate = pity_rate(it, rate)
 	if have == 0 or rate == 100: use_charm = false
 	charm_btn.disabled = pending or waiting_sync or have == 0 or rate == 100
-	charm_btn.text = ("✓ 消耗" if use_charm else "使用") + "幸运符 +%d%%  ·  持有 %d" % [int(p.boost), have]
-	if use_charm: rate = mini(100, rate + int(p.boost))
+	var boosted := mini(100, rate + int(p.boost))
+	charm_btn.text = "用幸运符  %d%% → %d%%  ·  持有 %d" % [rate, boosted, have]
+	if use_charm: charm_btn.text = "取消幸运符  %d%% → %d%%  ·  剩余 %d 张" % [boosted, rate, have - 1]
+	if rate == 100: charm_btn.text = "已必成 · 无需幸运符"
+	if use_charm: rate = boosted
 	var detail := "本次必成" if rate == 100 else "再失败 %d 次后必成" % (cap - n)
-	pity_label.text = "保底 %d / %d  ·  %s  ·  本次 %d%%" % [n, cap, detail, rate]
+	pity_label.text = "本次 %d%%  ·  保底 %d / %d  ·  %s  ·  成功清零" % [rate, n, cap, detail]
 	return rate
 
 func choice(it: Dictionary, selected: bool, callback: Callable) -> void:
@@ -499,8 +516,9 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		var success := rate if selected.get("kind") == "enhance" else unboosted
 		var cost := int(next.get("gold",0))
 		var ready := have > 0 and int(GameApp.inventory.gold) >= cost
-		var funds := "金币 %d/%d" % [GameApp.inventory.gold, cost] if cost > 0 else "免金币"
-		line("强化 +%d  ·  成功率 %d%%  ·  %s %d/1  ·  %s" % [level+1, success, ServerRules.item_name(id), have, funds], MuTheme.TEXT_OK if ready else MuTheme.TEXT_WARN)
+		var funds := "%d 金币" % cost if cost > 0 else "免金币"
+		var materials := ServerRules.item_name(id) + " ×1" + (" + 幸运符 ×1" if use_charm else "")
+		line("强化 +%d  ·  成功率 %d%%  ·  %s  ·  %s" % [level+1, success, materials, funds], MuTheme.TEXT_OK if ready else MuTheme.TEXT_WARN)
 		if it.has("enhanceGain") and it.has("powerDelta") and GameApp.latest_attrs.has("power"):
 			var before := int(GameApp.latest_attrs.power) + int(it.powerDelta)
 			line("穿戴战力  %d → %d   (%+d)  ·  强化成功" % [before,before+int(it.enhanceGain),int(it.enhanceGain)], Color("90f2cc"))
@@ -513,11 +531,14 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		var odds := "基础 %d%%" % base
 		if unboosted > base: odds += " + 保底 %d%%" % (unboosted - base)
 		if use_charm: odds += " + 幸运符 %d%%" % (success - unboosted)
-		if not GameApp.inventory.pity_rules.is_empty(): odds += "  ·  成功清空保底"
+		if success < 100:
+			odds += "  ·  失败仍扣全部费用"
 		line(odds, MuTheme.TEXT_SUB)
 		if success < 100: line(failure_preview(it, next), MuTheme.TEXT_WARN)
-		if ready and selected.get("kind") == "enhance":
-			line("扣费后剩余  ·  %s ×%d  /  金币 %d" % [ServerRules.item_name(id), have - 1, GameApp.inventory.gold - cost])
+		var balance := "持有 → 扣费后" if ready else "持有"
+		var jewels := "%d → %d" % [have, have - 1] if ready else str(have)
+		var coins := "%d → %d" % [GameApp.inventory.gold, GameApp.inventory.gold - cost] if ready else str(GameApp.inventory.gold)
+		line("%s  ·  %s %s  /  金币 %s" % [balance, ServerRules.item_name(id), jewels, coins])
 	else:
 		var advice := "建议查看卓越洗练" if not view.is_empty() else "建议检查套装搭配"
 		line("强化已满级  ·  " + advice if level >= 15 else "等待强化规则同步", MuTheme.TEXT_GOLD)
@@ -579,19 +600,25 @@ func rebuild() -> void:
 		summary.text += "\n宝石：" + item_text(jewel)
 	var action: String = {"add":"追加", "socket":"镶嵌"}.get(rule.get("kind", ""), "强化")
 	confirm.text = "确认%s · 消耗 1 颗宝石" % action + (" + 1 张幸运符" if use_charm else "")
+	if rule.get("kind") == "enhance":
+		var cost := int(rule.get("gold", 0))
+		var price := "%d 金币" % cost if cost else "免金币"
+		confirm.text = "强化 +%d · %s ×1%s · %s" % [rule.target, ServerRules.item_name(int(rule.jewel)), " + 幸运符 ×1" if use_charm else "", price]
 	confirm.disabled = pending or waiting_sync or not reason().is_empty()
 	if rule.get("kind") == "enhance" and not sources_open and not use_charm:
 		var plan := batch_plan()
 		if plan.size() >= 2:
 			var total := 0
+			var all_success := 1.0
 			var risks := PackedStringArray()
 			for step in plan:
 				total += int(step.get("gold",0))
 				var chance := rate if step == plan.front() else int(step.rate)
+				all_success *= chance / 100.0
 				if chance < 100: risks.append("+%d (%d%%) 失败回 +%d" % [step.target, chance, step.get("failLevel",0)])
 			batch_btn.show()
 			batch_btn.disabled = pending or waiting_sync
-			batch_btn.text = "%d 连强至 +%d · 最多 %d 颗 / %d 金" % [plan.size(), plan.back().target, plan.size(), total]
+			batch_btn.text = "%d 连强至 +%d · 全成 %.1f%% · 最多 %d 颗 / %d 金" % [plan.size(), plan.back().target, all_success * 100, plan.size(), total]
 			line("连强 · 失败即停，逐次扣费" if not risks.is_empty() else "连强 · 全程必成，逐次扣费", MuTheme.TEXT_GOLD)
 			if not risks.is_empty(): line("  /  ".join(risks), MuTheme.TEXT_WARN)
 	if unsocket_btn:

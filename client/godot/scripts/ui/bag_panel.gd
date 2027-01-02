@@ -14,6 +14,7 @@ var best_button: Button
 var confirm: ConfirmationDialog
 var search: LineEdit
 var category: OptionButton
+var clear_filters: Button
 var matches: Label
 var space_warning: Label
 var match_count := 0
@@ -299,15 +300,17 @@ func reset_filters() -> void:
 func _filter_changed(_value: Variant) -> void:
 	hud.bag_slot_filter = ""
 	page = 0
+	var first: int = GameApp.inventory.capacity
 	for slot in GameApp.inventory.bag:
 		if _bag_item_matches_filter(GameApp.inventory.bag[slot], ""):
-			page = int(slot) / 40
-			break
+			first = mini(first, slot)
+	if first < GameApp.inventory.capacity:
+		page = first / 40
 	_refresh_inventory()
 
 func _create_filters(host: Control) -> void:
 	search = LineEdit.new()
-	search.placeholder_text = "搜索物品 / 编号"
+	search.placeholder_text = "名称 / 编号"
 	search.clear_button_enabled = true
 	search.add_theme_color_override("font_placeholder_color", Color("ffeaca"))
 	search.text_changed.connect(_filter_changed)
@@ -316,13 +319,20 @@ func _create_filters(host: Control) -> void:
 	for text in ["全部", "装备", "药水", "其他", "收藏", "提升"]:
 		category.add_item(text)
 	category.item_selected.connect(_filter_changed)
+	clear_filters = Button.new()
+	clear_filters.text = "重置"
+	clear_filters.tooltip_text = "清除搜索、分类和部位筛选，返回第一页"
+	clear_filters.pressed.connect(func():
+		hud.bag_slot_filter = ""
+		reset_filters()
+		_refresh_inventory())
 	matches = Label.new()
 	matches.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	matches.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	space_warning = Label.new()
 	space_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	space_warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	for c in [search, category, matches, space_warning]:
+	for c in [search, category, clear_filters, matches, space_warning]:
 		host.add_child(c)
 		c.add_theme_font_override("font", MuTheme.body_font())
 		c.add_theme_font_size_override("font_size", 12 if c in [matches, space_warning] else 14)
@@ -395,21 +405,35 @@ func _refresh_controls(rect: Rect2) -> void:
 			b.add_theme_color_override("font_outline_color", Color("52200b"))
 	var inv = GameApp.inventory
 	expand_button.visible = hud._panel == "bag"
-	for c in [search, category, matches, space_warning]:
+	for c in [search, category, clear_filters, matches, space_warning]:
 		c.visible = expand_button.visible
-	search.position = rect.position + Vector2(26, 55)
-	search.size = Vector2(166, 32)
-	category.position = search.position + Vector2(171, 0)
-	category.size = Vector2(96, 32)
-	matches.position = category.position + Vector2(99, 0)
-	matches.size = Vector2(144, 16)
+	var filtered: bool = category.selected != 0 or not search.text.strip_edges().is_empty() or not hud.bag_slot_filter.is_empty()
+	clear_filters.disabled = not filtered
+	search.position = rect.position + Vector2(24, 55)
+	search.size = Vector2(136, 32)
+	category.position = search.position + Vector2(140, 0)
+	category.size = Vector2(76, 32)
+	clear_filters.position = category.position + Vector2(80, 0)
+	clear_filters.size = Vector2(48, 32)
+	matches.position = clear_filters.position + Vector2(52, 0)
+	matches.size = Vector2(140, 16)
 	space_warning.position = matches.position + Vector2(0, 16)
 	space_warning.size = matches.size
 	var free: int = maxi(0, inv.capacity - inv.bag.size())
 	var full: bool = free == 0
+	var eligible := _recycle_slots(GameApp.recycle_include_blue).size() if expand_button.visible else 0
 	matches.text = "本页 %d · 共 %d 件" % [match_count, total_match_count]
-	matches.add_theme_color_override("font_color", Color("a0220b") if full else Color("59280f"))
-	space_warning.text = "已满 · 请先清理" if full else ("仅余 %d 格 · 建议清理" % free if free <= 2 else "空余 %d / %d 格" % [free, inv.capacity])
+	if total_match_count == 0:
+		matches.text = "无匹配 · 点重置" if filtered else "背包暂无物品"
+	elif match_count == 0:
+		matches.text = "另页有 %d 件 · 请翻页" % total_match_count
+	matches.add_theme_color_override("font_color", Color("59280f"))
+	space_warning.text = "全包空余 %d / %d 格" % [free, inv.capacity]
+	if free <= 2:
+		var hint := "可扩容" if inv.capacity < inv.maximum else "请清理"
+		if eligible > 0:
+			hint = "回收可腾 %d 格" % eligible
+		space_warning.text = ("已满" if full else "余 %d 格" % free) + " · " + hint
 	space_warning.add_theme_color_override("font_color", Color("a0220b") if free <= 2 else Color("70421f"))
 	page_button.visible = hud._panel == "bag" and inv.capacity > 40
 	expand_button.position = rect.end - Vector2(176, 50)
@@ -418,7 +442,7 @@ func _refresh_controls(rect: Rect2) -> void:
 	recycle_button.position = expand_button.position - Vector2(108, 0)
 	recycle_button.size = Vector2(104, 44)
 	if recycle_button.visible:
-		recycle_button.text = "回收预览 %d" % _recycle_slots(GameApp.recycle_include_blue).size()
+		recycle_button.text = "回收预览 %d" % eligible
 	var gain: int = mini(inv.expand_step, inv.maximum - inv.capacity)
 	var price: String = "需 %d 金币" % inv.expand_cost if inv.gold >= inv.expand_cost else "还差 %d 金币" % (inv.expand_cost - inv.gold)
 	expand_button.text = "%d/%d格 · 扩容 +%d\n%s" % [inv.capacity, inv.maximum, gain, price]
@@ -469,7 +493,8 @@ func request_recycle() -> void:
 	var slots := _recycle_slots(blue)
 	var preview := _preview_slots(slots)
 	if slots.is_empty():
-		GameApp.toast.emit("当前筛选下没有可回收的白装或蓝装" if blue else "当前筛选下没有可回收的白装（+0 至 +6）")
+		var reason := "当前筛选下没有可回收的白装或蓝装" if blue else "当前筛选下没有可回收的白装（+0 至 +6）"
+		GameApp.toast.emit(reason + (" · 可重置筛选" if not clear_filters.disabled else " · 收藏及特殊词条受保护"))
 		return
 	if confirm != null:
 		confirm.queue_free()
@@ -477,11 +502,21 @@ func request_recycle() -> void:
 	confirm = ConfirmationDialog.new()
 	confirm.title = "回收预览 · 当前筛选的所有页"
 	var high := 0
+	var here := 0
 	for slot in slots:
+		if int(slot) / 40 == page:
+			here += 1
 		if int(snapshot[slot].get("lvl", 0)) >= 7:
 			high += 1
 	var scope := "白装 +0～6：%d 件   ·   " % (slots.size() - high)
 	scope += "蓝装 +7 以上：%d 件" % high if blue else "不含蓝装（+7 以上）"
+	var label := category.get_item_text(category.selected)
+	var query := search.text.strip_edges()
+	if not query.is_empty():
+		label += "「%s」" % (query.left(5) + "…" if query.length() > 6 else query)
+	if not hud.bag_slot_filter.is_empty():
+		label = "部位筛选"
+	scope = "%s   ·   本页 %d 件 + 其他页 %d 件\n" % [label, here, slots.size() - here] + scope
 	preload("res://scripts/ui/bag_preview.gd").fill(confirm, scope, slots, preview.gold, preview.exp, int(preview.free_before), int(preview.free_after))
 	confirm.ok_button_text = "确认回收 %d 件" % slots.size()
 	confirm.cancel_button_text = "取消"
@@ -491,7 +526,7 @@ func request_recycle() -> void:
 			return
 		GameApp.send_batch(slots, blue))
 	hud.add_child(confirm)
-	confirm.popup_centered(Vector2i(424, 280))
+	confirm.popup_centered(Vector2i(440, 304))
 
 func request_expand() -> void:
 	if confirm != null:
