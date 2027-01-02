@@ -88,18 +88,26 @@ func _refresh() -> void:
 		if not b.visible: continue
 		var r: Dictionary = rows[i]
 		b.disabled = busy or not r.clear or r.left <= 0
-		b.text = "未通关" if not r.clear else ("次数已用完" if r.left <= 0 else ("免费扫荡" if r.fee == 0 else "扫荡 · %d 金币" % r.fee))
+		b.text = "未解锁" if not r.clear else ("次数已用完" if r.left <= 0 else ("免费扫荡" if r.fee == 0 else "扫荡 · %d 金币" % r.fee))
 	panel.queue_redraw()
 
 func _text(x: int, y: int, text: String, px: int, ink: Color, title := false) -> void:
 	panel.draw_string(MU.title_font() if title else MU.body_font(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
+
+func _unlock_hint(kind: String) -> String:
+	match kind:
+		"bloodcastle": return "赢得一次血色城堡"
+		"devilsquare": return "在恶魔广场取得正积分"
+		"party": return "队伍 → 副本，组队通关一次"
+		"tower": return "通关万魔塔第 1 层"
+	return "完成一次挑战后开启"
 
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, DESIGN)
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	_text(25, 40, "副本扫荡", 26, MU.GOLD_HI, true)
-	_text(158, 37, "通关后解锁   /   北京时间 00:00 刷新", 15, MU.TEXT_SUB)
+	_text(158, 37, "按奖励比例结算   /   北京时间 00:00 刷新", 15, MU.TEXT_SUB)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		var y := 88 + i * 55
@@ -111,12 +119,15 @@ func _paint() -> void:
 		panel.draw_polyline(diamond, MU.GOLD_DIM if r.clear else MU.TEXT_MUTED, 1.3, true)
 		_text(43, y + 6, str(i + 1), 16, gold)
 		_text(81, y + 7, r.name, 20, gold, true)
-		_text(193, y + 6, "%d%%" % r.percent, 16, MU.GOLD_DIM)
+		_text(192, y + 6, "%d%%" % r.percent, 16, MU.GOLD_HI)
 		if r.clear:
-			_text(270, y + 6, "金币 +%d" % r.gold, 16, MU.TEXT_MAIN)
-			_text(398, y + 6, "经验 +%d" % r.exp, 16, MU.TEXT_MAIN)
+			_text(254, y - 3, "金币 +%d" % r.gold, 16, MU.TEXT_MAIN)
+			_text(388, y - 3, "经验 +%d" % r.exp, 16, MU.TEXT_MAIN)
+			var net := int(r.gold) - int(r.fee)
+			var hint := "扣费后金币 %+d" % net if r.fee > 0 else "按历史最高通关层结算" if r.kind == "tower" else "本次免费"
+			_text(254, y + 17, "明日 00:00 恢复次数" if r.left <= 0 else hint, 14, MU.TEXT_SUB if r.left <= 0 else (MU.TEXT_WARN if net < 0 else MU.TEXT_OK))
 		else:
-			_text(270, y + 6, "完成一次挑战后开启", 16, MU.TEXT_MUTED)
+			_text(254, y + 6, _unlock_hint(r.kind), 16, MU.TEXT_MAIN)
 		_text(535, y + 6, "余 %d 次" % r.left if r.clear else "—", 15, MU.TEXT_SUB)
 	panel.draw_line(Vector2(18, 283), Vector2(774, 283), Color("806334"))
 	_text(26, 317, "每日福利", 21, MU.GOLD_HI, true)

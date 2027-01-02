@@ -6,8 +6,11 @@ const MU = preload("res://scripts/ui/mu_theme.gd")
 
 const Progress = preload("res://scripts/ui/boss_progress.gd")
 var tiers: Array[Label] = []
+var projection: Label
+var spawn_notes: Array[Label] = []
 var prizes: Array = []
 var board_id := ""
+var board_live := false
 var preview := false
 var rushing := false
 var rush := Button.new()
@@ -37,7 +40,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", PanelSkin.frame(14))
 	add_child(panel)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 8)
 	panel.add_child(body)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 18)
@@ -92,7 +95,7 @@ func _ready() -> void:
 	GameApp.boss_contest_changed.connect(func():
 		# First contest packet can arrive after the spawn snapshot. Do not
 		# rebuild buttons on every subsequent damage push.
-		if board_id != GameApp.boss_contest.get("id", ""):
+		if board_id != GameApp.boss_contest.get("id", "") or board_live != GameApp.boss_contest.get("live", false):
 			_refresh()
 		else:
 			_mark_tier()
@@ -114,6 +117,8 @@ func _label(text: String, color: Color, pixels: int) -> Label:
 
 func _clear_rows() -> void:
 	clocks.clear()
+	spawn_notes.clear()
+	projection = null
 	tiers.clear()
 	prizes = []
 	for child in list.get_children():
@@ -180,10 +185,11 @@ func _show_rush(data: Dictionary) -> void:
 func _refresh() -> void:
 	if rushing: return
 	board_id = GameApp.boss_contest.get("id", "")
+	board_live = GameApp.boss_contest.get("live", false)
 	var sec := GameApp.boss_warning_sec
 	hint.visible = sec > 0
 	var lead := "%d 分钟" % (sec / 60) if sec % 60 == 0 else "%d 秒" % sec
-	hint.text = "提前 %s   ·   在线通知 / 离线邮件   ·   错过提醒从下轮生效   ·   已订阅 %d" % [lead, GameApp.boss_alert_ids.size()]
+	hint.text = "订阅后提前 %s 提醒   ·   在线通知 / 离线邮件   ·   已订阅 %d   ·   点击已订阅可取消" % [lead, GameApp.boss_alert_ids.size()]
 	_clear_rows()
 	var live := 0
 	for row in GameApp.boss_schedule:
@@ -209,6 +215,7 @@ func _add_row(row: Dictionary) -> void:
 		card.add_child(line)
 	else:
 		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 0)
 		card.add_child(stack)
 		stack.add_child(line)
 		_calendar(stack, row, calendar)
@@ -234,7 +241,10 @@ func _add_row(row: Dictionary) -> void:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_child(status)
 	if not row.alive and not calendar.is_empty():
+		status.name = "LastRound"
 		status.text = "待刷新"
+		if row.id == board_id and not board_live:
+			status.text = "上轮已撤离" if GameApp.boss_contest.killer.is_empty() else "上轮已击败"
 	elif not row.alive:
 		status.set_meta("deadline", int(row.nextMs) - GameApp.boss_clock_offset_ms)
 		clocks.append(status)
@@ -297,8 +307,15 @@ func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
 	next.set_meta("deadline", int(cal.endMs if row.alive else row.nextMs))
 	next.set_meta("phase", "距撤离" if row.alive else "距刷新")
 	clocks.append(next)
+	var note := _label("", MU.TEXT_MAIN, 15)
+	note.set_meta("boss", row)
+	spawn_notes.append(note)
+	stack.add_child(note)
 	if not preview: return
-	stack.add_child(_label("击败后邮寄  ·  伤害满 %d 入围     /     最后一击额外 %d 金币" % [cal.minDamage, cal.lastHitGold], MU.TEXT_SUB, 15))
+	stack.add_child(_label("击败后邮寄，撤离无奖   ·   伤害满 %d 入围   ·   最后一击另奖 %d 金币（不限伤害）" % [cal.minDamage, cal.lastHitGold], MU.TEXT_SUB, 15))
+	if row.id == board_id:
+		projection = _label("", MU.GOLD_HI, 16)
+		stack.add_child(projection)
 	var low := 1
 	for reward in cal.rewards:
 		var high := int(reward.rank)
@@ -311,7 +328,8 @@ func _calendar(stack: VBoxContainer, row: Dictionary, cal: Dictionary) -> void:
 		var gold := _label("%d 金币" % reward.gold, MU.TEXT_MAIN, 16)
 		gold.custom_minimum_size.x = 130
 		line.add_child(gold)
-		line.add_child(_label("   ·   ".join(reward.get("items", [])), Color("85e6ad"), 16))
+		var items: Array = reward.get("items", [])
+		line.add_child(_label("仅金币" if items.is_empty() else "   ·   ".join(items), MU.TEXT_SUB if items.is_empty() else Color("85e6ad"), 16))
 		if row.id == board_id:
 			var marker := _label("", MU.GOLD_HI, 16)
 			marker.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -327,11 +345,15 @@ func _mark_tier() -> void:
 	if tiers.is_empty(): return
 	var data := GameApp.boss_contest
 	var index := Progress.tier(data, prizes)
+	projection.text = "我的伤害  %d    /    %s" % [data.me.damage, Progress.contribution(data, prizes)]
 	for i in tiers.size():
 		tiers[i].text = ("◆ 当前档" if data.live else "◆ 上轮档") if i == index else ""
 
 func _tick() -> void:
 	var now := Time.get_ticks_msec()
+	for note in spawn_notes:
+		var row: Dictionary = note.get_meta("boss")
+		note.text = Progress.spawn_hint(row.nextMs, now + GameApp.boss_clock_offset_ms, GameApp.boss_warning_sec, GameApp.boss_alert_ids.has(row.id), row.alive)
 	for label in clocks:
 		if label.has_meta("phase"):
 			label.text = Progress.countdown(label.get_meta("deadline"), label.get_meta("phase"))

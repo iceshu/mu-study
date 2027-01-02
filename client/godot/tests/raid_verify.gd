@@ -28,14 +28,20 @@ func run() -> void:
 		app._on_frame(1122, 0, data)
 		check(ui.primary.disabled == (i < 3), "roster %d" % (i+1))
 	check(ui._raid_needs(data.members, false).contains("齐备"), "lobby counts all professions")
+	check(ui._raid_tip(data.members, false).contains("60 秒"), "leader sees muster deadline before opening")
+	check(ui._raid_tip([], false).contains("找队伍"), "short party directed to finder")
 	data.locked = true
+	data.msg = "本周已通关，周一重置"
 	app._on_frame(1122, 0, data)
 	check(ui.primary.disabled, "weekly lock")
+	check(ui._raid_tip(data.members, false) == data.msg, "server lock reason takes priority")
+	data.erase("msg")
 	data.locked = false
 	data.phase = "check"
 	app._on_frame(1122, 0, data)
 	check(ui._raid_needs(data.members, true) == "建议补充：治疗", "pending healers do not cover signed roster")
 	check(ui.primary.text.begins_with("5 人出发"), "actual departure count; missing role advisory only")
+	check(ui._raid_tip(data.members, true).contains("治疗「星夜」"), "suggest pending healer by name")
 	var out := OS.get_environment("RAID_OUT")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
@@ -62,6 +68,7 @@ func run() -> void:
 	data.leader = false
 	app._on_frame(1122, 0, data)
 	check(ui.action == "confirm" and ui.primary.text.contains("确认报名"), "member consent")
+	check(ui._raid_tip(data.members, true).contains("队长所在地图"), "member sees same-map requirement")
 	data.ready = true
 	app._on_frame(1122, 0, data)
 	check(ui.action == "decline" and ui.primary.text == "撤回报名", "member withdrawal")

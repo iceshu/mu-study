@@ -34,7 +34,7 @@ func run() -> void:
 	var hud = world._hud
 	var bar = hud._contest
 	var boss := {"id":"world:dark_overlord", "name":"暗黑魔王", "world":true, "tplId":60, "map":"lorencia", "mapName":"勇者大陆", "x":50, "y":35, "alive":true, "nextMs":0}
-	var epoch := 1700000000000
+	var epoch := 1700023500000 # 11-15 12:45 Beijing
 	boss.calendar = {"windows":["12:30-13:00", "20:30-21:00"], "endMs":epoch+900000, "fee":0, "minDamage":500, "lastHitGold":10000, "rewards":[
 		{"rank":1,"gold":50000,"items":["祝福宝石","灵魂宝石","玛雅之石"]},
 		{"rank":3,"gold":30000,"items":["祝福宝石","灵魂宝石"]},
@@ -55,6 +55,9 @@ func run() -> void:
 	data.me = data.players[2]
 	app._on_frame(1154, 0, data)
 	var progress = load("res://scripts/ui/boss_progress.gd")
+	check(progress.beijing(epoch + 40500000) == "11-16 00:00", "Beijing midnight rollover")
+	check(progress.spawn_hint(epoch + 300000, epoch, 300, false, false).contains("下轮"), "late subscription at warning boundary")
+	check(progress.spawn_hint(epoch, epoch, 300, true, false).contains("待服务器"), "no stale reminder after deadline")
 	var sample := data.duplicate(true)
 	sample.me = {"rank":11,"damage":499}
 	check(progress.contribution(sample, boss.calendar.rewards).contains("还差 1 伤害"), "below minimum")
@@ -86,7 +89,13 @@ func run() -> void:
 		app._on_frame(1213, 0, {"warningSec":300,"ids":[boss.id]})
 		await shot("calendar")
 		check(ui.find_child("Subscribe", true, false).text.contains("取消") and ui.hint.text.contains("已订阅 1"), "confirmed subscription and cancel action")
-		check(ui.tiers[1].text.contains("当前档"), "preview marks live tier")
+		check(ui.tiers[1].text.contains("当前档") and ui.projection.text.contains("8701"), "preview marks live tier and next target")
+		check(ui.spawn_notes[0].text.contains("20:30") and ui.spawn_notes[0].text.contains("20:25"), "next spawn and warning times")
+		data.me = {"rank":6,"damage":450}
+		app._on_frame(1154, 0, data)
+		check(ui.projection.text.contains("还差 50") and ui.tiers[1].text.is_empty(), "preview reacts to below-threshold score")
+		data.me = data.players[2]
+		app._on_frame(1154, 0, data)
 		app._on_frame(1213, 0, {"warningSec":300,"ids":[]})
 		check(ui.find_child("Subscribe", true, false).text == "订阅提醒", "confirmed unsubscribe")
 		check(ui.preview and rect.encloses(ui.find_child("Travel", true, false).get_global_rect()), "loot and warp fit")
@@ -109,6 +118,10 @@ func run() -> void:
 		root.size = dims
 		var schedule = hud.open_bosses()
 		await shot("respawn")
+		check(schedule.spawn_notes[0].text.contains("现在订阅"), "unsubscribed reminder guidance")
+		check(schedule.find_child("LastRound", true, false).text.contains("击败"), "last round defeated")
+		schedule.find_child("Loot", true, false).pressed.emit()
+		check(schedule.projection.text.contains("上轮") and schedule.tiers[1].text.contains("上轮档"), "completed round preview")
 		check(schedule.clocks[0].text.contains("距刷新  07:") and schedule.find_child("Travel", true, false).text == "前往", "server respawn countdown and navigation only")
 		schedule.find_child("Contribution", true, false).pressed.emit()
 		await shot("settlement")

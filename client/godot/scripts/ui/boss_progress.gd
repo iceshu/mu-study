@@ -7,6 +7,23 @@ static func countdown(deadline_ms: int, phase: String) -> String:
 	var sec := ceili(remaining / 1000.0)
 	return "%s  %02d:%02d:%02d" % [phase, sec / 3600, sec / 60 % 60, sec % 60]
 
+# Fixed UTC+8 matches the server's Shanghai schedule, including midnight crossings.
+static func beijing(ms: int) -> String:
+	var dt := Time.get_datetime_dict_from_unix_time(ms / 1000 + 8 * 3600)
+	var stamp := "%02d-%02d %02d:%02d" % [dt.month, dt.day, dt.hour, dt.minute]
+	return stamp if dt.second == 0 else stamp + ":%02d" % dt.second
+
+static func spawn_hint(next_ms: int, now_ms: int, lead_sec: int, subscribed: bool, alive: bool) -> String:
+	if next_ms <= now_ms: return "下次刷新时间待服务器确认"
+	var result := "下次刷新  " + beijing(next_ms)
+	if lead_sec <= 0: return result
+	var warning := next_ms - lead_sec * 1000
+	if warning <= now_ms:
+		return result + ("    ·    已到提醒时段" if subscribed else "    ·    已到提醒时段，新订阅从下轮生效")
+	var action := "已订阅" if subscribed else "现在订阅"
+	var target := "下场" if alive else "本场"
+	return result + "    ·    %s，%s预计 %s 提醒" % [action, target, beijing(warning)]
+
 static func band(low: int, high: int) -> String:
 	if high == 0: return "参与奖"
 	return "第 %d 名" % high if low == high else "第 %d–%d 名" % [low, high]

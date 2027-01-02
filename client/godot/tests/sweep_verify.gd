@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/sweep-g31/after"
+var OUT := OS.get_environment("SWEEP_OUT") if OS.has_environment("SWEEP_OUT") else "user://sweep"
 var failures := 0
 
 func check(ok: bool, text: String) -> void:
@@ -28,6 +28,7 @@ func run() -> void:
 	var daily = world._hud.open_daily()
 	daily.panel.get_node("Sweep").pressed.emit()
 	var ui = daily.get_node("SweepUI")
+	check(ui._unlock_hint("party").contains("组队") and ui._unlock_hint("devilsquare").contains("积分"), "activity-specific unlock hints")
 	var rows := [
 		{"kind":"bloodcastle","name":"血色城堡","percent":60,"clear":true,"left":2,"gold":1800,"exp":1800,"fee":100},
 		{"kind":"devilsquare","name":"恶魔广场","percent":60,"clear":false,"left":2,"gold":0,"exp":0,"fee":100},
