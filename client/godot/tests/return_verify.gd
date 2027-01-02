@@ -37,15 +37,28 @@ func run() -> void:
 	await create_timer(0.5).timeout
 	var ui = hud.get_node("JourneyUI")
 	check(ui.daily and ui.actions[0].text == "已错过" and ui.actions[3].text == "明日开放", "return window")
-	await shots(ui,"return",ui.tabs + ui.actions + [ui.catch_up])
+	check(ui._gift_progress(state) == "已领 1 / 7   ·   错过 1 天", "only past windows count as missed")
+	check(ui._gift_preview(state).contains("今日可领 7000") and ui._gift_preview(state).contains("明日 8000"), "current and next reward")
+	await shots(ui,"return",ui.tabs + ui.actions + [ui.catch_up, ui.preview])
+	ui.preview.pressed.emit()
+	check(ui.actions[4].text == "差 8 级" and ui.actions[2].text == "领取", "level gap and claim hint")
+	await shots(ui,"guide",ui.tabs + ui.actions.slice(0,6))
 	ui.tabs[3].pressed.emit()
 	check(ui.route and ui._guide_tip().contains("学习职业技能"), "claim before incomplete goal")
+	await shots(ui,"preview",ui.shortcuts + ui.tabs)
 	state.daily[2].claimed = true
 	state.daily[2].ready = false
 	state.guide[2].claimed = true
 	state.guide[2].ready = false
 	app._on_frame(1168,1,state)
 	check(ui._guide_tip().contains("穿戴一件装备"), "next achievable goal after sync")
+	check(ui._gift_preview(state).contains("今日已领 7000") and ui._gift_progress(state).contains("已领 2"), "receipt after sync")
+	var last := state.duplicate(true)
+	last.day = 7
+	last.daily[6].ready = true
+	check(ui._gift_preview(last).contains("最后一天") and not ui._gift_preview(last).contains("明日"), "no eighth day")
+	last.day = 0
+	check(ui._gift_preview(last).contains("未开启"), "inactive track")
 	await shots(ui,"route",ui.shortcuts + ui.tabs)
 	ui.shortcuts[1].pressed.emit()
 	check(ui.actions[1].text == "前往" and ui.actions[4].disabled, "route to unlocked guide")

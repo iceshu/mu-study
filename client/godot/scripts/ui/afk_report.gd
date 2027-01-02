@@ -12,7 +12,14 @@ var newer: Button
 var older: Button
 var close: Button
 var resume: Button
-var efficiency := ""
+# Short sessions are estimates; never treat a zero-second sample as a minute.
+func _rate(total: int, seconds: int) -> String:
+	if seconds <= 0:
+		return "—"
+	var rate := 60.0 * total / seconds
+	if rate > 0 and rate < 0.1:
+		return "<0.1"
+	return "%.1f" % rate
 
 func _ready() -> void:
 	z_index = 40
@@ -60,11 +67,12 @@ func _page(i: int) -> void:
 func _text(value: String, x: float, y: float, width: float, px: int, tint: Color, title := false) -> void:
 	draw_string(MU.title_font() if title else MU.body_font(), panel.position + Vector2(x, y), value, HORIZONTAL_ALIGNMENT_CENTER, width, px, tint)
 
-func _metric(label: String, value: int, x: float, y: float, width: float, accent: Color) -> void:
-	var box := Rect2(panel.position + Vector2(x + 4, y), Vector2(width - 8, 70))
+func _metric(label: String, value: int, x: float, y: float, width: float, accent: Color, seconds: int) -> void:
+	var box := Rect2(panel.position + Vector2(x + 4, y), Vector2(width - 8, 88))
 	draw_style_box(MU._flat_box(Color("251f18"), Color("54412b"), 1, 4), box)
 	_text(label, x, y + 23, width, 14, FAINT)
-	_text(str(value), x, y + 55, width, 24, accent)
+	_text(str(value), x, y + 53, width, 24, accent)
+	_text("每分钟  " + _rate(value, seconds), x, y + 76, width, 14, MU.TEXT_MAIN)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("08080cb5"))
@@ -79,17 +87,12 @@ func _draw() -> void:
 	var secs := int(row.seconds)
 	var stamp := Time.get_datetime_string_from_unix_time(int(row.end) + 8 * 3600, true)
 	var elapsed := "%02d:%02d:%02d" % [secs / 3600, secs / 60 % 60, secs % 60]
-	_text("结束  %s     ·     挂机时长  %s" % [stamp, elapsed], 0, 81, w, 15, FAINT)
-	var minutes := maxf(1.0, float(secs) / 60.0)
-	var xp_rate := int(round(float(row.xp) / minutes))
-	var gold_rate := int(round(float(row.gold) / minutes))
-	var kill_rate := int(round(float(row.kills) / minutes * 10.0) / 10.0)
-	efficiency = "效率  ·  %d 经验/分   %d 金币/分   %s 击杀/分" % [xp_rate, gold_rate, str(kill_rate)]
-	_text(efficiency, 0, 274, w, 13, FAINT)
+	var sample := "时长不足" if secs <= 0 else ("短时估算" if secs < 60 else "每分钟均值")
+	_text("结束  %s   ·   时长  %s   ·   %s" % [stamp, elapsed, sample], 0, 69, w, 15, FAINT)
 	var inner := w - 32
-	_metric("获得经验", int(row.xp), 16, 95, inner / 2, Color("98dfcd"))
-	_metric("拾取金币", int(row.gold), 16 + inner / 2, 95, inner / 2, GOLD)
-	_metric("拾取物品", int(row.drops), 16, 173, inner / 3, MU.TEXT_MAIN)
-	_metric("击杀怪物", int(row.kills), 16 + inner / 3, 173, inner / 3, MU.TEXT_MAIN)
-	_metric("死亡次数", int(row.deaths), 16 + inner * 2 / 3, 173, inner / 3, Color("f09d89"))
+	_metric("获得经验", int(row.xp), 16, 82, inner / 2, Color("98dfcd"), secs)
+	_metric("拾取金币", int(row.gold), 16 + inner / 2, 82, inner / 2, GOLD, secs)
+	_metric("拾取物品", int(row.drops), 16, 177, inner / 3, MU.TEXT_MAIN, secs)
+	_metric("击杀怪物", int(row.kills), 16 + inner / 3, 177, inner / 3, MU.TEXT_MAIN, secs)
+	_metric("死亡次数", int(row.deaths), 16 + inner * 2 / 3, 177, inner / 3, Color("f09d89"), secs)
 	_text("%d / %d" % [index + 1, entries.size()], 194, panel.size.y - 26, w - 440, 15, FAINT)

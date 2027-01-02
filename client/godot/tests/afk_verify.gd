@@ -53,6 +53,12 @@ func run() -> void:
 		ui.controls.auto_group.get_child(1).pressed.emit()
 		ui.controls.potions.get_child(2).pressed.emit()
 		check(ui.potion_note.text.contains("1575") and ui.potion_note.text.contains("480"), "absolute HP and MP triggers")
+		app.inventory.bag = {0: {"tplId":101,"count":6}, 1: {"tplId":101,"count":3}, 2: {"tplId":102,"count":4}}
+		app.inventory.changed.emit()
+		check(ui.potion_note.text.contains("红药剩 9") and ui.potion_note.text.contains("蓝药剩 4"), "live stock sums bag stacks")
+		app.inventory.bag.clear()
+		app.inventory.changed.emit()
+		check(ui.potion_hint.text.contains("低血将停挂") and ui.potion_hint.text.contains("蓝药已空"), "empty stock explains stop condition")
 		ui.controls.auto_hp_pct.value = 65
 		check(ui.potion_note.text.contains("自定义") and ui.potion_note.text.contains("1365"), "custom threshold preview")
 		ui.controls.potions.get_child(2).pressed.emit()
@@ -65,6 +71,9 @@ func run() -> void:
 		check(is_equal_approx(app.auto_hp_pct, 0.75) and is_equal_approx(app.auto_mp_pct, 0.60), "survival preset")
 		for index in [1, 2, 0]:
 			ui.controls.auto_group.get_child(index).pressed.emit()
+			if index == 1:
+				app.inventory.bag = {0: {"tplId":102,"count":4}}
+				app.inventory.changed.emit()
 			for i in 4: await process_frame
 			await RenderingServer.frame_post_draw
 			var section = ["rules", "potions", "loot"][index]
@@ -75,6 +84,9 @@ func run() -> void:
 		auto.navigation_goal.tile = world._me.tile
 		auto._advance_navigation()
 		check(auto.enabled and not world._aoi._allows_drop(plain) and world._aoi._allows_drop(rare), "arrival starts filtered AFK")
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(out.path_join("active_%dx%d.png" % [dims.x,dims.y])) == OK, "active stop hint capture")
 		app.set_afk_loot(2)
 		check(not world._aoi._allows_drop(rare), "no pickup excludes rare gear too")
 		app.set_afk_loot(0)
@@ -88,6 +100,8 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		var report = hud.get_node("AFKReport")
 		check(report.size == Vector2(dims) and hud._safe_rect().encloses(report.panel), "panel fits %s" % dims)
+		check(report._rate(186, 3863) == "2.9" and report._rate(1, 30) == "2.0", "fractional and short-session rates")
+		check(report._rate(1, 0) == "—" and report._rate(1, 3600) == "<0.1", "undefined and rare rates")
 		var image := root.get_texture().get_image()
 		check(image.get_size() == dims and image.save_png(out.path_join("afk_%dx%d.png" % [dims.x,dims.y])) == OK, "capture %s" % dims)
 		report.older.pressed.emit()

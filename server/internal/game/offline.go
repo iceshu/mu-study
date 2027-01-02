@@ -23,6 +23,13 @@ func offlineEarnings(lastSeen int64, now time.Time, level int) store.OfflineEarn
 	return store.OfflineEarnings{Minutes: n, Exp: n * (24*l - 16), Gold: n * (20*l + 20), Capped: minutes >= 720}
 }
 
+func offlineSummary(p store.OfflineEarnings, previousMinutes int) proto.OfflineSummary {
+	return proto.OfflineSummary{
+		SessionMinutes: p.Minutes - previousMinutes,
+		Minutes:        p.Minutes, Exp: p.Exp, Gold: p.Gold, Capped: p.Capped,
+	}
+}
+
 // Only real logins bank time, never map arrivals. Checkpoint the new
 // last_seen and balance together before exposing either to the session.
 func (w *World) bankOffline(e *Entity, now time.Time) error {

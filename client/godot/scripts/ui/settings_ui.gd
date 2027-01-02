@@ -251,7 +251,7 @@ func _refresh_spot() -> void:
 	route.disabled = spot.is_empty()
 	route.text = "本图暂无推荐点" if spot.is_empty() else "%s  %s %s   ·   前往挂机" % ["谨慎挑战" if spot.risk else "本图推荐", spot.monster, spot.tile]
 	var radius_hint := "%d 格内索敌" % GameApp.auto_radius
-	summary.text = "Lv.%d   ·   战力 %s   ·   %s   ·   %s" % [GameApp.level, str(power) if power else "未知", radius_hint, "点「挂机」开启" if spot.is_empty() else "到达后自动挂机"]
+	summary.text = "Lv.%d · 战力 %s · %s · %s\n半径越大越易出安全区。再点挂机或推摇杆停挂。" % [GameApp.level, str(power) if power else "未知", radius_hint, "点挂机开启" if spot.is_empty() else "到达后自动挂机"]
 	_sync_potions()
 	_sync_loot()
 
@@ -268,9 +268,22 @@ func _sync_potions() -> void:
 	_select_choice(controls.potions, preset)
 	var hp := ceili(GameApp.max_hp * GameApp.auto_hp_pct)
 	var mp := ceili(GameApp.max_mp * GameApp.auto_mp_pct)
-	potion_note.text = "%s  ·  HP < %s  /  MP < %s" % ["自定义" if preset < 0 else controls.potions.get_child(preset).text, str(hp) if hp > 0 else "—", str(mp) if mp > 0 else "—"]
+	var red := 0
+	var blue := 0
+	for item in GameApp.inventory.bag.values():
+		match int(item.get("tplId", 0)):
+			101: red += int(item.get("count", 0))
+			102: blue += int(item.get("count", 0))
+	var name_text: String = "自定义" if preset < 0 else controls.potions.get_child(preset).text
+	potion_note.text = "%s  ·  HP < %s（红药剩 %d）  |  MP < %s（蓝药剩 %d）" % [name_text, str(hp) if hp > 0 else "—", red, str(mp) if mp > 0 else "—", blue]
+	var warning := "低血且无红药会停挂。" if red else "红药已空，低血将停挂！"
+	if not blue:
+		warning += "蓝药已空。"
+	potion_hint.text = "每秒最多用一瓶，红药优先。" + warning
+	potion_hint.add_theme_color_override("font_color", Color("f09d89") if not red or not blue else MuTheme.TEXT_MUTED)
 
 var potion_note := Label.new()
+var potion_hint := Label.new()
 var loot_note := Label.new()
 var auto_groups: Array[VBoxContainer] = []
 
@@ -298,7 +311,7 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	_choice(page, "auto_group", "挂机规则", ["战斗", "用药", "拾取"], 0, _show_auto_group)
 	for i in 3:
 		var group := VBoxContainer.new()
-		group.add_theme_constant_override("separation", 5)
+		group.add_theme_constant_override("separation", 2)
 		page.add_child(group)
 		auto_groups.append(group)
 	_show_auto_group(0)
@@ -306,6 +319,7 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	var potions := auto_groups[1]
 	var loot := auto_groups[2]
 	summary.size_flags_horizontal = SIZE_EXPAND_FILL
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	summary.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
 	PanelSkin.chip(route, true)
@@ -313,7 +327,8 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	battle.add_child(route)
 	var radii: Array = GameApp.AUTO_RADIUS_CHOICES
 	_value_slider(battle, "auto_radius", "索敌半径", GameApp.auto_radius, GameApp.set_auto_radius, radii.front(), radii.back(), 1, "格")
-	_toggle(battle, "auto_use_skills", "自动技能轮转（关闭仅普攻）", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
+	controls.auto_radius.value_changed.connect(func(_v): _refresh_spot())
+	_toggle(battle, "auto_use_skills", "技能轮转（关则普攻）", GameApp.auto_use_skills, GameApp.set_auto_use_skills)
 	_choice(potions, "potions", "用药方案", ["节省", "均衡", "保命"], -1, func(i: int):
 		controls.auto_hp_pct.value = POTIONS[i][0]
 		controls.auto_mp_pct.value = POTIONS[i][1])
@@ -324,9 +339,14 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	potion_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	potion_note.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	potions.add_child(potion_note)
+	potion_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	potions.add_child(potion_hint)
+	for label in [potion_note, potion_hint]:
+		label.add_theme_font_size_override("font_size", MuTheme.FS_SMALL)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GameApp.inventory.changed.connect(_sync_potions)
+	GameApp.attr_sync.connect(func(_attrs): _sync_potions())
 	_sync_potions()
-	_hint(battle, "推荐点只在当前地图生效；索敌半径越大越容易离开安全区。到达推荐点后自动开始挂机。")
-	_hint(potions, "每秒最多一次，红药优先。缺红药时低血停挂。")
 	_toggle(loot, "pickup_master", "自动拾取总开关", GameApp.auto_pickup_enabled, _set_pickup)
 	_choice(loot, "afk_loot", "挂机过滤", ["全部", "跳过白装", "不拾取"], GameApp.afk_loot, func(i: int):
 		GameApp.set_afk_loot(i)
@@ -396,7 +416,7 @@ func _hint(page: VBoxContainer, text: String) -> void:
 
 func _row(page: VBoxContainer, text: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 50
+	row.custom_minimum_size.y = 44 if page == pages[3] or page in auto_groups else 50
 	row.add_theme_constant_override("separation", 8)
 	page.add_child(row)
 	var label := Label.new()

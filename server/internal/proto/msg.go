@@ -138,7 +138,7 @@ const (
 
 	CmdC2SRecycle            uint16 = 1105
 	CmdS2CRecycleResult      uint16 = 1106
-	CmdS2COfflineSummary     uint16 = 1107 // {minutes,exp,gold,capped} on enter
+	CmdS2COfflineSummary     uint16 = 1107 // {minutes,exp,gold,capped,sessionMinutes} on enter
 	CmdC2SOfflineClaim       uint16 = 1108 // {} (no client-supplied amounts)
 	CmdS2COfflineClaimResult uint16 = 1109
 	CmdS2CDailyState         uint16 = 1110
@@ -910,10 +910,11 @@ type ShopBuyReq struct {
 // OfflineSummary totals all unclaimed intervals. Capped indicates at least
 // one reached its 12h limit, not that the aggregate is limited to 720 minutes.
 type OfflineSummary struct {
-	Minutes int  `json:"minutes"`
-	Exp     int  `json:"exp"`
-	Gold    int  `json:"gold"`
-	Capped  bool `json:"capped"`
+	SessionMinutes int  `json:"sessionMinutes"` // credited this login only, zero on quick reconnect
+	Minutes        int  `json:"minutes"`
+	Exp            int  `json:"exp"`
+	Gold           int  `json:"gold"`
+	Capped         bool `json:"capped"`
 }
 
 type DailyClaim struct {

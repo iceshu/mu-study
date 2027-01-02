@@ -81,28 +81,33 @@ func TestOfflineSQLiteAccumulateAndClaimOnce(t *testing.T) {
 	if err := db.SavePlayer(ctx, data); err != nil {
 		t.Fatal(err)
 	}
-	login := func(at time.Time) *Entity {
+	login := func(at time.Time, wantMinutes int) *Entity {
 		e := &Entity{AccountID: a.ID}
 		if loaded, err := w.loadPlayerInto(e); err != nil || !loaded {
 			t.Fatalf("load: %v", err)
 		}
+		previous := e.pendingOffline.Minutes
 		if err := w.bankOffline(e, at); err != nil {
 			t.Fatal(err)
 		}
+		summary := offlineSummary(e.pendingOffline, previous)
+		if summary.SessionMinutes != wantMinutes || summary.Capped != e.pendingOffline.Capped || summary.Minutes != previous+wantMinutes {
+			t.Fatalf("unexpected login summary: %+v", summary)
+		}
 		return e
 	}
-	e := login(now)
+	e := login(now, 720)
 	if e.pendingOffline.Minutes != 720 || !e.pendingOffline.Capped {
 		t.Fatal(e.pendingOffline)
 	}
 	e.Level = 2
 	w.savePlayer(e) // logout without claim; new rates apply only to the next absence
-	e = login(now.Add(time.Hour + 30*time.Second))
+	e = login(now.Add(time.Hour+30*time.Second), 60)
 	want := store.OfflineEarnings{Minutes: 780, Exp: 7680, Gold: 32400, Capped: true}
 	if e.pendingOffline != want {
 		t.Fatalf("bank %+v, want %+v", e.pendingOffline, want)
 	}
-	e = login(now.Add(time.Hour + time.Minute))
+	e = login(now.Add(time.Hour+time.Minute), 0)
 	if e.pendingOffline != want {
 		t.Fatal("quick reconnect changed bank")
 	}
@@ -113,7 +118,7 @@ func TestOfflineSQLiteAccumulateAndClaimOnce(t *testing.T) {
 	if err != nil || row.Gold != 32405 || row.Level <= 2 || row.Pending != (store.OfflineEarnings{}) || row.LastSeen == 0 {
 		t.Fatalf("saved %+v: %v", row, err)
 	}
-	if w.claimOffline(login(time.Now())).OK {
+	if w.claimOffline(login(time.Now(), 0)).OK {
 		t.Fatal("claim replay after reload")
 	}
 	if err := db.Close(); err != nil {

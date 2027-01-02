@@ -2859,8 +2859,10 @@ func _draw() -> void:
 		for t_i in range(6):
 			var ang := spin + float(t_i) * TAU / 6.0
 			draw_line(gear_c + Vector2(cos(ang), sin(ang)) * 4.5, gear_c + Vector2(cos(ang), sin(ang)) * 7.2, MuTheme.GOLD_HI, 2.0)
-		draw_string_outline(font, Vector2(pill_r.position.x + 24.0, pill_r.position.y + 17.0), "自动挂机中 · AUTO", HORIZONTAL_ALIGNMENT_CENTER, pill_w - 30.0, MuTheme.FS_TINY, 2, MuTheme.FONT_OUTLINE)
-		draw_string(font, Vector2(pill_r.position.x + 24.0, pill_r.position.y + 17.0), "自动挂机中 · AUTO", HORIZONTAL_ALIGNMENT_CENTER, pill_w - 30.0, MuTheme.FS_TINY, MuTheme.TEXT_GOLD)
+		var stop_hint := "挂机中 · 再点挂机停止"
+		var hint_pos := pill_r.position + Vector2(24, 17)
+		draw_string_outline(font, hint_pos, stop_hint, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 30.0, MuTheme.FS_TINY, 2, MuTheme.FONT_OUTLINE)
+		draw_string(font, hint_pos, stop_hint, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 30.0, MuTheme.FS_TINY, MuTheme.TEXT_GOLD)
 
 	# 3. 左上角色块：圆形头像 + 等级 + HP/MP 绝对数值（左下让给虚拟摇杆）
 	_draw_player_block(vp, font)
