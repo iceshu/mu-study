@@ -62,8 +62,10 @@ func _ready() -> void:
 	if kind == Kind.TREASURE:
 		back.position.y = 319
 		reload_board.position.y = 319
-		hunt_guide = _label(12, 267, 512, "", 14, IVORY)
-		hunt_guide.size.y = 48
+		personal.position.y = 226
+		hunt_guide = _label(12, 255, 512, "", 14, IVORY)
+		hunt_guide.size.y = 64
+		hunt_guide.add_theme_constant_override("line_spacing", 1)
 	if kind == Kind.SIEGE:
 		reload_board.pressed.connect(GameApp.send_war.bind("season"))
 		GameApp.siege_season_changed.connect(_update)
@@ -166,11 +168,22 @@ func _refresh_bounty() -> void:
 func _update(state: Dictionary) -> void:
 	var title: String = ["寻宝赛季", "悬赏赛季", "切磋赛季", "金库赛季", "试炼赛季", "秘境赛季", "转盘赛季", "答题赛季", "骰子赛季", "精灵赛季", "神兽赛季", "时装赛季", "留言赛季", "红包赛季", "团本赛季", "盟战赛季" if daily_war else "攻城赛季", "远征赛季", "任务链赛季", "托管赛季"][kind]
 	if kind == Kind.TREASURE:
-		var intro := "精英 / 首领掉图 → 背包使用  ·  无需钥匙  ·  每挖一段扣 1 次"
-		var preview := "普通图 1 段  ·  高级图 3 段，奖励依次为普通图的 2 / 3 / 4 倍"
+		var route := "精英 / 首领掉图 → 背包用图 → 自动寻路 → 1 格内点挖宝"
+		var cost := "无需钥匙  ·  每段扣 1 次  ·  高级图三段奖励 ×2 / ×3 / ×4"
+		var loot := "普通图 1 段：金币、祝福宝石和治疗药水"
 		if state.has("baseGold"):
-			preview = "普通：%d 金币、祝福宝石和治疗药水各 1  ·  高级三段 ×2 / ×3 / ×4" % state.baseGold
-		hunt_guide.text = intro + "\n" + preview
+			loot = "普通图：%d 金币、祝福宝石和治疗药水各 1" % state.baseGold
+		if state.get("advancedPct", 0) > 0:
+			loot += "  ·  %d%% 得高级图" % state.advancedPct
+		var stage := int(state.get("stage", 0))
+		if stage > 0:
+			var pending := int(state.stages) - stage + 1
+			var action := "点顶部提示寻路，1 格内挖宝" if state.left > 0 else "明日刷新续挖"
+			route = "第 %d/%d 段  (%d, %d)  ·  %s" % [stage, state.stages, state.x, state.y, action]
+			cost = "无需钥匙  ·  每段扣 1 次  ·  本图还需 %d 次，今日可挖 %d 段" % [pending, mini(pending, int(state.left))]
+			if state.stages == 3 and state.has("baseGold"):
+				loot = "本段：%d 金币、祝福宝石和治疗药水各 %d" % [int(state.baseGold) * (stage + 1), stage + 1]
+		hunt_guide.text = route + "\n" + cost + "\n" + loot
 	var s: Dictionary = state.season if state.get("season") is Dictionary else {"msg": "正在查询…" if state.is_empty() else title + "暂未开放"}
 	month.text = title + ("    ·    " + s.month if s.has("month") else "")
 	if kind == Kind.TREASURE and state.has("left"):

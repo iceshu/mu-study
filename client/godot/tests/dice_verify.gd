@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/dice-g248/after"
+const OUT := "/home/hatch/workspace/mu-game-work/dice3-g320/after"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -30,9 +30,9 @@ func run() -> void:
 	var s := {"day":"2026-04-02", "daily":10, "played":0, "bonus":20, "wagers":[100,500,1000], "gold":500, "streak":0}
 	app._dispatch_frame(1242, 1, s)
 	check(not ui.roll.disabled and ui.progress.text.contains("10 / 10"), "ready with full daily attempts")
-	check(ui.preview.text.contains("+100") and ui.history[0].text == "暂无记录", "base payout and empty history")
+	check(ui.nets[0].text == "+100" and ui.nets[1].text == "0" and ui.nets[2].text == "-100" and ui.history[0].text == "暂无记录", "base payout and empty history")
 	ui.bets[2].pressed.emit()
-	check(ui.roll.disabled, "insufficient gold")
+	check(ui.roll.disabled and ui.roll.text.contains("还差 500"), "insufficient gold")
 	ui.bets[1].pressed.emit()
 	check(not ui.roll.disabled and ui.roll.text.contains("500"), "wager selection")
 	s.merge({"played":4,"gold":12600,"streak":3,"mine":6,"npc":3,"delta":600}, true)
@@ -42,9 +42,10 @@ func run() -> void:
 		{"round":2,"mine":4,"npc":1,"wager":1000,"delta":1200},
 	]
 	app._dispatch_frame(1242, 2, s)
-	check(ui.preview.text.contains("+600") and ui.preview.text.contains("-500"), "streak net payouts")
+	check(ui.nets[0].text == "+600" and ui.nets[2].text == "-500" and ui.preview.text.contains("+100"), "streak net payouts")
 	check(ui.progress.text.contains("6 / 10") and ui.history[0].text.contains("6:3") and ui.history[1].text.contains("平"), "remaining and recent rolls")
 	check(ui.result.text.contains("+600"), "server result")
+	check(ui.recap.text.contains("3 局") and ui.recap.text.contains("+1800"), "subtotal only includes displayed rounds")
 	for dims in [Vector2i(1280,720), Vector2i(844,390)]:
 		root.size = dims
 		await process_frame
@@ -56,11 +57,16 @@ func run() -> void:
 			check(ui.panel.get_global_rect().encloses(c.get_global_rect()) and (not c is Button or c.get_global_rect().size.y >= 44), c.text)
 		var img := root.get_texture().get_image()
 		check(img.get_size() == dims and img.save_png(OUT + "/dice_%dx%d.png" % [dims.x,dims.y]) == OK, "saved " + str(dims))
+	s.wagers[1] = 509
+	s.recent = [{"round":5,"mine":1,"npc":5,"wager":500,"delta":-500}]
+	ui._refresh(s)
+	check(ui.history[0].text.contains("负 -500") and ui.recap.text.contains("净金币 -500"), "negative subtotal")
+	check(ui.nets[0].text == "+610" and ui.preview.text.contains("+101"), "bonus rounds down")
 	s.played = 10
 	app._dispatch_frame(1242, 3, s)
-	check(ui.roll.disabled and ui.progress.text.contains("0 / 10") and ui.preview.text.contains("零点"), "daily cap")
+	check(ui.roll.disabled and ui.progress.text.contains("0 / 10") and ui.preview.text.contains("零点") and ui.nets[0].text == "—", "daily cap")
 	app._dispatch_frame(1242, 4, {"day":"2026-04-03", "daily":10, "played":0, "bonus":20, "wagers":[100,500,1000], "gold":500, "streak":0, "recent":[]})
-	check(not ui.roll.disabled and ui.history[0].text == "暂无记录" and ui.preview.text.contains("+500"), "new day clears history and bonus")
+	check(not ui.roll.disabled and ui.history[0].text == "暂无记录" and ui.nets[0].text == "+500" and ui.preview.text.contains("尚无") and not ui.recap.text.contains("-500"), "new day clears history and bonus")
 	ui.queue_free()
 	await process_frame
 	check(daily.panel.visible, "return to daily")

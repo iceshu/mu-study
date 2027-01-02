@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/vault-g249/after/"
+const OUT := "/home/hatch/workspace/mu-game-work/treasure3-g321/after/"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -52,7 +52,7 @@ func run() -> void:
 				check("5000 金币" in ui.hint.text and "25% 伏击" in ui.hint.text and "72,40" in ui.hint.text, "target, scaled loot and risk")
 				check(ui.hint.visible and bounds.encloses(ui.hint.get_global_rect()) and ui.hint.text.contains("格"), "distance and marker")
 			else:
-				check(not ui.hint.visible, "panel hides route button")
+				check(not ui.hint.visible and "7500 金币" in ui.remaining.text, "result previews next dig instead of route button")
 			check(ui.panel.visible == (mode == "panel") and bounds.encloses(ui.panel.get_global_rect()), "result fits")
 			var img := root.get_texture().get_image()
 			check(img.get_size() == dims and img.save_png(OUT + "%s_%dx%d.png" % [mode,dims.x,dims.y]) == OK, "capture " + mode)
@@ -63,7 +63,7 @@ func run() -> void:
 	check("7500 金币" in ui.hint.text, "stage two preview")
 	spot.merge({"revealed":false, "stages":1, "left":0}, true)
 	app._dispatch_frame(1164, 3, spot)
-	check("明日续挖" in ui.hint.text and "6% 高级图" in ui.hint.text and not "挖宝" in ui.hint.text, "cap refresh and normal chart chance")
+	check("明日续挖" in ui.hint.text and "6% 高级图" in ui.hint.text and "25% 伏击" in ui.hint.text and not "挖宝" in ui.hint.text, "cap refresh and normal chart chance")
 	app._dispatch_frame(1164, 4, {"stage":0,"stages":0,"x":0,"y":0,"mapId":"","left":0,"msg":"金币 +10000"})
 	ui.confirm.pressed.emit()
 	check(not ui.hint.visible and not ui.panel.visible, "completion clears marker")

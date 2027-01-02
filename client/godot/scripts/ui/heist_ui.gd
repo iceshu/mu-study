@@ -15,6 +15,7 @@ var trap: Label
 var score: Label
 var result: Label
 var rewards: Array[Label] = []
+var weekly: Array[Label] = []
 var start: Button
 var bypass: Button
 var disarm: Button
@@ -46,13 +47,18 @@ func _ready() -> void:
 	score = _label("", Rect2(42,119,126,46), 21, GOLD)
 	trap = _label("", Rect2(194,75,268,40), 22, GOLD)
 	result = _label("", Rect2(178,121,300,81), 16, MU.TEXT_MAIN)
-	_label("宝箱   /   含周奖总金币", Rect2(496,67,224,32), 17, GOLD)
+	_label("宝箱 / 分数", Rect2(495,67,94,32), 14, GOLD)
+	_label("周奖", Rect2(589,67,66,32), 14, GOLD)
+	_label("总金币", Rect2(655,67,68,32), 14, GOLD)
 	for i in 3:
-		rewards.append(_label("", Rect2(496,102+i*35,224,33), 16, MU.TEXT_MAIN))
+		var y := 102 + i*35
+		_label(TIERS[i] + "  " + ["0–3","4–5","6"][i], Rect2(495,y,94,33), 15, MU.TEXT_MAIN)
+		weekly.append(_label("", Rect2(589,y,66,33), 14, MU.TEXT_SUB))
+		rewards.append(_label("", Rect2(655,y,68,33), 15, MU.TEXT_MAIN))
 	start = _button("start", Rect2(183,232,382,52))
 	bypass = _button("bypass", Rect2(24,232,343,52))
 	disarm = _button("disarm", Rect2(381,232,343,52))
-	_label("无需钥匙  ·  三关后自动结算，本周最高档另奖等额金币（升档补差）\n北京时间每日零点重置次数并结束未完成的潜入，周一零点重置周奖", Rect2(16,291,716,50), 14, MU.TEXT_SUB)
+	_label("无需钥匙  ·  三关后自动结算  ·  总金币 = 宝箱金币 + 周奖（只补超出本周已奖的差额）\n北京时间每日零点重置次数并结束未完成的潜入，周一零点重置周奖", Rect2(16,291,716,50), 14, MU.TEXT_SUB)
 	GameApp.heist_changed.connect(_refresh)
 	_refresh({"msg":"等待服务器…"})
 	GameApp.heist_action("info")
@@ -110,6 +116,9 @@ func _draw_vault() -> void:
 		var a := i*TAU/3-PI/2
 		panel.draw_arc(center,48,a+0.05,a+TAU/3-0.05,32,GOLD if i<int(state.get("step",0)) or state.has("tier") else Color("584021"),5,true)
 
+func _tier(points: int) -> int:
+	return 2 if points >= 6 else (1 if points >= 4 else 0)
+
 func _refresh(data: Dictionary) -> void:
 	state = data
 	panel.queue_redraw()
@@ -122,7 +131,7 @@ func _refresh(data: Dictionary) -> void:
 	result.text = data.get("msg","")
 	if data.has("tier"):
 		trap.text = "%s宝箱   ·   +%d 金币" % [TIERS[int(data.tier)-1],data.gain]
-		result.text += "\n含周奖  +%d 金币" % data.bonus
+		result.text += "\n宝箱 %d  +  周奖 %d\n已入账  ·  右侧为下次预览" % [int(data.gain)-int(data.bonus), data.bonus]
 	elif active:
 		var points := int(data.score)
 		var ceiling := points + (4-step)*2
@@ -132,16 +141,17 @@ func _refresh(data: Dictionary) -> void:
 			goal = "距%s还差 %d 分" % ["秘银" if target == 4 else "黄金", target-points]
 		result.text = (result.text + "\n" + goal + "\n剩余 %d 关  ·  拆解失败得 0 分" % (4-step)).strip_edges()
 	elif result.text.is_empty():
-		result.text = "潜入消耗一次机会\n中途退出可在当天继续"
+		result.text = "三关全绕行得 3 分，稳拿青铜\n三次拆解全成功得黄金\n中途退出可在当天继续"
+	var points_now := int(data.get("score",0))
+	var totals := []
 	for i in 3:
-		var total := 0
-		if valid:
-			var base := int(data.loot[i])
-			total = base + maxi(0, base-int(data.best))
-			if data.get("tier",0) == i+1:
-				total = int(data.gain)
-		rewards[i].text = "%s    %s 分    +%d" % [TIERS[i],["0–3","4–5","6"][i],total] if valid else "—"
-		rewards[i].add_theme_color_override("font_color", GOLD if data.get("tier",0)==i+1 else MU.TEXT_MAIN)
+		var base := int(data.loot[i]) if valid else 0
+		var bonus := maxi(0, base-int(data.best)) if valid else 0
+		totals.append(base + bonus)
+		weekly[i].text = "+%d" % bonus if valid else "—"
+		rewards[i].text = "+%d" % totals[i] if valid else "—"
+		var reachable := not active or (i >= _tier(points_now) and i <= _tier(points_now + (4-step)*2))
+		rewards[i].add_theme_color_override("font_color", GOLD if reachable else MU.TEXT_SUB)
 	start.visible = not active
 	start.disabled = not valid or active or data.played >= data.daily
 	start.text = "暂不可用" if not valid else ("今日次数已用完" if start.disabled else "潜入金库  ·  消耗 1 次")
@@ -150,3 +160,8 @@ func _refresh(data: Dictionary) -> void:
 		b.disabled = not active
 	bypass.text = "绕行  ·  稳取 1 分"
 	disarm.text = "拆解  ·  %d%% 获得 2 分" % data.chance[step-1] if active else ""
+	if active and step == 3:
+		bypass.text = "绕行 +1 分  ·  稳得 %d 金币" % totals[_tier(points_now+1)]
+		disarm.text = "拆解 %d%%  ·  成功 %d" % [data.chance[2], totals[_tier(points_now+2)]]
+		if data.chance[2] < 100:
+			disarm.text += " / 失败 %d" % totals[_tier(points_now)]

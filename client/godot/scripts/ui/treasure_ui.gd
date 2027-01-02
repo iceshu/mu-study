@@ -30,7 +30,7 @@ func _ready() -> void:
 	hint.hide()
 	add_child(panel)
 	panel.add_theme_stylebox_override("panel", PanelSkin.frame())
-	panel.size = Vector2(420, 210)
+	panel.size = Vector2(420, 234)
 	panel.hide()
 	for label in [title, loot, remaining]:
 		panel.add_child(label)
@@ -45,11 +45,11 @@ func _ready() -> void:
 	loot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	loot.add_theme_color_override("font_color", Color("fff2d9"))
 	remaining.position = Vector2(10, 110)
-	remaining.size = Vector2(400, 28)
+	remaining.size = Vector2(400, 48)
 	remaining.add_theme_font_size_override("font_size", 14)
 	panel.add_child(confirm)
 	PanelSkin.chip(confirm, true)
-	confirm.position = Vector2(130, 150)
+	confirm.position = Vector2(130, 170)
 	confirm.size = Vector2(160, 44)
 	confirm.pressed.connect(func():
 		panel.hide()
@@ -68,7 +68,7 @@ func _update(state: Dictionary) -> void:
 		preview = "%d 金币 · " % (int(state.baseGold) * mult) + preview
 	if state.stages == 1 and state.get("advancedPct", 0) > 0:
 		preview += " · %d%% 高级图" % state.advancedPct
-	elif state.get("ambushPct", 0) > 0:
+	if state.get("ambushPct", 0) > 0:
 		preview += " · %d%% 伏击" % state.ambushPct
 	hint.visible = int(state.stage) > 0
 	panel.visible = not str(state.get("msg", "")).is_empty()
@@ -82,7 +82,8 @@ func _update(state: Dictionary) -> void:
 		loot.text = state.msg
 		remaining.text = "今日剩余  %d  次" % state.left
 		if hint.visible:
-			remaining.text += "   ·   第 %d/%d 段  (%d, %d)" % [state.stage, state.stages, tile.x, tile.y] if state.left > 0 else "   ·   明日可续挖"
+			remaining.text += "   ·   待挖 %d/%d 段  (%d, %d)" % [state.stage, state.stages, tile.x, tile.y]
+			remaining.text += "\n" + ("下段预览：" + preview if state.left > 0 else "进度保留，明日刷新续挖")
 		confirm.text = "继续寻宝" if hint.visible and state.left > 0 else "知道了"
 		hint.hide()
 	elif hint.visible and state.left > 0 and state.mapId == GameApp.map_id and state.get("revealed", false):
@@ -122,5 +123,5 @@ func _process(_delta: float) -> void:
 	if state.left <= 0:
 		route = "明日续挖 · 刷新"
 	hint.text = "%s %d/%d (%d,%d) · 余%d次 | %s\n%s" % ["高级图" if state.stages == 3 else "藏宝图", state.stage, state.stages, tile.x, tile.y, state.left, route, preview]
-	hint.size = Vector2(322, 54)
+	hint.size = Vector2(maxf(322, hint.get_combined_minimum_size().x), 54)
 	hint.position = Vector2(roundf((size.x - hint.size.x) / 2), 60)

@@ -100,12 +100,34 @@ func _process(_delta: float) -> void:
 func _text(x: int, y: int, text: String, px: int, ink: Color, width := -1) -> void:
 	panel.draw_string(MU.body_font(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, px, ink)
 
+func _bonus() -> int:
+	return int(state.get("streakBonus", int(state.get("streak", 0)) * 10))
+
+func _gain_preview() -> int:
+	return 100 + _bonus() + left if state.has("text") else 0
+
+func _reset_hint() -> String:
+	if state.get("claimed", false): return "奖励已到账 · 北京时间明日 0 点可再答"
+	if state.get("index", 1) > 5: return "请在北京时间 0 点前领取，逾期失效"
+	if reset_in >= 0 and reset_in < 600: return "即将刷新！请在 0 点前答完并领奖，进度不保留"
+	return "北京时间 0 点重置进度，未领的奖励失效"
+
+func _draw_ladder(streak: int) -> void:
+	for i in 5:
+		var active := i == streak
+		var ink := Color("95e4ba") if active else MU.TEXT_SUB
+		var box := Rect2(28 + i * 100, 95, 96, 26)
+		panel.draw_rect(box, Color("204237") if active else Color("302419"))
+		if active: panel.draw_rect(box, ink, false)
+		var label := "%d 连" % (i + 1)
+		panel.draw_string(MU.body_font(), box.position + Vector2(0, 19), "%s +%d" % [label, _bonus() if active else i * 10], HORIZONTAL_ALIGNMENT_CENTER, 96, 15, ink)
+
 func _paint() -> void:
 	var rect := Rect2(Vector2.ZERO, DESIGN)
 	PanelSkin.draw_window(panel, rect)
 	MU.draw_gold_corners(panel, rect.grow(-4), 20)
 	panel.draw_string(MU.title_font(), Vector2(27, 39), "每日答题", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, MU.GOLD_HI)
-	_text(164, 36, "北京时间 0 点刷新", 15, MU.TEXT_SUB)
+	_text(164, 36, "北京时间 0 点重置", 15, MU.TEXT_SUB)
 	if reset_in >= 0:
 		_text(287, 36, "剩 %02d:%02d:%02d" % [reset_in / 3600, reset_in / 60 % 60, reset_in % 60], 16, Color("ff987b") if reset_in < 600 else MU.GOLD_HI)
 	_text(574, 37, "本周积分   %d" % state.get("weekly", 0), 17, MU.GOLD_HI)
@@ -127,28 +149,39 @@ func _paint() -> void:
 	var streak := int(state.get("streak", 0))
 	_text(29, 86, "今日完成" if index > 5 else "第 %d / 5 题" % index, 18, MU.GOLD_HI)
 	_text(143, 86, "积分  %d" % state.get("score", 0), 17, MU.TEXT_MAIN)
+	if index <= 5: _draw_ladder(streak)
 	if state.has("text"):
-		_text(245, 86, "%d 连对 · 本题 +%d" % [streak, state.get("streakBonus", streak * 10)], 16, Color("95e4ba") if streak else MU.TEXT_SUB)
+		_text(245, 86, "已连对 %d · 本题 +%d" % [streak, _bonus()], 16, Color("95e4ba") if streak else MU.TEXT_SUB)
 		_text(419, 86, "速答 +%d" % left if left else "仍可作答", 17, MU.GOLD_HI)
-		panel.draw_rect(Rect2(28, 100, 496, 3), Color("523b23"))
-		panel.draw_rect(Rect2(28, 100, 496.0 * left / state.seconds, 3), MU.GOLD_HI)
-		_text(29, 137, state.text, 20, MU.TEXT_MAIN)
+		panel.draw_rect(Rect2(28, 153, 496, 3), Color("523b23"))
+		panel.draw_rect(Rect2(28, 153, 496.0 * left / state.seconds, 3), MU.GOLD_HI)
+		_text(29, 146, state.text, 19, MU.TEXT_MAIN)
 	elif index > 5:
 		_text(242, 86, "最终连对  %d" % streak, 17, MU.TEXT_MAIN)
 		_text(125, 135, "答对 %d / 5 题   ·   金币与经验各 +%d" % [state.correct, state.score], 20, MU.GOLD_HI)
-		_text(159, 171, "明日零点开放下一轮" if state.get("claimed", false) else "请在零点刷新前领取，逾期失效", 16, MU.TEXT_SUB)
+		_text(125, 171, "本周积分已累计，领奖不影响排名", 17, MU.TEXT_SUB)
 	else:
 		_text(245, 86, "每天一轮  ·  答完五题即可领奖", 16, MU.TEXT_SUB)
-		_text(36, 125, "答对得 100 分   ·   连对加分  +0 / +10 / +20 / +30 / +40", 17, MU.GOLD_HI)
-		_text(36, 157, "每题速答 %d 秒，剩几秒加几分。超时仍可答，关闭不停表。" % state.get("seconds", 15), 16, MU.TEXT_MAIN)
-		_text(36, 184, "答错只断连对，不扣分。每得 1 分，金币和经验各加 1。", 16, MU.TEXT_SUB)
+		_text(36, 150, "答对得 100 分，每多连对一题再加 10 分。答错断连，不扣分。", 16, MU.TEXT_MAIN)
+		_text(36, 179, "速答 %d 秒，剩几秒加几分。超时仍可答，关闭不停表。" % state.get("seconds", 15), 16, MU.TEXT_SUB)
 	var msg := str(state.get("msg", ""))
 	var ink := MU.GOLD_HI
 	if msg.begins_with("答对了"): ink = Color("95e4ba")
 	elif msg.begins_with("答错了"): ink = Color("ffab8a")
 	if msg.is_empty():
-		msg = "每分增加 1 金币和 1 经验  ·  答错不扣分，只断连对" if state.has("text") else "每日零点更换题目，未领取的奖励将失效。"
+		if state.has("text"):
+			msg = "每分增加 1 金币和 1 经验  ·  答错不扣分，只断连对"
+		elif index > 5:
+			msg = "今日答题已完成"
+		else:
+			msg = "每得 1 分，金币和经验各加 1。答完五题后领取。"
 	panel.draw_rect(Rect2(28, 271, 496, 36), Color(ink, 0.08))
 	_text(39, 295, msg, 16, ink, 476)
 	panel.draw_line(Vector2(28, 309), Vector2(524, 309), Color("73552d"))
-	_text(29, 337, "奖励合计       金币 +%d        经验 +%d" % [state.get("gold", 0), state.get("exp", 0)], 17, MU.TEXT_MAIN)
+	var status := "当前奖励" if state.has("text") else "基础奖励"
+	if index > 5: status = "已领取" if state.get("claimed", false) else "可领取"
+	_text(29, 329, "%s   金币 +%d   经验 +%d" % [status, state.get("gold", 0), state.get("exp", 0)], 16, MU.GOLD_HI)
+	if state.has("text"):
+		_text(353, 329, "现在答对各约 +%d" % _gain_preview(), 16, Color("95e4ba"))
+	var urgent: bool = reset_in >= 0 and reset_in < 600 and not state.get("claimed", false)
+	_text(29, 350, _reset_hint(), 15, Color("ff987b") if urgent else MU.TEXT_SUB)

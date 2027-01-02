@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/vault-g249/after"
+const OUT := "/home/hatch/workspace/mu-game-work/treasure3-g321/after"
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -9,6 +9,16 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	call_deferred("run")
+
+func capture(ui, tag: String) -> void:
+	for dims in [Vector2i(1280,720),Vector2i(844,390)]:
+		root.size = dims
+		await process_frame
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check(ui.panel.get_global_rect().encloses(ui.disarm.get_global_rect()), "choice fits")
+		var img := root.get_texture().get_image()
+		check(img.get_size()==dims and img.save_png(OUT+"/%s_%dx%d.png" % [tag,dims.x,dims.y])==OK, tag)
 
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
@@ -46,12 +56,22 @@ func run() -> void:
 				check(ui.panel.get_global_rect().encloses(c.get_global_rect()) and (not c is Button or c.get_global_rect().size.y >= 44), c.text)
 		var img := root.get_texture().get_image()
 		check(img.get_size()==dims and img.save_png(OUT+"/vault_%dx%d.png" % [dims.x,dims.y])==OK, "saved " + str(dims))
-	s.merge({"step":3,"score":1},true)
+	s.merge({"step":3,"score":3},true)
+	app._dispatch_frame(1244,3,s)
+	check("1500" in ui.bypass.text and "成功 1500" in ui.disarm.text and "失败 300" in ui.disarm.text, "final choice includes weekly difference")
+	check(ui.weekly[1].text == "+600", "weekly supplement separate from total")
+	s.score = 4
+	app._dispatch_frame(1244,3,s)
+	check("成功 4500" in ui.disarm.text and "失败 1500" in ui.disarm.text, "gold versus guaranteed silver")
+	await capture(ui, "choice")
+	s.score = 1
 	app._dispatch_frame(1244,3,s)
 	check("最高可得青铜" in ui.result.text, "unreachable next tier")
 	s.merge({"step":0,"score":6,"best":2400,"tier":3,"gain":4500,"bonus":2100},true)
 	app._dispatch_frame(1244,3,s)
 	check(ui.start.visible and ui.start.disabled and ui.trap.text.contains("4500") and ui.result.text.contains("2100"), "weekly bonus, loot and cap")
+	check(ui.rewards[2].text == "+2400" and ui.weekly[2].text == "+0", "next preview excludes paid bonus")
+	await capture(ui, "payout")
 	ui.queue_free()
 	await process_frame
 	check(daily.panel.visible,"return to daily")
