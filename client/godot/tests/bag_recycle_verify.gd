@@ -32,8 +32,8 @@ func run() -> void:
 			"equip": [{"slot": "weapon", "tplId": 1}]})
 		hud.open_panel("bag")
 		await process_frame
-		check(panel.recycle_preview(false) == {"count": 2, "gold": 80, "exp": 8}, "white only, all pages")
-		check(panel.recycle_preview(true) == {"count": 3, "gold": 155, "exp": 16}, "include blue, not jewels/excellent/worn")
+		check(panel.recycle_preview(false) == {"count": 2, "gold": 80, "exp": 8, "free_before": 42, "free_after": 44}, "white only, all pages")
+		check(panel.recycle_preview(true) == {"count": 3, "gold": 155, "exp": 16, "free_before": 42, "free_after": 45}, "include blue, not jewels/excellent/worn")
 		check(panel.recycle_button.visible and not panel.recycle_button.get_global_rect().intersects(panel.expand_button.get_global_rect()), "separate footer buttons")
 		app.recycle_include_blue = vp.x == 1280
 		panel.recycle_button.pressed.emit()
@@ -42,7 +42,7 @@ func run() -> void:
 		check(dialog.visible and Rect2i(Vector2i.ZERO, vp).encloses(Rect2i(dialog.position, dialog.size)), "confirmation fits %s" % vp)
 		if not out.is_empty() and DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
-			check(root.get_texture().get_image().save_png(out.path_join("recycle_%dx%d.png" % [vp.x, vp.y])) == OK, "screenshot")
+			check(root.get_texture().get_image().save_png(out.path_join("recycle_scope_%dx%d.png" % [vp.x, vp.y])) == OK, "screenshot")
 		dialog.hide()
 		dialog.confirmed.emit()
 		check(commands.back() == [1105, {"quality": "white_blue" if app.recycle_include_blue else "white"}], "confirmed filter")

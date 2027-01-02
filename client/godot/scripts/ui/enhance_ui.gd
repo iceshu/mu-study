@@ -443,6 +443,27 @@ func clear_growth() -> void:
 		growth.remove_child(child)
 		child.queue_free()
 
+func enhance_rule(level: int) -> Dictionary:
+	for rule in catalog_upgrades():
+		if rule.kind == "enhance" and int(rule.target) == level + 1:
+			return rule
+	return {}
+
+func failure_preview(it: Dictionary, rule: Dictionary) -> String:
+	var level := int(rule.get("failLevel", 0))
+	var text := "失败回 +%d" % level
+	var p: Dictionary = GameApp.inventory.pity_rules
+	var failures := int(it.get("pity", 0)) + 1
+	if not p.is_empty():
+		failures = mini(failures, int(p.cap))
+		text += "  ·  保底 %d/%d" % [failures, p.cap]
+	# A downgrade can change both the required jewel and the base rate.
+	var retry := enhance_rule(level)
+	if not retry.is_empty():
+		var chance := pity_rate({"pity": failures}, int(retry.rate))
+		text += "  ·  下次用%s冲 +%d（无符 %d%%）" % [ServerRules.item_name(int(retry.jewel)), retry.target, chance]
+	return text
+
 func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 	clear_growth()
 	source_btn.text = "返回预览" if sources_open else "材料来源"
@@ -452,6 +473,7 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		line("掉落  ·  勇者大陆 (50, 35)  世界首领 暗黑魔王")
 		line("购买  ·  勇者大陆 (44, 62)  仓库管理员")
 		line("购买  ·  冰风谷 (57, 46)  老板娘莉娜")
+		line("商店也出售幸运符，单次强化可选用 1 张。", MuTheme.TEXT_SUB)
 		return
 	if it.is_empty():
 		line("装备成长  /  从左侧选择背包装备", MuTheme.TEXT_GOLD)
@@ -467,11 +489,7 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 	if selected.get("kind") in ["socket", "add"]:
 		var action := "镶嵌" if selected.kind == "socket" else "追加"
 		line("本次%s → %d  ·  金币 %d  ·  %d%%  ·  失败保留属性" % [action, int(selected.target), int(selected.get("gold",0)), rate], Color("90f2cc"))
-	var next := {}
-	for rule in catalog_upgrades():
-		if rule.kind == "enhance" and int(rule.target) == level+1:
-			next = rule
-			break
+	var next := enhance_rule(level)
 	if not next.is_empty():
 		var id := int(next.jewel)
 		var have := 0
@@ -482,23 +500,24 @@ func show_growth(it: Dictionary, selected: Dictionary, rate: int) -> void:
 		var cost := int(next.get("gold",0))
 		var ready := have > 0 and int(GameApp.inventory.gold) >= cost
 		var funds := "金币 %d/%d" % [GameApp.inventory.gold, cost] if cost > 0 else "免金币"
-		line("+%d  ·  %s %d/1  ·  %s  ·  %d%%" % [level+1, ServerRules.item_name(id), have, funds, success], MuTheme.TEXT_OK if ready else MuTheme.TEXT_WARN)
+		line("强化 +%d  ·  成功率 %d%%  ·  %s %d/1  ·  %s" % [level+1, success, ServerRules.item_name(id), have, funds], MuTheme.TEXT_OK if ready else MuTheme.TEXT_WARN)
 		if it.has("enhanceGain") and it.has("powerDelta") and GameApp.latest_attrs.has("power"):
 			var before := int(GameApp.latest_attrs.power) + int(it.powerDelta)
 			line("穿戴战力  %d → %d   (%+d)  ·  强化成功" % [before,before+int(it.enhanceGain),int(it.enhanceGain)], Color("90f2cc"))
-		var tip := "选择" + ServerRules.item_name(id)
-		if have == 0: tip = "查看材料来源，补充" + ServerRules.item_name(id)
-		elif GameApp.inventory.gold < int(next.get("gold",0)): tip = "还差 %d 金币" % (int(next.gold)-GameApp.inventory.gold)
-		elif selected.get("kind") == "enhance": tip = "强化至 +%d" % (level+1)
-		if success < 100: tip += "  ·  失败后 +%d" % int(next.get("failLevel",0))
-		line("建议  ›  " + tip, MuTheme.TEXT_GOLD)
-		if selected.get("kind") == "enhance":
-			var base := int(next.rate)
-			var pity_bonus := unboosted - base
-			var odds := "基础 %d%%" % base
-			if pity_bonus > 0: odds += " + 保底 %d%%" % pity_bonus
-			if use_charm: odds += " + 幸运符 %d%%" % (success - unboosted)
-			line(odds + "  ·  成功清空保底", MuTheme.TEXT_SUB)
+		var tips := PackedStringArray()
+		if have == 0: tips.append("材料来源 › 补充 1 颗" + ServerRules.item_name(id))
+		elif selected.get("kind") != "enhance": tips.append("左侧选择" + ServerRules.item_name(id))
+		if GameApp.inventory.gold < cost: tips.append("还差 %d 金币" % (cost - GameApp.inventory.gold))
+		if not tips.is_empty(): line("  ·  ".join(tips), MuTheme.TEXT_GOLD)
+		var base := int(next.rate)
+		var odds := "基础 %d%%" % base
+		if unboosted > base: odds += " + 保底 %d%%" % (unboosted - base)
+		if use_charm: odds += " + 幸运符 %d%%" % (success - unboosted)
+		if not GameApp.inventory.pity_rules.is_empty(): odds += "  ·  成功清空保底"
+		line(odds, MuTheme.TEXT_SUB)
+		if success < 100: line(failure_preview(it, next), MuTheme.TEXT_WARN)
+		if ready and selected.get("kind") == "enhance":
+			line("扣费后剩余  ·  %s ×%d  /  金币 %d" % [ServerRules.item_name(id), have - 1, GameApp.inventory.gold - cost])
 	else:
 		var advice := "建议查看卓越洗练" if not view.is_empty() else "建议检查套装搭配"
 		line("强化已满级  ·  " + advice if level >= 15 else "等待强化规则同步", MuTheme.TEXT_GOLD)
@@ -518,7 +537,7 @@ func rebuild() -> void:
 		reforge.refresh()
 		return
 	clear_rows()
-	message.visible = not wings or not message.text.is_empty()
+	message.visible = not message.text.is_empty()
 	source_btn.visible = not wings
 	summary.visible = wings or not sources_open
 	list_scroll.custom_minimum_size.x = 350 if wings else 234
@@ -535,7 +554,9 @@ func rebuild() -> void:
 		elif ServerRules.item_data(tpl).get("type","") == "jewel":
 			choice(it, slot == jewel_slot, select_jewel.bind(int(slot)))
 	for it in GameApp.inventory.equip.values():
-		var worn := button(rows,"已穿 · " + item_text(it),func() -> void: message.text = "请先在装备详情卸下，再选择背包装备")
+		var worn := button(rows,"已穿 · " + item_text(it),func() -> void:
+			message.text = "请先在装备详情卸下，再选择背包装备"
+			message.show())
 		worn.clip_text = true
 	var it: Dictionary = GameApp.inventory.bag.get(item_slot,{})
 	var jewel: Dictionary = GameApp.inventory.bag.get(jewel_slot,{})

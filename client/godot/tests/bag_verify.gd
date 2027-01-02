@@ -23,6 +23,7 @@ func run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var app := root.get_node("GameApp")
 	app.offline = true
+	app.recycle_include_blue = false
 	app.inventory_command_requested.connect(func(cmd, payload): requests.append([cmd, payload]))
 	var world = load("res://scripts/game/map_world.gd").new()
 	world.tip = Label.new()
@@ -62,12 +63,31 @@ func run() -> void:
 		panel.search.text = "8"
 		panel.search.text_changed.emit("8")
 		check(panel.page == 1 and panel.match_count == 1, "search jumps to second page")
-		panel.search.text = ""
+		check(panel.recycle_button.text.ends_with(" 1"), "filtered preview count")
+		panel.sort_button.pressed.emit()
+		check(panel.page == 0 and panel.search.text.is_empty() and panel.total_match_count == items.size(), "sort shows entire bag")
+		check(requests.back() == [Proto.C2S_GEAR_SCORE, {"action":"sort"}] and app.inventory.bag.has(47), "sort waits for sync")
+		check(panel.expand_button.text.contains("37120"), "expansion shortfall")
+		panel.request_expand()
+		await capture("shortfall")
+		check(panel.confirm.get_ok_button().disabled and panel.confirm.dialog_text.contains("空余 31 → 39"), "insufficient gold and space preview")
+		panel.confirm.hide()
+		app.inventory.gold = 60000
+		app.inventory.maximum = 52
+		hud._refresh_inventory()
+		panel.request_expand()
+		await capture("expand")
+		check(panel.confirm.dialog_text.contains("48 → 52") and panel.confirm.dialog_text.contains("剩余 10000"), "last expansion capped and balance shown")
+		panel.confirm.hide()
+		app.inventory.expand_cost += 1
+		panel.confirm.confirmed.emit()
+		check(requests.back()[0] == Proto.C2S_GEAR_SCORE, "changed price blocks purchase")
 		panel.category.select(4)
 		panel.category.item_selected.emit(4)
 		check(panel.match_count == 1 and panel.recycle_preview(true).count == 0, "favorites excluded")
 		panel.category.select(1)
 		panel.category.item_selected.emit(1)
+		check(panel.recycle_button.text.ends_with(" 6"), "all-page white preview count")
 		panel.request_recycle()
 		await capture("recycle")
 		check(Rect2i(Vector2i.ZERO, vp).encloses(Rect2i(panel.confirm.position, panel.confirm.size)), "recycle fits")

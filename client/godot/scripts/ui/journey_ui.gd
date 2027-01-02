@@ -240,7 +240,7 @@ func _paint() -> void:
 			_card(Rect2(19, y, 753, 44), r.ready)
 			_text(31, y + 28, "Lv.%02d" % r.level, GOLD)
 			_text(99, y + 28, r.name, JADE if r.claimed else PAPER, 17)
-			var hint := HINTS[i]
+			var hint: String = HINTS[i]
 			if r.ready: hint = "已达成 · 点击领取奖励"
 			elif r.claimed: hint = "奖励已领取 · 继续下一项目"
 			elif s.level < r.level: hint = "达到 Lv.%d 后解锁" % r.level

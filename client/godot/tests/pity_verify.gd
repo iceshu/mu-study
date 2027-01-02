@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/home/hatch/workspace/mu-game-work/pity-g62/after/"
+var output := OS.get_environment("ENHANCE_SHOTS")
 var failures := 0
 
 func check(ok: bool, title: String) -> void:
@@ -11,7 +11,8 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	DirAccess.make_dir_recursive_absolute(OUT)
+	if output.is_empty(): output = "/home/hatch/workspace/mu-game-work/pity-g62/after/"
+	DirAccess.make_dir_recursive_absolute(output)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var app := root.get_node("GameApp")
 	app.offline = true
@@ -28,6 +29,8 @@ func run() -> void:
 	check(ui.pity_row.visible and ui.pity_label.text.contains("2 / 4") and ui.pity_label.text.contains("70%"), "server item progress and bonus")
 	ui.charm_btn.pressed.emit()
 	check(ui.use_charm and ui.pity_label.text.contains("85%") and app.enhance_payload(0,1,true).useCharm, "charm opt-in and preview")
+	var retry: String = ui.failure_preview(app.inventory.bag[0], ui.enhance_rule(6))
+	check(retry.contains("3/4") and retry.contains("无符 80%"), "retry increments pity without reusing charm")
 	for resolution in [Vector2i(1280,720),Vector2i(844,390)]:
 		root.size = resolution
 		for i in 6: await process_frame
@@ -35,11 +38,14 @@ func run() -> void:
 		var viewport := Rect2(Vector2.ZERO, Vector2(resolution))
 		check(viewport.encloses(ui.panel.get_global_rect()) and ui.charm_btn.size.y >= 44 and ui.confirm.size.y >= 44, "panel and touch targets %s" % resolution)
 		var image := root.get_texture().get_image()
-		check(image.get_size() == resolution and image.save_png(OUT + "pity_%dx%d.png" % [resolution.x,resolution.y]) == OK, "capture %s" % resolution)
+		check(image.get_size() == resolution and image.save_png(output.path_join("pity_%dx%d.png" % [resolution.x,resolution.y])) == OK, "capture %s" % resolution)
 	app._on_frame(1026, 0, sync)
 	check(not ui.use_charm, "inventory changes clear opt-in")
 	ui.select_item(3)
 	check(not ui.use_charm and ui.charm_btn.disabled and ui.pity_label.text.contains("本次必成"), "guarantee disallows waste")
+	var guaranteed := ""
+	for entry in ui.growth.get_children(): guaranteed += entry.text
+	check(not guaranteed.contains("下次用") and guaranteed.contains("失败回"), "guarantee covers first roll only, not later batch steps")
 	ui.select_jewel(4)
 	check(not ui.pity_row.visible, "addition excluded")
 	ui.select_jewel(1)
@@ -48,6 +54,14 @@ func run() -> void:
 	sync.slots[2].count = 0
 	app._on_frame(1026, 0, sync)
 	check(ui.charm_btn.disabled and ui.pity_label.text.contains("0 / 4") and ui.pity_label.text.contains("50%"), "reset and inventory refresh")
+	sync.slots[3].lvl = 9
+	sync.gold = 500
+	sync.slots[1].count = 0
+	app._on_frame(1026, 0, sync)
+	var preview := ""
+	for entry in ui.growth.get_children(): preview += entry.text
+	check(ui.confirm.disabled and preview.contains("补充 1 颗灵魂宝石") and preview.contains("还差 9500 金币"), "both material gaps before selection")
+	check(preview.contains("失败回 +0") and preview.contains("祝福宝石冲 +1（无符 100%）"), "downgrade changes jewel and base odds")
 	sync.erase("pityRules")
 	app._on_frame(1026, 0, sync)
 	check(not ui.pity_row.visible, "old server fallback")

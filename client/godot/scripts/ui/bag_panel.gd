@@ -320,13 +320,12 @@ func _create_filters(host: Control) -> void:
 	matches.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	matches.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	space_warning = Label.new()
-	space_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	space_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	space_warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	space_warning.add_theme_font_size_override("font_size", 12)
 	for c in [search, category, matches, space_warning]:
 		host.add_child(c)
 		c.add_theme_font_override("font", MuTheme.body_font())
-		c.add_theme_font_size_override("font_size", 14)
+		c.add_theme_font_size_override("font_size", 12 if c in [matches, space_warning] else 14)
 		c.add_theme_color_override("font_color", MuTheme.GOLD_HI)
 
 
@@ -352,8 +351,7 @@ func _refresh_controls(rect: Rect2) -> void:
 		host.add_child(expand_button)
 		recycle_button = Button.new()
 		recycle_button.name = "RecycleBag"
-		recycle_button.text = "一键回收"
-		recycle_button.add_theme_font_size_override("font_size", 15)
+		recycle_button.add_theme_font_size_override("font_size", 14)
 		MuTheme.apply_chrome_button(recycle_button, "primary")
 		recycle_button.pressed.connect(request_recycle)
 		host.add_child(recycle_button)
@@ -375,7 +373,8 @@ func _refresh_controls(rect: Rect2) -> void:
 		host.add_child(page_button)
 		sort_button = Button.new()
 		best_button = Button.new()
-		sort_button.text = "评分降序"
+		sort_button.text = "全包评分↓"
+		sort_button.tooltip_text = "整理所有页并清除筛选：评分从高到低，同分保持原顺序，空格排最后。"
 		best_button.text = "一键最优"
 		for btn in [sort_button, best_button]:
 			MuTheme.apply_chrome_button(btn, "primary" if btn == best_button else "secondary")
@@ -383,8 +382,10 @@ func _refresh_controls(rect: Rect2) -> void:
 			host.add_child(btn)
 		sort_button.pressed.connect(func() -> void:
 			hud.item_detail.close()
-			page = 0
+			hud.bag_slot_filter = ""
+			reset_filters()
 			_refresh_inventory()
+			GameApp.toast.emit("整理全部页 · 评分从高到低，同分保持原序，空格置后")
 			GameApp.send_gear_score("sort"))
 		best_button.pressed.connect(func() -> void:
 			hud.item_detail.close()
@@ -401,22 +402,26 @@ func _refresh_controls(rect: Rect2) -> void:
 	category.position = search.position + Vector2(171, 0)
 	category.size = Vector2(96, 32)
 	matches.position = category.position + Vector2(99, 0)
-	matches.size = Vector2(144, 32)
-	space_warning.position = rect.position + Vector2(26, 30)
-	space_warning.size = Vector2(rect.size.x - 52, 22)
+	matches.size = Vector2(144, 16)
+	space_warning.position = matches.position + Vector2(0, 16)
+	space_warning.size = matches.size
 	var free: int = maxi(0, inv.capacity - inv.bag.size())
 	var full: bool = free == 0
 	matches.text = "本页 %d · 共 %d 件" % [match_count, total_match_count]
 	matches.add_theme_color_override("font_color", Color("a0220b") if full else Color("59280f"))
-	space_warning.text = "背包已满 · 回收、分解或扩容后再拾取" if full else ("背包仅余 %d 格 · 建议先回收或扩容" % free if free <= 2 else "空余 %d / %d 格" % [free, inv.capacity])
-	space_warning.add_theme_color_override("font_color", Color("ff9c82") if free <= 2 else Color("a97850"))
+	space_warning.text = "已满 · 请先清理" if full else ("仅余 %d 格 · 建议清理" % free if free <= 2 else "空余 %d / %d 格" % [free, inv.capacity])
+	space_warning.add_theme_color_override("font_color", Color("a0220b") if free <= 2 else Color("70421f"))
 	page_button.visible = hud._panel == "bag" and inv.capacity > 40
 	expand_button.position = rect.end - Vector2(176, 50)
 	expand_button.size = Vector2(160, 44)
 	recycle_button.visible = expand_button.visible
 	recycle_button.position = expand_button.position - Vector2(108, 0)
 	recycle_button.size = Vector2(104, 44)
-	expand_button.text = "%d/%d格 · 扩容 +%d\n%d金币" % [inv.capacity, inv.maximum, mini(inv.expand_step, maxi(0, inv.maximum - inv.capacity)), inv.expand_cost]
+	if recycle_button.visible:
+		recycle_button.text = "回收预览 %d" % _recycle_slots(GameApp.recycle_include_blue).size()
+	var gain: int = mini(inv.expand_step, inv.maximum - inv.capacity)
+	var price: String = "需 %d 金币" % inv.expand_cost if inv.gold >= inv.expand_cost else "还差 %d 金币" % (inv.expand_cost - inv.gold)
+	expand_button.text = "%d/%d格 · 扩容 +%d\n%s" % [inv.capacity, inv.maximum, gain, price]
 	expand_button.disabled = inv.capacity >= inv.maximum
 	if expand_button.disabled:
 		expand_button.text = "%d/%d格 · 已达上限" % [inv.capacity, inv.maximum]
@@ -440,9 +445,12 @@ func _refresh_controls(rect: Rect2) -> void:
 		page_button.size = Vector2(72, 44)
 
 func recycle_preview(include_blue: bool) -> Dictionary:
+	return _preview_slots(_recycle_slots(include_blue))
+
+func _preview_slots(slots: Array) -> Dictionary:
 	var free_before: int = maxi(0, GameApp.inventory.capacity - GameApp.inventory.bag.size())
 	var result := {"count": 0, "gold": 0, "exp": 0, "free_before": free_before, "free_after": free_before}
-	for slot in _recycle_slots(include_blue):
+	for slot in slots:
 		var item: Dictionary = GameApp.inventory.bag[slot]
 		var id := int(item.tplId)
 		var level := int(item.get("lvl", 0))
@@ -458,22 +466,27 @@ func _recycle_slots(blue: bool) -> Array:
 
 func request_recycle() -> void:
 	var blue: bool = GameApp.recycle_include_blue
-	var preview := recycle_preview(blue)
-	if preview.count == 0:
-		GameApp.toast.emit("没有符合条件的装备")
+	var slots := _recycle_slots(blue)
+	var preview := _preview_slots(slots)
+	if slots.is_empty():
+		GameApp.toast.emit("当前筛选下没有可回收的白装或蓝装" if blue else "当前筛选下没有可回收的白装（+0 至 +6）")
 		return
 	if confirm != null:
 		confirm.queue_free()
 	var snapshot: Dictionary = GameApp.inventory.bag.duplicate(true)
 	confirm = ConfirmationDialog.new()
-	confirm.title = "一键回收"
-	var scope := "白装和蓝装（含 +7 及以上）" if blue else "白装（+0 至 +6）"
-	var slots := _recycle_slots(blue)
-	preload("res://scripts/ui/bag_preview.gd").fill(confirm, "当前筛选 · 所有页 · %s" % scope, slots, preview.gold, preview.exp, int(preview.free_before), int(preview.free_after))
-	confirm.ok_button_text = "确认回收"
+	confirm.title = "回收预览 · 当前筛选的所有页"
+	var high := 0
+	for slot in slots:
+		if int(snapshot[slot].get("lvl", 0)) >= 7:
+			high += 1
+	var scope := "白装 +0～6：%d 件   ·   " % (slots.size() - high)
+	scope += "蓝装 +7 以上：%d 件" % high if blue else "不含蓝装（+7 以上）"
+	preload("res://scripts/ui/bag_preview.gd").fill(confirm, scope, slots, preview.gold, preview.exp, int(preview.free_before), int(preview.free_after))
+	confirm.ok_button_text = "确认回收 %d 件" % slots.size()
 	confirm.cancel_button_text = "取消"
 	confirm.confirmed.connect(func() -> void:
-		if snapshot != GameApp.inventory.bag or slots != _recycle_slots(blue):
+		if blue != GameApp.recycle_include_blue or snapshot != GameApp.inventory.bag or slots != _recycle_slots(blue):
 			GameApp.toast.emit("背包已变化，请重新确认")
 			return
 		GameApp.send_batch(slots, blue))
@@ -486,9 +499,22 @@ func request_expand() -> void:
 	confirm = ConfirmationDialog.new()
 	confirm.title = "背包扩容"
 	var inv = GameApp.inventory
-	confirm.dialog_text = "花费 %d 金币，背包 %d → %d 格。\n购买后立即生效。" % [inv.expand_cost, inv.capacity, mini(inv.capacity + inv.expand_step, inv.maximum)]
-	confirm.ok_button_text = "确认扩容"
+	var capacity: int = inv.capacity
+	var target := mini(capacity + inv.expand_step, inv.maximum)
+	var cost: int = inv.expand_cost
+	var free: int = capacity - inv.bag.size()
+	var balance: int = inv.gold - cost
+	confirm.dialog_text = "容量 %d → %d 格（上限 %d）\n空余 %d → %d 格\n费用 %d 金币 · 持有 %d\n" % [capacity, target, inv.maximum, free, free + target - capacity, cost, inv.gold]
+	confirm.dialog_text += "购买后剩余 %d 金币" % balance if balance >= 0 else "还差 %d 金币，可先回收装备。" % -balance
+	confirm.ok_button_text = "确认扩容" if balance >= 0 else "金币不足"
+	confirm.get_ok_button().disabled = balance < 0 or target <= capacity
 	confirm.cancel_button_text = "取消"
-	confirm.confirmed.connect(GameApp.send_expand_bag)
+	confirm.confirmed.connect(func() -> void:
+		var next_capacity := mini(inv.capacity + inv.expand_step, inv.maximum)
+		if (balance < 0 or target <= capacity or inv.gold < cost or inv.expand_cost != cost
+				or inv.capacity != capacity or next_capacity != target):
+			GameApp.toast.emit("扩容条件已变化，请重新确认")
+			return
+		GameApp.send_expand_bag())
 	hud.add_child(confirm)
-	confirm.popup_centered(Vector2i(360, 160))
+	confirm.popup_centered(Vector2i(360, 190))
