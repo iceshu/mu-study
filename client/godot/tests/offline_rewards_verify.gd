@@ -30,6 +30,11 @@ func run() -> void:
 		var hud = world._hud
 		var popup = hud.get_node("OfflineRewards")
 		check(popup.visible and not hud._offline_entry.visible, "login popup")
+		check(popup.get_rect().encloses(popup.claim.get_rect()) and not popup.resume.get_rect().intersects(popup.claim.get_rect()), "claim fits beside resume")
+		check(popup._estimate(161280, 720, 60) == 13440 and popup._estimate(2200, 10, popup.CAP_MINUTES) == 158400, "hourly and full interval estimates")
+		check(popup._cap_hint(summary).contains("封顶"), "banked cap flagged")
+		var accumulated := {"minutes": 900, "exp": 201600, "gold": 198000, "capped": false}
+		check(popup._cap_hint(accumulated).contains("多次可累计") and popup._estimate(accumulated.exp, accumulated.minutes, popup.CAP_MINUTES) == 161280, "multiple logins do not imply a capped session")
 		if not out.is_empty():
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()

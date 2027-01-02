@@ -12,6 +12,7 @@ var newer: Button
 var older: Button
 var close: Button
 var resume: Button
+var efficiency := ""
 
 func _ready() -> void:
 	z_index = 40
@@ -37,9 +38,10 @@ func _button(text: String, action: Callable) -> Button:
 
 func _fit() -> void:
 	var width := minf(size.x - 24, 560)
-	panel = Rect2(floor((size.x - width) / 2), floor((size.y - 316) / 2), width, 316)
-	newer.position = panel.position + Vector2(20, 255)
-	older.position = panel.position + Vector2(110, 255)
+	var height := 340.0 if size.y >= 420.0 else 332.0
+	panel = Rect2(floor((size.x - width) / 2), floor((size.y - height) / 2), width, height)
+	newer.position = panel.position + Vector2(20, height - 61)
+	older.position = panel.position + Vector2(110, height - 61)
 	resume.position = panel.end - Vector2(246, 61)
 	close.position = panel.end - Vector2(102, 61)
 	queue_redraw()
@@ -78,10 +80,16 @@ func _draw() -> void:
 	var stamp := Time.get_datetime_string_from_unix_time(int(row.end) + 8 * 3600, true)
 	var elapsed := "%02d:%02d:%02d" % [secs / 3600, secs / 60 % 60, secs % 60]
 	_text("结束  %s     ·     挂机时长  %s" % [stamp, elapsed], 0, 81, w, 15, FAINT)
+	var minutes := maxf(1.0, float(secs) / 60.0)
+	var xp_rate := int(round(float(row.xp) / minutes))
+	var gold_rate := int(round(float(row.gold) / minutes))
+	var kill_rate := int(round(float(row.kills) / minutes * 10.0) / 10.0)
+	efficiency = "效率  ·  %d 经验/分   %d 金币/分   %s 击杀/分" % [xp_rate, gold_rate, str(kill_rate)]
+	_text(efficiency, 0, 274, w, 13, FAINT)
 	var inner := w - 32
 	_metric("获得经验", int(row.xp), 16, 95, inner / 2, Color("98dfcd"))
 	_metric("拾取金币", int(row.gold), 16 + inner / 2, 95, inner / 2, GOLD)
 	_metric("拾取物品", int(row.drops), 16, 173, inner / 3, MU.TEXT_MAIN)
 	_metric("击杀怪物", int(row.kills), 16 + inner / 3, 173, inner / 3, MU.TEXT_MAIN)
 	_metric("死亡次数", int(row.deaths), 16 + inner * 2 / 3, 173, inner / 3, Color("f09d89"))
-	_text("%d / %d" % [index + 1, entries.size()], 194, 283, w - 440, 15, FAINT)
+	_text("%d / %d" % [index + 1, entries.size()], 194, panel.size.y - 26, w - 440, 15, FAINT)

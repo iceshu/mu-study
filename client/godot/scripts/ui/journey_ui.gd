@@ -93,6 +93,7 @@ func _refresh() -> void:
 	PanelSkin.chip(tabs[2], handbook)
 	PanelSkin.chip(tabs[3], route)
 	catch_up.visible = daily and int(s.get("day", 0)) > 0
+	catch_up.text = _catch_up_label(s) if catch_up.visible else "追赶进度 · 日常"
 	var labels := ["查看装备", "查看奖励" if GameApp.quest_state.is_finished(1) else "任务寻路", "打开背包", "前往师徒堂"]
 	if route: labels = ["查看礼包", "查看引导", "七日目标", "打开日常"]
 	for i in shortcuts.size():
@@ -162,6 +163,20 @@ func _paint_handbook() -> void:
 		_text(34, y + 26, "0%d    %s" % [i + 1, titles[i]], GOLD, 18)
 		_text(34, y + 51, tips[i], PAPER, 16)
 
+func _catch_up_label(s: Dictionary) -> String:
+	var day := int(s.get("day", 0))
+	var missed := 0
+	var ready := 0
+	var daily_rows: Array = s.get("daily", [])
+	for i in mini(day, daily_rows.size()):
+		var row: Dictionary = daily_rows[i]
+		if row.claimed: continue
+		missed += 1
+		if row.ready: ready += 1
+	if ready > 0: return "追赶进度 · 可领 %d 项" % ready
+	if missed > 0: return "追赶进度 · 补看 %d 项" % missed
+	return "追赶进度 · 已完成"
+
 func _guide_tip() -> String:
 	var s := GameApp.journey
 	var goals: Array = s.get("guide", [])
@@ -225,7 +240,11 @@ func _paint() -> void:
 			_card(Rect2(19, y, 753, 44), r.ready)
 			_text(31, y + 28, "Lv.%02d" % r.level, GOLD)
 			_text(99, y + 28, r.name, JADE if r.claimed else PAPER, 17)
-			_text(265, y + 28, HINTS[i], DIM, 15)
+			var hint := HINTS[i]
+			if r.ready: hint = "已达成 · 点击领取奖励"
+			elif r.claimed: hint = "奖励已领取 · 继续下一项目"
+			elif s.level < r.level: hint = "达到 Lv.%d 后解锁" % r.level
+			_text(265, y + 28, hint, JADE if r.ready else DIM, 15)
 			_text(540, y + 28, "%d 金币" % r.gold, GOLD)
 		_text(574, 38, msg if msg else "已领取 %d / 6" % count, GOLD, 14)
 		return
@@ -234,6 +253,7 @@ func _paint() -> void:
 		_text(24, 97, "成长经验 +%d%%" % s.expPct, JADE, 23)
 		var today: Dictionary = s.daily[int(s.day) - 1]
 		_text(215, 82, "第 %d / 7 天   ·   今日%s %d 金币" % [s.day, "已领" if today.claimed else "可领", today.gold], GOLD, 18)
+		_text(24, 116, _catch_up_label(s) + " · 已错过的日期不补领", DIM, 13)
 		var end := Time.get_datetime_dict_from_unix_time(int(s.start) + int(s.day) * 86400 + 8 * 3600)
 		var cutoff := "%02d/%02d %02d:%02d" % [end.month, end.day, end.hour, end.minute]
 		_text(215, 106, "北京时间 %s %s · 逾期不补领" % [cutoff, "活动结束" if s.day == 7 else "更新"], DIM, 15)

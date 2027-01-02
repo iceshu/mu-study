@@ -229,7 +229,8 @@ func _refresh_spot() -> void:
 	spot = world._adventure.recommended_spot(GameApp.level, power) if world and world.get("_adventure") else {}
 	route.disabled = spot.is_empty()
 	route.text = "本图暂无推荐点" if spot.is_empty() else "%s  %s %s   ·   前往挂机" % ["谨慎挑战" if spot.risk else "本图推荐", spot.monster, spot.tile]
-	summary.text = "Lv.%d   ·   战力 %s   ·   %s" % [GameApp.level, str(power) if power else "未知", "点「挂机」开启" if spot.is_empty() else "到达后自动挂机"]
+	var radius_hint := "%d 格内索敌" % GameApp.auto_radius
+	summary.text = "Lv.%d   ·   战力 %s   ·   %s   ·   %s" % [GameApp.level, str(power) if power else "未知", radius_hint, "点「挂机」开启" if spot.is_empty() else "到达后自动挂机"]
 	_sync_potions()
 	_sync_loot()
 
@@ -303,6 +304,7 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	potion_note.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	potions.add_child(potion_note)
 	_sync_potions()
+	_hint(battle, "推荐点只在当前地图生效；索敌半径越大越容易离开安全区。到达推荐点后自动开始挂机。")
 	_hint(potions, "每秒最多一次，红药优先。缺红药时低血停挂。")
 	_toggle(loot, "pickup_master", "自动拾取总开关", GameApp.auto_pickup_enabled, _set_pickup)
 	_choice(loot, "afk_loot", "挂机过滤", ["全部", "跳过白装", "不拾取"], GameApp.afk_loot, func(i: int):
@@ -311,7 +313,7 @@ func _build_auto_page(page: VBoxContainer) -> void:
 	loot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	loot_note.add_theme_color_override("font_color", MuTheme.TEXT_GOLD)
 	loot.add_child(loot_note)
-	_hint(loot, "白装：未强化、无幸运、非卓越的普通装备，翅膀除外。")
+	_hint(loot, "白装：未强化、无幸运、非卓越的普通装备，翅膀除外。挂机收益报告会按分钟显示经验、金币和击杀效率。")
 	_sync_loot()
 	var footer := HBoxContainer.new()
 	battle.add_child(footer)

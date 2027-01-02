@@ -344,7 +344,6 @@ func _refresh() -> void:
 	enter.size.x = 211
 	var bidding: bool = siege and not s.open and s.now < s.start
 	schedule.text = ("北京时间 · 周日" if siege else "北京时间 · 每日") + " %s – %s" % [_hm(s.start), _hm(s.end)]
-<<<<<<< HEAD
 	# Fit three rule lines and two reward lines above the buttons with the CJK font.
 	if siege:
 		rules.add_theme_constant_override("line_spacing", -4)
@@ -354,16 +353,8 @@ func _refresh() -> void:
 		reward_preview.size.y = 44
 		reward_preview.text = "奖励预览：胜盟平分 %s 金币 · 城主称号\n在任城主盟 · 打怪金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp]
 	else:
-		rules.remove_theme_constant_override("line_spacing")
 		reward_preview.remove_theme_constant_override("line_spacing")
 		rules.position.y = 192
-		reward_preview.position.y = 248
-		reward_preview.size.y = 36
-		reward_preview.text = "奖励预览：胜盟平分 %s 金币 · 战盟荣誉 +15" % _gold(s.tax)
-=======
-	if siege:
-		reward_preview.text = "奖励预览：胜盟平分 %s 金币 · 城主称号 · 金币 +%d%% · 经验 +%d%%" % [_gold(s.tax), s.gold, s.exp]
->>>>>>> feat/gwar2-g285
 	var winner := str(s.lord.name)
 	lord.text = "现任城主   " + (winner if winner else "虚位以待")
 	rules.text = "旗旁 %d 格内独占 %d 秒夺旗，阵亡中断\n每旗 +%d 分/秒   ·   击杀 +%d 分\n胜盟平分 %d 金币，获城主称号" % [s.radius,s.capture,s.hold,s.kill,s.tax]
@@ -421,11 +412,7 @@ func _refresh() -> void:
 		summary.append(FLAGS[i].left(1)+"·"+(_short(owner,3) if not f.challenger else "%d%%" % (100*f.progress/s.capture)))
 		if strip.visible and world.is_inside_tree(): _flag(i, Vector3(f.x,0,f.y), FLAGS[i]+" · "+state, int(s.radius))
 	if not s.open and s.now < s.start:
-<<<<<<< HEAD
 		if not siege: heading.text = "参战清单"
-=======
-		if siege: heading.text = "报名清单 · 攻城资格"
->>>>>>> feat/gwar2-g285
 		var joined := GameApp.guild_id > 0
 		var leader := joined and GameApp.guild_leader_id == GameApp.my_account_id
 		_prep(0, "战盟身份", ("已加入 · 盟主" if leader else "已加入 · 成员") if joined else "请先加入战盟", joined)
